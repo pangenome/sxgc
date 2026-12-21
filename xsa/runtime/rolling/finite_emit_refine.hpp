@@ -123,12 +123,35 @@ struct PlannerT {
   decodes=shared_plan->decodes;max_stack=shared_plan->max_stack;seconds=shared_plan->seconds;}
 #endif
  Span span(U r,U off)const{rawview::Word w;if constexpr(requires{ix.v.word_for_span(r);})w=ix.v.word_for_span(r);else w=ix.v.word(r);need(off<w.len-(w.next?8:0),"finite offset exceeds owned stride");return {w.p+off,w.len-off,!w.next};}
+ // W105: batched form of span() for independent (rank, offset) pairs.  Exact
+ // same fields/assertions; a lane overlaps the ordinal/id/offset load latency.
+ void span_batch(const U* ranks,const U* offs,U n,Span* out)const{
+  for(U b=0;b<n;b+=64){const U m=std::min<U>(64,n-b);
+   U p[64],l[64],nx[64];
+   if constexpr(requires(const U* rr,const U* oo,U* pp,U* ll,U* nn,U mm){ix.v.span_batch_offsets(rr,oo,pp,ll,nn,mm);}){
+    ix.v.span_batch_offsets(ranks+b,offs+b,p,l,nx,m);
+   }else{
+    for(U i=0;i<m;++i){Span s=span(ranks[b+i],offs[b+i]);p[i]=s.p;l[i]=s.len;nx[i]=s.terminal?U(0):U(1);}
+   }
+   for(U i=0;i<m;++i)out[b+i]={p[i],l[i],nx[i]==0};
+  }
+ }
  unsigned code(Span s,U h)const{need(h<=s.len,"split depth exceeds key");return h==s.len?0:1u+ix.text[s.p+h];}
  U prefix(Span a,Span b,U limit)const{U h=0,n=std::min({a.len,b.len,limit});if(a.p==b.p)return n;while(n-h>=8){U x,y;std::memcpy(&x,ix.text+a.p+h,8);std::memcpy(&y,ix.text+b.p+h,8);
    if(x!=y)return h+std::countr_zero(x^y)/8;
    h+=8;if(!(h%65536))ix.stop.check();}while(h<n && ix.text[a.p+h]==ix.text[b.p+h])++h;return h;}
  template<class F>void visit(const Job& j,F action)const{U got=0;ix.visit(j.band,[&](U r,U off,U token){auto s=span(r,off);
    if(j.filter){if(s.len<j.depth || prefix(s,j.anchor,j.depth)!=j.depth)return;unsigned c=code(s,j.depth);if(c<j.lo || c>j.hi)return;}++got;action(r,off,token,s);});need(got==j.d,"local descriptor interval coverage");}
+ template<class F>void visit_batched(const Job& j,F action)const{
+  U got=0;U br[64],bo[64],bt[64];U bn=0;
+  auto flush=[&](){if(!bn)return;Span sp[64];span_batch(br,bo,bn,sp);
+   for(U k=0;k<bn;++k){const Span& s=sp[k];
+    if(j.filter){if(s.len<j.depth || prefix(s,j.anchor,j.depth)!=j.depth)continue;unsigned c=code(s,j.depth);if(c<j.lo || c>j.hi)continue;}
+    ++got;action(br[k],bo[k],bt[k],s);}
+   bn=0;};
+  ix.visit(j.band,[&](U r,U off,U token){br[bn]=r;bo[bn]=off;bt[bn]=token;++bn;if(bn==64)flush();});
+  flush();need(got==j.d,"local descriptor interval coverage");
+ }
  void charge(U d){Big sum=Big(decodes)+d;
   // The sampled-route qualification has a separate replay-work contract. PFP
   // allows passes over the deficient posting, not over the dictionary.
