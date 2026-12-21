@@ -1,0 +1,3 @@
+RANGE_FOLD_TRANSPORT tails=512 source=list argv_tail_paths=0 argv_bytes=260 credit_bytes=1073741824
+build --pfp: BALANCED_FOLD shards=512 merges=511 rows=1000000666 acc_bytes=100925264 acc_sha256=18cba23034e3d47e447fa09dd92451ea63a3b020893135246dbf402b3a0cb69c workers_cap=16 workers_used=16 acc_heap_bytes=407519832 credit_bytes=1073741824 resident_peak_bytes=457861592 spill_files=0 spill_files_deleted=0 spill_bytes=0 spill_bytes_read=0 spill_peak_bytes=0
+RANGE_FOLD tails=512 out=/mnt/nvme1n1/erikg/w108/cand-wires-1g/range-fragment/trailer bytes=53306768 contract=xsa-range-tail-v2 credit_bytes=1073741824 workers_used=16 spill_files=0 spill_files_deleted=0 spill_bytes=0 spill_peak_bytes=0

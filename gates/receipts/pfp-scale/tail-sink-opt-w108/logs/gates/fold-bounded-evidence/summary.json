@@ -1,0 +1,205 @@
+{
+  "result": "pass",
+  "checks": [
+    {
+      "check": "fold-128",
+      "trailer_sha256": "3a5db47cf07027016e2e4a2720adc726fbfb1d240ac088d4b5de63ff24aa5bd0",
+      "spill_files": 149,
+      "spill_bytes": 243728
+    },
+    {
+      "check": "fold-512",
+      "trailer_sha256": "e518e19ee46e431d4f11d3c8f6f84cbcaf6ea18abca881f18f91c3b566a3911e",
+      "spill_files": 917,
+      "spill_bytes": 1500736
+    },
+    {
+      "check": "fold-2500",
+      "trailer_sha256": "ad95537e70d667cde03506a8d7913f4e1a5ae4fa7935efe9c617a4eaa4a46393",
+      "spill_files": 3023,
+      "spill_bytes": 4944144
+    },
+    {
+      "check": "fold-32698",
+      "trailer_sha256": "ab2c0a909f7dbab8d59f8cf9cc308c46cdfb7182ad329322a75883ef1d1f5f77",
+      "spill_files": 57430,
+      "spill_bytes": 93976752
+    },
+    {
+      "check": "refusal-credit-exceeded",
+      "reason": "reason=credit_exceeded shard=0",
+      "refused": true
+    },
+    {
+      "check": "refusal-credit-zero",
+      "reason": "reason=credit_invalid credit=0",
+      "refused": true
+    },
+    {
+      "check": "refusal-list-overflow-max",
+      "reason": "reason=overflow field=tail_count",
+      "refused": true
+    },
+    {
+      "check": "refusal-list-overflow-parse",
+      "reason": "reason=overflow field=tail_count",
+      "refused": true
+    },
+    {
+      "check": "refusal-list-missing",
+      "reason": "reason=tail_list_missing",
+      "refused": true
+    },
+    {
+      "check": "refusal-list-truncated",
+      "reason": "reason=tail_list_truncated",
+      "refused": true
+    },
+    {
+      "check": "refusal-list-trailing",
+      "reason": "reason=tail_list_trailing",
+      "refused": true
+    },
+    {
+      "check": "refusal-list-mixed",
+      "reason": "reason=tail_list_mixed_with_argv",
+      "refused": true
+    },
+    {
+      "check": "refusal-resume-failed",
+      "reason": "reason=resume_failed shard=0",
+      "refused": true
+    },
+    {
+      "check": "refusal-identity-differs",
+      "reason": "reason=document_map_identity_differs",
+      "refused": true
+    },
+    {
+      "check": "spill-cleanup",
+      "leftovers": 0
+    }
+  ],
+  "metrics": [
+    {
+      "bands": 128,
+      "credit_base": 100000000,
+      "credit_bounded": 65536,
+      "trailer_sha256": "3a5db47cf07027016e2e4a2720adc726fbfb1d240ac088d4b5de63ff24aa5bd0",
+      "trailer_bytes_base": 992,
+      "base": {
+        "wall_s": 0.017695844173431396,
+        "user_s": 0.002189,
+        "sys_s": 0.020789000000000002,
+        "spill_files": 0,
+        "spill_bytes": 0,
+        "resident_peak_bytes": 166912,
+        "workers_used": 16
+      },
+      "bounded": {
+        "wall_s": 0.023300026543438435,
+        "user_s": 0.015023,
+        "sys_s": 0.025627999999999998,
+        "spill_files": 149,
+        "spill_files_deleted": 149,
+        "spill_bytes": 243728,
+        "spill_bytes_read": 243728,
+        "spill_peak_bytes": 148728,
+        "resident_peak_bytes": 63896,
+        "workers_used": 16
+      },
+      "argv_bytes_new": 207,
+      "argv_bytes_old_all_tails": 4906
+    },
+    {
+      "bands": 512,
+      "credit_base": 100000000,
+      "credit_bounded": 65536,
+      "trailer_sha256": "e518e19ee46e431d4f11d3c8f6f84cbcaf6ea18abca881f18f91c3b566a3911e",
+      "trailer_bytes_base": 1056,
+      "base": {
+        "wall_s": 0.035553017631173134,
+        "user_s": 0.009378999999999998,
+        "sys_s": 0.054397999999999995,
+        "spill_files": 0,
+        "spill_bytes": 0,
+        "resident_peak_bytes": 667648,
+        "workers_used": 16
+      },
+      "bounded": {
+        "wall_s": 0.09412028267979622,
+        "user_s": 0.026978999999999996,
+        "sys_s": 0.125906,
+        "spill_files": 917,
+        "spill_files_deleted": 917,
+        "spill_bytes": 1500736,
+        "spill_bytes_read": 1500736,
+        "spill_peak_bytes": 775416,
+        "resident_peak_bytes": 63896,
+        "workers_used": 16
+      },
+      "argv_bytes_new": 207,
+      "argv_bytes_old_all_tails": 19498
+    },
+    {
+      "bands": 2500,
+      "credit_base": 100000000,
+      "credit_bounded": 1048576,
+      "trailer_sha256": "ad95537e70d667cde03506a8d7913f4e1a5ae4fa7935efe9c617a4eaa4a46393",
+      "trailer_bytes_base": 1152,
+      "base": {
+        "wall_s": 0.16017901711165905,
+        "user_s": 0.082813,
+        "sys_s": 0.252479,
+        "spill_files": 0,
+        "spill_bytes": 0,
+        "resident_peak_bytes": 3260000,
+        "workers_used": 16
+      },
+      "bounded": {
+        "wall_s": 0.3229881674051285,
+        "user_s": 0.11951600000000001,
+        "sys_s": 0.447389,
+        "spill_files": 3023,
+        "spill_files_deleted": 3023,
+        "spill_bytes": 4944144,
+        "spill_bytes_read": 4944144,
+        "spill_peak_bytes": 2769504,
+        "resident_peak_bytes": 1047112,
+        "workers_used": 16
+      },
+      "argv_bytes_new": 211,
+      "argv_bytes_old_all_tails": 95043
+    },
+    {
+      "bands": 32698,
+      "credit_base": 100000000,
+      "credit_bounded": 4194304,
+      "trailer_sha256": "ab2c0a909f7dbab8d59f8cf9cc308c46cdfb7182ad329322a75883ef1d1f5f77",
+      "trailer_bytes_base": 1168,
+      "base": {
+        "wall_s": 1.9992788275703788,
+        "user_s": 1.2797260000000001,
+        "sys_s": 3.0109440000000003,
+        "spill_files": 0,
+        "spill_bytes": 0,
+        "resident_peak_bytes": 42638192,
+        "workers_used": 16
+      },
+      "bounded": {
+        "wall_s": 5.776701374910772,
+        "user_s": 2.227224,
+        "sys_s": 7.570565,
+        "spill_files": 57430,
+        "spill_files_deleted": 57430,
+        "spill_bytes": 93976752,
+        "spill_bytes_read": 93976752,
+        "spill_peak_bytes": 48114624,
+        "resident_peak_bytes": 4193664,
+        "workers_used": 16
+      },
+      "argv_bytes_new": 213,
+      "argv_bytes_old_all_tails": 1242568
+    }
+  ]
+}

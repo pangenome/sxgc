@@ -1,0 +1,3 @@
+RANGE_FOLD_TRANSPORT tails=128 source=list argv_tail_paths=0 argv_bytes=162 credit_bytes=65536
+build --pfp: BALANCED_FOLD shards=128 merges=127 rows=38400 acc_bytes=1656 acc_sha256=986248c8d56f24dc7fde3e56300eed89beb3d76c7ebefa617197a84ff0c88dce workers_cap=16 workers_used=16 acc_heap_bytes=1760 credit_bytes=65536 resident_peak_bytes=63896 spill_files=149 spill_files_deleted=149 spill_bytes=243728 spill_bytes_read=243728 spill_peak_bytes=148728
+RANGE_FOLD tails=128 out=/tmp/w108-fold-bounded/dup128-bounded.trailer bytes=992 contract=xsa-range-tail-v2 credit_bytes=65536 workers_used=16 spill_files=149 spill_files_deleted=149 spill_bytes=243728 spill_peak_bytes=148728

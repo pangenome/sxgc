@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
+use std::os::unix::fs::MetadataExt;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
@@ -873,7 +874,7 @@ fn validate_or_init(cfg: &Config, layout: &Layout, verified: Option<&VerifiedInp
     }))
 }
 
-fn internal_command(args: &[String], verified: Option<VerifiedInputs>) -> io::Result<()> {
+fn internal_command(args: &[String], verified: Option<VerifiedInputs>) -> io::Result<Option<PublishedProduct>> {
     let t0 = Instant::now();
     let cfg = parse_args(args)?;
     let bundle = crate::bundle::resolve().map_err(io_err)?;
@@ -966,7 +967,7 @@ fn internal_command(args: &[String], verified: Option<VerifiedInputs>) -> io::Re
         }
         let post_helper_tail_s = t_helper_exit.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0);
         report_coordinator(&cfg, &stats, post_helper_tail_s, t0.elapsed().as_secs_f64());
-        return Ok(());
+        return Ok(None);
     }
 
     // WIRES + compact/full carries, then groups.  All journaled artifacts are
@@ -1146,7 +1147,10 @@ fn internal_command(args: &[String], verified: Option<VerifiedInputs>) -> io::Re
         }
         let post_helper_tail_s = t_helper_exit.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0);
         report_coordinator(&cfg, &stats, post_helper_tail_s, t0.elapsed().as_secs_f64());
-        return Ok(());
+        let bytes = record.get("bytes").and_then(Value::as_u64).unwrap_or(u64::MAX);
+        let sha256 = record.get("sha256").and_then(Value::as_str).unwrap_or("").to_string();
+        let stamp = FileStamp::of(&fs::metadata(&layout.output)?);
+        return Ok(Some(PublishedProduct { path: layout.output.clone(), bytes, sha256, stamp }));
     }
     if let Some(parent) = layout.output.parent() { fs::create_dir_all(parent)?; }
     let tmp = layout.output.with_extension("tmp-range-fragment");
@@ -1196,15 +1200,64 @@ fn internal_command(args: &[String], verified: Option<VerifiedInputs>) -> io::Re
     }
     let post_helper_tail_s = t_helper_exit.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0);
     report_coordinator(&cfg, &stats, post_helper_tail_s, t0.elapsed().as_secs_f64());
-    Ok(())
+    let stamp = FileStamp::of(&fs::metadata(&layout.output)?);
+    Ok(Some(PublishedProduct { path: layout.output.clone(), bytes, sha256: digest, stamp }))
+}
+
+/// The published product's identity and file stamp. The invoking build hashes
+/// the same file again only when the metadata no longer matches these bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct FileStamp {
+    dev: u64,
+    ino: u64,
+    len: u64,
+    mtime: i64,
+    mtime_ns: i64,
+    ctime: i64,
+    ctime_ns: i64,
+}
+
+impl FileStamp {
+    fn of(meta: &fs::Metadata) -> Self {
+        Self {
+            dev: meta.dev(),
+            ino: meta.ino(),
+            len: meta.len(),
+            mtime: meta.mtime(),
+            mtime_ns: meta.mtime_nsec(),
+            ctime: meta.ctime(),
+            ctime_ns: meta.ctime_nsec(),
+        }
+    }
+}
+
+pub struct PublishedProduct {
+    path: PathBuf,
+    bytes: u64,
+    sha256: String,
+    stamp: FileStamp,
+}
+
+impl PublishedProduct {
+    /// The exact digest for `path` only while its metadata still names the
+    /// inode this command hashed and published.
+    pub fn verified_sha(&self, path: &Path) -> Option<(&str, u64)> {
+        if self.path.as_path() != path { return None; }
+        let meta = fs::metadata(path).ok()?;
+        if FileStamp::of(&meta) != self.stamp { return None; }
+        Some((&self.sha256, self.bytes))
+    }
 }
 
 pub fn internal_build_command(args: &[String]) -> io::Result<()> {
-    internal_command(args, None)
+    internal_command(args, None).map(|_| ())
 }
 
 /// Build entry for a caller in the same process that already proved every
 /// input hash; the direct internal-command path keeps hashing from bytes.
-pub fn internal_build_command_verified(args: &[String], verified: VerifiedInputs) -> io::Result<()> {
+/// Returns the published product identity so the caller can reuse the digest
+/// it just computed instead of re-reading the container twice.
+pub fn internal_build_command_verified(args: &[String], verified: VerifiedInputs)
+    -> io::Result<Option<PublishedProduct>> {
     internal_command(args, Some(verified))
 }

@@ -602,6 +602,8 @@ struct PipelineRangeEmitter {
             sink.side_n = raw_n;
         }
         sink.fds = {chi_writer.in, ctx.in};
+        grow_row_pipe(chi_writer.in);
+        grow_row_pipe(ctx.in);
         sink.tee.resize(2);
         for (auto& t : sink.tee)
             t.reserve(FragRowSink::TEE_CAP + size_t(TeamRowPipe::K) * sizeof(finiteemit::Row));

@@ -1,0 +1,676 @@
+diff --git a/xsa/runtime/pfp/job_order_pipeline.hpp b/xsa/runtime/pfp/job_order_pipeline.hpp
+index 6f604075..88d3646f 100644
+--- a/xsa/runtime/pfp/job_order_pipeline.hpp
++++ b/xsa/runtime/pfp/job_order_pipeline.hpp
+@@ -602,6 +602,8 @@ struct PipelineRangeEmitter {
+             sink.side_n = raw_n;
+         }
+         sink.fds = {chi_writer.in, ctx.in};
++        grow_row_pipe(chi_writer.in);
++        grow_row_pipe(ctx.in);
+         sink.tee.resize(2);
+         for (auto& t : sink.tee)
+             t.reserve(FragRowSink::TEE_CAP + size_t(TeamRowPipe::K) * sizeof(finiteemit::Row));
+diff --git a/xsa/runtime/pfp/range_fragment.cpp b/xsa/runtime/pfp/range_fragment.cpp
+index 00f4d4dc..249abf80 100644
+--- a/xsa/runtime/pfp/range_fragment.cpp
++++ b/xsa/runtime/pfp/range_fragment.cpp
+@@ -2118,14 +2118,16 @@ struct FragReader {
+     std::vector<u8> buf;
+     size_t bpos = 0, bend = 0;
+     u64 fnv_h = 0, want_sum = 0;
++    bool verify_fnv = true;
+     double fill_s = 0;
+ 
+     FragReader(int f, const std::string& p, u64 bytes, u64 expected_fnv,
+-               const FragHeader& header_zeroed)
+-        : fd(f), path(p), file_bytes(bytes), buf(1u << 22), want_sum(expected_fnv) {
++               const FragHeader& header_zeroed, bool fnv_check = true)
++        : fd(f), path(p), file_bytes(bytes), buf(1u << 22), want_sum(expected_fnv),
++          verify_fnv(fnv_check) {
+         check(bytes >= sizeof(FragHeader), p + ": short fragment header");
+         fetched = sizeof(FragHeader);
+-        fnv_h = fnv(&header_zeroed, sizeof(header_zeroed));
++        if (verify_fnv) fnv_h = fnv(&header_zeroed, sizeof(header_zeroed));
+     }
+     void fill() {
+         if (bpos) {
+@@ -2138,7 +2140,7 @@ struct FragReader {
+         const double t0 = now_s();
+         pf_pread_full(fd, buf.data() + bend, take, fetched, "fragment stream");
+         fill_s += now_s() - t0;
+-        fnv_h = fnv(buf.data() + bend, take, fnv_h);
++        if (verify_fnv) fnv_h = fnv(buf.data() + bend, take, fnv_h);
+         fetched += take;
+         bend += take;
+     }
+@@ -2167,7 +2169,7 @@ struct FragReader {
+         const u64 payload = file_bytes - sizeof(FragHeader);
+         check(delivered == payload, path + ": fragment trailing bytes");
+         check(bpos == bend && fetched == file_bytes, path + ": fragment reader coverage");
+-        check(fnv_h == want_sum, path + ": fragment checksum");
++        if (verify_fnv) check(fnv_h == want_sum, path + ": fragment checksum");
+     }
+ };
+ 
+@@ -2790,12 +2792,41 @@ static void build_m5_streaming(ContainerOut& out, u64 n,
+         fd_cache = std::make_unique<chi_chunks::FdCache>(chi_chunks::DEFAULT_READER_FDS);
+         chunk_readers.resize(nfrag);
+         runs.resize(nfrag);
++        // Validate every chunk file's body checksum concurrently: each worker
++        // owns one reader/fd and validates the exact same bytes and checks as
++        // the serial loop did, bounded by the assembly lane count and a fixed
++        // worker cap (no shared fd cache, no corpus-sized buffer).
++        {
++            const size_t want = size_t(lanes > 0 ? lanes : 1);
++            const size_t workers_n = std::max<size_t>(1, std::min<size_t>(want, std::min<size_t>(nfrag, 64)));
++            std::atomic<size_t> next_validate{0};
++            std::mutex err_mu; std::exception_ptr first_error;
++            auto validate = [&] {
++                try {
++                    for (;;) {
++                        const size_t i = next_validate.fetch_add(1, std::memory_order_relaxed);
++                        if (i >= nfrag) break;
++                        chi_chunks::Reader rd(chi_paths[i], chi_chunks::ReaderConfig());
++                        if (rd.meta().corpus_n != n)
++                            check(false, "chi chunk corpus extent differs from assembly");
++                        rd.validate_payload();
++                    }
++                } catch (...) {
++                    std::lock_guard<std::mutex> lock(err_mu);
++                    if (!first_error) first_error = std::current_exception();
++                }
++            };
++            std::vector<std::thread> workers;
++            workers.reserve(workers_n);
++            for (size_t t = 0; t < workers_n; ++t) workers.emplace_back(validate);
++            for (auto& th : workers) th.join();
++            if (first_error) std::rethrow_exception(first_error);
++        }
+         for (size_t i = 0; i < nfrag; ++i) {
+             std::unique_ptr<chi_chunks::Reader> rd(
+                 new chi_chunks::Reader(chi_paths[i], chi_chunks::ReaderConfig(), fd_cache.get()));
+             const auto& m = rd->meta();
+             check(m.corpus_n == n, "chi chunk corpus extent differs from assembly");
+-            rd->validate_payload();
+             SortedRun r;
+             r.chunk = true;
+             r.reader = rd.get();
+@@ -3379,6 +3410,51 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
+     };
+ 
+     const double t_ing0 = now_s();
++    // Validate every fragment checksum concurrently: the FNV walk is
++    // independent per fragment, so a bounded worker set verifies the exact
++    // same header-zeroed + payload digest before the ordered ingest loop
++    // reads the validated payloads without repeating the serial hash.
++    {
++        const size_t want = size_t(lanes > 0 ? lanes : 1);
++        const size_t workers_n = std::max<size_t>(1, std::min<size_t>(want, std::min<size_t>(nfrag, 32)));
++        std::atomic<size_t> next_fnv{0};
++        std::mutex err_mu; std::exception_ptr first_error;
++        auto verify = [&] {
++            std::vector<u8> buf(1u << 20);
++            try {
++                for (;;) {
++                    const size_t i = next_fnv.fetch_add(1, std::memory_order_relaxed);
++                    if (i >= nfrag) break;
++                    const std::string& p = fragment_paths[i];
++                    int fd = ::open(p.c_str(), O_RDONLY | O_CLOEXEC);
++                    check(fd >= 0, "open " + p + ": " + std::strerror(errno));
++                    FragHeader hz = meta[i].h; hz.checksum = 0;
++                    u64 h = fnv(&hz, sizeof(hz));
++                    const u64 end = meta[i].file_bytes;
++                    for (u64 at = sizeof(FragHeader); at < end;) {
++                        const size_t z = size_t(std::min<u64>(buf.size(), end - at));
++                        pf_pread_full(fd, buf.data(), z, at, "fragment stream");
++                        h = fnv(buf.data(), z, h);
++                        at += z;
++                    }
++                    check(::close(fd) == 0, "close " + p);
++                    if (h != meta[i].h.checksum)
++                        throw std::runtime_error(p + ": fragment checksum");
++                }
++            } catch (...) {
++                std::lock_guard<std::mutex> lock(err_mu);
++                if (!first_error) first_error = std::current_exception();
++            }
++        };
++        std::vector<std::thread> workers;
++        workers.reserve(workers_n);
++        for (size_t t = 0; t < workers_n; ++t) workers.emplace_back(verify);
++        for (auto& th : workers) th.join();
++        if (first_error) std::rethrow_exception(first_error);
++    }
++    std::vector<u64> m11_buf(1u << 16);
++    std::vector<u64> m12_buf(1u << 16);
++    std::vector<M13FinalDisk> m13_buf(4096);
+     for (size_t i = 0; i < nfrag; ++i) {
+         const double t_meta0 = now_s();
+         const std::string& p = fragment_paths[i];
+@@ -3386,7 +3462,7 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
+         int fd = ::open(p.c_str(), O_RDONLY | O_CLOEXEC);
+         check(fd >= 0, "open " + p + ": " + std::strerror(errno));
+         FragHeader hz = h; hz.checksum = 0;
+-        FragReader r(fd, p, meta[i].file_bytes, h.checksum, hz);
++        FragReader r(fd, p, meta[i].file_bytes, h.checksum, hz, false);
+ 
+         std::vector<BlockFragDisk> bd(size_t(h.block_count));
+         r.copy(bd.data(), bd.size() * sizeof(BlockFragDisk));
+@@ -3461,23 +3537,27 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
+         prof.ingest_block_s += now_s() - t_blk0;
+ 
+         const double t_m11_0 = now_s();
+-        for (u64 j = 0; j < h.m11_count; ++j) {
+-            M11Disk d{};
+-            r.copy(&d.tail, 8);
+-            check(m11_seen < want11, "stream m11 grid");
+-            ++m11_seen;
++        for (u64 left = h.m11_count; left;) {
++            const size_t take = size_t(std::min<u64>(left, m11_buf.size()));
++            r.copy(m11_buf.data(), take * 8);
++            check(m11_seen + take <= want11, "stream m11 grid");
++            m11_seen += take;
++            left -= take;
+         }
+         prof.ingest_m11_s += now_s() - t_m11_0;
+ 
+         const double t_m12_0 = now_s();
+-        for (u64 j = 0; j < h.m12_count; ++j) {
+-            M12Disk d{};
+-            r.copy(&d.row, 8);
+-            check(m12_seen < want12, "stream m12 grid");
+-            check(d.row < n, "stream m12 row range");
+-            if (m12_seen % (PF_RUNSTART_L2 / PF_RUNSTART_STRIDE) == 0)
+-                m12_l2.push_back(d.row);
+-            ++m12_seen;
++        for (u64 left = h.m12_count; left;) {
++            const size_t take = size_t(std::min<u64>(left, m12_buf.size()));
++            r.copy(m12_buf.data(), take * 8);
++            check(m12_seen + take <= want12, "stream m12 grid");
++            for (size_t q = 0; q < take; ++q) {
++                check(m12_buf[q] < n, "stream m12 row range");
++                if ((m12_seen + q) % (PF_RUNSTART_L2 / PF_RUNSTART_STRIDE) == 0)
++                    m12_l2.push_back(m12_buf[q]);
++            }
++            m12_seen += take;
++            left -= take;
+         }
+         prof.ingest_m12_s += now_s() - t_m12_0;
+ 
+@@ -3505,29 +3585,40 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
+             check(dir.first_occ[c] <= dir.last_occ[c] && dir.last_occ[c] < code_runs[c],
+                   p + ": stream m13 occ range");
+             u64 occ = dir.first_occ[c];
+-            for (u64 j = 0; j < cnt; ++j) {
+-                M13FinalDisk s{};
+-                r.copy(&s, sizeof(s));
+-                check(s.run < run_at, p + ": stream m13 range");
+-                check(occ < code_runs[c], p + ": stream m13 occ range");
+-                const u64 gidx = m13_seen[c];
+-                if (gidx % PF_RUNDIR_L2 == 0) m13_l2[c].push_back({s.cum, s.run});
+-                if (gidx == 0) {
+-                    check(occ <= PF_RUNDIR_OCC, p + ": stream m13 first gap");
+-                } else {
+-                    check(s.run > m13_prev_run[c] && occ > m13_prev_occ[c],
+-                          p + ": stream m13 order");
+-                    check(occ - m13_prev_occ[c] <= PF_RUNDIR_OCC, p + ": stream m13 gap");
+-                }
+-                m13_prev_run[c] = s.run; m13_prev_occ[c] = occ;
+-                ++m13_seen[c]; ++m13_total;
+-                if (j + 1 < cnt) {
+-                    check(s.stride > 0 && s.stride <= PF_RUNDIR_OCC, p + ": stream m13 gap");
+-                    occ += s.stride;
+-                    check(occ < code_runs[c], p + ": stream m13 occ range");
+-                } else {
+-                    check(s.stride == 0, p + ": stream m13 staged tail stride");
+-                    check(occ == dir.last_occ[c], p + ": stream m13 staged tail occ");
++            for (u64 j = 0; j < cnt;) {
++                const size_t take = size_t(std::min<u64>(cnt - j, m13_buf.size()));
++                r.copy(m13_buf.data(), take * sizeof(M13FinalDisk));
++                for (size_t q = 0; q < take; ++q, ++j) {
++                    const M13FinalDisk& s = m13_buf[q];
++                    if (s.run >= run_at)
++                        throw std::runtime_error(p + ": stream m13 range");
++                    if (occ >= code_runs[c])
++                        throw std::runtime_error(p + ": stream m13 occ range");
++                    const u64 gidx = m13_seen[c];
++                    if (gidx % PF_RUNDIR_L2 == 0) m13_l2[c].push_back({s.cum, s.run});
++                    if (gidx == 0) {
++                        if (occ > PF_RUNDIR_OCC)
++                            throw std::runtime_error(p + ": stream m13 first gap");
++                    } else {
++                        if (!(s.run > m13_prev_run[c] && occ > m13_prev_occ[c]))
++                            throw std::runtime_error(p + ": stream m13 order");
++                        if (occ - m13_prev_occ[c] > PF_RUNDIR_OCC)
++                            throw std::runtime_error(p + ": stream m13 gap");
++                    }
++                    m13_prev_run[c] = s.run; m13_prev_occ[c] = occ;
++                    ++m13_seen[c]; ++m13_total;
++                    if (j + 1 < cnt) {
++                        if (!(s.stride > 0 && s.stride <= PF_RUNDIR_OCC))
++                            throw std::runtime_error(p + ": stream m13 gap");
++                        occ += s.stride;
++                        if (occ >= code_runs[c])
++                            throw std::runtime_error(p + ": stream m13 occ range");
++                    } else {
++                        if (s.stride != 0)
++                            throw std::runtime_error(p + ": stream m13 staged tail stride");
++                        if (occ != dir.last_occ[c])
++                            throw std::runtime_error(p + ": stream m13 staged tail occ");
++                    }
+                 }
+             }
+         }
+diff --git a/xsa/src/build_pfp.rs b/xsa/src/build_pfp.rs
+index 3f370abd..687ab7ff 100644
+--- a/xsa/src/build_pfp.rs
++++ b/xsa/src/build_pfp.rs
+@@ -511,6 +511,20 @@ impl Receipt {
+             params,
+         })
+     }
++    /// Build a receipt for the single output whose exact digest the invoking
++    /// producer just computed and whose metadata still names those bytes.
++    fn build_verified_single_output(name: &str, outputs: &[PathBuf], inputs: &[(PathBuf, String)],
++                                    params: Vec<(String, String)>, sha: &str, bytes: u64) -> Result<Receipt, Fail> {
++        let path_text = |p: &Path| p.to_str().map(str::to_owned).ok_or_else(|| format!("{name}: non-UTF-8 receipt path: {p:?}"));
++        let entries = outputs.iter().map(|path| Ok((path_text(path)?, sha.to_string(), bytes)))
++            .collect::<Result<Vec<_>, String>>()?;
++        Ok(Receipt {
++            name: name.to_string(),
++            inputs: inputs.iter().map(|(p, s)| Ok((path_text(p)?, s.clone()))).collect::<Result<_, String>>()?,
++            outputs: entries,
++            params,
++        })
++    }
+     fn line(&self) -> String {
+         // The sixth column distinguishes encoded fields from literal legacy '%'.
+         let enc = |v: &str| {
+@@ -1951,7 +1965,9 @@ fn balanced_fold(
+     bands: usize,
+     tail_of: &dyn Fn(usize) -> PathBuf,
+     credit: u64,
+-) -> Result<(), Fail> {
++    durable_acc: bool,
++    trailer_out: Option<&Path>,
++) -> Result<BalancedFoldResult, Fail> {
+     if bands == 0 {
+         return Err(Fail::Run("BALANCED_FOLD_REFUSED reason=no_shards".into()));
+     }
+@@ -1985,7 +2001,7 @@ fn balanced_fold(
+         level.push(engine.leaf_slot(band, payload, rows)?);
+     }
+     let docs = docs.expect("a balanced fold has a document map");
+-    finish_balanced_fold(tmp, engine, level, meta, &docs).map(|_| ())
++    finish_balanced_fold(tmp, engine, level, meta, &docs, durable_acc, trailer_out)
+ }
+ 
+ /// The declared accumulator credit of a fold when the caller did not pass one.
+@@ -2424,13 +2440,20 @@ fn merge_pair(
+ 
+ /// Fold validated partials as a bounded balanced tree, then write the
+ /// accumulator, the one document-map block and the ledger.
++struct BalancedFoldResult {
++    stats: FoldStats,
++    acc: ctx::FoldAcc,
++}
++
+ fn finish_balanced_fold(
+     tmp: &Path,
+     mut engine: BoundedFold,
+     level: Vec<FoldSlot>,
+     meta: Vec<(u64, String, String)>,
+     docs: &[u8],
+-) -> Result<FoldStats, Fail> {
++    durable_acc: bool,
++    trailer_out: Option<&Path>,
++) -> Result<BalancedFoldResult, Fail> {
+     let bands = level.len();
+     if bands == 0 {
+         return Err(Fail::Run(format!("{} reason=no_shards", engine.refuse)));
+@@ -2480,12 +2503,44 @@ fn finish_balanced_fold(
+             engine.stats.spill_files_deleted
+         )));
+     }
+-    let acc_bytes = acc.encode();
+-    let acc_heap = acc.heap_bytes();
+-    let acc_sha = format!("{:x}", Sha256::digest(&acc_bytes));
++    // A standalone range-fold emits its member bytes from this same
++    // accumulator. Both the partial serialization and the member emission only
++    // read the tree, so they run concurrently; a durable band fold keeps the
++    // sequential accumulator-first order for its later trailer stage.
++    let emit_trailer = if durable_acc { None } else { trailer_out };
++    let (acc_bytes, acc_len, acc_sha, acc_heap) = if let Some(out) = emit_trailer {
++        let acc_ref = &acc;
++        let refuse = engine.refuse;
++        std::thread::scope(|scope| -> Result<(Vec<u8>, u64, String, u64), Fail> {
++            let handle = scope.spawn(move || -> Result<(), Fail> {
++                let merged = acc_ref.finish_ref();
++                write_trailer_bytes(&merged, docs, out)
++            });
++            let acc_bytes = acc.encode();
++            let acc_len = acc_bytes.len() as u64;
++            let acc_heap = acc.heap_bytes();
++            let acc_sha = format!("{:x}", Sha256::digest(&acc_bytes));
++            handle
++                .join()
++                .map_err(|_| Fail::Run(format!("{refuse} reason=trailer_thread_panicked")))??;
++            Ok((acc_bytes, acc_len, acc_sha, acc_heap))
++        })?
++    } else {
++        let acc_bytes = acc.encode();
++        let acc_len = acc_bytes.len() as u64;
++        let acc_heap = acc.heap_bytes();
++        let acc_sha = format!("{:x}", Sha256::digest(&acc_bytes));
++        (acc_bytes, acc_len, acc_sha, acc_heap)
++    };
+     let acc_name = format!("{BALANCED_FOLD_ACC_PREFIX}{acc_sha}.acc");
+     let acc_path = tmp.join(&acc_name);
+-    write_durable(&acc_path, &acc_bytes)?;
++    // A persistent band fold publishes the content-addressed accumulator for a
++    // later trailer stage; the standalone range-fold commands consume the same
++    // final FoldAcc in memory and must not write and re-read it from the
++    // ephemeral temp directory.
++    if durable_acc {
++        write_durable(&acc_path, &acc_bytes)?;
++    }
+     write_durable(&tmp.join(FOLD_DOCS), docs)?;
+ 
+     let mut cumulative = 0u64;
+@@ -2500,7 +2555,7 @@ fn finish_balanced_fold(
+             tail_sha256: tail_sha.clone(),
+             payload_sha256: payload_sha.clone(),
+             acc_file: acc_name.clone(),
+-            acc_bytes: acc_bytes.len() as u64,
++            acc_bytes: acc_len,
+             acc_sha256: acc_sha.clone(),
+             acc_rows: cumulative,
+         }
+@@ -2518,7 +2573,7 @@ fn finish_balanced_fold(
+          resident_peak_bytes={} spill_files={} spill_files_deleted={} spill_bytes={} spill_bytes_read={} \
+          spill_peak_bytes={}",
+         engine.stats.merges,
+-        acc_bytes.len(),
++        acc_len,
+         engine.stats.max_workers_used,
+         engine.stats.credit,
+         engine.stats.max_resident_heap,
+@@ -2528,7 +2583,8 @@ fn finish_balanced_fold(
+         engine.stats.spill_bytes_read,
+         engine.stats.spill_peak_bytes,
+     );
+-    Ok(engine.stats)
++    drop(acc_bytes);
++    Ok(BalancedFoldResult { stats: engine.stats, acc })
+ }
+ 
+ /// One line of the fold ledger: which band went in, the bytes it contributed, and
+@@ -2851,19 +2907,27 @@ fn write_durable(at: &Path, bytes: &[u8]) -> Result<(), Fail> {
+ /// accumulator is a PARTIAL (it has to be, to be foldable again), so the member is
+ /// emitted once here by `FoldAcc::finish` - the same single emission the K = 1
+ /// route performs, which is why the bytes are identical.
++fn write_trailer_bytes(merged: &[u8], map: &[u8], out: &Path) -> Result<(), Fail> {
++    let mut f = File::create(out).map_err(|e| format!("{}: {e}", out.display()))?;
++    f.write_all(&(merged.len() as u64).to_le_bytes()).map_err(|e| format!("{}: {e}", out.display()))?;
++    f.write_all(merged).map_err(|e| format!("{}: {e}", out.display()))?;
++    f.write_all(map).map_err(|e| format!("{}: {e}", out.display()))?;
++    f.sync_data().map_err(|e| format!("{}: {e}", out.display()))?;
++    Ok(())
++}
++
++fn write_trailer(merged: &[u8], docs: &Path, out: &Path) -> Result<(), Fail> {
++    let map = fs::read(docs).map_err(|e| format!("{}: {e}", docs.display()))?;
++    write_trailer_bytes(merged, &map, out)
++}
++
+ fn assemble_trailer(acc: &Path, docs: &Path, out: &Path) -> Result<(), Fail> {
+     let bytes = fs::read(acc).map_err(|e| format!("{}: {e}", acc.display()))?;
+     let folded = ctx::FoldAcc::resume(&bytes)
+         .ok_or_else(|| Fail::Run(format!("FOLD_LEDGER_REFUSED reason=accumulator_unreadable path={}", acc.display())))?;
+     drop(bytes);
+     let merged = folded.finish();
+-    let map = fs::read(docs).map_err(|e| format!("{}: {e}", docs.display()))?;
+-    let mut f = File::create(out).map_err(|e| format!("{}: {e}", out.display()))?;
+-    f.write_all(&(merged.len() as u64).to_le_bytes()).map_err(|e| format!("{}: {e}", out.display()))?;
+-    f.write_all(&merged).map_err(|e| format!("{}: {e}", out.display()))?;
+-    f.write_all(&map).map_err(|e| format!("{}: {e}", out.display()))?;
+-    f.sync_data().map_err(|e| format!("{}: {e}", out.display()))?;
+-    Ok(())
++    write_trailer(&merged, docs, out)
+ }
+ 
+ /// THE SHARD TREE'S DIRECTORY NAME. The split was called a "band" until this
+@@ -3764,7 +3828,7 @@ fn summary_band_driver(
+         let fold_started = Instant::now();
+         let tmp = fold.tmp.clone();
+         let mut balanced_ok = true;
+-        if let Err(fail) = balanced_fold(&tmp, bands, tail_of, total_grant) {
++        if let Err(fail) = balanced_fold(&tmp, bands, tail_of, total_grant, true, None) {
+             failure = Some(fail);
+             balanced_ok = false;
+         }
+@@ -4413,6 +4477,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
+         resume_note(&format!("RESUME_UNIT stage=emit unit={unit}"));
+     }
+     let rows_adopted = !emit_ok && a.scanners.is_some() && journal.adopt("rows", &rows_ins, &range_files, &range_params)?;
++    let mut published_product: Option<crate::range_fragment::PublishedProduct> = None;
+     if !emit_ok {
+         if typed { typed::downstream(&tmp, &journal_at, budget, a.typed_scratch, vocab_bytes)?; }
+         if use_range_fragments {
+@@ -4453,7 +4518,7 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
+                     (file_len(&hist)?, hist_sha.clone()),
+                 ],
+             };
+-            crate::range_fragment::internal_build_command_verified(&rf, verified)
++            published_product = crate::range_fragment::internal_build_command_verified(&rf, verified)
+                 .map_err(|e| Fail::Run(format!("range-fragment: {e}")))?;
+         } else {
+         if fused && !emit_params.iter().any(|(k,_)| k == "unit") { emit_params.push(("unit".into(), "rows+emit".into())); }
+@@ -4585,7 +4650,15 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
+             phases.note(&format!("DOCNAMES member=16 count={} bytes={}", tsv.count, tsv.member_bytes()));
+ 
+         }
+-        journal.append(Receipt::build(emit_name, &emit_out, &emit_ins, emit_params.clone())?)?;
++        let verified_emit = match published_product.as_ref() {
++            Some(p) if emit_out.len() == 1 => p.verified_sha(&emit_out[0]),
++            _ => None,
++        };
++        let emit_receipt = match verified_emit {
++            Some((sha, bytes)) => Receipt::build_verified_single_output(emit_name, &emit_out, &emit_ins, emit_params.clone(), sha, bytes)?,
++            None => Receipt::build(emit_name, &emit_out, &emit_ins, emit_params.clone())?,
++        };
++        journal.append(emit_receipt)?;
+         // The mid-stage record is a position, not a product: once the receipt names
+         // the container it has no further use beyond reporting how far emit got.
+         if fused {
+@@ -4594,8 +4667,13 @@ fn run(args: &[OsString]) -> Result<(), Fail> {
+     }
+     if a.scanners.is_some() && range_dir.exists() { fs::remove_dir_all(&range_dir).map_err(|e| e.to_string())?; }
+     drop(phases);
+-    // The product this plan builds, by its own bytes.
+-    let product = sha256_file(&index)?;
++    // The product this plan builds, by its own bytes. The range-fragment
++    // producer already hashed the container it published here; reuse that
++    // digest only while this inode/size/mtime/ctime still names those bytes.
++    let product = match published_product.as_ref().and_then(|p| p.verified_sha(&index)) {
++        Some((sha, _)) => sha.to_string(),
++        None => sha256_file(&index)?,
++    };
+     match product_at_output {
+         Some(have) if have == product => {
+             resume_note(&format!("BUILD_ALREADY_DONE container={product} path={}", a.output.display()));
+@@ -4992,13 +5070,7 @@ fn fold_fail_text(f: Fail) -> String {
+ 
+ fn fold_legacy(out: &Path, tails: &[PathBuf], credit: u64) -> io::Result<()> {
+     let tmp = tempfile::tempdir().map_err(io::Error::other)?;
+-    balanced_fold(tmp.path(), tails.len(), &|band| tails[band].clone(), credit)
+-        .map_err(|e| io::Error::other(fold_fail_text(e)))?;
+-    let ledger = fs::read_to_string(tmp.path().join(BALANCED_FOLD_LEDGER)).map_err(io::Error::other)?;
+-    let line = ledger.lines().filter(|l| !l.is_empty()).next_back()
+-        .ok_or_else(|| io::Error::other("range-fold: empty balanced ledger"))?;
+-    let claim = FoldClaim::parse(line).ok_or_else(|| io::Error::other("range-fold: bad balanced ledger"))?;
+-    assemble_trailer(&tmp.path().join(claim.acc_file), &tmp.path().join(FOLD_DOCS), out)
++    let _folded = balanced_fold(tmp.path(), tails.len(), &|band| tails[band].clone(), credit, false, Some(out))
+         .map_err(|e| io::Error::other(fold_fail_text(e)))?;
+     eprintln!("RANGE_FOLD tails={} out={} bytes={} credit_bytes={credit}", tails.len(), out.display(),
+               fs::metadata(out).map(|m| m.len()).unwrap_or(0));
+@@ -5040,14 +5112,9 @@ fn fold_range_tail_v2(
+     docs_block.extend_from_slice(&m15.docs.to_le_bytes());
+     docs_block.extend_from_slice(&(m15.bytes.len() as u64).to_le_bytes());
+     docs_block.extend_from_slice(&m15.bytes);
+-    let stats = finish_balanced_fold(tmp.path(), engine, level, meta, &docs_block)
+-        .map_err(|e| io::Error::other(fold_fail_text(e)))?;
+-    let ledger = fs::read_to_string(tmp.path().join(BALANCED_FOLD_LEDGER)).map_err(io::Error::other)?;
+-    let line = ledger.lines().filter(|l| !l.is_empty()).next_back()
+-        .ok_or_else(|| io::Error::other("range-fold: empty balanced ledger"))?;
+-    let claim = FoldClaim::parse(line).ok_or_else(|| io::Error::other("range-fold: bad balanced ledger"))?;
+-    assemble_trailer(&tmp.path().join(claim.acc_file), &tmp.path().join(FOLD_DOCS), out)
++    let folded = finish_balanced_fold(tmp.path(), engine, level, meta, &docs_block, false, Some(out))
+         .map_err(|e| io::Error::other(fold_fail_text(e)))?;
++    let stats = folded.stats;
+     eprintln!(
+         "RANGE_FOLD tails={} out={} bytes={} contract={TAIL_CONTRACT_V2} credit_bytes={} \
+          workers_used={} spill_files={} spill_files_deleted={} spill_bytes={} spill_peak_bytes={}",
+diff --git a/xsa/src/ctx.rs b/xsa/src/ctx.rs
+index 48c13019..3d0eae0a 100644
+--- a/xsa/src/ctx.rs
++++ b/xsa/src/ctx.rs
+@@ -1619,7 +1619,7 @@ fn merge_tree_into(a: &[Retained], a_docs: &DocStore, a_rows: u64, b: &Slice) ->
+ /// Emit a member payload from a retained tree, applying `min_support` as one pass
+ /// does: a node below it keeps its edge (and count) but gets no record, so its
+ /// subtree is unreachable, and the root is always emitted with the range's rows.
+-fn emit_tree(par: &Slice, nodes: Vec<Retained>, docs: &DocStore, rows: u64) -> Vec<u8> {
++fn emit_tree(par: &Slice, nodes: &[Retained], docs: &DocStore, rows: u64) -> Vec<u8> {
+     let mut e = Builder::new(par.depth, par.min_support, par.docs_min_support);
+     e.source = par.source;
+     e.source_mem = par.source_mem;
+@@ -1930,10 +1930,14 @@ impl FoldAcc {
+ 
+     /// The member payload of every band accumulated so far: emitted ONCE, here, which
+     /// is why the bytes are the K = 1 member and not a rearrangement of it.
+-    pub fn finish(mut self) -> Vec<u8> {
+-        let rows = self.par.rows;
+-        let nodes = std::mem::take(&mut self.par.nodes);
+-        emit_tree(&self.par, nodes, &self.par.dstore, rows)
++    pub fn finish(self) -> Vec<u8> {
++        self.finish_ref()
++    }
++
++    /// Emit the same member bytes while borrowing the accumulator, so the
++    /// caller can serialize the partial on another thread concurrently.
++    pub fn finish_ref(&self) -> Vec<u8> {
++        emit_tree(&self.par, &self.par.nodes, &self.par.dstore, self.par.rows)
+     }
+ }
+ 
+diff --git a/xsa/src/range_fragment.rs b/xsa/src/range_fragment.rs
+index ece06ace..d2e4567a 100644
+--- a/xsa/src/range_fragment.rs
++++ b/xsa/src/range_fragment.rs
+@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
+ use std::fs::{self, File};
+ use std::io::{self, BufRead, BufReader, Read, Write};
+ use std::path::{Path, PathBuf};
++use std::os::unix::fs::MetadataExt;
+ use std::os::unix::ffi::OsStrExt;
+ use std::os::unix::process::CommandExt;
+ use std::process::{Command, Stdio};
+@@ -873,7 +874,7 @@ fn validate_or_init(cfg: &Config, layout: &Layout, verified: Option<&VerifiedInp
+     }))
+ }
+ 
+-fn internal_command(args: &[String], verified: Option<VerifiedInputs>) -> io::Result<()> {
++fn internal_command(args: &[String], verified: Option<VerifiedInputs>) -> io::Result<Option<PublishedProduct>> {
+     let t0 = Instant::now();
+     let cfg = parse_args(args)?;
+     let bundle = crate::bundle::resolve().map_err(io_err)?;
+@@ -966,7 +967,7 @@ fn internal_command(args: &[String], verified: Option<VerifiedInputs>) -> io::Re
+         }
+         let post_helper_tail_s = t_helper_exit.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0);
+         report_coordinator(&cfg, &stats, post_helper_tail_s, t0.elapsed().as_secs_f64());
+-        return Ok(());
++        return Ok(None);
+     }
+ 
+     // WIRES + compact/full carries, then groups.  All journaled artifacts are
+@@ -1146,7 +1147,10 @@ fn internal_command(args: &[String], verified: Option<VerifiedInputs>) -> io::Re
+         }
+         let post_helper_tail_s = t_helper_exit.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0);
+         report_coordinator(&cfg, &stats, post_helper_tail_s, t0.elapsed().as_secs_f64());
+-        return Ok(());
++        let bytes = record.get("bytes").and_then(Value::as_u64).unwrap_or(u64::MAX);
++        let sha256 = record.get("sha256").and_then(Value::as_str).unwrap_or("").to_string();
++        let stamp = FileStamp::of(&fs::metadata(&layout.output)?);
++        return Ok(Some(PublishedProduct { path: layout.output.clone(), bytes, sha256, stamp }));
+     }
+     if let Some(parent) = layout.output.parent() { fs::create_dir_all(parent)?; }
+     let tmp = layout.output.with_extension("tmp-range-fragment");
+@@ -1196,15 +1200,64 @@ fn internal_command(args: &[String], verified: Option<VerifiedInputs>) -> io::Re
+     }
+     let post_helper_tail_s = t_helper_exit.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0);
+     report_coordinator(&cfg, &stats, post_helper_tail_s, t0.elapsed().as_secs_f64());
+-    Ok(())
++    let stamp = FileStamp::of(&fs::metadata(&layout.output)?);
++    Ok(Some(PublishedProduct { path: layout.output.clone(), bytes, sha256: digest, stamp }))
++}
++
++/// The published product's identity and file stamp. The invoking build hashes
++/// the same file again only when the metadata no longer matches these bytes.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++struct FileStamp {
++    dev: u64,
++    ino: u64,
++    len: u64,
++    mtime: i64,
++    mtime_ns: i64,
++    ctime: i64,
++    ctime_ns: i64,
++}
++
++impl FileStamp {
++    fn of(meta: &fs::Metadata) -> Self {
++        Self {
++            dev: meta.dev(),
++            ino: meta.ino(),
++            len: meta.len(),
++            mtime: meta.mtime(),
++            mtime_ns: meta.mtime_nsec(),
++            ctime: meta.ctime(),
++            ctime_ns: meta.ctime_nsec(),
++        }
++    }
++}
++
++pub struct PublishedProduct {
++    path: PathBuf,
++    bytes: u64,
++    sha256: String,
++    stamp: FileStamp,
++}
++
++impl PublishedProduct {
++    /// The exact digest for `path` only while its metadata still names the
++    /// inode this command hashed and published.
++    pub fn verified_sha(&self, path: &Path) -> Option<(&str, u64)> {
++        if self.path.as_path() != path { return None; }
++        let meta = fs::metadata(path).ok()?;
++        if FileStamp::of(&meta) != self.stamp { return None; }
++        Some((&self.sha256, self.bytes))
++    }
+ }
+ 
+ pub fn internal_build_command(args: &[String]) -> io::Result<()> {
+-    internal_command(args, None)
++    internal_command(args, None).map(|_| ())
+ }
+ 
+ /// Build entry for a caller in the same process that already proved every
+ /// input hash; the direct internal-command path keeps hashing from bytes.
+-pub fn internal_build_command_verified(args: &[String], verified: VerifiedInputs) -> io::Result<()> {
++/// Returns the published product identity so the caller can reuse the digest
++/// it just computed instead of re-reading the container twice.
++pub fn internal_build_command_verified(args: &[String], verified: VerifiedInputs)
++    -> io::Result<Option<PublishedProduct>> {
+     internal_command(args, Some(verified))
+ }

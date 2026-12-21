@@ -2118,14 +2118,16 @@ struct FragReader {
     std::vector<u8> buf;
     size_t bpos = 0, bend = 0;
     u64 fnv_h = 0, want_sum = 0;
+    bool verify_fnv = true;
     double fill_s = 0;
 
     FragReader(int f, const std::string& p, u64 bytes, u64 expected_fnv,
-               const FragHeader& header_zeroed)
-        : fd(f), path(p), file_bytes(bytes), buf(1u << 22), want_sum(expected_fnv) {
+               const FragHeader& header_zeroed, bool fnv_check = true)
+        : fd(f), path(p), file_bytes(bytes), buf(1u << 22), want_sum(expected_fnv),
+          verify_fnv(fnv_check) {
         check(bytes >= sizeof(FragHeader), p + ": short fragment header");
         fetched = sizeof(FragHeader);
-        fnv_h = fnv(&header_zeroed, sizeof(header_zeroed));
+        if (verify_fnv) fnv_h = fnv(&header_zeroed, sizeof(header_zeroed));
     }
     void fill() {
         if (bpos) {
@@ -2138,7 +2140,7 @@ struct FragReader {
         const double t0 = now_s();
         pf_pread_full(fd, buf.data() + bend, take, fetched, "fragment stream");
         fill_s += now_s() - t0;
-        fnv_h = fnv(buf.data() + bend, take, fnv_h);
+        if (verify_fnv) fnv_h = fnv(buf.data() + bend, take, fnv_h);
         fetched += take;
         bend += take;
     }
@@ -2167,7 +2169,7 @@ struct FragReader {
         const u64 payload = file_bytes - sizeof(FragHeader);
         check(delivered == payload, path + ": fragment trailing bytes");
         check(bpos == bend && fetched == file_bytes, path + ": fragment reader coverage");
-        check(fnv_h == want_sum, path + ": fragment checksum");
+        if (verify_fnv) check(fnv_h == want_sum, path + ": fragment checksum");
     }
 };
 
@@ -2790,12 +2792,41 @@ static void build_m5_streaming(ContainerOut& out, u64 n,
         fd_cache = std::make_unique<chi_chunks::FdCache>(chi_chunks::DEFAULT_READER_FDS);
         chunk_readers.resize(nfrag);
         runs.resize(nfrag);
+        // Validate every chunk file's body checksum concurrently: each worker
+        // owns one reader/fd and validates the exact same bytes and checks as
+        // the serial loop did, bounded by the assembly lane count and a fixed
+        // worker cap (no shared fd cache, no corpus-sized buffer).
+        {
+            const size_t want = size_t(lanes > 0 ? lanes : 1);
+            const size_t workers_n = std::max<size_t>(1, std::min<size_t>(want, std::min<size_t>(nfrag, 64)));
+            std::atomic<size_t> next_validate{0};
+            std::mutex err_mu; std::exception_ptr first_error;
+            auto validate = [&] {
+                try {
+                    for (;;) {
+                        const size_t i = next_validate.fetch_add(1, std::memory_order_relaxed);
+                        if (i >= nfrag) break;
+                        chi_chunks::Reader rd(chi_paths[i], chi_chunks::ReaderConfig());
+                        if (rd.meta().corpus_n != n)
+                            check(false, "chi chunk corpus extent differs from assembly");
+                        rd.validate_payload();
+                    }
+                } catch (...) {
+                    std::lock_guard<std::mutex> lock(err_mu);
+                    if (!first_error) first_error = std::current_exception();
+                }
+            };
+            std::vector<std::thread> workers;
+            workers.reserve(workers_n);
+            for (size_t t = 0; t < workers_n; ++t) workers.emplace_back(validate);
+            for (auto& th : workers) th.join();
+            if (first_error) std::rethrow_exception(first_error);
+        }
         for (size_t i = 0; i < nfrag; ++i) {
             std::unique_ptr<chi_chunks::Reader> rd(
                 new chi_chunks::Reader(chi_paths[i], chi_chunks::ReaderConfig(), fd_cache.get()));
             const auto& m = rd->meta();
             check(m.corpus_n == n, "chi chunk corpus extent differs from assembly");
-            rd->validate_payload();
             SortedRun r;
             r.chunk = true;
             r.reader = rd.get();
@@ -3379,6 +3410,51 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
     };
 
     const double t_ing0 = now_s();
+    // Validate every fragment checksum concurrently: the FNV walk is
+    // independent per fragment, so a bounded worker set verifies the exact
+    // same header-zeroed + payload digest before the ordered ingest loop
+    // reads the validated payloads without repeating the serial hash.
+    {
+        const size_t want = size_t(lanes > 0 ? lanes : 1);
+        const size_t workers_n = std::max<size_t>(1, std::min<size_t>(want, std::min<size_t>(nfrag, 32)));
+        std::atomic<size_t> next_fnv{0};
+        std::mutex err_mu; std::exception_ptr first_error;
+        auto verify = [&] {
+            std::vector<u8> buf(1u << 20);
+            try {
+                for (;;) {
+                    const size_t i = next_fnv.fetch_add(1, std::memory_order_relaxed);
+                    if (i >= nfrag) break;
+                    const std::string& p = fragment_paths[i];
+                    int fd = ::open(p.c_str(), O_RDONLY | O_CLOEXEC);
+                    check(fd >= 0, "open " + p + ": " + std::strerror(errno));
+                    FragHeader hz = meta[i].h; hz.checksum = 0;
+                    u64 h = fnv(&hz, sizeof(hz));
+                    const u64 end = meta[i].file_bytes;
+                    for (u64 at = sizeof(FragHeader); at < end;) {
+                        const size_t z = size_t(std::min<u64>(buf.size(), end - at));
+                        pf_pread_full(fd, buf.data(), z, at, "fragment stream");
+                        h = fnv(buf.data(), z, h);
+                        at += z;
+                    }
+                    check(::close(fd) == 0, "close " + p);
+                    if (h != meta[i].h.checksum)
+                        throw std::runtime_error(p + ": fragment checksum");
+                }
+            } catch (...) {
+                std::lock_guard<std::mutex> lock(err_mu);
+                if (!first_error) first_error = std::current_exception();
+            }
+        };
+        std::vector<std::thread> workers;
+        workers.reserve(workers_n);
+        for (size_t t = 0; t < workers_n; ++t) workers.emplace_back(verify);
+        for (auto& th : workers) th.join();
+        if (first_error) std::rethrow_exception(first_error);
+    }
+    std::vector<u64> m11_buf(1u << 16);
+    std::vector<u64> m12_buf(1u << 16);
+    std::vector<M13FinalDisk> m13_buf(4096);
     for (size_t i = 0; i < nfrag; ++i) {
         const double t_meta0 = now_s();
         const std::string& p = fragment_paths[i];
@@ -3386,7 +3462,7 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
         int fd = ::open(p.c_str(), O_RDONLY | O_CLOEXEC);
         check(fd >= 0, "open " + p + ": " + std::strerror(errno));
         FragHeader hz = h; hz.checksum = 0;
-        FragReader r(fd, p, meta[i].file_bytes, h.checksum, hz);
+        FragReader r(fd, p, meta[i].file_bytes, h.checksum, hz, false);
 
         std::vector<BlockFragDisk> bd(size_t(h.block_count));
         r.copy(bd.data(), bd.size() * sizeof(BlockFragDisk));
@@ -3461,23 +3537,27 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
         prof.ingest_block_s += now_s() - t_blk0;
 
         const double t_m11_0 = now_s();
-        for (u64 j = 0; j < h.m11_count; ++j) {
-            M11Disk d{};
-            r.copy(&d.tail, 8);
-            check(m11_seen < want11, "stream m11 grid");
-            ++m11_seen;
+        for (u64 left = h.m11_count; left;) {
+            const size_t take = size_t(std::min<u64>(left, m11_buf.size()));
+            r.copy(m11_buf.data(), take * 8);
+            check(m11_seen + take <= want11, "stream m11 grid");
+            m11_seen += take;
+            left -= take;
         }
         prof.ingest_m11_s += now_s() - t_m11_0;
 
         const double t_m12_0 = now_s();
-        for (u64 j = 0; j < h.m12_count; ++j) {
-            M12Disk d{};
-            r.copy(&d.row, 8);
-            check(m12_seen < want12, "stream m12 grid");
-            check(d.row < n, "stream m12 row range");
-            if (m12_seen % (PF_RUNSTART_L2 / PF_RUNSTART_STRIDE) == 0)
-                m12_l2.push_back(d.row);
-            ++m12_seen;
+        for (u64 left = h.m12_count; left;) {
+            const size_t take = size_t(std::min<u64>(left, m12_buf.size()));
+            r.copy(m12_buf.data(), take * 8);
+            check(m12_seen + take <= want12, "stream m12 grid");
+            for (size_t q = 0; q < take; ++q) {
+                check(m12_buf[q] < n, "stream m12 row range");
+                if ((m12_seen + q) % (PF_RUNSTART_L2 / PF_RUNSTART_STRIDE) == 0)
+                    m12_l2.push_back(m12_buf[q]);
+            }
+            m12_seen += take;
+            left -= take;
         }
         prof.ingest_m12_s += now_s() - t_m12_0;
 
@@ -3505,29 +3585,40 @@ static void write_full_container(const std::string& path, const CorpusCodes& cod
             check(dir.first_occ[c] <= dir.last_occ[c] && dir.last_occ[c] < code_runs[c],
                   p + ": stream m13 occ range");
             u64 occ = dir.first_occ[c];
-            for (u64 j = 0; j < cnt; ++j) {
-                M13FinalDisk s{};
-                r.copy(&s, sizeof(s));
-                check(s.run < run_at, p + ": stream m13 range");
-                check(occ < code_runs[c], p + ": stream m13 occ range");
-                const u64 gidx = m13_seen[c];
-                if (gidx % PF_RUNDIR_L2 == 0) m13_l2[c].push_back({s.cum, s.run});
-                if (gidx == 0) {
-                    check(occ <= PF_RUNDIR_OCC, p + ": stream m13 first gap");
-                } else {
-                    check(s.run > m13_prev_run[c] && occ > m13_prev_occ[c],
-                          p + ": stream m13 order");
-                    check(occ - m13_prev_occ[c] <= PF_RUNDIR_OCC, p + ": stream m13 gap");
-                }
-                m13_prev_run[c] = s.run; m13_prev_occ[c] = occ;
-                ++m13_seen[c]; ++m13_total;
-                if (j + 1 < cnt) {
-                    check(s.stride > 0 && s.stride <= PF_RUNDIR_OCC, p + ": stream m13 gap");
-                    occ += s.stride;
-                    check(occ < code_runs[c], p + ": stream m13 occ range");
-                } else {
-                    check(s.stride == 0, p + ": stream m13 staged tail stride");
-                    check(occ == dir.last_occ[c], p + ": stream m13 staged tail occ");
+            for (u64 j = 0; j < cnt;) {
+                const size_t take = size_t(std::min<u64>(cnt - j, m13_buf.size()));
+                r.copy(m13_buf.data(), take * sizeof(M13FinalDisk));
+                for (size_t q = 0; q < take; ++q, ++j) {
+                    const M13FinalDisk& s = m13_buf[q];
+                    if (s.run >= run_at)
+                        throw std::runtime_error(p + ": stream m13 range");
+                    if (occ >= code_runs[c])
+                        throw std::runtime_error(p + ": stream m13 occ range");
+                    const u64 gidx = m13_seen[c];
+                    if (gidx % PF_RUNDIR_L2 == 0) m13_l2[c].push_back({s.cum, s.run});
+                    if (gidx == 0) {
+                        if (occ > PF_RUNDIR_OCC)
+                            throw std::runtime_error(p + ": stream m13 first gap");
+                    } else {
+                        if (!(s.run > m13_prev_run[c] && occ > m13_prev_occ[c]))
+                            throw std::runtime_error(p + ": stream m13 order");
+                        if (occ - m13_prev_occ[c] > PF_RUNDIR_OCC)
+                            throw std::runtime_error(p + ": stream m13 gap");
+                    }
+                    m13_prev_run[c] = s.run; m13_prev_occ[c] = occ;
+                    ++m13_seen[c]; ++m13_total;
+                    if (j + 1 < cnt) {
+                        if (!(s.stride > 0 && s.stride <= PF_RUNDIR_OCC))
+                            throw std::runtime_error(p + ": stream m13 gap");
+                        occ += s.stride;
+                        if (occ >= code_runs[c])
+                            throw std::runtime_error(p + ": stream m13 occ range");
+                    } else {
+                        if (s.stride != 0)
+                            throw std::runtime_error(p + ": stream m13 staged tail stride");
+                        if (occ != dir.last_occ[c])
+                            throw std::runtime_error(p + ": stream m13 staged tail occ");
+                    }
                 }
             }
         }

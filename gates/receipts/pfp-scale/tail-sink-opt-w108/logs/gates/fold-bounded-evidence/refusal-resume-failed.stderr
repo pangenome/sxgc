@@ -1,0 +1,2 @@
+RANGE_FOLD_TRANSPORT tails=1 source=list argv_tail_paths=0 argv_bytes=163 credit_bytes=100000000
+xsa: error: range-fold: RANGE_FOLD_REFUSED reason=resume_failed shard=0 field=tail_payload partial=invalid

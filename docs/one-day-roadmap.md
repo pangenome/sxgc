@@ -14,6 +14,7 @@ record loadavg/contention; no 100 GB token build; no serving/scale claim from sm
 | W106 prep/vocab | prep 10GB 148.3→82.2 s; projected 100GB prep ~1.32–1.48 ks | save ~150–315 s | merged; exact pins |
 | W107 Route | 10GB refine 34.39→31.95 s (0.929×); projected Route ~1.60–1.635 ks | save ~95–130 s | merged; exact pins |
 | W107 Route | 10GB Route-only refine 34.39→31.95 s (0.929x), decode/encode CPU -7.6%/-6.1%; projected 100GB Route **~1.60–1.64 ks** (0.925–0.945x) | save ~95–130 s | receipt `route-opt-w107`; exact pins/plans; pending merge |
+| W108 tail/assembly/post-tail + sink | 10 GB wall 914.5→864.0 s (0.945×); post-helper tail 98.7→54.4 s (0.551×); projected 100 GB tail save ~426–443 s | **projected gap ~0.65–0.87 ks** after W105/W106/W107 | receipt `tail-sink-opt-w108`; exact pins/plans/artifacts |
 | Next combined 100 GB gate | pending | must be ≤6,606 s | after safe wins |
 
 ## Stage ledger (W92 100 GB baseline)
@@ -70,3 +71,4 @@ replacement for the combined gate.
 
 
 - **W107 merged (`9feaec0a`, 2026-12-21):** Route resolve SpanMemo + deterministic source-count encode job ordering; 10GB Route refine 34.39→31.95 s (0.929×), decode/encode CPU -7.6%/-6.1%; exact 100MB/1GB/10GB pins and plan hashes; merged-main pins exact 100MB 28.19 s, 1GB 122.14 s. Gap after W105/W106/W107 ~0.9–1.1 ks. W108 tail/sink/child-chain active next.
+- **W108 receipt ready (`a96b70e3` base, 2026-12-21):** `tail-sink-opt-w108`: parallel fragment-checksum pre-pass + bulk m13/m11/m12 ingest (ingest 19.07→0.97 s at 10 GB), parallel bounded chi chunk body validation (9.99→0.24 s), metadata-stamped reuse of the producer container SHA-256 (removes two full rehashes), concurrent in-memory fold encode/trailer emission (isolated 10 GB 52.97→32.94 s, 0.622×), and existing 512 KiB row pipes in the job-pipeline emitter (`pipe_block_s` 1042.7→510.2 at 1 GB). Ordinary default exact pins 100 MB `ee8d83b1…`, 1 GB `5aa10bac…`, 10 GB `5f133df3…` (cmp 0); artifact parity 84/84, 714/714, 2564/2564, 2564/2564; 10 GB assembly 44.21→15.20 s, fold 48.21→32.79 s, post-helper tail 98.73→54.37 s, wall 914.52→864.03 s (0.945×); 1 GB wall 75.09→68.01 s (0.906×). Projected 100 GB post-helper tail 815→≈372–389 s (save ≈426–443 s); composed with W105/W106/W107 leaves ≈0.65–0.87 ks gap. W109 combined 100 GB gate next.

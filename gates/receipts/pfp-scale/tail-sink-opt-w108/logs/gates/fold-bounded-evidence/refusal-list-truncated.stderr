@@ -1,0 +1,1 @@
+xsa: error: range-fold: RANGE_FOLD_REFUSED reason=tail_list_truncated path=/tmp/w108-fold-bounded/truncated.list field=final_newline

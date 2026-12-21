@@ -1,0 +1,5 @@
+RANGE_FOLD_BOUNDED bands=128 trailer=3a5db47cf070 spill_files=149 spill_bytes=243728
+RANGE_FOLD_BOUNDED bands=512 trailer=e518e19ee46e spill_files=917 spill_bytes=1500736
+RANGE_FOLD_BOUNDED bands=2500 trailer=ad95537e70d6 spill_files=3023 spill_bytes=4944144
+RANGE_FOLD_BOUNDED bands=32698 trailer=ab2c0a909f7d spill_files=57430 spill_bytes=93976752
+RANGE_FOLD_BOUNDED_PASS sizes=128,512,2500,32698 refusals=10 exact=all spill_cleanup=1 max_workers=16 transport=list
