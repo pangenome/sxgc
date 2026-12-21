@@ -1,0 +1,1 @@
+368111349	/mnt/nvme1n1/erikg/w106/full/base-100m/scratch

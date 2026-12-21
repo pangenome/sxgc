@@ -1,0 +1,4 @@
+tag=base-1g-vocab load_before=38.14 28.17 23.15 2/6043 1346780 cmd=/tmp/w106-target-base/release/build/xsa-2dfcfb6cbbc0de33/out/stages-9kyzoer2/bundle/pfp_parse vocab /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw /mnt/nvme1n1/erikg/w106/stage/base-1g 650000000000 32
+XSA_SHAPE site=vocab choice=resident footprint=1546259161 grant=650000000000 reason=footprint_fits_grant margin=40625000000 sequential_footprint=2154338905 request_bytes=608079816 tagged_payload_min=1546259089
+PFP_VOCAB_GATHER k=25336659 bytes=1343565825 pages=244237 source_bytes=1000393881 workers=32
+rc=0 load_after=38.13 28.34 23.23 1/6042 1346869

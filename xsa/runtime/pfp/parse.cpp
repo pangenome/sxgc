@@ -168,6 +168,20 @@ void pack_resolved_tape(U* tape,uint8_t* dest,U m,unsigned iw,U workers) {
     }
 }
 
+// First-occurrence claims over a k-bit map. A relaxed probe skips the atomic
+// OR for repeated IDs; the total is recovered once after the parallel pass
+// instead of hammering one shared counter per type.
+inline bool claim_bit(std::vector<U>& bits,U id) {
+    U bit=U(1)<<(id&63);
+    if(__atomic_load_n(&bits[id>>6],__ATOMIC_RELAXED)&bit) return false;
+    return !(__atomic_fetch_or(&bits[id>>6],bit,__ATOMIC_RELAXED)&bit);
+}
+inline U popcount_bits(const std::vector<U>& bits) {
+    U count=0;
+    for(U word:bits) count+=U(__builtin_popcountll(word));
+    return count;
+}
+
 // Requests arrive in original occurrence order. Fetch each requested source
 // page once. Two adjacent pages suffice for the trigger overlap, even for a
 // giant phrase. A tail ends at the finite word boundary, not in the next ID.
@@ -241,21 +255,18 @@ void materialize_vocab(const fs::path& path,const fs::path& dir,U grant=0,bool f
             for(U c=0;c<chunks;++c) prefix[c+1]+=prefix[c];
             pos=prefix[chunks];
             std::vector<U> seen_bits((k+63)/64,0);
-            std::atomic<U> seen_total{0};
             #pragma omp parallel for schedule(dynamic,1) num_threads(workers)
             for(U c=0;c<chunks;++c) {
                 U p=prefix[c],lo=c*step,hi=std::min(m,lo+step);
                 for(U j=lo;j<hi;++j) {
                     U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);
                     U width=stride_of(id);check(width && width<=n,"vocab reference");check(width<=n-p,"vocab occurrence extent");
-                    U bit=U(1)<<(id&63);
-                    U old=__atomic_fetch_or(&seen_bits[id>>6],bit,__ATOMIC_RELAXED);
-                    if(!(old&bit)){seen_total.fetch_add(1,std::memory_order_relaxed);xsacol::store(smap+id*sw,p,sw);}
+                    if(claim_bit(seen_bits,id)) xsacol::store(smap+id*sw,p,sw);
                     p+=width;
                 }
                 check(p==prefix[c+1],"incomplete vocab occurrences");
             }
-            seen_count=seen_total.load();
+            seen_count=popcount_bits(seen_bits);
         } else {
             for(U j=0;j<m;++j) {
                 U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);check(id<k,"vocab parse ID");
@@ -311,16 +322,14 @@ void materialize_vocab(const fs::path& path,const fs::path& dir,U grant=0,bool f
         for(U c=0;c<chunks;++c) prefix[c+1]+=prefix[c];
         pos=prefix[chunks];
         std::vector<U> seen_bits((k+63)/64,0);
-        std::atomic<U> pages{0},bytes{0},occ{0},seen_total{0};
+        std::atomic<U> pages{0},bytes{0},occ{0};
         #pragma omp parallel for schedule(dynamic,1) num_threads(workers)
         for(U c=0;c<chunks;++c) {
             PositionGather local{source,{}};U p=prefix[c];U lo=c*step,hi=std::min(m,lo+step);
             for(U j=lo;j<hi;++j) {
                 U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);
                 U width=stride_of(id);check(width && width<=n-p,"vocab occurrence extent");
-                U bit=U(1)<<(id&63);
-                U old=__atomic_fetch_or(&seen_bits[id>>6],bit,__ATOMIC_RELAXED);
-                if(!(old&bit)){seen_total.fetch_add(1,std::memory_order_relaxed);local.copy(p,at[id+1]-at[id],dst+at[id]);}
+                if(claim_bit(seen_bits,id)) local.copy(p,at[id+1]-at[id],dst+at[id]);
                 p+=width;
             }
             check(p==prefix[c+1],"incomplete vocab gather");
@@ -329,7 +338,7 @@ void materialize_vocab(const fs::path& path,const fs::path& dir,U grant=0,bool f
             occ.fetch_add(local.occurrences,std::memory_order_relaxed);
         }
         gather.pages=pages.load();gather.bytes=bytes.load();gather.occurrences=occ.load();
-        seen_count=seen_total.load();
+        seen_count=popcount_bits(seen_bits);
     } else {
         for(U j=0;j<m;++j) {
             U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);check(id<k,"vocab parse ID");

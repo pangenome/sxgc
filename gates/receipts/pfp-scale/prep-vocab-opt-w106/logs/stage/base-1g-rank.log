@@ -1,0 +1,15 @@
+tag=base-1g-rank load_before=38.14 28.17 23.15 4/6044 1346731 cmd=/tmp/w106-target-base/release/build/xsa-2dfcfb6cbbc0de33/out/stages-9kyzoer2/bundle/stream_rank inverse /mnt/nvme1n1/erikg/w106/stage/base-1g/parse.u64 /mnt/nvme1n1/erikg/w106/stage/base-1g/inverse 32 650000000000
+HEAD rows=31784026 tiles=1024 distinct=25336659 max_group=32183 unresolved=7922266 radix_passes=4 keys_above_u32=0 requested=32 team=32
+REFINE depth=2 unresolved=2651104 max_group=31628
+REFINE depth=4 unresolved=1123043 max_group=30571
+REFINE depth=8 unresolved=683794 max_group=28506
+REFINE depth=16 unresolved=409304 max_group=24707
+REFINE depth=32 unresolved=244604 max_group=17448
+REFINE depth=64 unresolved=146441 max_group=4733
+REFINE depth=128 unresolved=88515 max_group=932
+REFINE depth=256 unresolved=52363 max_group=387
+REFINE depth=512 unresolved=27972 max_group=350
+REFINE depth=1024 unresolved=12271 max_group=277
+REFINE depth=2048 unresolved=3739 max_group=131
+REFINE depth=4096 unresolved=0 max_group=0
+rc=0 load_after=38.14 28.17 23.15 12/6043 1346775

@@ -1,0 +1,1 @@
+3549280600	/mnt/nvme1n1/erikg/w106/full/base-1g/scratch

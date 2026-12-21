@@ -1,0 +1,23 @@
+	Command being timed: "/tmp/w106-target-cand/release/build/xsa-2dfcfb6cbbc0de33/out/stages-9ct2fg8h/bundle/pfp_parse ids /mnt/nvme1n1/erikg/w106/stage/cand-10g/parse.u64 /mnt/nvme1n1/erikg/w106/stage/cand-10g/level-1 32 650000000000 15367085365"
+	User time (seconds): 8.95
+	System time (seconds): 7.56
+	Percent of CPU this job got: 463%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.56
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3729416
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 462
+	Minor (reclaiming a frame) page faults: 814235
+	Voluntary context switches: 618
+	Involuntary context switches: 164
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1280840
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

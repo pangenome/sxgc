@@ -116,7 +116,7 @@ def check_many(parse):
                            for i in range(k))
         expected = u64(offsets) + payload
         workers = '4' if len(os.sched_getaffinity(0)) >= 4 else '2'
-        for memory, targets in ((4 << 20, 2), (8 << 20, 1)):
+        for memory, targets in ((4 << 20, 2), (8 << 20, 1), (64 << 20, 1)):
             result = subprocess.run([parse, 'vocab-buckets', root/'raw', root,
                                      str(memory), workers], capture_output=True, check=True)
             assert (root/'vocab').read_bytes() == expected
@@ -128,10 +128,55 @@ def check_many(parse):
             assert (int(fields[b'payload_spool']) > 0) == (targets > 1), fields
             if targets > 1:
                 assert int(fields[b'payload_spool']) > 0
+            if memory == 64 << 20:
+                # A grant larger than the corpus still gives the one target
+                # window one source range per worker, not one serial group.
+                assert int(fields[b'source_ranges']) == int(workers), fields
+                assert int(fields[b'groups']) == int(workers), fields
+        assert sorted(p.name for p in root.iterdir()) == ['parse.u64', 'raw', 'typemeta']
+
+
+def check_duplicates(parse):
+    """Repeated IDs across parallel chunks exercise first-occurrence claims and
+    the post-pass seen count; the one-target bucket writer must use the whole
+    team even when the corpus is smaller than its grant."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        k, width, m = 1_000, 16, 100_000
+        block = random.Random(23).randbytes(width)
+        raw = block * m
+        terminal = k - 1
+        ids = [(j * 7) % terminal for j in range(m - 1)] + [terminal]
+        counts = [ids.count(i) for i in range(k)]
+        (root/'raw').write_bytes(raw)
+        (root/'typemeta').write_bytes(pack_type(k, m, len(raw), terminal,
+                                               [width] * k, counts))
+        (root/'parse.u64').write_bytes(pack_ids(ids, k))
+        word = block + block[:8]
+        header = 8 * (k + 1)
+        offsets = [header]
+        for i in range(k):
+            offsets.append(offsets[-1] + (width if i == terminal else width + 8))
+        payload = b''.join(block if i == terminal else word for i in range(k))
+        expected = u64(offsets) + payload
+        workers = '4' if len(os.sched_getaffinity(0)) >= 4 else '2'
+        for mode, memory, targets in (('vocab', 8 << 20, 1), ('vocab-buckets', 64 << 20, 1)):
+            result = subprocess.run([parse, mode, root/'raw', root, str(memory), workers],
+                                    capture_output=True, check=True)
+            assert (root/'vocab').read_bytes() == expected
+            (root/'vocab').unlink()
+            if mode == 'vocab-buckets':
+                detail, = [line for line in result.stderr.splitlines()
+                           if line.startswith(b'PFP_VOCAB_BUCKETS ')]
+                fields = dict(part.split(b'=') for part in detail.split()[1:])
+                assert int(fields[b'source_ranges']) == int(workers), fields
+                assert int(fields[b'groups']) == int(workers), fields
+                assert int(fields[b'target_ranges']) == targets, fields
         assert sorted(p.name for p in root.iterdir()) == ['parse.u64', 'raw', 'typemeta']
 
 
 if __name__ == '__main__':
     check(str(Path(sys.argv[1]).resolve()))
     check_many(str(Path(sys.argv[1]).resolve()))
+    check_duplicates(str(Path(sys.argv[1]).resolve()))
     print('vocab-buckets: full words, overlap, duplicates, range splits, buffer flushes and refusal passed')

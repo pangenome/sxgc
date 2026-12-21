@@ -1,0 +1,216 @@
+diff --git a/xsa/runtime/pfp/columns.hpp b/xsa/runtime/pfp/columns.hpp
+index 7fa87ecd..58600e5f 100644
+--- a/xsa/runtime/pfp/columns.hpp
++++ b/xsa/runtime/pfp/columns.hpp
+@@ -30,11 +30,27 @@ inline unsigned col_width(U max_value) {
+ }
+ inline bool legal_width(unsigned w) { return w == 1 || w == 2 || w == 4 || w == 5 || w == 8; }
+ inline U load(const uint8_t* p, unsigned w) {
+-    U v = 0;
+-    std::memcpy(&v, p, w); // little-endian target asserted by callers
+-    return v;
++    // Fixed-width cases inline as single loads; other widths keep the exact
++    // little-endian byte copy for rare page-crossing fragments.
++    switch (w) {
++        case 1: return *p;
++        case 2: { uint16_t v; std::memcpy(&v, p, 2); return v; }
++        case 4: { uint32_t v; std::memcpy(&v, p, 4); return v; }
++        case 5: { U v = 0; std::memcpy(&v, p, 5); return v; }
++        case 8: { U v; std::memcpy(&v, p, 8); return v; }
++        default: { U v = 0; std::memcpy(&v, p, w); return v; }
++    }
++}
++inline void store(uint8_t* p, U v, unsigned w) {
++    switch (w) {
++        case 1: *p = uint8_t(v); return;
++        case 2: { uint16_t x = uint16_t(v); std::memcpy(p, &x, 2); return; }
++        case 4: { uint32_t x = uint32_t(v); std::memcpy(p, &x, 4); return; }
++        case 5: std::memcpy(p, &v, 5); return;
++        case 8: std::memcpy(p, &v, 8); return;
++        default: std::memcpy(p, &v, w); return;
++    }
+ }
+-inline void store(uint8_t* p, U v, unsigned w) { std::memcpy(p, &v, w); }
+ inline U load64(const uint8_t* p) { U v; std::memcpy(&v, p, 8); return v; }
+ inline void store64(uint8_t* p, U v) { std::memcpy(p, &v, 8); }
+ 
+diff --git a/xsa/runtime/pfp/parse.cpp b/xsa/runtime/pfp/parse.cpp
+index 595e3665..90777c2f 100644
+--- a/xsa/runtime/pfp/parse.cpp
++++ b/xsa/runtime/pfp/parse.cpp
+@@ -168,6 +168,20 @@ void pack_resolved_tape(U* tape,uint8_t* dest,U m,unsigned iw,U workers) {
+     }
+ }
+ 
++// First-occurrence claims over a k-bit map. A relaxed probe skips the atomic
++// OR for repeated IDs; the total is recovered once after the parallel pass
++// instead of hammering one shared counter per type.
++inline bool claim_bit(std::vector<U>& bits,U id) {
++    U bit=U(1)<<(id&63);
++    if(__atomic_load_n(&bits[id>>6],__ATOMIC_RELAXED)&bit) return false;
++    return !(__atomic_fetch_or(&bits[id>>6],bit,__ATOMIC_RELAXED)&bit);
++}
++inline U popcount_bits(const std::vector<U>& bits) {
++    U count=0;
++    for(U word:bits) count+=U(__builtin_popcountll(word));
++    return count;
++}
++
+ // Requests arrive in original occurrence order. Fetch each requested source
+ // page once. Two adjacent pages suffice for the trigger overlap, even for a
+ // giant phrase. A tail ends at the finite word boundary, not in the next ID.
+@@ -241,21 +255,18 @@ void materialize_vocab(const fs::path& path,const fs::path& dir,U grant=0,bool f
+             for(U c=0;c<chunks;++c) prefix[c+1]+=prefix[c];
+             pos=prefix[chunks];
+             std::vector<U> seen_bits((k+63)/64,0);
+-            std::atomic<U> seen_total{0};
+             #pragma omp parallel for schedule(dynamic,1) num_threads(workers)
+             for(U c=0;c<chunks;++c) {
+                 U p=prefix[c],lo=c*step,hi=std::min(m,lo+step);
+                 for(U j=lo;j<hi;++j) {
+                     U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);
+                     U width=stride_of(id);check(width && width<=n,"vocab reference");check(width<=n-p,"vocab occurrence extent");
+-                    U bit=U(1)<<(id&63);
+-                    U old=__atomic_fetch_or(&seen_bits[id>>6],bit,__ATOMIC_RELAXED);
+-                    if(!(old&bit)){seen_total.fetch_add(1,std::memory_order_relaxed);xsacol::store(smap+id*sw,p,sw);}
++                    if(claim_bit(seen_bits,id)) xsacol::store(smap+id*sw,p,sw);
+                     p+=width;
+                 }
+                 check(p==prefix[c+1],"incomplete vocab occurrences");
+             }
+-            seen_count=seen_total.load();
++            seen_count=popcount_bits(seen_bits);
+         } else {
+             for(U j=0;j<m;++j) {
+                 U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);check(id<k,"vocab parse ID");
+@@ -311,16 +322,14 @@ void materialize_vocab(const fs::path& path,const fs::path& dir,U grant=0,bool f
+         for(U c=0;c<chunks;++c) prefix[c+1]+=prefix[c];
+         pos=prefix[chunks];
+         std::vector<U> seen_bits((k+63)/64,0);
+-        std::atomic<U> pages{0},bytes{0},occ{0},seen_total{0};
++        std::atomic<U> pages{0},bytes{0},occ{0};
+         #pragma omp parallel for schedule(dynamic,1) num_threads(workers)
+         for(U c=0;c<chunks;++c) {
+             PositionGather local{source,{}};U p=prefix[c];U lo=c*step,hi=std::min(m,lo+step);
+             for(U j=lo;j<hi;++j) {
+                 U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);
+                 U width=stride_of(id);check(width && width<=n-p,"vocab occurrence extent");
+-                U bit=U(1)<<(id&63);
+-                U old=__atomic_fetch_or(&seen_bits[id>>6],bit,__ATOMIC_RELAXED);
+-                if(!(old&bit)){seen_total.fetch_add(1,std::memory_order_relaxed);local.copy(p,at[id+1]-at[id],dst+at[id]);}
++                if(claim_bit(seen_bits,id)) local.copy(p,at[id+1]-at[id],dst+at[id]);
+                 p+=width;
+             }
+             check(p==prefix[c+1],"incomplete vocab gather");
+@@ -329,7 +338,7 @@ void materialize_vocab(const fs::path& path,const fs::path& dir,U grant=0,bool f
+             occ.fetch_add(local.occurrences,std::memory_order_relaxed);
+         }
+         gather.pages=pages.load();gather.bytes=bytes.load();gather.occurrences=occ.load();
+-        seen_count=seen_total.load();
++        seen_count=popcount_bits(seen_bits);
+     } else {
+         for(U j=0;j<m;++j) {
+             U id=xsacol::load(idp+xsacol::HEADER+j*iw,iw);check(id<k,"vocab parse ID");
+diff --git a/xsa/runtime/pfp/vocab_buckets.hpp b/xsa/runtime/pfp/vocab_buckets.hpp
+index fe84996e..d41583dd 100644
+--- a/xsa/runtime/pfp/vocab_buckets.hpp
++++ b/xsa/runtime/pfp/vocab_buckets.hpp
+@@ -92,16 +92,25 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const u
+         const File& out,U n,U m,U memory,Gather& gather,U workers) {
+     check(workers && workers<=U(omp_get_num_procs()),"invalid vocab worker count");
+     check(memory>=(2<<20),"bucket vocab needs at least 2 MiB workspace");
+-    const U window=(memory/8)*5, source_span=window/sizeof(VocabRequest);
+-    const U sources=ceildiv(n,source_span), max_targets=ceildiv(n+xsa_pfp::width*k,window);
++    const U window=(memory/8)*5, max_targets=ceildiv(n+xsa_pfp::width*k,window);
+     struct rlimit fds{};
+-    check(!getrlimit(RLIMIT_NOFILE,&fds) && sources+max_targets+16<=fds.rlim_cur,"bucket vocab fanout exceeds descriptor limit; increase workspace");
++    const U mem_span=std::max<U>(1,window/sizeof(VocabRequest));
++    const U base_sources=ceildiv(n,mem_span);
++    check(!getrlimit(RLIMIT_NOFILE,&fds) && base_sources+max_targets+16<=fds.rlim_cur,"bucket vocab fanout exceeds descriptor limit; increase workspace");
+     // Price the buffer and FILE/control state of every live stream, not just
+     // the final assembly window. Refuse a too-wide one-level partition.
+-    check(sources+max_targets<=(memory/8-(192<<10))/4096,"bucket vocab fanout exceeds workspace; increase workspace");
++    check(base_sources+max_targets<=(memory/8-(192<<10))/4096,"bucket vocab fanout exceeds workspace; increase workspace");
+     const U fd_cap = U(fds.rlim_cur) > 16 ? U(fds.rlim_cur) - 16 : 0;
+     const U mem_cap = memory/8 > (192<<10) ? (memory/8 - (192<<10))/4096 : 0;
+     const U max_streams = std::min(fd_cap, mem_cap);
++    // One source range per worker (within the priced stream/extent budget) so a
++    // single target window still gives its sort/gather the whole team, not one
++    // lane. Memory-sized spans stay the upper bound when a tight grant needs
++    // more than one range per worker.
++    const U max_sources = max_streams > max_targets ? max_streams - max_targets : base_sources;
++    const U wanted = std::min<U>(workers, std::max<U>(1, n));
++    const U source_span = std::max<U>(1, ceildiv(n, std::min(std::max(base_sources, wanted), max_sources)));
++    const U sources = ceildiv(n, source_span);
+     const U max_groups = max_targets && max_streams > sources ? (max_streams - sources)/max_targets : 1;
+     U groups = std::min({workers, sources, std::max<U>(1, max_groups)});
+     if (groups < 1) groups = 1;
+diff --git a/xsa/tests/pfp_vocab_buckets.py b/xsa/tests/pfp_vocab_buckets.py
+index b651c34c..8981f540 100644
+--- a/xsa/tests/pfp_vocab_buckets.py
++++ b/xsa/tests/pfp_vocab_buckets.py
+@@ -116,7 +116,7 @@ def check_many(parse):
+                            for i in range(k))
+         expected = u64(offsets) + payload
+         workers = '4' if len(os.sched_getaffinity(0)) >= 4 else '2'
+-        for memory, targets in ((4 << 20, 2), (8 << 20, 1)):
++        for memory, targets in ((4 << 20, 2), (8 << 20, 1), (64 << 20, 1)):
+             result = subprocess.run([parse, 'vocab-buckets', root/'raw', root,
+                                      str(memory), workers], capture_output=True, check=True)
+             assert (root/'vocab').read_bytes() == expected
+@@ -128,10 +128,55 @@ def check_many(parse):
+             assert (int(fields[b'payload_spool']) > 0) == (targets > 1), fields
+             if targets > 1:
+                 assert int(fields[b'payload_spool']) > 0
++            if memory == 64 << 20:
++                # A grant larger than the corpus still gives the one target
++                # window one source range per worker, not one serial group.
++                assert int(fields[b'source_ranges']) == int(workers), fields
++                assert int(fields[b'groups']) == int(workers), fields
++        assert sorted(p.name for p in root.iterdir()) == ['parse.u64', 'raw', 'typemeta']
++
++
++def check_duplicates(parse):
++    """Repeated IDs across parallel chunks exercise first-occurrence claims and
++    the post-pass seen count; the one-target bucket writer must use the whole
++    team even when the corpus is smaller than its grant."""
++    with tempfile.TemporaryDirectory() as tmp:
++        root = Path(tmp)
++        k, width, m = 1_000, 16, 100_000
++        block = random.Random(23).randbytes(width)
++        raw = block * m
++        terminal = k - 1
++        ids = [(j * 7) % terminal for j in range(m - 1)] + [terminal]
++        counts = [ids.count(i) for i in range(k)]
++        (root/'raw').write_bytes(raw)
++        (root/'typemeta').write_bytes(pack_type(k, m, len(raw), terminal,
++                                               [width] * k, counts))
++        (root/'parse.u64').write_bytes(pack_ids(ids, k))
++        word = block + block[:8]
++        header = 8 * (k + 1)
++        offsets = [header]
++        for i in range(k):
++            offsets.append(offsets[-1] + (width if i == terminal else width + 8))
++        payload = b''.join(block if i == terminal else word for i in range(k))
++        expected = u64(offsets) + payload
++        workers = '4' if len(os.sched_getaffinity(0)) >= 4 else '2'
++        for mode, memory, targets in (('vocab', 8 << 20, 1), ('vocab-buckets', 64 << 20, 1)):
++            result = subprocess.run([parse, mode, root/'raw', root, str(memory), workers],
++                                    capture_output=True, check=True)
++            assert (root/'vocab').read_bytes() == expected
++            (root/'vocab').unlink()
++            if mode == 'vocab-buckets':
++                detail, = [line for line in result.stderr.splitlines()
++                           if line.startswith(b'PFP_VOCAB_BUCKETS ')]
++                fields = dict(part.split(b'=') for part in detail.split()[1:])
++                assert int(fields[b'source_ranges']) == int(workers), fields
++                assert int(fields[b'groups']) == int(workers), fields
++                assert int(fields[b'target_ranges']) == targets, fields
+         assert sorted(p.name for p in root.iterdir()) == ['parse.u64', 'raw', 'typemeta']
+ 
+ 
+ if __name__ == '__main__':
+     check(str(Path(sys.argv[1]).resolve()))
+     check_many(str(Path(sys.argv[1]).resolve()))
++    check_duplicates(str(Path(sys.argv[1]).resolve()))
+     print('vocab-buckets: full words, overlap, duplicates, range splits, buffer flushes and refusal passed')

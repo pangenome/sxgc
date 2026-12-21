@@ -1,0 +1,33 @@
+Temporary uncommitted profiling copy of base 073c8eab (runtime/pfp copies under
+/tmp/w106/prof/runtime{2,3,4}; timers added only for diagnosis and removed from
+the candidate diff). Each run used 32 workers, taskset 0-63, fresh output.
+
+Base 10 GB, grant 650000000000 (ordinary default 10 GB shape: source_ranges=1,
+groups=1 on this 1 TB box):
+  PROF_VOCAB_STARTS chunks=512 pass1=1.505 pass2=10.618
+  PROF_VOCAB_BUCKET phaseA=8.835 phaseB=63.211 sort_thread_s=21.466 gather_thread_s=38.256 sources=1 groups=1 targets=1 direct=1
+  PROF_VOCAB_BUCKET sync=5.249
+  PFP_VOCAB_BUCKETS ... source_ranges=1 target_ranges=1 ... workers=32 groups=1
+  PROF_VOCAB_TOTAL starts=12.127 bucket=79.002
+
+Base 1 GB, grant 650000000000 (ordinary default resident vocab):
+  PROF_VOCAB_RESIDENT offsets=0.659 gather=2.752 sync=1.032
+  PFP_VOCAB_GATHER k=25336659 bytes=1343565825 pages=244237 source_bytes=1000393881 workers=32
+
+Base 10 GB, grant 68000000000 (6-source/1-target = W75/W90 100 GB shape):
+  PROF_VOCAB_STARTS chunks=512 pass1=1.432 pass2=11.045
+  PROF_VOCAB_BUCKET phaseA=9.195 phaseB=19.565 sort_thread_s=18.970 gather_thread_s=90.647 sources=6 groups=6 targets=1 direct=1
+  PROF_VOCAB_BUCKET sync=8.580
+  PFP_VOCAB_BUCKETS ... source_ranges=6 target_ranges=1 ... workers=32 groups=6
+  PROF_VOCAB_TOTAL starts=12.481 bucket=39.296
+
+Reading:
+  * starts pass2 spent 10.6-11.0 s where pass1 spent 1.4-1.5 s: the one shared
+    seen_total atomic was contended once per unique type (234,472,723 in 10 GB).
+  * at the ordinary 10 GB box grant the bucket writer ran sources=1 groups=1,
+    so Phase B's 21.5 s sort + 38.3 s gather ran on one lane (63.2 s of 101.5 s).
+  * at the 68 GB/6-source shape Phase B still ran 19.6 s with 6 groups.
+  * candidate replaces the shared counter with popcount after the parallel
+    pass, relaxed-probes claimed bits before atomic OR, splits sources per
+    worker inside the priced workspace, and inlines fixed-width packed-column
+    loads/stores. The temporary timers are NOT in the committed diff.

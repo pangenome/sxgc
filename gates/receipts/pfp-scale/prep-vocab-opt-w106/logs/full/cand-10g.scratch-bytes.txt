@@ -1,0 +1,1 @@
+33710043041	/mnt/nvme1n1/erikg/w106/full/cand-10g/scratch

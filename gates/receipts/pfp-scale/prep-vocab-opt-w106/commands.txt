@@ -1,0 +1,59 @@
+W106 prep/vocab optimization — commands (base main 073c8eab, isolated worktree)
+
+# 1. ordinary default builds (release, clean env)
+env -i PATH=/home/erikg/.cargo/bin:/usr/bin:/bin HOME=/home/erikg \
+  CARGO_TARGET_DIR=/tmp/w106-target-base /usr/bin/time -v -o /tmp/w106/build-base.time \
+  cargo build --release --locked --manifest-path xsa/Cargo.toml -p xsa
+env -i PATH=/home/erikg/.cargo/bin:/usr/bin:/bin HOME=/home/erikg \
+  CARGO_TARGET_DIR=/tmp/w106-target-cand /usr/bin/time -v -o /tmp/w106/build-cand3.time \
+  cargo build --release --locked --manifest-path xsa/Cargo.toml -p xsa
+
+# 2. default full pins (ordinary default xsa build, -v for prep phase lines)
+#    run via scripts/run_default_arm.sh XSA TAG WORKDIR RAW MAP REF 0-255 10
+# 100 MB: /mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/{raw,map}
+# 1 GB:   /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/{raw,map}
+# 10 GB:  /mnt/nvme2n1/erikg/pf-10gb.txt + /mnt/nvme2n1/erikg/pilemap100
+# refs: w105/cand-default-100m/out/index, w105/cand-default-1g/out/index,
+#       TAPEREADER/sandbox/onemode-gates-131037/g10/i.sxi2
+scripts/run_default_arm.sh /tmp/w106-target-base/release/xsa base-100m /mnt/nvme1n1/erikg/w106/full/base-100m RAW100 MAP100 REF100 0-255 10
+scripts/run_default_arm.sh /tmp/w106-target-cand/release/xsa cand-100m /mnt/nvme1n1/erikg/w106/full/cand-100m RAW100 MAP100 REF100 0-255 10
+scripts/run_default_arm.sh /tmp/w106-target-base/release/xsa base-1g   /mnt/nvme1n1/erikg/w106/full/base-1g   RAW1G  MAP1G  REF1G  0-255 10
+scripts/run_default_arm.sh /tmp/w106-target-cand/release/xsa cand-1g   /mnt/nvme1n1/erikg/w106/full/cand-1g   RAW1G  MAP1G  REF1G  0-255 10
+scripts/run_default_arm.sh /tmp/w106-target-base/release/xsa base-10g  /mnt/nvme1n1/erikg/w106/full/base-10g  RAW10  MAP10  REF10  0-255 10
+scripts/run_default_arm.sh /tmp/w106-target-cand/release/xsa cand-10g  /mnt/nvme1n1/erikg/w106/full/cand-10g  RAW10  MAP10  REF10  0-255 10
+
+# 3. fresh-column prep stage benches (taskset 0-63, 32 workers, grant 650 GB)
+scripts/run_prep_stage_pair.sh BUNDLE_BASE base 1g  /mnt/nvme1n1/erikg/w106/stage/base-1g  logs/stage RAW1G  650000000000
+scripts/run_prep_stage_pair.sh BUNDLE_CAND cand 1g  /mnt/nvme1n1/erikg/w106/stage/cand-1g  logs/stage RAW1G  650000000000
+scripts/run_prep_stage_pair.sh BUNDLE_BASE base 10g /mnt/nvme1n1/erikg/w106/stage/base-10g logs/stage RAW10  650000000000
+scripts/run_prep_stage_pair.sh BUNDLE_CAND cand 10g /mnt/nvme1n1/erikg/w106/stage/cand-10g logs/stage RAW10  650000000000
+
+# 4. 100 GB-shape vocab (6-source base vs 32-source cand) at 10 GB, grant 68 GB
+scripts/run_stage.sh logs/stage/base-10g-vocab68.log base-10g-vocab68 BUNDLE_BASE/pfp_parse vocab-buckets RAW10 DIR 68000000000 32
+scripts/run_stage.sh logs/stage/cand-10g-vocab68.log cand-10g-vocab68 BUNDLE_CAND/pfp_parse vocab-buckets RAW10 DIR 68000000000 32
+# repeated pair base2/cand2 on the same columns
+
+# 5. 10 GB lift stage bench on the same compact columns (W90 geometry; not ordinary default at 10 GB,
+#    measured because lift is the ordinary-default rank path at 100 GB)
+scripts/run_stage.sh logs/stage/base-10g-lift.log base-10g-lift BUNDLE_BASE/pfp_lift COL/parse.u64 COL/level-1 COL/lift_inverse_base 32 68719476736 15203877477
+scripts/run_stage.sh logs/stage/cand-10g-lift.log cand-10g-lift BUNDLE_CAND/pfp_lift COL/parse.u64 COL/level-1 COL/lift_inverse_cand 32 68719476736 15203877477
+
+# 6. tests / guard / cargo
+python3 -B xsa/tests/pfp_vocab_buckets.py BUNDLE/pfp_parse
+python3 -B xsa/tests/pfp_parse.py BUNDLE/pfp_parse BUNDLE/stream_rank
+python3 -B xsa/tests/pfp_lift.py BUNDLE
+python3 -B xsa/tests/pfp_hash_split.py BUNDLE/pfp_parse
+python3 -B xsa/tests/pfp_rows.py BUNDLE
+python3 -B xsa/tests/pfp_row_funnel.py BUNDLE
+python3 -B xsa/tests/raw_rank_view64_scatter.py
+python3 -B xsa/runtime/rolling/raw_rank_view64_test.py BUNDLE/pfp_rows
+python3 -B xsa/tests/pfp_direct_summary_seam.py BUNDLE
+python3 -B xsa/tests/default_fast_stack_guard.py
+python3 -B xsa/tests/build_pfp.py XSA
+python3 -B xsa/tests/build_pfp_resume.py XSA
+env -i PATH=/home/erikg/.cargo/bin:/usr/bin:/bin HOME=/home/erikg \
+  CARGO_TARGET_DIR=/tmp/w106-target-cand cargo test --release --locked --manifest-path xsa/Cargo.toml -p xsa
+
+# 7. receipt verification / metrics
+python3 -B scripts/build_metrics.py
+python3 -B scripts/verify_w106.py
