@@ -1,0 +1,4 @@
++ g++ -std=c++20 -O2 -fopenmp -DPFP_PAGED_ROUTE_DIRECTORY -I xsa/runtime -I xsa -o /tmp/w107-paged-directory-test xsa/tests/paged_route_directory_test.cpp
++ /tmp/w107-paged-directory-test
+PAGED_ROUTE_DIRECTORY_TEST_PASS bands=1247 pages=20 checks=ok failures=0
+rc=0

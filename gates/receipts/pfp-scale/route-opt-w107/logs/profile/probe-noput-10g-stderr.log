@@ -1,0 +1,10 @@
+PFP_VIEW_SCRATCH scratch_bytes=7437094933 peak_bytes=7437094933 ordinal_bytes=1272657952 starts_bytes=1590822445 position_bytes=1590822440 psi_bytes=1272657952 heads_bytes=39770568 stride_bytes=0 aligned_bytes=1590822440 rmq_bytes=79541136 input_parse_bytes=1272658016 input_vocab_bytes=12880853680
+PFP_VIEW_PHASES vocab_open_s=0.000524 columns_open_s=0.000249 census_s=0.136660 scatter_s=5.319993 aligned_open_s=0.000266 plcp_s=6.434711 rmq_s=0.164996 total_s=12.057420 scratch_bytes=7437094933 scratch_peak_bytes=7437094933 rchar=2545326642 wchar=299 syscr=77844 syscw=3 read_bytes=0 write_bytes=7436820480 minflt=706200 majflt=1414799 inblock=0 oublock=14525040 maxrss_kib=22944916 pss_anon_kib=133920 pss_file_kib=23146741 rss_kib=23285048 vm_hwm_kib=23285048
+RANGE_NATIVE_PLAN_CAPACITY workers=256 descriptors=9129290112 grant=1073741824 slots=22105725 requested_target=100000000 capacity_target=16579293 target=16579293 action=clamp
+PFP_WIDE_LANE_POLICY version=1 mode=one_thread_per_lane lane_threads=1 pool_lanes=256 shared_structures=charged_once_across_pool construction_credit=adaptive_root_team parallel_route_pool=team_unless_explicit_cap default_activation=ACTIVE
+PFP_POSTING_NOTE wire=12088868152 posting_cap=1073741824 over=11015126328
+PFP_FD_LIMIT soft_before=1048576 soft_after=1048576 hard=1048576 live_fds=10 want=65536
+PFP_PAYLOAD path=/mnt/nvme1n1/erikg/w107/burst-exp-noput/plan.txt.postings fresh_name=0 extent=12088868152
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8138960 view_controls=28176 stripes=14336 bands=18912 layouts=8069120 histogram=0 extent_map=0 encoder_decode=8416 grant=1073741824
+PFP_ROUTE_CONSTRUCTION_POLICY version=1 wide_lane=1 root_bands=394 team=256 wave_mode=1 max_children=513 frontier_source=adaptive frontier_frames=2858 page_source=adaptive cache_pages=6 page_bytes=1314816 window_credit_bytes=7888896 work_required_bytes=47896800 frontier_root_mult=4 frontier_child_mult=2 frontier_team_mult=1 page_credit_cap_bytes=8388608
+raw_rank_view64 refused: lookahead witness missing from posting stream
