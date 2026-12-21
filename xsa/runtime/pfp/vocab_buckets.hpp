@@ -92,16 +92,25 @@ template<class Gather> void materialize_bucket_vocab(const fs::path& dir,const u
         const File& out,U n,U m,U memory,Gather& gather,U workers) {
     check(workers && workers<=U(omp_get_num_procs()),"invalid vocab worker count");
     check(memory>=(2<<20),"bucket vocab needs at least 2 MiB workspace");
-    const U window=(memory/8)*5, source_span=window/sizeof(VocabRequest);
-    const U sources=ceildiv(n,source_span), max_targets=ceildiv(n+xsa_pfp::width*k,window);
+    const U window=(memory/8)*5, max_targets=ceildiv(n+xsa_pfp::width*k,window);
     struct rlimit fds{};
-    check(!getrlimit(RLIMIT_NOFILE,&fds) && sources+max_targets+16<=fds.rlim_cur,"bucket vocab fanout exceeds descriptor limit; increase workspace");
+    const U mem_span=std::max<U>(1,window/sizeof(VocabRequest));
+    const U base_sources=ceildiv(n,mem_span);
+    check(!getrlimit(RLIMIT_NOFILE,&fds) && base_sources+max_targets+16<=fds.rlim_cur,"bucket vocab fanout exceeds descriptor limit; increase workspace");
     // Price the buffer and FILE/control state of every live stream, not just
     // the final assembly window. Refuse a too-wide one-level partition.
-    check(sources+max_targets<=(memory/8-(192<<10))/4096,"bucket vocab fanout exceeds workspace; increase workspace");
+    check(base_sources+max_targets<=(memory/8-(192<<10))/4096,"bucket vocab fanout exceeds workspace; increase workspace");
     const U fd_cap = U(fds.rlim_cur) > 16 ? U(fds.rlim_cur) - 16 : 0;
     const U mem_cap = memory/8 > (192<<10) ? (memory/8 - (192<<10))/4096 : 0;
     const U max_streams = std::min(fd_cap, mem_cap);
+    // One source range per worker (within the priced stream/extent budget) so a
+    // single target window still gives its sort/gather the whole team, not one
+    // lane. Memory-sized spans stay the upper bound when a tight grant needs
+    // more than one range per worker.
+    const U max_sources = max_streams > max_targets ? max_streams - max_targets : base_sources;
+    const U wanted = std::min<U>(workers, std::max<U>(1, n));
+    const U source_span = std::max<U>(1, ceildiv(n, std::min(std::max(base_sources, wanted), max_sources)));
+    const U sources = ceildiv(n, source_span);
     const U max_groups = max_targets && max_streams > sources ? (max_streams - sources)/max_targets : 1;
     U groups = std::min({workers, sources, std::max<U>(1, max_groups)});
     if (groups < 1) groups = 1;

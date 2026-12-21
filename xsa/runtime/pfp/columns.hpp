@@ -30,11 +30,27 @@ inline unsigned col_width(U max_value) {
 }
 inline bool legal_width(unsigned w) { return w == 1 || w == 2 || w == 4 || w == 5 || w == 8; }
 inline U load(const uint8_t* p, unsigned w) {
-    U v = 0;
-    std::memcpy(&v, p, w); // little-endian target asserted by callers
-    return v;
+    // Fixed-width cases inline as single loads; other widths keep the exact
+    // little-endian byte copy for rare page-crossing fragments.
+    switch (w) {
+        case 1: return *p;
+        case 2: { uint16_t v; std::memcpy(&v, p, 2); return v; }
+        case 4: { uint32_t v; std::memcpy(&v, p, 4); return v; }
+        case 5: { U v = 0; std::memcpy(&v, p, 5); return v; }
+        case 8: { U v; std::memcpy(&v, p, 8); return v; }
+        default: { U v = 0; std::memcpy(&v, p, w); return v; }
+    }
 }
-inline void store(uint8_t* p, U v, unsigned w) { std::memcpy(p, &v, w); }
+inline void store(uint8_t* p, U v, unsigned w) {
+    switch (w) {
+        case 1: *p = uint8_t(v); return;
+        case 2: { uint16_t x = uint16_t(v); std::memcpy(p, &x, 2); return; }
+        case 4: { uint32_t x = uint32_t(v); std::memcpy(p, &x, 4); return; }
+        case 5: std::memcpy(p, &v, 5); return;
+        case 8: std::memcpy(p, &v, 8); return;
+        default: std::memcpy(p, &v, w); return;
+    }
+}
 inline U load64(const uint8_t* p) { U v; std::memcpy(&v, p, 8); return v; }
 inline void store64(uint8_t* p, U v) { std::memcpy(p, &v, 8); }
 
