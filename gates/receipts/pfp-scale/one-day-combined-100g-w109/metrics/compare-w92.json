@@ -1,0 +1,139 @@
+{
+  "all_differences": [
+    {
+      "path": "fold_transport.argv_bytes",
+      "w109": "331",
+      "w92": "329"
+    },
+    {
+      "path": "job_pipeline.peak_retained_slots",
+      "w109": "5654981909",
+      "w92": "5657527965"
+    },
+    {
+      "path": "overlap_phases.peak_retained_slots",
+      "w109": "5654981909",
+      "w92": "5657527965"
+    },
+    {
+      "path": "lift_shape.grant",
+      "w109": "651558441984",
+      "w92": "659826232320"
+    },
+    {
+      "path": "lift_shape.margin",
+      "w109": "449610249216",
+      "w92": "455299390464"
+    },
+    {
+      "path": "vocab_shape.grant",
+      "w109": "652170894336",
+      "w92": "660200862720"
+    },
+    {
+      "path": "vocab_shape.margin",
+      "w109": "40760680896",
+      "w92": "41262553920"
+    },
+    {
+      "path": "radix.root_census_s",
+      "w109": "10.009303",
+      "w92": "5.383206"
+    },
+    {
+      "path": "columns.histogram",
+      "w109": {
+        "bytes": 2048,
+        "path": "/mnt/nvme1n1/erikg/w109/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/histogram",
+        "sha256": "d8bd9ad36d4a847bb71fcf807cd5c094a700dded03eb8618e63325f6f9e264b9"
+      },
+      "w92": {
+        "bytes": 2048,
+        "path": "/mnt/nvme1n1/erikg/w92/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/histogram",
+        "sha256": "d8bd9ad36d4a847bb71fcf807cd5c094a700dded03eb8618e63325f6f9e264b9"
+      }
+    },
+    {
+      "path": "columns.inverse",
+      "w109": {
+        "bytes": 12725338016,
+        "path": "/mnt/nvme1n1/erikg/w109/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/inverse",
+        "sha256": "30ae91c288d26d944b0d95befe70f5d818638292811f99a55a2c85c98196d880"
+      },
+      "w92": {
+        "bytes": 12725338016,
+        "path": "/mnt/nvme1n1/erikg/w92/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/inverse",
+        "sha256": "30ae91c288d26d944b0d95befe70f5d818638292811f99a55a2c85c98196d880"
+      }
+    },
+    {
+      "path": "columns.parse.u64",
+      "w109": {
+        "bytes": 12725338016,
+        "path": "/mnt/nvme1n1/erikg/w109/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/parse.u64",
+        "sha256": "0c8ee022df709f35b46e6c1c5d4e82950c844919b98f4ad20a4c7b6345f79e74"
+      },
+      "w92": {
+        "bytes": 12725338016,
+        "path": "/mnt/nvme1n1/erikg/w92/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/parse.u64",
+        "sha256": "0c8ee022df709f35b46e6c1c5d4e82950c844919b98f4ad20a4c7b6345f79e74"
+      }
+    },
+    {
+      "path": "columns.typemeta",
+      "w109": {
+        "bytes": 18563165389,
+        "path": "/mnt/nvme1n1/erikg/w109/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/typemeta",
+        "sha256": "6858f6286d8b3241bc534ab6dfb84c16603a0b88f0c87b06922d18baf571e5da"
+      },
+      "w92": {
+        "bytes": 18563165389,
+        "path": "/mnt/nvme1n1/erikg/w92/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/typemeta",
+        "sha256": "6858f6286d8b3241bc534ab6dfb84c16603a0b88f0c87b06922d18baf571e5da"
+      }
+    },
+    {
+      "path": "columns.vocab",
+      "w109": {
+        "bytes": 117967420633,
+        "path": "/mnt/nvme1n1/erikg/w109/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/vocab",
+        "sha256": "64bfd881efb63686c22709ac62ec63172de7dd58a7f7aa84fa43c1101706975b"
+      },
+      "w92": {
+        "bytes": 117967420633,
+        "path": "/mnt/nvme1n1/erikg/w92/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/vocab",
+        "sha256": "64bfd881efb63686c22709ac62ec63172de7dd58a7f7aa84fa43c1101706975b"
+      }
+    }
+  ],
+  "deterministic_fields_checked": 368,
+  "expected_changes": {
+    "vocab_buckets.groups": {
+      "reason": "W106 worker-sized vocab groups follow source ranges (6 -> 32)",
+      "w109": 32,
+      "w92": 6
+    },
+    "vocab_buckets.source_ranges": {
+      "reason": "W106 worker-sized vocab source ranges (6 -> 32)",
+      "w109": 32,
+      "w92": 6
+    }
+  },
+  "known_dynamic_or_path_differences": {
+    "columns.histogram": "only scratch path differs; bytes/sha256 identical",
+    "columns.inverse": "only scratch path differs; bytes/sha256 identical",
+    "columns.parse.u64": "only scratch path differs; bytes/sha256 identical",
+    "columns.typemeta": "only scratch path differs; bytes/sha256 identical",
+    "columns.vocab": "only scratch path differs; bytes/sha256 identical",
+    "fold_transport.argv_bytes": "scratch path string length differs (w92 vs w109; same 512 tail list, argv_tail_paths=0)",
+    "job_pipeline.peak_retained_slots": "dynamic peak retained slots under schedule (within pool_cap; output/ranges exact)",
+    "lift_shape.grant": "host MemAvailable-derived grant (W92 659,826,232,320 vs W109 651,558,441,984)",
+    "lift_shape.margin": "host MemAvailable-derived grant margin",
+    "overlap_phases.peak_retained_slots": "dynamic peak retained slots under schedule (within pool_cap; output/ranges exact)",
+    "radix.root_census_s": "timing (shared host observation)",
+    "vocab_shape.grant": "host MemAvailable-derived grant (W92 660,200,862,720 vs W109 652,170,894,336)",
+    "vocab_shape.margin": "host MemAvailable-derived grant margin"
+  },
+  "unexpected_differences": [],
+  "w92_receipt": "gates/receipts/pfp-scale/range-native-proof/slice-primitive/boundary-fragment/default-combined-full100g-w92"
+}
