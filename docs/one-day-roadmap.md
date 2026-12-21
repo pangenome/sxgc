@@ -12,6 +12,7 @@ record loadavg/contention; no 100 GB token build; no serving/scale claim from sm
 | W92 ordinary-default baseline | **8,549 s (2:22:29)** | **1.294×**, gap ~1,943 s | measured |
 | W105 Wires+Run optimization | projected **7.84–8.04 ks** | **1.19–1.22×**, gap ~1.2–1.4 ks | merged, 10 GB paired + exact pins; projection only until next 100 GB gate |
 | W106 prep/vocab | prep 10GB 148.3→82.2 s; projected 100GB prep ~1.32–1.48 ks | save ~150–315 s | merged; exact pins |
+| W107 Route | 10GB refine 34.39→31.95 s (0.929×); projected Route ~1.60–1.635 ks | save ~95–130 s | merged; exact pins |
 | W107 Route | 10GB Route-only refine 34.39→31.95 s (0.929x), decode/encode CPU -7.6%/-6.1%; projected 100GB Route **~1.60–1.64 ks** (0.925–0.945x) | save ~95–130 s | receipt `route-opt-w107`; exact pins/plans; pending merge |
 | Next combined 100 GB gate | pending | must be ≤6,606 s | after safe wins |
 
@@ -38,11 +39,11 @@ replacement for the combined gate.
    projected Route ~1.60–1.64 ks (save ~95–130 s). Residual Route cost is per-posting
    random column lookups and mapped sink writes; removing the second encode resolve
    pass needs an approved bounded routing-side-array credit design.
-2. **W108 — tail + sink/child-chain optimization (queued)**  
+  
    Target fold 286 + assembly 361 + post-tail 815 s, plus W105's remaining Wires
    GridAccum/seam and per-range `FragRowSink`/child tee chain. Overlap where exact,
    remove redundant work; bounded credits.
-3. **W109 — fresh combined 100 GB ordinary-default gate (queued)**  
+2. **W109 — fresh combined 100 GB ordinary-default gate (queued)**  
    Required after safe wins. Verify all canonical pins, range/context invariants,
    direct m1, work/output disk, RSS, and load-adjusted timing. Stop/report NO-GO if
    above 6,606 s; do not relax gates or claim one-day from projections.
@@ -66,3 +67,6 @@ replacement for the combined gate.
 - This file: live priorities and current scoreboard.
 - `ONE_DAY_PLAN.md`: original one-day architecture/target and historical append log.
 - `docs/remaining-work-plan.md`: detailed lane history/receipts; append-only.
+
+
+- **W107 merged (`9feaec0a`, 2026-12-21):** Route resolve SpanMemo + deterministic source-count encode job ordering; 10GB Route refine 34.39→31.95 s (0.929×), decode/encode CPU -7.6%/-6.1%; exact 100MB/1GB/10GB pins and plan hashes; merged-main pins exact 100MB 28.19 s, 1GB 122.14 s. Gap after W105/W106/W107 ~0.9–1.1 ks. W108 tail/sink/child-chain active next.
