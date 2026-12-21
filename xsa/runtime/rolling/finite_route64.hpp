@@ -579,10 +579,19 @@ struct BasicRoute {
   if(!n)return;
   const U first_rank=memo.rank;
   U cur_rank=first_rank,cur_page=memo.page,cur_base=memo.base;
+  const bool dense=pages.base_ranks.empty();
   U miss_rank[REFINE_SPAN_BATCH];U nm=0;
   for(U i=0;i<n;++i){
    const U tok=tokens[i],page=tok/PAGE;
    if(page==cur_page){ranks[i]=cur_rank;offs[i]=PAGE*(page-cur_base)+(tok%PAGE);}
+   else if(dense && cur_page!=UINT64_MAX && page==cur_page+1 && stripe_base+page<pages.count){
+    // Monotone stripe tokens usually advance exactly one page: an extra page
+    // continues the previous rank, a base page starts the next rank. Same
+    // (rank,offset) as pages.locate without the anchor popcount walk.
+    if(pages.extra_page(stripe_base+page)){ranks[i]=cur_rank;offs[i]=PAGE*(page-cur_base)+(tok%PAGE);}
+    else{ranks[i]=cur_rank+1;offs[i]=tok%PAGE;cur_base=page;}
+    cur_page=page;cur_rank=ranks[i];
+   }
    else{
     auto [rank,off]=pages.locate(stripe_base*PAGE+tok);
     ranks[i]=rank;offs[i]=off;
@@ -648,6 +657,12 @@ struct BasicRoute {
   std::array<uint16_t,PARALLEL_LOOKAHEAD_MAX> lmin{},lmax{},hmin{},hmax{};
   Load match{};U minpos=UINT64_MAX,bytes=0;
   LookLaneState(){lmin.fill(0xFFFF);lmax.fill(0);hmin.fill(0xFFFF);hmax.fill(0);}
+  // Reuse a pooled lane state: identical zeroed state for every level below
+  // `leff` (entries at/above leff are never read before the next reset).
+  void reset(U leff){hist1.fill(Load{});match=Load{};minpos=UINT64_MAX;bytes=0;
+   if(leff>PARALLEL_LOOKAHEAD_MAX)leff=PARALLEL_LOOKAHEAD_MAX;
+   for(U k=0;k<leff;++k){lower[size_t(k)]=Load{};higher[size_t(k)]=Load{};
+    lmin[size_t(k)]=0xFFFF;lmax[size_t(k)]=0;hmin[size_t(k)]=0xFFFF;hmax[size_t(k)]=0;}}
  };
  struct LPlan {enum Kind:unsigned char{Keep,Unary,Split};Kind kind=Keep;Band band;std::vector<Band> children;U split=UINT64_MAX,next_gen=0;};
  struct LSplit {
@@ -920,6 +935,15 @@ struct BasicRoute {
    }
   };
   std::vector<Band> win_bands;std::vector<Layout> win_layouts;std::vector<U> win_gen;
+  // Reusable bounded lookahead scratch. LookLaneState is ~14 KiB and a digit
+  // histogram is ~4 KiB per task; rebuilding them per decode pass (2,790
+  // chunked passes at 100 GB) allocated, page-faulted and unmapped gigabytes
+  // of fresh mapping. The pools hold the deterministic pass high-water mark
+  // (O(pool) tasks, bounded by make_decode_plan) and every pass resets the
+  // entries it uses in parallel inside its own parallel region, so the values
+  // are identical to freshly constructed local vectors.
+  std::vector<LookLaneState> look_lane_pool,look_task_pool;
+  std::vector<std::array<Load,DIGITS>> hist_lane_pool,hist_task_pool;
   // One bounded source-staging arena reused across encode batches/windows so
   // page faults are paid once at the high-water mark, not once per batch.
   std::unique_ptr<U[]> src_arena;U src_arena_cap=0;
@@ -928,16 +952,18 @@ struct BasicRoute {
   // deterministic balanced chunks lets the team share the work. Empty-plan
   // (no lane split) callers keep the original lane-static loop.
   struct DecodeTask {int lane=0;U k0=0,k1=0;size_t ci=0;};
-  struct DecodePlan {std::vector<int> active;std::vector<std::vector<U>> marks;std::vector<std::vector<ChunkBound>> bounds;std::vector<DecodeTask> tasks;
+  struct DecodePlan {std::vector<int> active;std::vector<std::vector<U>> marks;std::vector<std::vector<ChunkBound>> bounds;std::vector<DecodeTask> tasks;std::vector<size_t> task_start;
    bool split()const{return tasks.size()>active.size();}};
   auto make_decode_plan=[&](U wi,U w0,U total){
    DecodePlan p;p.marks.resize(static_cast<size_t>(team));p.bounds.resize(static_cast<size_t>(team));
+   p.task_start.assign(static_cast<size_t>(team),0);
    const U target_tasks=U(pool)*4;
    U csize=total?std::max<U>(4096,(total+target_tasks-1)/target_tasks):0;
    for(int lane=0;lane<team;++lane){
     const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];
     if(!src.count)continue;
     p.active.push_back(lane);
+    p.task_start[size_t(lane)]=p.tasks.size();
     U ch=csize?std::max<U>(1,(src.count+csize-1)/csize):1;
     auto& mk=p.marks[size_t(lane)];mk.resize(static_cast<size_t>(ch+1));
     for(U t=0;t<=ch;++t)mk[size_t(t)]=narrow((Big(t)*Big(src.count))/Big(ch));
@@ -957,8 +983,9 @@ struct BasicRoute {
     std::vector<LSplit> splits;
     U win=win_load,window_children=0;
     const U child_budget=bincap;
-    auto classify_digit=[&](U wi,U digit_pos,const Band& parent,U& minpos_out,std::array<Load,DIGITS>& h,std::vector<std::array<Load,DIGITS>>& hist){
-     hist.assign(static_cast<size_t>(team),std::array<Load,DIGITS>{});
+    auto classify_digit=[&](U wi,U digit_pos,const Band& parent,U& minpos_out,std::array<Load,DIGITS>& h){
+     auto& hist=hist_lane_pool;
+     if(hist.size()<size_t(team))hist.resize(size_t(team));
      std::vector<U> lbytes(static_cast<size_t>(team),0),lmin(static_cast<size_t>(team),UINT64_MAX);
      const int threads=int(std::min<U>(U(pool),U(team)));
      const double t=omp_get_wtime();
@@ -966,14 +993,17 @@ struct BasicRoute {
      DecodePlan plan=make_decode_plan(wi,w0,parent.load.d);
      if(plan.split()){
       ++c.decode_chunk_passes;c.decode_chunk_tasks+=plan.tasks.size();
-      std::vector<std::array<Load,DIGITS>> th(plan.tasks.size());
+      auto& th=hist_task_pool;
+      if(th.size()<plan.tasks.size())th.resize(plan.tasks.size());
       std::vector<U> tbytes(plan.tasks.size(),0),tmn(plan.tasks.size(),UINT64_MAX);
 #pragma omp parallel num_threads(threads)
       {
 #pragma omp for schedule(dynamic,1)
-       for(size_t ai=0;ai<plan.active.size();++ai){
-        const int lane=plan.active[ai];
+       for(int lane=0;lane<team;++lane){
         const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];
+        auto& hl=hist[size_t(lane)];hl.fill(Load{});
+        if(!src.count)continue;
+        for(size_t t=plan.task_start[size_t(lane)];t<plan.task_start[size_t(lane)]+plan.bounds[size_t(lane)].size();++t)th[t].fill(Load{});
         layout_chunk_bounds(writer,src,plan.marks[size_t(lane)].data(),plan.bounds[size_t(lane)].size(),plan.bounds[size_t(lane)].data(),stop);
        }
 #pragma omp for schedule(dynamic,1)
@@ -1003,7 +1033,7 @@ struct BasicRoute {
 #pragma omp parallel for num_threads(threads) schedule(static)
       for(int lane=0;lane<team;++lane){
        const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];auto& st=stripe[lane];
-       auto& hh=hist[static_cast<size_t>(lane)];U bytes=0,mn=UINT64_MAX;
+       auto& hh=hist[static_cast<size_t>(lane)];hh.fill(Load{});U bytes=0,mn=UINT64_MAX;
        std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
        std::array<U,REFINE_SPAN_BATCH> rb,ob,fb,posb,xlenb;
        std::array<unsigned,REFINE_SPAN_BATCH> db;
@@ -1089,8 +1119,8 @@ struct BasicRoute {
        std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=classify_credit required=%" PRIu64 " budget=%" PRIu64 " fixed=%" PRIu64 " arrays=%" PRIu64 " team=%d\n",hist_unit,cap,fixed,arrays,team);
        rawview::refuse("parallel route lookahead: classify credit budget too small");
       }
-      U minpos=UINT64_MAX;std::array<Load,DIGITS> h{};std::vector<std::array<Load,DIGITS>> hist;
-      classify_digit(wi,previous-1,parent,minpos,h,hist);
+      U minpos=UINT64_MAX;std::array<Load,DIGITS> h{};
+      classify_digit(wi,previous-1,parent,minpos,h);
       const unsigned width=previous,local=local_width(width);const U unitv=unit(local);
       const U base=parent.lo & ~(U(511)*unitv);
       std::vector<Band> children;std::array<unsigned,DIGITS> child{};Load total;U max_child=0;
@@ -1112,7 +1142,7 @@ struct BasicRoute {
        LSplit sp;sp.node=wi;sp.nchild=plans[li].children.size();sp.mode=0;sp.digit_pos=previous-1;sp.base_width=previous;sp.child=child;
        sp.dest.resize(size_t(sp.nchild)*size_t(team));
        for(int lane=0;lane<team;++lane)for(unsigned d=0;d<DIGITS;++d){
-        const Load z=hist[static_cast<size_t>(lane)][d];if(!z.d)continue;
+        const Load z=hist_lane_pool[static_cast<size_t>(lane)][d];if(!z.d)continue;
         auto& dest=sp.dest[size_t(child[d])*size_t(team)+size_t(lane)];dest.count+=z.d;dest.rows+=z.rows;
        }
        plans[li].split=splits.size();splits.push_back(std::move(sp));
@@ -1126,9 +1156,9 @@ struct BasicRoute {
        std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=classify_credit required=%" PRIu64 " budget=%" PRIu64 " fixed=%" PRIu64 " arrays=%" PRIu64 " team=%d\n",hist_unit,cap,fixed,arrays,team);
        rawview::refuse("parallel route lookahead: classify credit budget too small");
       }
-      U minpos=UINT64_MAX;std::array<Load,DIGITS> h{};std::vector<std::array<Load,DIGITS>> hist;
-      classify_digit(wi,previous,parent,minpos,h,hist);
-      build_digit_plan(li,parent,h,minpos,node_gen,true,&hist);
+      U minpos=UINT64_MAX;std::array<Load,DIGITS> h{};
+      classify_digit(wi,previous,parent,minpos,h);
+      build_digit_plan(li,parent,h,minpos,node_gen,true,&hist_lane_pool);
       continue;
      }
      ++look_parents;
@@ -1166,13 +1196,14 @@ struct BasicRoute {
        std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=classify_credit required=%" PRIu64 " budget=%" PRIu64 " fixed=%" PRIu64 " arrays=%" PRIu64 " team=%d\n",hist_unit,cap,fixed,arrays,team);
        rawview::refuse("parallel route lookahead: classify credit budget too small");
       }
-      U minpos=UINT64_MAX;std::array<Load,DIGITS> h{};std::vector<std::array<Load,DIGITS>> hist;classify_digit(wi,previous,parent,minpos,h,hist);
-      build_digit_plan(li,parent,h,minpos,node_gen,true,&hist);continue;
+      U minpos=UINT64_MAX;std::array<Load,DIGITS> h{};classify_digit(wi,previous,parent,minpos,h);
+      build_digit_plan(li,parent,h,minpos,node_gen,true,&hist_lane_pool);continue;
      }
      std::vector<uint16_t> wdigits(static_cast<size_t>(leff));
      for(U k=0;k<leff;++k)wdigits[size_t(k)]=uint16_t(digit_suffix(text,wpos,wlen,previous+k));
      const uint8_t* wb=text+wpos+previous;const U wb_len=wlen-previous;
-     std::vector<LookLaneState> ls(static_cast<size_t>(team));
+     auto& ls=look_lane_pool;
+     if(ls.size()<size_t(team))ls.resize(size_t(team));
      DecodePlan main_plan;bool main_chunked=false;
      {
       const int threads=int(std::min<U>(U(pool),U(team)));
@@ -1182,13 +1213,16 @@ struct BasicRoute {
       main_chunked=main_plan.split();
       if(main_chunked){
        ++c.decode_chunk_passes;c.decode_chunk_tasks+=main_plan.tasks.size();
-       std::vector<LookLaneState> tls(main_plan.tasks.size());
+       auto& tls=look_task_pool;
+       if(tls.size()<main_plan.tasks.size())tls.resize(main_plan.tasks.size());
 #pragma omp parallel num_threads(threads)
        {
 #pragma omp for schedule(dynamic,1)
-        for(size_t ai=0;ai<main_plan.active.size();++ai){
-         const int lane=main_plan.active[ai];
+        for(int lane=0;lane<team;++lane){
          const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];
+         ls[size_t(lane)].reset(leff);
+         if(!src.count)continue;
+         for(size_t t=main_plan.task_start[size_t(lane)];t<main_plan.task_start[size_t(lane)]+main_plan.bounds[size_t(lane)].size();++t)tls[t].reset(leff);
          layout_chunk_bounds(writer,src,main_plan.marks[size_t(lane)].data(),main_plan.bounds[size_t(lane)].size(),main_plan.bounds[size_t(lane)].data(),stop);
         }
 #pragma omp for schedule(dynamic,1)
@@ -1242,6 +1276,7 @@ struct BasicRoute {
 #pragma omp parallel for num_threads(threads) schedule(static)
        for(int lane=0;lane<team;++lane){
         const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];auto& st=stripe[lane];auto& h=ls[size_t(lane)];
+        h.reset(leff);
         std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
         std::array<U,REFINE_SPAN_BATCH> rb,ob,fb,posb,xlenb;
         std::array<unsigned,REFINE_SPAN_BATCH> d1b;
@@ -1312,7 +1347,8 @@ struct BasicRoute {
      }
      std::vector<Band> children;std::vector<unsigned> lower_idx(static_cast<size_t>(leff),UINT_MAX),higher_idx(static_cast<size_t>(leff),UINT_MAX);
      std::array<unsigned,DIGITS> level_child{};U match_idx=UINT_MAX;
-     std::vector<std::array<Load,DIGITS>> lh(static_cast<size_t>(team));
+     auto& lh=hist_lane_pool;
+     if(lh.size()<size_t(team))lh.resize(size_t(team));
      auto side_band=[&](U k,bool high,const Load& z){
       const U p=U(previous)+k;const unsigned width=unsigned(p+1),local=local_width(width);
       const U base=local==1?0:prefix_word_at_digits(text,wpos,wlen,p);
@@ -1331,31 +1367,33 @@ struct BasicRoute {
        const double cpuc2=process_cpu_seconds();
        if(main_chunked){
         ++c.decode_chunk_passes;c.decode_chunk_tasks+=main_plan.tasks.size();
-        std::vector<std::array<Load,DIGITS>> tlh(main_plan.tasks.size());
+        auto& tlh=hist_task_pool;
+        if(tlh.size()<main_plan.tasks.size())tlh.resize(main_plan.tasks.size());
         std::vector<U> tbytes(main_plan.tasks.size(),0);
 #pragma omp parallel for num_threads(threads) schedule(dynamic,1)
         for(size_t ti=0;ti<main_plan.tasks.size();++ti){
          const DecodeTask& tk=main_plan.tasks[ti];
-         const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(tk.lane)];auto& st=stripe[tk.lane];auto& hh=tlh[ti];U bytes=0;
-         std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
-         std::array<U,REFINE_SPAN_BATCH> rb,ob,fb,posb,xlenb;
-         std::array<unsigned,REFINE_SPAN_BATCH> dash,matchb;
-         SpanMemo memo;
-         decode_chunk_batch<REFINE_SPAN_BATCH>(writer,src,main_plan.bounds[size_t(tk.lane)][tk.ci],tk.k0,tk.k1,st.pages*PAGE,stop,[&](const U* rels,U n){
-          resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data(),memo);
-          for(U i=0;i<n;++i){posb[i]=spb[i].p+ob[i];xlenb[i]=spb[i].len-ob[i];}
-          for(U i=0;i<n;++i){
-           const U pos=posb[i],xlen=xlenb[i];
-           const U avail=xlen>previous?xlen-previous:0;
-           const uint8_t* tp=text+pos+previous;
-           unsigned m=0,d=0;U added=0;
-           lookahead_stop_digits(tp,avail,kstop,wb,wb_len,m,d,added);
-           bytes+=added;matchb[i]=m;dash[i]=d;
-          }
-          for(U i=0;i<n;++i)if(matchb[i]){auto& z=hh[dash[i]];++z.d;z.rows+=fb[i];}
-         });
+         const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(tk.lane)];auto& st=stripe[tk.lane];auto& hh=tlh[ti];hh.fill(Load{});U bytes=0;
+          std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
+          std::array<U,REFINE_SPAN_BATCH> rb,ob,fb,posb,xlenb;
+          std::array<unsigned,REFINE_SPAN_BATCH> dash,matchb;
+          SpanMemo memo;
+          decode_chunk_batch<REFINE_SPAN_BATCH>(writer,src,main_plan.bounds[size_t(tk.lane)][tk.ci],tk.k0,tk.k1,st.pages*PAGE,stop,[&](const U* rels,U n){
+           resolve_spans(st.base,rels,n,rb.data(),ob.data(),spb.data(),fb.data(),memo);
+           for(U i=0;i<n;++i){posb[i]=spb[i].p+ob[i];xlenb[i]=spb[i].len-ob[i];}
+           for(U i=0;i<n;++i){
+            const U pos=posb[i],xlen=xlenb[i];
+            const U avail=xlen>previous?xlen-previous:0;
+            const uint8_t* tp=text+pos+previous;
+            unsigned m=0,d=0;U added=0;
+            lookahead_stop_digits(tp,avail,kstop,wb,wb_len,m,d,added);
+            bytes+=added;matchb[i]=m;dash[i]=d;
+           }
+           for(U i=0;i<n;++i)if(matchb[i]){auto& z=hh[dash[i]];++z.d;z.rows+=fb[i];}
+          });
          tbytes[ti]=bytes;
         }
+        for(int lane=0;lane<team;++lane)lh[size_t(lane)].fill(Load{});
         for(size_t ti=0;ti<main_plan.tasks.size();++ti){
          const int lane=main_plan.tasks[ti].lane;auto& dst=lh[size_t(lane)];
          for(unsigned d=0;d<DIGITS;++d)if(tlh[ti][d].d){dst[d].d+=tlh[ti][d].d;dst[d].rows+=tlh[ti][d].rows;}
@@ -1364,7 +1402,7 @@ struct BasicRoute {
        }else{
 #pragma omp parallel for num_threads(threads) schedule(static)
         for(int lane=0;lane<team;++lane){
-         const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];auto& st=stripe[lane];auto& hh=lh[size_t(lane)];U bytes=0;
+         const Layout& src=win_layouts[size_t(wi-w0)*size_t(team)+size_t(lane)];auto& st=stripe[lane];auto& hh=lh[size_t(lane)];hh.fill(Load{});U bytes=0;
          std::array<rawview::WordSpan,REFINE_SPAN_BATCH> spb;
          std::array<U,REFINE_SPAN_BATCH> rb,ob,fb,posb,xlenb;
          std::array<unsigned,REFINE_SPAN_BATCH> dash,matchb;

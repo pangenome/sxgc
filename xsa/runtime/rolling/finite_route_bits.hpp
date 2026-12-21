@@ -295,5 +295,6 @@ struct Pages {
   if(base_ranks){U idx=page-extra;need(idx<base_count,"local page rank extent");return {base_ranks[idx],PAGE*(page-base)+(token%PAGE)};}
   return {page+1-extra,PAGE*(page-base)+(token%PAGE)};}
  std::pair<U,U> locate(U token)const{U page=token/PAGE;need(page<count,"token outside page index");U z=page/ANCHOR;return in_anchor(token,&flags[8*z],dir[z],base_ranks.empty()?nullptr:base_ranks.data(),U(base_ranks.size()));}
+ bool extra_page(U page)const{return (flags[page/64]>>(page%64))&1;}
 };
 }
