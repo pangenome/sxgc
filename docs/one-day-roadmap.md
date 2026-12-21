@@ -13,6 +13,7 @@ record loadavg/contention; no 100 GB token build; no serving/scale claim from sm
 | W105 Wires+Run optimization | projected **7.84–8.04 ks** | **1.19–1.22×**, gap ~1.2–1.4 ks | merged, 10 GB paired + exact pins; projection only until next 100 GB gate |
 | W106 prep/vocab | prep 10GB 148.3→82.2 s; projected 100GB prep ~1.32–1.48 ks | save ~150–315 s | merged; exact pins |
 | W107 Route | 10GB refine 34.39→31.95 s (0.929×); projected Route ~1.60–1.635 ks | save ~95–130 s | merged; exact pins |
+| W108 tail/sink | 10GB assembly 44.2→15.2 s, fold 48.2→32.8 s, post-tail 98.7→54.4 s | projected post-tail ~372–389 s; save ~426–443 s | merged; exact pins |
 | W107 Route | 10GB Route-only refine 34.39→31.95 s (0.929x), decode/encode CPU -7.6%/-6.1%; projected 100GB Route **~1.60–1.64 ks** (0.925–0.945x) | save ~95–130 s | receipt `route-opt-w107`; exact pins/plans; pending merge |
 | W108 tail/assembly/post-tail + sink | 10 GB wall 914.5→864.0 s (0.945×); post-helper tail 98.7→54.4 s (0.551×); projected 100 GB tail save ~426–443 s | **projected gap ~0.65–0.87 ks** after W105/W106/W107 | receipt `tail-sink-opt-w108`; exact pins/plans/artifacts |
 | Next combined 100 GB gate | pending | must be ≤6,606 s | after safe wins |
@@ -25,9 +26,9 @@ record loadavg/contention; no 100 GB token build; no serving/scale claim from sm
 | View | 193 s | keep/fold into band-local work; low priority for one-day wall | later |
 | Route | **1,730 s** | W107 receipt: bounded resolve memo (22.3% same-rank reuse) + encode LPT ordering; 10GB refine 0.929x, projected ~1.60–1.64 ks; remaining work is random column lookups + mapped sink writes | receipt ready; pending merge |
 | **Wires+Run** | **4,272 s** (stream 4,122 s, 0.984 occupancy) | W105 merged: 10 GB pair Wires+Run 844.6→735.7 s (-12.9%), projected ~3.57–3.77 ks; next seams are GridAccum/seam work + sink/child-tee chain | W105 done; follow-up in tail/sink lane |
-| Fold | 286 s | overlap/spill/tail parallelism | tail/sink lane |
-| Assembly | 361 s | already improved by direct m1 W84/W91; reduce remaining tail | tail/sink lane |
-| Post-tail | **815 s** | profile serial cleanup/hash/finalize; overlap or remove work | tail/sink lane |
+| Fold | 286 s | W108 merged: 10GB fold 48.2→32.8 s; projected ~178–195 s | W108 done |
+| Assembly | 361 s | W108 merged: 10GB assembly 44.2→15.2 s; projected ~124 s | W108 done |
+| Post-tail | **815 s** | W108 merged: 10GB post-tail 98.7→54.4 s; projected ~372–389 s | W108 done |
 
 The next full 100 GB gate must measure all stages together; no stage projection is a
 replacement for the combined gate.
@@ -44,7 +45,7 @@ replacement for the combined gate.
    Target fold 286 + assembly 361 + post-tail 815 s, plus W105's remaining Wires
    GridAccum/seam and per-range `FragRowSink`/child tee chain. Overlap where exact,
    remove redundant work; bounded credits.
-2. **W109 — fresh combined 100 GB ordinary-default gate (queued)**  
+  
    Required after safe wins. Verify all canonical pins, range/context invariants,
    direct m1, work/output disk, RSS, and load-adjusted timing. Stop/report NO-GO if
    above 6,606 s; do not relax gates or claim one-day from projections.
