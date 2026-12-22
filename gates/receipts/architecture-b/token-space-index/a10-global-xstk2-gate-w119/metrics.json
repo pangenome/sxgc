@@ -1,0 +1,520 @@
+{
+ "attempted_builds": [
+  {
+   "cap_breach": {
+    "at_s": null,
+    "breached": false,
+    "killed_pids": [],
+    "reason": null
+   },
+   "caps_eval": {
+    "build_wall_limit_s": 21600,
+    "build_wall_ok": true,
+    "build_wall_s": 3965.648,
+    "peak_build_max_proc_rss_bytes": 49332416512,
+    "peak_build_rss_limit_bytes": 137438953472,
+    "peak_build_rss_ok": true,
+    "peak_build_tree_pss_bytes": 49326663680,
+    "peak_build_tree_rss_bytes": 49333948416,
+    "scratch_final_bytes": 9823919565,
+    "scratch_limit_bytes": 32000000000,
+    "scratch_ok": true,
+    "scratch_peak_bytes": 9823919565,
+    "xstk2_storage_bytes": 0,
+    "xstk2_storage_limit_bytes": 8000000000,
+    "xstk2_storage_ok": true
+   },
+   "caps_ok": true,
+   "command": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-7302f457-a4e1-4d98-bd0e-38b96563ecde-s0-0/xsa/target/release/xsa",
+    "token-build",
+    "--input-mode",
+    "builtin-tokenizer",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/pf-10gb.txt",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+    "-o",
+    "/tmp/w119-a10/run1/builds/k0_direct_mode2/a10.xstk2",
+    "-T",
+    "/tmp/w119-a10/run1/scratch/k0_direct_mode2",
+    "-j",
+    "16",
+    "--exec-range-ranks",
+    "0"
+   ],
+   "df_end": "Filesystem          1B-blocks           Used     Available Use% Mounted on\n/dev/nvme0n1p2 15239634198528 13292502618112 1179021717504  92% /\n/dev/nvme2n1   15360854417408 10165174329344 5195680088064  67% /mnt/nvme2n1\n",
+   "df_start": "Filesystem          1B-blocks           Used     Available Use% Mounted on\n/dev/nvme0n1p2 15239634198528 13270556033024 1200968302592  92% /\n/dev/nvme2n1   15360854417408 10165174071296 5195680346112  67% /mnt/nvme2n1\n",
+   "kind": "expected_pfp_naming_workspace_refusal_after_tokenization",
+   "loadavg_end": [
+    51.38,
+    48.39,
+    56.12
+   ],
+   "loadavg_start": [
+    80.33,
+    75.72,
+    77.19
+   ],
+   "monitor_peaks": {
+    "main_pss_kb": 124,
+    "main_rss_kb": 1496,
+    "max_concurrent_procs": 2,
+    "max_proc_rss_kb": 48176188,
+    "out_partial_bytes": 0,
+    "scratch_bytes": 9823919565,
+    "tree_pss_kb": 48170570,
+    "tree_rss_kb": 48177684
+   },
+   "out_bytes": 0,
+   "out_exists": false,
+   "out_path": "/tmp/w119-a10/run1/builds/k0_direct_mode2/a10.xstk2",
+   "out_sha256": null,
+   "rc": 1,
+   "scratch_final_bytes": 9823919565,
+   "scratch_peak_bytes": 9823919565,
+   "stderr_log": "gates/receipts/architecture-b/token-space-index/a10-global-xstk2-gate-w119/logs/k0_direct_mode2.stderr.log",
+   "stderr_tail": "TOKEN_BUILD_OPEN source=builtin_tokenizer_local_direct format=xstk2_v2 raw=/mnt/nvme2n1/erikg/pf-10gb.txt raw_sha256=178f411b196e6741c473b4bbf442086bc64e8c4ae102359fc3c0e3f17a12085d docs_map=/mnt/nvme2n1/erikg/emend/real/qa/pilemap10 seps_sha256=c3401ef96a89c134e53acc723bdd91aaac20c8b5394670592e2566ebbf8e2e58 meta_sha256=ce640f17d91226c8df3638a5771bd0a6234f8f5397ec1bf768e03b5835a252ed policy=xpm1_pile_seps_meta_v1 tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 config_sha256=61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a vocab_sha256=865b2fe998843435177058318fe61ebac2db3ab2fe15324ebb5c01a6dec9fe85 docs=1606585 tokens=2454373233 tokenize_ms=3895871.91\nTOKEN_BUILD_PLAN format=xstk2_v2 docs=1606585 tokens=2454373233 symbol_count=2455979819 global_terminator_count=1 exec_range_ranks=0 expansion=generic_pfp_prefix_radix\nxsa: error: token-build: TOKEN_SPACE_EXPANSION_STAGE_FAILED: pfp_parse P1 exited exit status: 1: pfp: packed lower decode exceeds naming workspace\n\nCommand exited with non-zero status 1\n\tCommand being timed: \"/home/erikg/worktrees/sxgc/pi-worktree-7302f457-a4e1-4d98-bd0e-38b96563ecde-s0-0/xsa/target/release/xsa token-build --input-mode builtin-tokenizer --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json --corpus /mnt/nvme2n1/erikg/pf-10gb.txt --docs-map /mnt/nvme2n1/erikg/emend/real/qa/pilemap10 -o /tmp/w119-a10/run1/builds/k0_direct_mode2/a10.xstk2 -T /tmp/w119-a10/run1/scratch/k0_direct_mode2 -j 16 --exec-range-ranks 0\"\n\tUser time (seconds): 3829.59\n\tSystem time (seconds): 119.30\n\tPercent of CPU this job got: 99%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 1:06:05\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 48123560\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 41398013\n\tVoluntary context switches: 908\n\tInvoluntary context switches: 6616\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 19187376\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 1\n",
+   "tag": "k0_direct_mode2",
+   "time_v": {
+    "cpu_pct": 99.0,
+    "max_rss_kb": 48123560,
+    "sys_s": 119.3,
+    "user_s": 3829.59,
+    "wall_s": 3965.0
+   },
+   "wall_s": 3965.648
+  },
+  {
+   "cap_breach": {
+    "at_s": null,
+    "breached": false,
+    "killed_pids": [],
+    "reason": null
+   },
+   "caps_eval": {
+    "build_wall_limit_s": 21600,
+    "build_wall_ok": true,
+    "build_wall_s": 3915.394,
+    "peak_build_max_proc_rss_bytes": 49332588544,
+    "peak_build_rss_limit_bytes": 137438953472,
+    "peak_build_rss_ok": true,
+    "peak_build_tree_pss_bytes": 49325903872,
+    "peak_build_tree_rss_bytes": 49334120448,
+    "scratch_final_bytes": 9823919571,
+    "scratch_limit_bytes": 32000000000,
+    "scratch_ok": true,
+    "scratch_peak_bytes": 9823919571,
+    "xstk2_storage_bytes": 0,
+    "xstk2_storage_limit_bytes": 8000000000,
+    "xstk2_storage_ok": true
+   },
+   "caps_ok": true,
+   "command": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-7302f457-a4e1-4d98-bd0e-38b96563ecde-s0-0/xsa/target/release/xsa",
+    "token-build",
+    "--input-mode",
+    "builtin-tokenizer",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/pf-10gb.txt",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+    "-o",
+    "/tmp/w119-a10/run1/builds/k1048576_direct_mode2/a10.xstk2",
+    "-T",
+    "/tmp/w119-a10/run1/scratch/k1048576_direct_mode2",
+    "-j",
+    "16",
+    "--exec-range-ranks",
+    "1048576"
+   ],
+   "df_end": "Filesystem          1B-blocks           Used     Available Use% Mounted on\n/dev/nvme0n1p2 15239634198528 13282672246784 1188852088832  92% /\n/dev/nvme2n1   15360854417408 10165174329344 5195680088064  67% /mnt/nvme2n1\n",
+   "df_start": "Filesystem          1B-blocks           Used     Available Use% Mounted on\n/dev/nvme0n1p2 15239634198528 13270556540928 1200967794688  92% /\n/dev/nvme2n1   15360854417408 10165174071296 5195680346112  67% /mnt/nvme2n1\n",
+   "kind": "expected_pfp_naming_workspace_refusal_after_tokenization",
+   "loadavg_end": [
+    42.92,
+    46.66,
+    55.88
+   ],
+   "loadavg_start": [
+    78.24,
+    75.5,
+    77.1
+   ],
+   "monitor_peaks": {
+    "main_pss_kb": 122,
+    "main_rss_kb": 1496,
+    "max_concurrent_procs": 2,
+    "max_proc_rss_kb": 48176356,
+    "out_partial_bytes": 0,
+    "scratch_bytes": 9823919571,
+    "tree_pss_kb": 48169828,
+    "tree_rss_kb": 48177852
+   },
+   "out_bytes": 0,
+   "out_exists": false,
+   "out_path": "/tmp/w119-a10/run1/builds/k1048576_direct_mode2/a10.xstk2",
+   "out_sha256": null,
+   "rc": 1,
+   "scratch_final_bytes": 9823919571,
+   "scratch_peak_bytes": 9823919571,
+   "stderr_log": "gates/receipts/architecture-b/token-space-index/a10-global-xstk2-gate-w119/logs/k1048576_direct_mode2.stderr.log",
+   "stderr_tail": "TOKEN_BUILD_OPEN source=builtin_tokenizer_local_direct format=xstk2_v2 raw=/mnt/nvme2n1/erikg/pf-10gb.txt raw_sha256=178f411b196e6741c473b4bbf442086bc64e8c4ae102359fc3c0e3f17a12085d docs_map=/mnt/nvme2n1/erikg/emend/real/qa/pilemap10 seps_sha256=c3401ef96a89c134e53acc723bdd91aaac20c8b5394670592e2566ebbf8e2e58 meta_sha256=ce640f17d91226c8df3638a5771bd0a6234f8f5397ec1bf768e03b5835a252ed policy=xpm1_pile_seps_meta_v1 tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 config_sha256=61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a vocab_sha256=865b2fe998843435177058318fe61ebac2db3ab2fe15324ebb5c01a6dec9fe85 docs=1606585 tokens=2454373233 tokenize_ms=3848103.55\nTOKEN_BUILD_PLAN format=xstk2_v2 docs=1606585 tokens=2454373233 symbol_count=2455979819 global_terminator_count=1 exec_range_ranks=1048576 expansion=generic_pfp_prefix_radix\nxsa: error: token-build: TOKEN_SPACE_EXPANSION_STAGE_FAILED: pfp_parse P1 exited exit status: 1: pfp: packed lower decode exceeds naming workspace\n\nCommand exited with non-zero status 1\n\tCommand being timed: \"/home/erikg/worktrees/sxgc/pi-worktree-7302f457-a4e1-4d98-bd0e-38b96563ecde-s0-0/xsa/target/release/xsa token-build --input-mode builtin-tokenizer --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json --corpus /mnt/nvme2n1/erikg/pf-10gb.txt --docs-map /mnt/nvme2n1/erikg/emend/real/qa/pilemap10 -o /tmp/w119-a10/run1/builds/k1048576_direct_mode2/a10.xstk2 -T /tmp/w119-a10/run1/scratch/k1048576_direct_mode2 -j 16 --exec-range-ranks 1048576\"\n\tUser time (seconds): 3782.56\n\tSystem time (seconds): 117.94\n\tPercent of CPU this job got: 99%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 1:05:15\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 48123548\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 40446302\n\tVoluntary context switches: 595\n\tInvoluntary context switches: 6686\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 19187376\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 1\n",
+   "tag": "k1048576_direct_mode2",
+   "time_v": {
+    "cpu_pct": 99.0,
+    "max_rss_kb": 48123548,
+    "sys_s": 117.94,
+    "user_s": 3782.56,
+    "wall_s": 3915.0
+   },
+   "wall_s": 3915.394
+  },
+  {
+   "cap_breach": {
+    "at_s": null,
+    "breached": false,
+    "killed_pids": [],
+    "reason": null
+   },
+   "caps_eval": {
+    "build_wall_limit_s": 21600,
+    "build_wall_ok": true,
+    "build_wall_s": 3293.94,
+    "peak_build_max_proc_rss_bytes": 8717320192,
+    "peak_build_rss_limit_bytes": 137438953472,
+    "peak_build_rss_ok": true,
+    "peak_build_tree_pss_bytes": 8710646784,
+    "peak_build_tree_rss_bytes": 8718852096,
+    "scratch_final_bytes": 0,
+    "scratch_limit_bytes": 32000000000,
+    "scratch_ok": true,
+    "scratch_peak_bytes": 0,
+    "xstk2_storage_bytes": 0,
+    "xstk2_storage_limit_bytes": 8000000000,
+    "xstk2_storage_ok": true
+   },
+   "caps_ok": true,
+   "command": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-7302f457-a4e1-4d98-bd0e-38b96563ecde-s0-0/xsa/target/release/xsa",
+    "token-build",
+    "--input-mode",
+    "builtin-tokenizer",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/pf-10gb.txt",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+    "-o",
+    "/tmp/w119-a10/run1/builds/k16777216_direct_mode2/a10.xstk2",
+    "-T",
+    "/tmp/w119-a10/run1/scratch/k16777216_direct_mode2",
+    "-j",
+    "16",
+    "--exec-range-ranks",
+    "16777216"
+   ],
+   "df_end": "Filesystem          1B-blocks           Used     Available Use% Mounted on\n/dev/nvme0n1p2 15239634198528 13292505104384 1179019231232  92% /\n/dev/nvme2n1   15360854417408 10165174329344 5195680088064  67% /mnt/nvme2n1\n",
+   "df_start": "Filesystem          1B-blocks           Used     Available Use% Mounted on\n/dev/nvme0n1p2 15239634198528 13271043104768 1200481230848  92% /\n/dev/nvme2n1   15360854417408 10165174071296 5195680346112  67% /mnt/nvme2n1\n",
+   "kind": "stopped_by_pid_during_tokenization_after_supervisor_decision",
+   "loadavg_end": [
+    53.96,
+    49.05,
+    56.25
+   ],
+   "loadavg_start": [
+    90.16,
+    77.57,
+    75.25
+   ],
+   "monitor_peaks": {
+    "main_pss_kb": 125,
+    "main_rss_kb": 1496,
+    "max_concurrent_procs": 2,
+    "max_proc_rss_kb": 8513008,
+    "out_partial_bytes": 0,
+    "scratch_bytes": 0,
+    "tree_pss_kb": 8506491,
+    "tree_rss_kb": 8514504
+   },
+   "out_bytes": 0,
+   "out_exists": false,
+   "out_path": "/tmp/w119-a10/run1/builds/k16777216_direct_mode2/a10.xstk2",
+   "out_sha256": null,
+   "rc": 137,
+   "scratch_final_bytes": 0,
+   "scratch_peak_bytes": 0,
+   "stderr_log": "gates/receipts/architecture-b/token-space-index/a10-global-xstk2-gate-w119/logs/k16777216_direct_mode2.stderr.log",
+   "stderr_tail": "Command terminated by signal 9\n\tCommand being timed: \"/home/erikg/worktrees/sxgc/pi-worktree-7302f457-a4e1-4d98-bd0e-38b96563ecde-s0-0/xsa/target/release/xsa token-build --input-mode builtin-tokenizer --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json --corpus /mnt/nvme2n1/erikg/pf-10gb.txt --docs-map /mnt/nvme2n1/erikg/emend/real/qa/pilemap10 -o /tmp/w119-a10/run1/builds/k16777216_direct_mode2/a10.xstk2 -T /tmp/w119-a10/run1/scratch/k16777216_direct_mode2 -j 16 --exec-range-ranks 16777216\"\n\tUser time (seconds): 3216.59\n\tSystem time (seconds): 67.30\n\tPercent of CPU this job got: 99%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 54:53.93\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 8557464\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 24282715\n\tVoluntary context switches: 466\n\tInvoluntary context switches: 5900\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 0\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+   "stop_reason": "stopped by exact PID on supervisor decision after deterministic pfp P1 workspace refusal was confirmed on A/B; no cap breach",
+   "tag": "k16777216_direct_mode2",
+   "time_v": {
+    "cpu_pct": 99.0,
+    "max_rss_kb": 8557464,
+    "sys_s": 67.3,
+    "user_s": 3216.59,
+    "wall_s": 3293.93
+   },
+   "wall_s": 3293.94
+  },
+  {
+   "cap_breach": {
+    "at_s": null,
+    "breached": false,
+    "killed_pids": [],
+    "reason": null
+   },
+   "caps_eval": {
+    "build_wall_limit_s": 21600,
+    "build_wall_ok": true,
+    "build_wall_s": 48.169,
+    "peak_build_max_proc_rss_bytes": 185921536,
+    "peak_build_rss_limit_bytes": 137438953472,
+    "peak_build_rss_ok": true,
+    "peak_build_tree_pss_bytes": 179154944,
+    "peak_build_tree_rss_bytes": 187453440,
+    "scratch_final_bytes": 0,
+    "scratch_limit_bytes": 32000000000,
+    "scratch_ok": true,
+    "scratch_peak_bytes": 0,
+    "xstk2_storage_bytes": 0,
+    "xstk2_storage_limit_bytes": 8000000000,
+    "xstk2_storage_ok": true
+   },
+   "caps_ok": true,
+   "command": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-7302f457-a4e1-4d98-bd0e-38b96563ecde-s0-0/xsa/target/release/xsa",
+    "token-build",
+    "--input-mode",
+    "builtin-tokenizer",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/pf-10gb.txt",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+    "--validate-against-tier1",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+    "-o",
+    "/tmp/w119-a10/run1/builds/k16777216_validated_mode3/a10.xstk2",
+    "-T",
+    "/tmp/w119-a10/run1/scratch/k16777216_validated_mode3",
+    "-j",
+    "16",
+    "--exec-range-ranks",
+    "16777216"
+   ],
+   "df_end": "Filesystem          1B-blocks           Used     Available Use% Mounted on\n/dev/nvme0n1p2 15239634198528 13271041044480 1200483291136  92% /\n/dev/nvme2n1   15360854417408 10165174071296 5195680346112  67% /mnt/nvme2n1\n",
+   "df_start": "Filesystem          1B-blocks           Used     Available Use% Mounted on\n/dev/nvme0n1p2 15239634198528 13271038394368 1200485941248  92% /\n/dev/nvme2n1   15360854417408 10165174071296 5195680346112  67% /mnt/nvme2n1\n",
+   "kind": "expected_mode3_map_path_directory_refusal",
+   "loadavg_end": [
+    72.37,
+    68.97,
+    73.29
+   ],
+   "loadavg_start": [
+    64.62,
+    67.68,
+    73.13
+   ],
+   "monitor_peaks": {
+    "main_pss_kb": 115,
+    "main_rss_kb": 1496,
+    "max_concurrent_procs": 2,
+    "max_proc_rss_kb": 181564,
+    "out_partial_bytes": 0,
+    "scratch_bytes": 0,
+    "tree_pss_kb": 174956,
+    "tree_rss_kb": 183060
+   },
+   "out_bytes": 0,
+   "out_exists": false,
+   "out_path": "/tmp/w119-a10/run1/builds/k16777216_validated_mode3/a10.xstk2",
+   "out_sha256": null,
+   "rc": 1,
+   "scratch_final_bytes": 0,
+   "scratch_peak_bytes": 0,
+   "stderr_log": "gates/receipts/architecture-b/token-space-index/a10-global-xstk2-gate-w119/logs/k16777216_validated_mode3.stderr.log",
+   "stderr_tail": "xsa: error: token-build: bound input seps: /mnt/nvme2n1/erikg/emend/real/qa/pilemap10 is not a regular file\nCommand exited with non-zero status 1\n\tCommand being timed: \"/home/erikg/worktrees/sxgc/pi-worktree-7302f457-a4e1-4d98-bd0e-38b96563ecde-s0-0/xsa/target/release/xsa token-build --input-mode builtin-tokenizer --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json --corpus /mnt/nvme2n1/erikg/pf-10gb.txt --docs-map /mnt/nvme2n1/erikg/emend/real/qa/pilemap10 --validate-against-tier1 /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json -o /tmp/w119-a10/run1/builds/k16777216_validated_mode3/a10.xstk2 -T /tmp/w119-a10/run1/scratch/k16777216_validated_mode3 -j 16 --exec-range-ranks 16777216\"\n\tUser time (seconds): 41.34\n\tSystem time (seconds): 6.78\n\tPercent of CPU this job got: 99%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:48.14\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 217352\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 83060\n\tVoluntary context switches: 163\n\tInvoluntary context switches: 87\n\tSwaps: 0\n\tFile system inputs: 100416\n\tFile system outputs: 8\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 1\n",
+   "tag": "k16777216_validated_mode3",
+   "time_v": {
+    "cpu_pct": 99.0,
+    "max_rss_kb": 217352,
+    "sys_s": 6.78,
+    "user_s": 41.34,
+    "wall_s": 48.14
+   },
+   "wall_s": 48.169
+  }
+ ],
+ "calibration": {
+  "100mb": {
+   "N": 24270243,
+   "direct_sa_oracle_max_rss_kb": 570152,
+   "direct_sa_oracle_wall_s": 23.29,
+   "docs": 16556,
+   "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+   "matches_w104_cost_probe_logical_index_sha256": true,
+   "order_certificate": {
+    "max_lcp": 7423,
+    "mode": "full",
+    "pairs_checked": 24270242,
+    "strictly_ordered": true,
+    "total_lcp_symbols": 200838532,
+    "wall_s": 0.035277
+   },
+   "product_build_max_rss_kb": 1074908,
+   "product_build_wall_s": 54.25,
+   "product_out_bytes": 62395272,
+   "product_scratch_peak_bytes": 109729810,
+   "projection_to_A10": {
+    "N_ratio": 101.19304611000392,
+    "product_build_wall_s_x": 5489.7,
+    "product_out_bytes_x": 6313967636.5,
+    "product_peak_rss_kb_x": 108773214.8,
+    "product_scratch_peak_bytes_x": 11103893723.0
+   },
+   "sa_equals_independent_direct_sa_oracle_all_positions": true,
+   "sample_order_certificate": {
+    "max_lcp": 559,
+    "pairs_checked": 379222,
+    "strictly_ordered": true,
+    "total_lcp_symbols": 543570,
+    "wall_s": 0.002681
+   },
+   "sequence_tier1_compare": "skipped for calibration only (no 100MB Tier1 asset; logical digest pinned)",
+   "tokens": 24253686,
+   "verifier_max_rss_kb": 436332,
+   "verifier_ok": true,
+   "verifier_wall_s": 4.51
+  },
+  "a3": {
+   "N": 835804,
+   "direct_sa_oracle_max_rss_kb": 19860,
+   "direct_sa_oracle_wall_s": 0.18,
+   "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+   "order_certificate": {
+    "max_lcp": 1291,
+    "mode": "full",
+    "pairs_checked": 835803,
+    "strictly_ordered": true,
+    "total_lcp_symbols": 17741186,
+    "wall_s": 0.004398
+   },
+   "sa_equals_independent_direct_sa_oracle_all_positions": true,
+   "sa_samples_checked": 13060,
+   "sample_order_certificate": {
+    "max_lcp": 18,
+    "pairs_checked": 13059,
+    "strictly_ordered": true,
+    "total_lcp_symbols": 8200,
+    "wall_s": 0.001214
+   },
+   "sequence_matches_tier1_stream": true,
+   "sequence_sha256": "7424bb34830a3cfe5b20ccc41692ebe9927d0b69b5f5da5d50c01e40b07abd54",
+   "verifier_max_rss_kb": 36684,
+   "verifier_ok": true,
+   "verifier_wall_s": 0.24
+  }
+ },
+ "caps_approved": {
+  "build_wall_max_s": 21600,
+  "peak_build_rss_max_gib": 128,
+  "query_latency": "record honest; no serving threshold",
+  "query_rss": "must not exceed build-memory cap",
+  "scratch_order_metadata_max_bytes": 32000000000,
+  "xstk2_storage_max_bytes": 8000000000
+ },
+ "caps_enforced": {
+  "build_wall_max_s": 21600,
+  "peak_build_rss_max_bytes": 137438953472,
+  "peak_build_rss_max_gib": 128,
+  "query_latency_note": "record honest; no serving threshold",
+  "query_rss_max_bytes": 137438953472,
+  "scratch_order_metadata_max_bytes": 32000000000,
+  "xstk2_storage_max_bytes": 8000000000
+ },
+ "loadavg_end": [
+  48.04,
+  52.49,
+  55.78
+ ],
+ "mode3_validated_build_blocker": {
+  "blocker": "`xsa token-build --input-mode builtin-tokenizer ... --validate-against-tier1 A10_TIER1_MANIFEST` fails on the accepted A10 manifest: collect_bound_input_paths() pushes /map/path under label seps and A10 map.path is the pilemap10 directory; sha256_file rejects non-regular files.",
+  "id": "W119-BLOCKER-MODE3-MAP-PATH-DIR",
+  "no_manifest_workaround": true,
+  "no_product_edit": true,
+  "observed_error": "xsa: error: token-build: bound input seps: /mnt/nvme2n1/erikg/emend/real/qa/pilemap10 is not a regular file",
+  "observed_in": [
+   "k16777216_validated_mode3 (rc=1 wall=48.169s; failed before tokenization completed; no output published)"
+  ],
+  "product_source": {
+   "collect": "xsa/src/token_tokenizer.rs:2230 collect_bound_input_paths; ~2250 pushes /map/path and /map/seps/path under label seps",
+   "hash": "xsa/src/token_tokenizer.rs:108-116 sha256_file requires regular file; :2448 called for each bound input",
+   "manifest_facts": {
+    "A10_map_path": "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+    "A10_map_path_is_dir": true,
+    "A10_map_seps_path": "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/seps.bin",
+    "A3_map_path_was_file": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map/seps.bin"
+   }
+  },
+  "supervisor_note": "Supervisor states the map.path directory binding is fixed by a separate merged W120 lane; it is not present in W119 base main eb6a7f89; W119 did not patch or work around it."
+ },
+ "oracle_direct_scan": {
+  "depth_sample_bad": 0,
+  "frozen_42_bad": 0,
+  "max_rss_kb": 5264876,
+  "patterns": 88,
+  "records": 88,
+  "threads": 32,
+  "wall_s": 1.93
+ },
+ "pfp_naming_workspace_blocker": {
+  "arithmetic": {
+   "A10_symbols": 2455979819,
+   "decoded_u64_bytes": 19647838552,
+   "decoded_u64_gib": 18.298,
+   "hardcoded_workspace_bytes": 4294967296,
+   "hardcoded_workspace_gib": 4.0,
+   "ratio_needed_vs_granted": 4.575
+  },
+  "blocker": "A10 token-build mode-2 direct builds fail at bundled pfp_parse P1 because product hardcodes a 4 GiB naming workspace while the packed u64 lower decode of the 2,455,979,819-symbol tape needs 19,647,838,552 B.",
+  "caps_observed": "no cap breach: A/B scratch peak ~9.824 GB (<32 GB), wall ~3.9 ks (<6 h), process-group RSS peaks ~48 GB (<128 GiB), no output/partial published; C2 stopped by PID at 3.29 ks during tokenization",
+  "follow_up": "separate product-fix lane required (bounded/charged naming workspace within 128 GiB RSS cap, exactness preserved, no hidden flag/alternate path) before A10 gate rerun on a fresh fixed binary",
+  "id": "W119-BLOCKER-PFP-NAMING-WORKSPACE",
+  "no_private_env_or_alternate_path": true,
+  "no_product_edit": true,
+  "observed_error": "xsa: error: token-build: TOKEN_SPACE_EXPANSION_STAGE_FAILED: pfp_parse P1 exited exit status: 1: pfp: packed lower decode exceeds naming workspace",
+  "observed_in": [
+   "k0_direct_mode2 (rc=1 after full tokenization)",
+   "k1048576_direct_mode2 (rc=1 after full tokenization)"
+  ],
+  "product_source": {
+   "call": "xsa/src/symbol_expansion.rs:454-459 (run_pfp_chain passes PFP_SORT_BYTES and PFP_SCRATCH_BYTES as arguments to bundled pfp_parse ids)",
+   "check": "xsa/runtime/pfp/parse.cpp:386 check(bytes <= memory - fixed, \"packed lower decode exceeds naming workspace\")",
+   "constant": "xsa/src/symbol_expansion.rs:32-33 PFP_SORT_BYTES = 1 << 30; PFP_SCRATCH_BYTES = 1 << 32"
+  },
+  "why_A3_100MB_passed": {
+   "100mb_decoded_u64_bytes": 194161944,
+   "100mb_symbols": 24270243,
+   "A3_decoded_u64_bytes": 6686432,
+   "A3_symbols": 835804,
+   "note": "both fit in the hardcoded 4 GiB naming workspace; A10 does not"
+  }
+ },
+ "schema": "sxgc-w119-a10-global-xstk2-blocker-only-metrics-v1",
+ "scope_note": "A10 gate BLOCKED before any container; calibration/oracle/no-mutation/guard evidence only; no A10 build/query/range/order claim"
+}

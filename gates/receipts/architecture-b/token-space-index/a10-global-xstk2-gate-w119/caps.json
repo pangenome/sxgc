@@ -1,0 +1,93 @@
+{
+ "approved": {
+  "build_wall_max_s": 21600,
+  "peak_build_rss_max_gib": 128,
+  "query_latency": "record honest; no serving threshold",
+  "query_rss": "must not exceed build-memory cap",
+  "scratch_order_metadata_max_bytes": 32000000000,
+  "xstk2_storage_max_bytes": 8000000000
+ },
+ "enforced": {
+  "build_wall_max_s": 21600,
+  "peak_build_rss_max_bytes": 137438953472,
+  "peak_build_rss_max_gib": 128,
+  "query_latency_note": "record honest; no serving threshold",
+  "query_rss_max_bytes": 137438953472,
+  "scratch_order_metadata_max_bytes": 32000000000,
+  "xstk2_storage_max_bytes": 8000000000
+ },
+ "enforcement": "process-group RSS/PSS, scratch dir bytes, output/.partial bytes and wall polled every 2s; PID-only process-group SIGKILL on first breach",
+ "no_cap_breach_observed": true,
+ "note": "A/B completed tokenization and failed at pfp_parse P1 (scratch peak ~9.824 GB, RSS peak ~48 GB, no output); C2 stopped by PID on supervisor decision; mode3 failed fast at map.path binding; none breached caps",
+ "per_attempt": {
+  "k0_direct_mode2": {
+   "build_wall_limit_s": 21600,
+   "build_wall_ok": true,
+   "build_wall_s": 3965.648,
+   "peak_build_max_proc_rss_bytes": 49332416512,
+   "peak_build_rss_limit_bytes": 137438953472,
+   "peak_build_rss_ok": true,
+   "peak_build_tree_pss_bytes": 49326663680,
+   "peak_build_tree_rss_bytes": 49333948416,
+   "scratch_final_bytes": 9823919565,
+   "scratch_limit_bytes": 32000000000,
+   "scratch_ok": true,
+   "scratch_peak_bytes": 9823919565,
+   "xstk2_storage_bytes": 0,
+   "xstk2_storage_limit_bytes": 8000000000,
+   "xstk2_storage_ok": true
+  },
+  "k1048576_direct_mode2": {
+   "build_wall_limit_s": 21600,
+   "build_wall_ok": true,
+   "build_wall_s": 3915.394,
+   "peak_build_max_proc_rss_bytes": 49332588544,
+   "peak_build_rss_limit_bytes": 137438953472,
+   "peak_build_rss_ok": true,
+   "peak_build_tree_pss_bytes": 49325903872,
+   "peak_build_tree_rss_bytes": 49334120448,
+   "scratch_final_bytes": 9823919571,
+   "scratch_limit_bytes": 32000000000,
+   "scratch_ok": true,
+   "scratch_peak_bytes": 9823919571,
+   "xstk2_storage_bytes": 0,
+   "xstk2_storage_limit_bytes": 8000000000,
+   "xstk2_storage_ok": true
+  },
+  "k16777216_direct_mode2": {
+   "build_wall_limit_s": 21600,
+   "build_wall_ok": true,
+   "build_wall_s": 3293.94,
+   "peak_build_max_proc_rss_bytes": 8717320192,
+   "peak_build_rss_limit_bytes": 137438953472,
+   "peak_build_rss_ok": true,
+   "peak_build_tree_pss_bytes": 8710646784,
+   "peak_build_tree_rss_bytes": 8718852096,
+   "scratch_final_bytes": 0,
+   "scratch_limit_bytes": 32000000000,
+   "scratch_ok": true,
+   "scratch_peak_bytes": 0,
+   "xstk2_storage_bytes": 0,
+   "xstk2_storage_limit_bytes": 8000000000,
+   "xstk2_storage_ok": true
+  },
+  "k16777216_validated_mode3": {
+   "build_wall_limit_s": 21600,
+   "build_wall_ok": true,
+   "build_wall_s": 48.169,
+   "peak_build_max_proc_rss_bytes": 185921536,
+   "peak_build_rss_limit_bytes": 137438953472,
+   "peak_build_rss_ok": true,
+   "peak_build_tree_pss_bytes": 179154944,
+   "peak_build_tree_rss_bytes": 187453440,
+   "scratch_final_bytes": 0,
+   "scratch_limit_bytes": 32000000000,
+   "scratch_ok": true,
+   "scratch_peak_bytes": 0,
+   "xstk2_storage_bytes": 0,
+   "xstk2_storage_limit_bytes": 8000000000,
+   "xstk2_storage_ok": true
+  }
+ },
+ "schema": "sxgc-w119-a10-caps-evidence-v1"
+}

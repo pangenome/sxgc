@@ -1,0 +1,292 @@
+{
+ "acceptance_claimed": false,
+ "authorization_boundary": {
+  "a100_tier1_dependency": false,
+  "emender_authorized_bounded_a10_global_xstk2_gate": true,
+  "g4_pile_serving_scale_claim": false,
+  "one_writer_isolated_worktree": true,
+  "product_source_default_flag_edit": false,
+  "push_or_merge": false,
+  "tier1_tier2_raw_map_container_mutation": false,
+  "tier2_role": "oracle_only_read_only",
+  "token_100gb_run": false
+ },
+ "baseline": {
+  "scope": "isolated worktree; one writer; bounded A10 10GB gate attempt on accepted W104 product path; no push/merge",
+  "sxgc_main_commit": "eb6a7f89"
+ },
+ "blockers": [
+  "A10 token-build mode-2 direct builds fail at bundled pfp_parse P1 because product hardcodes a 4 GiB naming workspace while the packed u64 lower decode of the 2,455,979,819-symbol tape needs 19,647,838,552 B.",
+  "`xsa token-build --input-mode builtin-tokenizer ... --validate-against-tier1 A10_TIER1_MANIFEST` fails on the accepted A10 manifest: collect_bound_input_paths() pushes /map/path under label seps and A10 map.path is the pilemap10 directory; sha256_file rejects non-regular files.",
+  "No A10 container or A10 gate acceptance is claimed; rerun on fresh fixed binary in follow-up lane(s)."
+ ],
+ "deprecation": {
+  "accepted_receipt_hash_edits": [],
+  "accepted_receipt_hashes_unchanged": true,
+  "charter_ref": "docs/token-space-index-charter.md",
+  "deprecated_architecture": [
+   "2^30_semantic_shards",
+   "shard_dir",
+   "per_shard_term",
+   "virtual_base",
+   "shard_aggregation",
+   "XSTK1_sharded_target",
+   "independent_per_shard_bwt_fm_wavelet",
+   "query_time_shard_histogram_support_aggregation"
+  ],
+  "deprecation_pointer": "gates/receipts/architecture-b/token-space-index/format-guard-w101/deprecation_pointer.json",
+  "historical_receipts": [
+   "gates/receipts/architecture-b/token-index-design-w77",
+   "gates/receipts/architecture-b/token-index-prototype-w78a",
+   "gates/receipts/architecture-b/token-index-prototype-w78b",
+   "gates/receipts/architecture-b/unified-build-design-w93",
+   "gates/receipts/architecture-b/token-pfp-census-w95",
+   "gates/receipts/architecture-b/token-index-a10-w96",
+   "gates/receipts/architecture-b/token-index-100g-readiness-w97",
+   "gates/receipts/architecture-b/token-index-direct-w98",
+   "gates/receipts/architecture-b/path-unification-w99"
+  ],
+  "xstk1_fail_closed_refusal": true,
+  "xstk1_historical_only": true
+ },
+ "design_profile": "token-index",
+ "design_status": "blocked_by_product_bugs_no_a10_container_produced",
+ "global_order_oracle": {
+  "evidence": {
+   "a10_direct_scan_oracle_vs_depth_sample_40_bad": 0,
+   "a10_direct_scan_oracle_vs_frozen_tier2_42_bad": 0,
+   "calibration_100mb": {
+    "N": 24270243,
+    "direct_sa_oracle_max_rss_kb": 570152,
+    "direct_sa_oracle_wall_s": 23.29,
+    "docs": 16556,
+    "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+    "matches_w104_cost_probe_logical_index_sha256": true,
+    "order_certificate": {
+     "max_lcp": 7423,
+     "mode": "full",
+     "pairs_checked": 24270242,
+     "strictly_ordered": true,
+     "total_lcp_symbols": 200838532,
+     "wall_s": 0.035277
+    },
+    "product_build_max_rss_kb": 1074908,
+    "product_build_wall_s": 54.25,
+    "product_out_bytes": 62395272,
+    "product_scratch_peak_bytes": 109729810,
+    "projection_to_A10": {
+     "N_ratio": 101.19304611000392,
+     "product_build_wall_s_x": 5489.7,
+     "product_out_bytes_x": 6313967636.5,
+     "product_peak_rss_kb_x": 108773214.8,
+     "product_scratch_peak_bytes_x": 11103893723.0
+    },
+    "sa_equals_independent_direct_sa_oracle_all_positions": true,
+    "sample_order_certificate": {
+     "max_lcp": 559,
+     "pairs_checked": 379222,
+     "strictly_ordered": true,
+     "total_lcp_symbols": 543570,
+     "wall_s": 0.002681
+    },
+    "sequence_tier1_compare": "skipped for calibration only (no 100MB Tier1 asset; logical digest pinned)",
+    "tokens": 24253686,
+    "verifier_max_rss_kb": 436332,
+    "verifier_ok": true,
+    "verifier_wall_s": 4.51
+   },
+   "calibration_a3": {
+    "N": 835804,
+    "direct_sa_oracle_max_rss_kb": 19860,
+    "direct_sa_oracle_wall_s": 0.18,
+    "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+    "order_certificate": {
+     "max_lcp": 1291,
+     "mode": "full",
+     "pairs_checked": 835803,
+     "strictly_ordered": true,
+     "total_lcp_symbols": 17741186,
+     "wall_s": 0.004398
+    },
+    "sa_equals_independent_direct_sa_oracle_all_positions": true,
+    "sa_samples_checked": 13060,
+    "sample_order_certificate": {
+     "max_lcp": 18,
+     "pairs_checked": 13059,
+     "strictly_ordered": true,
+     "total_lcp_symbols": 8200,
+     "wall_s": 0.001214
+    },
+    "sequence_matches_tier1_stream": true,
+    "sequence_sha256": "7424bb34830a3cfe5b20ccc41692ebe9927d0b69b5f5da5d50c01e40b07abd54",
+    "verifier_max_rss_kb": 36684,
+    "verifier_ok": true,
+    "verifier_wall_s": 0.24
+   }
+  },
+  "exact_equality_required": true,
+  "independent_oracle": "A10 gate oracle/certificate design implemented and calibrated exact on A3 and 100MB (verifier SA == independent direct suffix-array oracle on all positions; 100MB logical digest pin matches); A10 certificate not run because no A10 container could be built on base main eb6a7f89",
+  "status": "blocked_no_A10_container_calibrated_A3_100MB_only",
+  "tier2_reuse": "read_only_oracle_only"
+ },
+ "guard": {
+  "effective_forbidden": 0,
+  "effective_status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION",
+  "exact_baseline_matches": 370,
+  "new_token_xstk2_module_class_iii": 0,
+  "note": [
+   "Raw guard report preserved unchanged and honest (not filtered/edited).",
+   "W104 approval pinned raw_report_sha256=d7b7bcac for W104 main; base main eb6a7f89 includes later W110-W118 byte-path commits, so the fresh raw report sha differs while every raw class-iii hit remains an exact W101 baseline match (file+pattern+text).",
+   "No new waiver/exception is requested; same narrow approved W104 scope conditions re-verified: unmatched=0, new token/XSTK2 module class-iii=0, raw count=370, unregistered=0."
+  ],
+  "raw_by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "raw_forbidden": 370,
+  "raw_hits_total": 642,
+  "raw_report_preserved_unchanged": true,
+  "raw_report_sha256": "046221a01591726db3f54b0156cc5e7d3890de1811cefed0ea8d78e7aba17f95",
+  "raw_scanned_files": 191,
+  "unmatched_new_or_changed_class_iii": 0
+ },
+ "index_object_model": {
+  "docs_table": {
+   "rows": "doc_id -> token_first_global, token_count, flags(empty)",
+   "scope": "global"
+  },
+  "execution_range_policy": {
+   "declared_at_build_time_only": true,
+   "execution_only": true,
+   "no_2_30_index_boundary": false,
+   "optional_directory_global_base_carry_only": true,
+   "per_range_independent_index": false,
+   "per_range_terminator": false,
+   "range_size_invariance_required": true,
+   "semantic_shards": false,
+   "shard_aggregation": false,
+   "shard_dir": false,
+   "virtual_base": false
+  },
+  "forbidden_semantic_shards": {
+   "alternative_ordering_thresholds_in_logical_index_format": false,
+   "per_shard_term": false,
+   "query_time_shard_aggregation": false,
+   "semantic_2_30_shards": false,
+   "shard_dir": false,
+   "virtual_base": false
+  },
+  "global_bases_and_carry": "global 64-bit rank/run bases and exact carry/stitch; optional exec_range_dir global base/carry only",
+  "global_token_suffix_order": "one_global_suffix_order_over_complete_tokenized_corpus",
+  "logical_index_sha256": "canonical logical members + symbol/policy/counts + content identity; excludes manifest/exec_range_dir/span_binding; range-size invariant",
+  "schema": "sxgc-token-space-index-object-model-w103-v1",
+  "sep_policy": "SEP_after_every_document_including_empty",
+  "suffix_structure": {
+   "codec_slot": "single global_suffix_codec_id=1 (global_bwt_wavelet_fm_v1) product implementation",
+   "per_range_independent_index": false,
+   "scope": "global"
+  },
+  "terminator_policy": "one_global_TERM_at_complete_corpus_end",
+  "token_start_table": {
+   "rows": "doc_id -> token_first_global, virtual_start_global",
+   "scope": "global"
+  },
+  "virtual_sequence": "S = tokens(doc_0) SEP ... tokens(doc_{D-1}) SEP TERM; N = token_count + doc_count + 1"
+ },
+ "lane": "W119",
+ "path_unification": {
+  "alphabet_params": {
+   "content_max": "byte 255; token 100277",
+   "digit_bits": "byte 9; token 17",
+   "end_code": "byte unused byte value; token TERM/END sentinel",
+   "orientation": "byte forward_linear; token global_reversed_complete_corpus_cyclic_bwt",
+   "sep_id": "byte none (m15/XSEP/XPM1); token 100278",
+   "sep_term_policy": "byte_m15_xsep_xpm1_unused_end | token_SEP_after_every_document_including_empty_one_global_TERM_at_complete_corpus_end",
+   "sigma": "byte <=256; token 100280",
+   "term_id": "byte reserved unused byte END code; token 100279"
+  },
+  "alternate_algorithms": [],
+  "artifact_query_adapters": [
+   {
+    "artifact": "SXI2 v10 byte container",
+    "contains_ordering_algorithm": false,
+    "id": "EX-A10-A11-A13-A15-BYTE-SXI2",
+    "pin": "unchanged (100MB ee8d83b1... / 1GB 5aa10bac...)",
+    "role": "byte artifact/query adapter unchanged; mutually refused with XSTK2",
+    "thresholds": []
+   },
+   {
+    "artifact": "XSTK2 v2 global token container product implementation",
+    "contains_ordering_algorithm": false,
+    "id": "EX-W104-PRODUCT-TOKEN-XSTK2",
+    "pin": "product-xstk2-w104 receipt",
+    "role": "thin token artifact/query adapter for one global order; historical XSTK1 refused by name; exact v1 schema; optional 248B span_binding",
+    "thresholds": []
+   }
+  ],
+  "engine_path": "SymbolTape{alphabet word width/range, uniform SEP/TERM document policy} -> generic PFP parse recursion/lift -> shared owned-offset MSD radix prefix refinement -> one global BWT/wavelet/FM/C/SA/docs index -> thin SXI2/XSTK2 artifact adapters; no codec chooser, no fallback, no direct suffix oracle in builder",
+  "guard": {
+   "forbidden": 0,
+   "registered": 82,
+   "residual_hits_evidence": "guard_report_raw.json + guard_effective.json",
+   "scope": "new token/XSTK2 modules; product source unchanged in W119",
+   "status": "new_xstk2_modules_clean_with_declared_refusal_adapters_whole_product_raw_preserved_effective0_under_w104_approval",
+   "unregistered": 0,
+   "whole_product_guard": {
+    "effective_forbidden": 0,
+    "effective_status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION",
+    "raw_by_class": {
+     "i": 126,
+     "ii": 146,
+     "iii": 370,
+     "unregistered": 0
+    },
+    "raw_forbidden": 370,
+    "raw_report_sha256": "046221a01591726db3f54b0156cc5e7d3890de1811cefed0ea8d78e7aba17f95"
+   }
+  },
+  "product_baseline_guard": {
+   "forbidden": 560,
+   "scanned_files": 191,
+   "status": "unchanged_W101_baseline_pending_product_implementation_no_product_edits_in_W103"
+  },
+  "proof_output_invariance": [
+   "range-size invariance: logical_index_sha256 + logical members + normalized next-token/count/branch/query JSONL + byte spans equal across range policies",
+   "exact full-order suffix order vs independent direct-SA oracle all N=835804 and independent oracle XSTK2 writer member parity",
+   "exact 38/38 A3 frozen Tier-2 read-only positive control and independent direct-scan query oracle (occurrence multiset exact)",
+   "accepted A3 Tier-1 read-only span equality direct vs sidecar",
+   "no semantic shards/per-shard TERM/shard_dir/virtual_base/shard aggregation/codec chooser/threshold in product XSTK2 path"
+  ],
+  "thresholds": [
+   {
+    "classification": "ii",
+    "condition": "optional build-time execution range/resource credit (--exec-range-ranks)",
+    "id": "EX-W101-EXECUTION-RANGE-RESOURCE-UNIT",
+    "output_invariant": true,
+    "proof": "logical_index_sha256, logical members and normalized query JSONL equal across 0/262144/4096",
+    "where": "XSTK2 build-time execution_range_policy; never a format field/index boundary/query boundary/algorithm selector"
+   }
+  ]
+ },
+ "range_invariance": {
+  "byte_span_equality": "required_exact",
+  "compared_range_sizes": [
+   "0",
+   "1048576",
+   "16777216"
+  ],
+  "evidence": {
+   "A10_containers": [],
+   "calibration_A3_100MB_only": true
+  },
+  "logical_index_equality": "required_exact",
+  "query_jsonl_equality": "required_exact",
+  "required": true,
+  "status": "not_produced_no_A10_container"
+ },
+ "schema": "sxgc-w119-a10-global-xstk2-blocker-only-confirmation-v1",
+ "tier2_role": "oracle_only",
+ "xsa_binary_sha256": "0a0a80eb32d9cb1b9e0ce83e2e95e7e5486a8b7b3884ef8dffbde82e664fd1ba"
+}
