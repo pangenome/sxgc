@@ -1,0 +1,60 @@
+{
+  "created_utc": "2026-12-22T18:41:19Z",
+  "schema": "sxgc-token-space-index-emender-review-w126-v1",
+  "status": "w126_full_bounded_kernel_s0_s5_a3_a10_capped_validation_accepted; not_100gb_readiness_authorization; w127_preflight_oracle_plan_lane_authorized",
+  "decision": "ACCEPT as full bounded-kernel S0-S5 completion for A3/A10 capped validation (not 100GB readiness/authorization). Approve/launch next fresh 100GB preflight/oracle-plan acceptance lane (NO actual 100GB build/container).",
+  "base_main": "7b834fba",
+  "merged_commit": "eb4af74b",
+  "w126_worker_commit": "efcf31be",
+  "receipt": "gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/",
+  "receipt_sha256": {
+    "README.md": "c9df2550a44bead517e3be2c14ce1a01cff4d70445b13f066a3fc3661f539968",
+    "checks.json": "9e75e01eb9198f81248d82e69f08278504387b5a8cbf16a7bd364f3e7027ff47",
+    "MANIFEST.sha256": "4eb68dd676191f28bf5b6db65c6331e9ea5a4e8a63f026a4af830f2c9f72dc22"
+  },
+  "design": "docs/bounded-100gb-xstk2-design-w123.md",
+  "design_sha256": "b0d8a9bb7192f8014955706bbee321a7d5121e25540f397e182ebff06ac25096",
+  "confirmed": {
+    "s3_streaming_msd_bwt_sa_emit": true,
+    "s4_streaming_wavelet_lf_self_check": true,
+    "s5_streaming_pack_publish": true,
+    "no_whole_n_q_occ_order_sa_r_lf_rev_container_buffers": true,
+    "fixed_credits_le_32gib_per_stage": true,
+    "a3_logical_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+    "a10_logical_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+    "a10_single_direct_mode2": {
+      "corrected_true_scratch_peak_bytes": 28307848586,
+      "scratch_cap_bytes": 32000000000,
+      "scratch_headroom_bytes": 3692151414,
+      "tree_rss_peak_kb": 19156561920,
+      "wall_s": 6382.369
+    },
+    "a10_gate": "PASS (Tier2 42/42, depth 40/40, 88 probes, spans, 42/42 refusals, verifier, no mutation)",
+    "byte_pins": {
+      "100MB": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "1GB": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b"
+    },
+    "token_100mb_logical_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+    "cargo_tests": {"passed": 163, "same_preexisting_failures": 5},
+    "guard": {"raw_forbidden": 370, "effective_forbidden": 0},
+    "no_100gb_build_container_or_mutation": true
+  },
+  "accepted_risks": [
+    "A10 scratch margin 3.69 GB",
+    "A10 wall 1.27x W125",
+    "LF random page-cache walk",
+    "100GB unmeasured"
+  ],
+  "approved_followup_lane": {
+    "name": "W127 fresh 100GB preflight/oracle-plan acceptance (NO actual 100GB build/container)",
+    "tasks": [
+      "verify canonical raw/map/tokenizer/assets and free disk placement on nvme1/nvme2",
+      "finalize charged caps and fail-closed formulas with actual projected counts",
+      "include LF-walk IO/page-cache risk and wall model",
+      "pre-register/accept 122-pattern sidecar-free streaming exact oracle plan/hash and calibration vs A3/A10",
+      "verify one global TERM/SEP/no-shards/range invariance/oracle/refusals/no-mutation/guard effective0",
+      "document exact commands/caps/abort rules"
+    ],
+    "100gb_status": "actual 100GB build still requires preflight/oracle-plan acceptance + separate operator go-ahead; no 100GB Tier2/G4/serving/scale claim"
+  }
+}
