@@ -1,0 +1,81 @@
+{
+  "created_utc": "2026-12-22T19:04:27Z",
+  "schema": "sxgc-token-space-index-emender-review-w127-v1",
+  "status": "w127_preflight_oracle_plan_accepted_prebuild_prerequisite; verifier_blocker_open; no_100gb_build_authorization; w128_bounded_verifier_lane_authorized",
+  "decision": "ACCEPT fresh 100GB preflight/oracle-plan package as pre-build prerequisite, with one explicit open blocker before any actual 100GB build: independent order verifier is linear-RSS (~458.3GB projected at 100GB >256GiB cap). Do NOT launch 100GB yet and do NOT implicitly raise the 256GiB cap. Approve/launch bounded/streaming independent order verifier lane (NO actual 100GB build/container/raw tokenization).",
+  "base_main": "e9539ce7",
+  "merged_commit": "6d8feb45",
+  "w127_worker_commits": ["ebf25eee", "3a9a5a46"],
+  "receipt": "gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/",
+  "receipt_sha256": {
+    "README.md": "78aacc555f9ef15be284f47eac5ad98a1a52991846650f662a1d093f8bbcb8ae",
+    "checks.json": "f1c15187fd56d72737f412bf5abbddc6cd649f73964d6617a84eac44e2cda35c",
+    "MANIFEST.sha256": "091f102c731bf1914b270f6fba37c5ebb65271e07644d05c6b772429a1d4fb49"
+  },
+  "doc": "docs/100gb-preflight-oracle-plan-w127.md",
+  "doc_sha256": "339d2530360e97d09ff281e39c09ef2e45b362fa1af2ff150931c8527a087908",
+  "confirmed": {
+    "assets": {
+      "raw_100gb_bytes": 100000000000,
+      "raw_100gb_sha256": "de79fe96",
+      "nvme2_copy_byte_equal": true,
+      "pilemap100_doc_count": 16119767,
+      "pilemap100_partial_tail": true,
+      "tokenizer_hashes": ["18e309ad", "61ee5d65", "865b2fe9"],
+      "vocab_size": 100278,
+      "tokenizers_pinned": "0.22.2"
+    },
+    "disk": {
+      "required_free_bytes": 333216562906,
+      "nvme2_avail_bytes": 5113568587776,
+      "nvme1_avail_bytes": 3062240288768,
+      "no_tmp_scratch": true
+    },
+    "finalized_ledger": {
+      "symbol_count": 24559852098,
+      "product_m": 794073386,
+      "product_k": 758791513,
+      "s1_gb": 172.18,
+      "s2_gb": 206.01,
+      "s3_peak_bytes": 240618259308,
+      "s3_cap_ratio": 0.939915,
+      "s3_headroom_bytes": 15381740692,
+      "s4_gb": 209.40,
+      "s5_gb": 124.61,
+      "xstk2_bytes": 62305888788,
+      "xstk2_cap_ratio": 0.7788,
+      "tree_rss_gb": 34,
+      "wall_model_8_workers_s": 40868,
+      "wall_model_a10_linear_s": 63824
+    },
+    "w126_s3_correction_accepted_without_editing_w126_receipt": true,
+    "lf_page_cache_and_wall_risk_modeled": true,
+    "oracle_patterns_canonical_sha256": "ad58040e",
+    "oracle_ids_sha256": "d3139b30",
+    "oracle_calibration": "122/122 A3 and A10; not run on 100GB raw",
+    "a3_gate": "69fb6de6... exact",
+    "a10_readonly_reference": "9b8e8748... verified",
+    "guard_effective_zero": true,
+    "commands_caps_abort_rules_documented": true,
+    "no_100gb_build_container_raw_tokenization": true
+  },
+  "open_blocker": {
+    "independent_order_verifier_linear_rss": true,
+    "a10_verifier_max_rss_bytes": 45827223552,
+    "linear_100gb_projection_bytes": 458273241413,
+    "cap_bytes": 274877906944,
+    "over_cap": true,
+    "resolution_required": "implement and validate streaming/bounded independent order verifier under same cap intent (prefer <=32GiB stage credit, <=256GiB tree), preserving exact A3/A10 oracle/order/SA-sample/adjacent-pair verification; rerun A3/A10 calibration/oracle/guard regressions; if impossible seek explicit separate operator approval for verifier memory allowance; no silent relaxation"
+  },
+  "approved_followup_lane": {
+    "name": "W128 bounded/streaming independent order verifier (NO actual 100GB build/container/raw tokenization)",
+    "scope": [
+      "implement streaming/bounded independent order verifier under <=32GiB stage credit / <=256GiB tree cap intent",
+      "preserve exact A3/A10 oracle/order/SA-sample/adjacent-pair verification",
+      "rerun A3/A10 calibration/oracle/guard regressions",
+      "no actual 100GB build/container/raw tokenization",
+      "no 100GB Tier2/G4/Pile/serving/scale"
+    ],
+    "after_verifier_acceptance": "actual 100GB build still requires separate operator go-ahead after verifier acceptance + preflight/oracle acceptance"
+  }
+}
