@@ -1,0 +1,12 @@
+=== route_lookahead fallback-credit ===
+PFP_ROUTE_LOOKAHEAD mode=first_divergence L=128 generations=3 bin_cap=513 parents=15 passes=15 stops=4 open_windows=0 gen_fallbacks=0 digit_fallbacks=11 extra_decodes=0 max_children=9 look_bytes=230144 stop_hist_unit=197376 stop_hist_recon=4 tag_peak=0 tag_parents=0 fallback_parents=15 tag_windows=0 fallback_windows=6
+PFP_ROUTE_PARALLEL mode=lookahead team=16 pool=8 credit_budget_min=4194304 credit_configured=4194304 credit_peak=4139520 waves=5 max_wave=11 window=8 windows=6 max_window=8 extent_reserve_peak=14149144 extent_credit=0 splits=15 jobs=240 log_events=0 fallback=0
+=== route_lookahead credit-64m ===
+PFP_ROUTE_LOOKAHEAD mode=first_divergence L=128 generations=3 bin_cap=513 parents=15 passes=15 stops=4 open_windows=0 gen_fallbacks=0 digit_fallbacks=11 extra_decodes=0 max_children=9 look_bytes=230144 stop_hist_unit=197376 stop_hist_recon=4 tag_peak=24145404 tag_parents=15 fallback_parents=0 tag_windows=6 fallback_windows=0
+PFP_ROUTE_PARALLEL mode=lookahead team=16 pool=8 credit_budget_min=67108864 credit_configured=67108864 credit_peak=28284924 waves=5 max_wave=11 window=8 windows=6 max_window=8 extent_reserve_peak=14149144 extent_credit=0 splits=15 jobs=240 log_events=0 fallback=0
+=== parallel_route_refine fallback-credit ===
+PFP_ROUTE_LOOKAHEAD mode=first_divergence L=128 generations=3 bin_cap=513 parents=15 passes=15 stops=4 open_windows=0 gen_fallbacks=0 digit_fallbacks=11 extra_decodes=0 max_children=9 look_bytes=230144 stop_hist_unit=197376 stop_hist_recon=4 tag_peak=0 tag_parents=0 fallback_parents=15 tag_windows=0 fallback_windows=6
+PFP_ROUTE_PARALLEL mode=lookahead team=16 pool=8 credit_budget_min=4194304 credit_configured=4194304 credit_peak=4139520 waves=5 max_wave=11 window=8 windows=6 max_window=8 extent_reserve_peak=14149144 extent_credit=0 splits=15 jobs=240 log_events=0 fallback=0
+=== paged_parallel_construction_gate fallback-credit-4m ===
+PFP_ROUTE_LOOKAHEAD mode=first_divergence L=128 generations=3 bin_cap=513 parents=15 passes=15 stops=4 open_windows=0 gen_fallbacks=0 digit_fallbacks=11 extra_decodes=0 max_children=9 look_bytes=230144 stop_hist_unit=197376 stop_hist_recon=4 tag_peak=0 tag_parents=0 fallback_parents=15 tag_windows=0 fallback_windows=6
+PFP_ROUTE_PARALLEL mode=lookahead team=16 pool=8 credit_budget_min=4194304 credit_configured=4194304 credit_peak=4139520 waves=5 max_wave=11 window=8 windows=6 max_window=8 extent_reserve_peak=14149144 extent_credit=0 splits=15 jobs=240 log_events=0 fallback=0

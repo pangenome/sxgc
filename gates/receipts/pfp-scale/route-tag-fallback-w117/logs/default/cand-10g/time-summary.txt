@@ -1,0 +1,3 @@
+	User time (seconds): 63587.76
+	System time (seconds): 2857.37
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 13:55.03

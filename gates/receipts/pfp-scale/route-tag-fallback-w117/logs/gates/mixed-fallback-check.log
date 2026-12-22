@@ -1,0 +1,4 @@
+=== mixed fallback 100 MB checker fixture: raw team=8 grant=268435456 other=25364248 target=1000000 mode=slots PFP_ROUTE_CREDIT=8388608 ===
+LOOKCHECK mode=slots n=100000503 m=3170531 team=8 descriptors=95434516 bands=146 max_band_descriptors=999828 max_depth=14 root=a26973278c31078d0715dba52d0073ffd62d82b229e4076f86b61bec81ddea17
+PFP_ROUTE_LOOKAHEAD mode=first_divergence L=128 generations=3 bin_cap=513 parents=15 passes=15 stops=4 open_windows=0 gen_fallbacks=0 digit_fallbacks=11 extra_decodes=0 max_children=9 look_bytes=115072 stop_hist_unit=98688 stop_hist_recon=4 tag_peak=4869796 tag_parents=7 fallback_parents=8 tag_windows=6 fallback_windows=2
+PFP_ROUTE_PARALLEL mode=lookahead team=8 pool=8 credit_budget_min=8388608 credit_configured=8388608 credit_peak=6635300 waves=5 max_wave=11 window=8 windows=6 max_window=8 extent_reserve_peak=14225792 extent_credit=0 splits=15 jobs=120 log_events=0 fallback=0
