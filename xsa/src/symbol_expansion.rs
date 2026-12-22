@@ -36,11 +36,10 @@ const SORT_LEAF: usize = 32;
 const PFP_SORT_BYTES: u64 = 1 << 30;
 /// Historical 4 GiB scratch floor for small tapes (A3/100 MB).
 const PFP_SCRATCH_FLOOR_BYTES: u64 = 1 << 32;
-/// `pfp_parse ids` decodes the packed lower tape into `n` u64 words (`8n` B)
-/// and keeps its radix/tail arena inside the same declared stage credit.  The
-/// charge is checked before any allocation; the decode is refused above the
-/// 32 GiB per-stage credit with `TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED`.
-const PFP_DECODE_BYTES_PER_SYMBOL: u64 = 8;
+/// `pfp_parse ids` streams the packed lower tape in bounded stripes (no
+/// whole-N `u64[n]` decode array) and keeps only the bounded stripe buffers
+/// plus the fixed 4 GiB resident ambiguous-tail credit live, independent of
+/// `n`; the declared stage credit is the fixed 32 GiB dial.
 /// Bounded anonymous controls (cut blocks, cursors, per-worker pages).
 const PFP_FIXED_CONTROL_BYTES: u64 = 64 << 20;
 /// Fixed lift sort/free credits (2 GiB each; the scratch `cap` argument is the
@@ -670,6 +669,11 @@ fn run_tool(bin: &Path, args: &[String], what: &str) -> Result<()> {
             out.status
         );
     }
+    // Forward the stage's own charged scratch ledger and tail diagnostics so
+    // the build log/receipt carries the authoritative reported numbers.
+    if !out.stderr.is_empty() {
+        eprint!("{}", String::from_utf8_lossy(&out.stderr));
+    }
     Ok(())
 }
 
@@ -692,17 +696,16 @@ fn ensure_scratch_dir(path: &Path) -> Result<()> {
 }
 
 /// Naming-workspace (RSS) stage credit for one `pfp_parse ids` level over `n`
-/// packed lower symbols.  The declared credit is the fixed 32 GiB stage dial;
-/// the charged decode `8*n` must fit inside `credit - fixed controls` and is
-/// refused with numbers *before* any allocation.
-fn pfp_naming_workspace_bytes(n: u64) -> Result<u64> {
-    let decode = n.checked_mul(PFP_DECODE_BYTES_PER_SYMBOL).ok_or_else(|| {
-        anyhow!("TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED: decode charge overflow for n={n}")
-    })?;
-    let need = decode.saturating_add(PFP_FIXED_CONTROL_BYTES);
+/// packed lower symbols.  The streaming decode keeps only bounded stripe
+/// buffers plus the fixed 4 GiB resident ambiguous-tail credit live, so the
+/// charge is independent of `n` (S2 design) and the declared credit is the
+/// fixed 32 GiB stage dial.  Refuses by name if the fixed charge ever exceeds
+/// the stage credit.
+fn pfp_naming_workspace_bytes(_n: u64) -> Result<u64> {
+    let need = TAIL_RESIDENT_CREDIT_BYTES.saturating_add(PFP_FIXED_CONTROL_BYTES);
     ensure!(
         need <= STAGE_RSS_CREDIT_BYTES,
-        "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED: n={n} needs {need} B decode+controls (> {} B stage credit)",
+        "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED: fixed streaming charge {need} B exceeds {} B stage credit",
         STAGE_RSS_CREDIT_BYTES
     );
     Ok(STAGE_RSS_CREDIT_BYTES)
@@ -1493,6 +1496,99 @@ impl WaveletGlobal {
         Ok(w)
     }
 
+    /// Streaming member reader: parse the wavelet member directly from its
+    /// container file region into the one retained copy (bounded blocks; no
+    /// whole-container buffer and no second wavelet copy).
+    pub fn from_file_region(f: &File, off: u64, len: u64, alphabet: Alphabet) -> Result<Self> {
+        ensure!(
+            len >= 168,
+            "TOKEN_INDEX_WAVELET_INVALID: wavelet member too short"
+        );
+        let mut hdr = [0u8; 168];
+        read_at_full(f, off, &mut hdr)?;
+        ensure!(
+            &hdr[0..8] == b"XGWV2\0\0\0",
+            "TOKEN_INDEX_WAVELET_INVALID: bad wavelet magic"
+        );
+        let ver = u32::from_le_bytes(hdr[8..12].try_into().unwrap());
+        let lv = u32::from_le_bytes(hdr[12..16].try_into().unwrap());
+        let sig = u32::from_le_bytes(hdr[16..20].try_into().unwrap());
+        let rbb = u32::from_le_bytes(hdr[20..24].try_into().unwrap());
+        ensure!(
+            ver == 2,
+            "TOKEN_INDEX_VERSION_UNSUPPORTED: wavelet member version"
+        );
+        ensure!(
+            lv == alphabet.levels && sig == alphabet.sigma && u64::from(rbb) == RANK_BLOCK,
+            "TOKEN_INDEX_WAVELET_INVALID: wavelet schema parameters"
+        );
+        let n = u64::from_le_bytes(hdr[24..32].try_into().unwrap());
+        ensure!(
+            n > 0,
+            "TOKEN_INDEX_WAVELET_INVALID: wavelet symbol_count zero"
+        );
+        let mut zeros = Vec::with_capacity(lv as usize);
+        for i in 0..lv as usize {
+            zeros.push(u64::from_le_bytes(
+                hdr[32 + 8 * i..40 + 8 * i].try_into().unwrap(),
+            ));
+        }
+        let nbytes = (n + 7) / 8;
+        let nblocks = (n + RANK_BLOCK - 1) / RANK_BLOCK;
+        let expected = 168u64
+            .checked_add(u64::from(lv) * (nbytes + nblocks * 8))
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_WAVELET_INVALID: wavelet extent overflow"))?;
+        ensure!(
+            len == expected,
+            "TOKEN_INDEX_WAVELET_INVALID: wavelet member extent"
+        );
+        let padded = (((nbytes + 7) / 8) * 8) as usize;
+        let mut packed = Vec::with_capacity(lv as usize);
+        let mut rb = Vec::with_capacity(lv as usize);
+        let mut at = off + 168;
+        let mut raw = vec![0u8; 1 << 20];
+        for _ in 0..lv as usize {
+            let mut pk = vec![0u8; padded];
+            read_at_full(f, at, &mut pk[..nbytes as usize])?;
+            at += nbytes;
+            let mut blocks = Vec::with_capacity(nblocks as usize);
+            let mut left = nblocks * 8;
+            while left > 0 {
+                let take = left.min(raw.len() as u64) as usize;
+                read_at_full(f, at, &mut raw[..take])?;
+                for chunk in raw[..take].chunks_exact(8) {
+                    blocks.push(u64::from_le_bytes(chunk.try_into().unwrap()));
+                }
+                at += take as u64;
+                left -= take as u64;
+            }
+            ensure!(
+                blocks.len() as u64 == nblocks,
+                "TOKEN_INDEX_WAVELET_INVALID: wavelet rank block extent"
+            );
+            packed.push(pk);
+            rb.push(blocks);
+        }
+        let w = Self {
+            n,
+            sigma: sig,
+            levels: lv,
+            zeros,
+            packed,
+            rb,
+            nbytes,
+            nblocks,
+        };
+        let mut bad = 0u64;
+        let mut checks = 0u64;
+        w.validate_invariants(&mut bad, &mut checks)?;
+        ensure!(
+            bad == 0,
+            "TOKEN_INDEX_WAVELET_INVALID: wavelet invariants failed ({bad} bad)"
+        );
+        Ok(w)
+    }
+
     pub fn to_member(&self) -> Vec<u8> {
         let mut out = Vec::with_capacity(
             168 + self.levels as usize * (self.nbytes as usize + self.nblocks as usize * 8),
@@ -2020,25 +2116,50 @@ mod tests {
     }
 
     #[test]
+    fn wavelet_from_file_region_matches_member_bytes() {
+        let alpha = TOKEN_ALPHABET;
+        let s = vec![
+            1, 2, 3, 1, alpha.sep_id, alpha.sep_id, 2, 1, 2, alpha.sep_id, alpha.term_id,
+        ];
+        let tape = SymbolTape::from_symbols(alpha, s, Some(&[4, 0, 3])).unwrap();
+        let sa_q = naive_sa_q(&tape);
+        let build = build_global_index(&tape, &sa_q, 0).unwrap();
+        let member = build.wavelet.to_member();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("wavelet.bin");
+        std::fs::write(&path, &member).unwrap();
+        let f = File::open(&path).unwrap();
+        // The streaming reader parses the same bytes into the one retained copy.
+        let streamed = WaveletGlobal::from_file_region(&f, 0, member.len() as u64, alpha).unwrap();
+        assert_eq!(streamed.to_member(), member);
+        // A short region is refused by name.
+        let e = WaveletGlobal::from_file_region(&f, 0, member.len() as u64 - 1, alpha)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("TOKEN_INDEX_WAVELET_INVALID"), "{e}");
+    }
+
+    #[test]
     fn pfp_naming_workspace_is_charged_bounded_and_preserves_small_tape_floor() {
-        // The declared stage credit is the fixed 32 GiB dial for every tape
-        // that fits its 8 B/symbol decode charge inside the credit.
-        assert_eq!(pfp_naming_workspace_bytes(835_804).unwrap(), STAGE_RSS_CREDIT_BYTES);
-        assert_eq!(pfp_naming_workspace_bytes(24_270_243).unwrap(), STAGE_RSS_CREDIT_BYTES);
-        // A10 10 GB symbol tape: decode 8*n fits inside the 32 GiB credit.
-        let n = 2_455_979_819u64;
-        let workspace = pfp_naming_workspace_bytes(n).unwrap();
-        assert_eq!(workspace, STAGE_RSS_CREDIT_BYTES);
-        let decode = n * PFP_DECODE_BYTES_PER_SYMBOL;
-        assert_eq!(decode, 19_647_838_552);
-        assert!(decode + PFP_FIXED_CONTROL_BYTES <= workspace);
-        // The parse scratch allowance charges the declared 24 GB tail ceiling
-        // for every tape (conservative upper bound on the spill extent).
+        // The streaming decode charges a fixed resident credit (4 GiB tail
+        // credit + bounded controls) independent of n; the declared stage
+        // credit stays the fixed 32 GiB dial for every tape, including 100 GB.
+        for n in [835_804u64, 24_270_243, 2_455_979_819, 24_559_852_098] {
+            let workspace = pfp_naming_workspace_bytes(n).unwrap();
+            assert_eq!(workspace, STAGE_RSS_CREDIT_BYTES);
+            assert!(
+                TAIL_RESIDENT_CREDIT_BYTES + PFP_FIXED_CONTROL_BYTES <= workspace,
+                "n={n}"
+            );
+        }
+        // The parse scratch allowance still charges the declared 24 GB tail
+        // ceiling (a conservative upper bound on the single-group spill) for
+        // every tape.
         assert!(pfp_parse_scratch_bytes(835_804).unwrap() >= TAIL_SCRATCH_CEILING_BYTES);
-        let scratch = pfp_parse_scratch_bytes(n).unwrap();
+        let scratch = pfp_parse_scratch_bytes(2_455_979_819).unwrap();
         assert!(scratch >= TAIL_SCRATCH_CEILING_BYTES);
         assert!(scratch <= crate::bounded::SCRATCH_LEDGER_CAP_BYTES);
-        assert_eq!(pfp_stage_budgets(n).unwrap(), (workspace, scratch));
+        assert_eq!(pfp_stage_budgets(2_455_979_819).unwrap(), (STAGE_RSS_CREDIT_BYTES, scratch));
         // The tail ceiling is charged before allocation and refuses above it.
         pfp_tail_credit_check(21_299_072_720).unwrap();
         let e = pfp_tail_credit_check(TAIL_SCRATCH_CEILING_BYTES + 1).unwrap_err().to_string();
@@ -2047,15 +2168,14 @@ mod tests {
 
     #[test]
     fn pfp_naming_workspace_refuses_above_explicit_cap() {
-        let cap = STAGE_RSS_CREDIT_BYTES - PFP_FIXED_CONTROL_BYTES;
-        let max_n = cap / PFP_DECODE_BYTES_PER_SYMBOL;
-        assert!(pfp_naming_workspace_bytes(max_n).is_ok());
-        let over = pfp_naming_workspace_bytes(max_n + 1).unwrap_err().to_string();
-        assert!(over.contains("TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED"), "{over}");
-        let overflow = pfp_naming_workspace_bytes(u64::MAX).unwrap_err().to_string();
-        assert!(overflow.contains("TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED"), "{overflow}");
+        // The streaming workspace charge never scales with n, so no symbol
+        // count can push it past the fixed 32 GiB stage credit; the scratch
+        // ledger and tail ceiling remain the fail-closed refusals with names.
+        assert_eq!(pfp_naming_workspace_bytes(u64::MAX).unwrap(), STAGE_RSS_CREDIT_BYTES);
         let scratch_over = pfp_parse_scratch_bytes(u64::MAX).unwrap_err().to_string();
         assert!(scratch_over.contains("TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED"), "{scratch_over}");
+        let tail_over = pfp_tail_credit_check(TAIL_SCRATCH_CEILING_BYTES + 1).unwrap_err().to_string();
+        assert!(tail_over.contains("TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED"), "{tail_over}");
     }
 
     #[test]

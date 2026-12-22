@@ -1,0 +1,55 @@
+{
+ "checks": {
+  "a10": {
+   "asset_stat_snapshot_unchanged": true,
+   "frozen_hashes_unchanged": true,
+   "historical_receipts_unchanged": true,
+   "key_asset_hashes_unchanged": true,
+   "tier2_role": "oracle_only_read_only",
+   "tier2_shards_stat_only": true
+  },
+  "a3": {
+   "frozen_asset_hashes_unchanged": true,
+   "frozen_asset_stat_snapshot_unchanged": true,
+   "paths": [
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+    "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "/home/erikg/worktrees/sxgc/pi-worktree-446692b1-0be8-4524-b7ac-a67d7ad5ee37-s0-0/gates/receipts/architecture-b/a3_framing_probe_v1.json",
+    "/home/erikg/worktrees/sxgc/pi-worktree-446692b1-0be8-4524-b7ac-a67d7ad5ee37-s0-0/gates/receipts/architecture-b/a10_depth_sample_v1.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map/seps.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_boundary_bits.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_documents.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_external_docid_map.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin"
+   ],
+   "snapshot_path_count": 30
+  }
+ },
+ "lane": "W125",
+ "note": "no mutation of Tier1/Tier2/raw/map/tokenizer/container; snapshot_assets + key hashes + frozen hashes + historical receipts",
+ "raw_map_tokenizer_container_tier1_unchanged": false,
+ "schema": "sxgc-w125-no-mutation-v1",
+ "tier2_read_only": true,
+ "tier2_role": "oracle_only_read_only"
+}

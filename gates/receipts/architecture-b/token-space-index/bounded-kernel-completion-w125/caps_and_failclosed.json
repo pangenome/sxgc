@@ -1,0 +1,53 @@
+{
+ "a10_gate_caps": {
+  "peak_build_rss_max_bytes": 137438953472,
+  "scratch_accounting": "corrected true-extent union",
+  "scratch_max_bytes": 32000000000,
+  "wall_max_s": 21600,
+  "xstk2_max_bytes": 8000000000
+ },
+ "accepted_provisional_caps": {
+  "scratch_order_metadata_max_bytes": 256000000000,
+  "stage_rss_credit_max_bytes": 34359738368,
+  "tail_resident_credit_bytes": 4294967296,
+  "tail_scratch_ceiling_bytes": 24000000000,
+  "tree_rss_max_bytes": 274877906944,
+  "wall_max_s": 86400,
+  "xstk2_output_max_bytes": 80000000000
+ },
+ "cap_relaxation": false,
+ "charge_before_allocation": {
+  "implemented": true,
+  "source": "xsa/src/bounded.rs check_charged_budgets/charge_scratch_extent; xsa/src/token_build.rs s0_budget_check; xsa/src/symbol_expansion.rs pfp_stage_budgets/pfp_naming_workspace_bytes/pfp_parse_scratch_bytes/pfp_tail_credit_check",
+  "w125_s2_change": "pfp_naming_workspace_bytes is now a fixed resident credit (4 GiB tail credit + bounded stripe controls <= 32 GiB) independent of n; the whole-N 8n decode charge is gone. pfp_parse ids streams the packed lower tape and refines tied prefix groups one at a time (resident <= 4 GiB, single-group spill <= 24 GB ceiling, refused above it)."
+ },
+ "design_ref": "docs/bounded-100gb-xstk2-design-w123.md",
+ "lane": "W125",
+ "refusal_names": {
+  "TOKEN_INDEX_FREE_SPACE_REFUSED": "statvfs free < (scratch_peak+output)*1.10",
+  "TOKEN_INDEX_OUTPUT_CAP_REFUSED": "output projection/actual > 80e9",
+  "TOKEN_INDEX_RSS_CREDIT_REFUSED": "stage credit > 32GiB or projected tree RSS > 256GiB",
+  "TOKEN_INDEX_SCRATCH_BUDGET_REFUSED": "stage ledger peak > 256e9",
+  "TOKEN_INDEX_SCRATCH_REFUSED": "live+extent > charged cap",
+  "TOKEN_INDEX_WALL_BUDGET_REFUSED": "projected wall > 86400 s",
+  "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED": "parse/lift scratch ledger > 256e9",
+  "TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED": "tail volume > 24e9 ceiling (Rust helper) and C++ single-group > 24e9 ceiling (fails closed before allocating the group arena)",
+  "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED": "fixed streaming charge > 32GiB stage credit"
+ },
+ "remaining_failclosed_gaps": [
+  "S3 owned-offset expansion still materialises Q symbols/occ_of_pos/order in RAM (not streamed); A10 runs under the 128 GiB tree-RSS gate cap but exceeds the declared 32 GiB S3 stage credit in RAM",
+  "S4 wavelet build and BWT-inversion self-check still build levels and lf/rev arrays in RAM (not streamed); no 100GB run",
+  "S5 container pack/publish still builds the wavelet member and whole container Vec in memory (not streamed)",
+  "100GB is not run/authorized; S3/S4/S5 streaming kernels remain prerequisites for a 100GB build"
+ ],
+ "schema": "sxgc-w125-caps-and-failclosed-v1",
+ "unit_test_evidence": {
+  "cargo_test_release": {
+   "failed": 5,
+   "log": "logs/cargo_test_release.log",
+   "note": "exact same 5 pre-existing baseline failures; 0 new; includes the new wavelet_from_file_region_matches_member_bytes test and updated S2 fixed-credit budget tests",
+   "passed": 162,
+   "summary": "test result: FAILED. 162 passed; 5 failed; 2 ignored; 0 measured; 0 filtered out; finished in 3.39s"
+  }
+ }
+}

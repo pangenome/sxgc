@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-446692b1-0be8-4524-b7ac-a67d7ad5ee37-s0-0/xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w125/a3work/build_tier1/a3.xstk2 --patterns /mnt/nvme2n1/erikg/w125/a3work/one.pat --op query
+rc=1 wall_s=0.024679
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_SPAN_SOURCE_REQUIRED: --op query needs --tokenizer-sidecar MANIFEST or a direct-bound XSTK2 index

@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-446692b1-0be8-4524-b7ac-a67d7ad5ee37-s0-0/xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w125/a3work/invalid/version1.xstk2 --patterns /mnt/nvme2n1/erikg/w125/a3work/one.pat --op next-token
+rc=1 wall_s=0.002580
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_SHARDED_XSTK1_REFUSED: format_version 1 is sharded XSTK1; refused

@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-446692b1-0be8-4524-b7ac-a67d7ad5ee37-s0-0/xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w125/a10gate_work/invalid/a10_version3.bin --patterns /mnt/nvme2n1/erikg/w125/a10gate_work/one.pat --op next-token
+rc=1 wall_s=0.003515
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_VERSION_UNSUPPORTED: format_version must be 2

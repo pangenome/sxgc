@@ -1,0 +1,77 @@
+{
+ "a10_build": {
+  "caps_ok": true,
+  "command": [
+   "/usr/bin/time",
+   "-v",
+   "xsa/target/release/xsa",
+   "token-build",
+   "--input-mode",
+   "builtin-tokenizer",
+   "--tokenizer",
+   "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+   "--tokenizer-config",
+   "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+   "--corpus",
+   "/mnt/nvme2n1/erikg/pf-10gb.txt",
+   "--docs-map",
+   "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+   "-o",
+   "/mnt/nvme2n1/erikg/w125/a10/out/a10.xstk2",
+   "-T",
+   "/mnt/nvme2n1/erikg/w125/a10/scratch",
+   "-j",
+   "16",
+   "--exec-range-ranks",
+   "0"
+  ],
+  "loadavg_end": [
+   15.12,
+   16.11,
+   27.94
+  ],
+  "loadavg_start": [
+   98.11,
+   93.48,
+   89.87
+  ],
+  "monitor_peaks": {
+   "main_pss_kb": 142,
+   "main_rss_kb": 1492,
+   "max_concurrent_procs": 3,
+   "max_proc_rss_kb": 70190192,
+   "out_partial_bytes": 6230545696,
+   "scratch_bytes": 16304443793,
+   "scratch_dir_walk_bytes": 16271937937,
+   "scratch_unlinked_or_mapped_bytes": 3176251580,
+   "tree_pss_kb": 70186964,
+   "tree_rss_kb": 70191684
+  },
+  "out_bytes": 6230545696,
+  "out_sha256": "bb03741e7a8e5d456f2f7acf465d6132e8f7a4dcdaa6843c4a14ac31be372d84",
+  "rc": 0,
+  "scratch_dir": "/mnt/nvme2n1/erikg/w125/a10/scratch",
+  "scratch_peak_bytes": 16304443793,
+  "wall_s": 5022.295
+ },
+ "base_main": "270acbf0",
+ "binary_bytes": 84586288,
+ "binary_path": "/home/erikg/worktrees/sxgc/pi-worktree-446692b1-0be8-4524-b7ac-a67d7ad5ee37-s0-0/xsa/target/release/xsa",
+ "binary_sha256": "e64857072603752c916256bab8ef61db819b30d1b0e2c0dd7e299e7ecb987e50",
+ "changed_gate_files": [
+  "gates/w119_build_run.py",
+  "gates/token_space_xstk2_w125_gate.py"
+ ],
+ "changed_product_files": [
+  "xsa/runtime/pfp/parse.cpp",
+  "xsa/src/symbol_expansion.rs",
+  "xsa/src/xstk2.rs"
+ ],
+ "git_head_at_receipt": "4615901d3011e90bdc4f2627dcfbeb956d0a43ce",
+ "git_status_porcelain": "?? gates/receipts/architecture-b/token-space-index/bounded-kernel-completion-w125/",
+ "interim_commit": "4615901d",
+ "lane": "W125",
+ "lane_commit": "93bde2606bc871e943dd97113981cf820f1d5e58",
+ "note": "isolated worktree, one writer; nvme2 scratch (not /tmp); no 100GB build/container; no push/merge; lane commit 93bde260 records the implementation+receipt+docs; identity/receipt MANIFEST regenerated in the follow-up identity commit",
+ "schema": "sxgc-w125-bounded-kernel-completion-identity-v1"
+}

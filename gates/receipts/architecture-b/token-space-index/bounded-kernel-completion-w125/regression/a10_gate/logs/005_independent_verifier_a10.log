@@ -1,0 +1,36 @@
+$ /usr/bin/time -v /mnt/nvme2n1/erikg/w125/a10gate_work/bin/xstk2_global_verify_w119 verify /mnt/nvme2n1/erikg/w125/a10/out/a10.xstk2 /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_ids_17bit.bin /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_counts.u32 1606585 2454373233 --threads 32 --order full --sample-order all --json-out /mnt/nvme2n1/erikg/w125/a10gate_work/verifier_a10.json
+rc=0 wall_s=495.969084
+--- stdout ---
+{"ok": true,"n": 2455979819,"doc_count": 1606585,"token_count": 2454373233,"policy_id": 2,"input_mode_id": 2,"logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f","docs_tables": {"docs_match": true, "token_starts_match": true, "token_counts_sha256": "5c8c4f4bdeca008d8d971cd42b8a52e1dd9d0e8659216a5d9031ad775a90d9b1"},"c_table": {"sigma": 100280, "content": 2454373233, "sep": 1606585, "term": 1, "bwt_counts_match": true},"wavelet": {"levels": 17, "nbytes": 306997478, "nblocks": 4796836, "rank_blocks_checked": 81546212, "zeros": [2383247747,2302977365,2192942271,2070378646,1974795422,1876086029,1741393323,1647525389,1245949901,1534200589,1409801459,1389029142,1221412171,1203382726,1238906052,1158051771,1157084628], "ones": [72732072,153002454,263037548,385601173,481184397,579893790,714586496,808454430,1210029918,921779230,1046178360,1066950677,1234567648,1252597093,1217073767,1297928048,1298895191], "padding_ok": true},"bwt_inversion": {"sequence_sha256": "cf8535cab97c3bab6c6966381e138713220a3e08187591e523b897d99e01f93c", "sequence_matches_tier1_stream": true, "mismatches": 0, "symbols_checked": 2455979818},"lf": {"single_cycle": true, "steps": 2455979819},"sa_samples": {"count": 38374685, "checked_against_lf_cycle": 38374685, "all_consistent": true},"sample_order_certificate": {"pairs_checked": 38374684, "strictly_ordered": true, "total_lcp_symbols": 134311905, "max_lcp": 26183, "wall_s": 0.072794},"order_certificate": {"mode": "full", "pairs_checked": 2455979818, "strictly_ordered": true, "total_lcp_symbols": 162358422735, "max_lcp": 154802, "wall_s": 13.505337},"timings_s": {"docs_tables": 0.007032, "wavelet_check": 7.702653, "wavelet_decode": 15.832165, "lf_build": 11.738782, "lf_traversal": 437.768647, "tier1_stream_compare": 0.384508, "q_build": 6.138798, "total": 494.287905},"threads": 32,"peak_rss_kb": 44755396}
+--- stderr ---
+[verify] n=2455979819 docs=1606585 tokens=2454373233 policy=2 input_mode=2
+[verify] wavelet invariants ok: levels=17 rank_blocks=81546212 wall=7.70265s
+[verify] wavelet decode -> BWT wall=15.8322s rss_kb=15385700
+[verify] LF built wall=11.7388s rss_kb=24992096
+[verify] LF traversal S/pos/samples wall=437.769s sample_checked=38374685 seq_sha256=cf8535cab97c3bab6c6966381e138713220a3e08187591e523b897d99e01f93c
+[verify] S == Tier1 stream+SEP+TERM checked=2455979818 wall=0.384508s
+[verify] sample-order pairs=38374684 bad=0 total_lcp=134311905 max_lcp=26183 wall=0.0727938s
+[verify] full-adjacent pairs=2455979818 bad=0 total_lcp=162358422735 max_lcp=154802 wall=13.5053s
+	Command being timed: "/mnt/nvme2n1/erikg/w125/a10gate_work/bin/xstk2_global_verify_w119 verify /mnt/nvme2n1/erikg/w125/a10/out/a10.xstk2 /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_ids_17bit.bin /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_counts.u32 1606585 2454373233 --threads 32 --order full --sample-order all --json-out /mnt/nvme2n1/erikg/w125/a10gate_work/verifier_a10.json"
+	User time (seconds): 913.86
+	System time (seconds): 47.43
+	Percent of CPU this job got: 193%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 8:15.96
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 44755396
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 18646700
+	Voluntary context switches: 826
+	Involuntary context switches: 4682
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

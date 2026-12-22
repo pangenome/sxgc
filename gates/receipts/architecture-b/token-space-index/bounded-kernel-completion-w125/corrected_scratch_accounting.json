@@ -1,0 +1,49 @@
+{
+ "a10_p1_tail_stats": {
+  "max_spill_bytes": 0,
+  "note": "tail_spill_bytes=0 proves every tied prefix group fit the fixed 4 GiB resident tail credit (the C++ spills iff the largest single group exceeds 4 GiB); the whole-volume ambiguous-tail gather/spill is gone",
+  "total_tail_bytes": 21299072720
+ },
+ "a10_scratch_cap_bytes": 32000000000,
+ "accounting": "union of (a) directory-walk live files under the scratch root, (b) open fds in the process group (including (deleted)), and (c) file-backed /proc/<pid>/maps extents under the scratch root (including (deleted)); per-extent max keyed by (st_dev, st_ino)",
+ "corrected_true_peak_bytes": 16304443793,
+ "dir_walk_peak_bytes": 16271937937,
+ "lane": "W125",
+ "monitor_sample_interval_s": 2.0,
+ "monitor_samples_count": 2153,
+ "monitor_self_test_100mb": {
+  "note": "100MB direct token build: corrected total 134,996,625 B = dir walk 109,994,738 B + unlinked/mapped extra 31,375,744 B (the unlinked naming.records extent m*40 = 31,373,120 B is now visible to the cap)",
+  "path": "logs/monitor_selftest_record.json"
+ },
+ "peak_sample": {
+  "loadavg": [
+   79.79,
+   49.44,
+   35.32
+  ],
+  "main_pss_kb": 108,
+  "main_rss_kb": 1492,
+  "max_proc_rss_kb": 108524,
+  "out_bytes": 0,
+  "out_partial_bytes": 0,
+  "procs": 2,
+  "scratch_bytes": 16304443793,
+  "scratch_dir_walk_bytes": 16271937937,
+  "scratch_extent_count": 3,
+  "scratch_unlinked_or_mapped_bytes": 32505856,
+  "t_s": 3507.85,
+  "tree_pss_kb": 105269,
+  "tree_rss_kb": 110016
+ },
+ "reported_cpp_ledger_peak_bytes": 4446744336,
+ "schema": "sxgc-w125-corrected-scratch-accounting-v1",
+ "source": "gates/w119_build_run.py proc_group_scratch_extents / reported_scratch_ledger_peaks",
+ "true_peak_ok_le_32gb": true,
+ "unlinked_or_mapped_peak_bytes": 3176251580,
+ "w124_finding_context": {
+  "cause": "monitor missed unlinked-but-mapped naming.records (3.18 GB) and a whole-volume spilled ambiguous.tails (21.30 GB)",
+  "w124_monitor_reported_bytes": 31783946917,
+  "w124_true_extents_approx_bytes": 35541403216,
+  "w125_resolution": "corrected monitor counts both; S2 streaming ids decode + per-group batched tail refine (resident credit 4 GiB, single-group spill ceiling 24 GB) removes the whole-volume tail extent"
+ }
+}
