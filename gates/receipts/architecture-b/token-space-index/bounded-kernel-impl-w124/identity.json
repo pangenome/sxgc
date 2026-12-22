@@ -1767,6 +1767,8 @@
   "token_100m": "xsa token-build --input-mode builtin-tokenizer ... --corpus M100_RAW --docs-map M100_MAP -o /mnt/nvme2n1/erikg/w124/m100b/index.xstk2 -T ... -j 16 --exec-range-ranks 0"
  },
  "lane": "W124",
+ "lane_commit": "c673feb73979a951194e666d8dfcd799462a9ba0",
+ "lane_commit_short": "c673feb7",
  "limits": [
   "no actual 100GB build/container; no 100GB raw tokenization; no 100GB Tier-2/G4",
   "S2 streaming parse decode, batched tails, S3 streaming expansion, S4 streaming wavelet+LF walk, S5 streaming pack and streaming query open remain explicit blockers",
