@@ -2232,22 +2232,37 @@ fn collect_bound_input_paths(
     manifest_path: &Path,
     identity: &TokenizerIdentity,
     raw_path: &Path,
-) -> Vec<(String, PathBuf)> {
+) -> Result<Vec<(String, PathBuf)>> {
     let mut found: Vec<(String, PathBuf)> = Vec::new();
-    let mut push = |label: &str, p: &Path| {
-        if let Ok(canon) = std::fs::canonicalize(p) {
-            if !found.iter().any(|(_, q)| q == &canon) {
-                found.push((label.to_string(), canon));
-            }
+    let mut push = |label: &str, p: &Path| -> Result<()> {
+        let canon = std::fs::canonicalize(p)
+            .with_context(|| format!("bound input {label}: resolve {}", p.display()))?;
+        let meta = std::fs::metadata(&canon)
+            .with_context(|| format!("bound input {label}: stat {}", canon.display()))?;
+        ensure!(
+            meta.is_file(),
+            "bound input {label}: {} is not a regular file",
+            canon.display()
+        );
+        if !found.iter().any(|(_, q)| q == &canon) {
+            found.push((label.to_string(), canon));
         }
+        Ok(())
     };
-    push("tier1_manifest", manifest_path);
-    push("tokenizer_json", Path::new(&identity.tokenizer_json_path));
-    push("tokenizer_config", Path::new(&identity.tokenizer_config_path));
-    push("raw_corpus", raw_path);
+    push("tier1_manifest", manifest_path)?;
+    push("tokenizer_json", Path::new(&identity.tokenizer_json_path))?;
+    push("tokenizer_config", Path::new(&identity.tokenizer_config_path))?;
+    push("raw_corpus", raw_path)?;
+    // A3 stores the XSEP seps file directly at `map.path`; A10 stores
+    // `map.path` as the docs-map directory and the XSEP file at `map.seps.path`.
+    let seps_pointer = if root.pointer("/map/seps").is_some() {
+        "/map/seps/path"
+    } else {
+        "/map/path"
+    };
     for (key, ptrs) in [
         ("container", vec!["/container/path"]),
-        ("seps", vec!["/map/path", "/map/seps/path"]),
+        ("seps", vec![seps_pointer]),
         ("meta", vec!["/map/meta/path"]),
         ("token_id_stream", vec!["/token_id_stream/path"]),
         ("boundary_bitvector", vec!["/boundary_bitvector/path"]),
@@ -2263,18 +2278,23 @@ fn collect_bound_input_paths(
     ] {
         for ptr in ptrs {
             if let Some(p) = root.pointer(ptr).and_then(Value::as_str) {
-                push(key, Path::new(p));
+                push(key, Path::new(p))?;
+            } else if key == "seps" {
+                return Err(refuse(
+                    REFUSAL_TOKENIZER_POLICY_REFUSED,
+                    format!("manifest {ptr} missing for bound seps input"),
+                ));
             }
         }
     }
     if let Some(files) = root.get("files").and_then(Value::as_object) {
         for (name, rec) in files {
             if let Some(p) = rec.get("path").and_then(Value::as_str) {
-                push(name, Path::new(p));
+                push(name, Path::new(p))?;
             }
         }
     }
-    found
+    Ok(found)
 }
 
 impl BuiltinTokenizer {
@@ -2441,7 +2461,7 @@ impl BuiltinTokenizer {
         let text_len = tier1.text_len();
 
         // ---- bound-input pre-hashes (no mutation evidence) --------------
-        let bound = collect_bound_input_paths(&root, &manifest_canon, &self.identity, &raw_path);
+        let bound = collect_bound_input_paths(&root, &manifest_canon, &self.identity, &raw_path)?;
         let mut pre_hashes: BTreeMap<String, (String, u64, String)> = BTreeMap::new();
         for (label, path) in &bound {
             let key = path.to_string_lossy().into_owned();
@@ -2866,6 +2886,92 @@ mod tests {
         PathBuf::from(std::env::var("W78B_A3_MANIFEST").unwrap_or_else(|_| {
             "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json".to_string()
         }))
+    }
+
+    fn accepted_a10_manifest() -> PathBuf {
+        PathBuf::from(
+            "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+        )
+    }
+
+    fn path_string(path: &Path) -> String {
+        path.to_string_lossy().into_owned()
+    }
+
+    fn synthetic_identity(tok_json: &Path, tok_cfg: &Path) -> TokenizerIdentity {
+        TokenizerIdentity {
+            tokenizer_json_path: path_string(tok_json),
+            tokenizer_sha256: "0".repeat(64),
+            tokenizer_bytes: 0,
+            tokenizer_config_path: path_string(tok_cfg),
+            config_sha256: "0".repeat(64),
+            config_bytes: 0,
+            vocab_size: VOCAB_SIZE,
+            vocab_sha256: "0".repeat(64),
+            model_type: "synthetic-test".to_string(),
+            implementation: IMPLEMENTATION_NAME.to_string(),
+            implementation_version: IMPLEMENTATION_VERSION.to_string(),
+            implementation_features: IMPLEMENTATION_FEATURES.to_string(),
+            implementation_kind: "synthetic-test".to_string(),
+            source_file_sha256: "0".repeat(64),
+            source_git_commit: None,
+            compiled_artifact_path: String::new(),
+            compiled_artifact_sha256: "0".repeat(64),
+            compiled_artifact_bytes: 0,
+            implementation_sha256: "0".repeat(64),
+            special_token_policy: SpecialTokenPolicy::accepted(),
+        }
+    }
+
+    fn write_test_file(path: &Path, bytes: &[u8]) {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).expect("create parent");
+        }
+        std::fs::write(path, bytes).unwrap_or_else(|e| panic!("write {}: {e}", path.display()));
+    }
+
+    fn bound_label_paths(bound: &[(String, PathBuf)], label: &str) -> Vec<PathBuf> {
+        bound
+            .iter()
+            .filter(|(l, _)| l == label)
+            .map(|(_, p)| p.clone())
+            .collect()
+    }
+
+    fn assert_bound_inputs_regular_unique(bound: &[(String, PathBuf)]) {
+        let mut seen = std::collections::HashSet::new();
+        for (label, path) in bound {
+            assert!(
+                seen.insert(path.clone()),
+                "duplicate bound input {label} {}",
+                path.display()
+            );
+            let meta = std::fs::metadata(path)
+                .unwrap_or_else(|e| panic!("stat {label} {}: {e}", path.display()));
+            assert!(
+                meta.is_file(),
+                "bound input {label} {} is not a regular file",
+                path.display()
+            );
+        }
+    }
+
+    fn assert_bound_input_hashes_unchanged(bound: &[(String, PathBuf)]) {
+        let mut pre = BTreeMap::new();
+        for (label, path) in bound {
+            let (bytes, sha) = sha256_file(path, &format!("bound input {label}")).expect("pre hash");
+            pre.insert(path.clone(), (bytes, sha));
+        }
+        for (label, path) in bound {
+            let (bytes, sha) =
+                sha256_file(path, &format!("post bound input {label}")).expect("post hash");
+            assert_eq!(
+                pre.get(path),
+                Some(&(bytes, sha)),
+                "bound input {label} {} changed during read-only hashing",
+                path.display()
+            );
+        }
     }
 
     fn fixture_path() -> PathBuf {
@@ -3301,6 +3407,29 @@ mod tests {
         assert_eq!(evidence.n_symbols_total, 833594 + 2209 + 1);
         assert!(evidence.no_cross_document_token);
         assert!(evidence.input_hashes.iter().all(|h| h.unchanged));
+        assert!(m.pointer("/map/seps").is_none(), "A3 manifest has no nested map.seps");
+        let expected_a3_seps =
+            std::fs::canonicalize(m.pointer("/map/path").and_then(Value::as_str).unwrap()).unwrap();
+        let seps_inputs: Vec<&InputHashCheck> = evidence
+            .input_hashes
+            .iter()
+            .filter(|h| h.label == "seps")
+            .collect();
+        assert_eq!(seps_inputs.len(), 1, "A3 flat map.path must bind exactly one seps input");
+        assert_eq!(PathBuf::from(&seps_inputs[0].path), expected_a3_seps);
+        let mut bound_paths = std::collections::HashSet::new();
+        for h in &evidence.input_hashes {
+            assert!(
+                bound_paths.insert(h.path.clone()),
+                "duplicate bound input path {}",
+                h.path
+            );
+            assert!(
+                std::fs::metadata(&h.path).map(|md| md.is_file()).unwrap_or(false),
+                "bound input {} is not a regular file",
+                h.path
+            );
+        }
         assert_eq!(
             evidence.identity.tokenizer_sha256,
             "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300"
@@ -3318,6 +3447,252 @@ mod tests {
             evidence.sequence_sha256,
             evidence.wall_sec,
             evidence.max_rss_kb
+        );
+    }
+
+    #[test]
+    fn manifest_bound_input_paths_bind_a3_flat_seps_and_a10_nested_seps_read_only() {
+        let tmp = tempfile::tempdir().context("tempdir").unwrap();
+        let root = tmp.path();
+        let raw = root.join("raw.bin");
+        let tok = root.join("tokenizer.json");
+        let cfg = root.join("tokenizer_config.json");
+        let container = root.join("container.sxi2");
+        let stream = root.join("token_ids.bin");
+        let bits = root.join("boundary_bits.bin");
+        let a3_seps = root.join("a3_map/seps.bin");
+        let docs = root.join("documents.bin");
+        let counts = root.join("token_counts.u32");
+        let content_sha = root.join("content_sha256.bin");
+        let extra = root.join("extra.bin");
+        let a10_dir = root.join("pilemap10");
+        let a10_seps = a10_dir.join("seps.bin");
+        let a10_meta = a10_dir.join("meta.bin");
+        for path in [
+            &raw, &tok, &cfg, &container, &stream, &bits, &a3_seps, &docs, &counts,
+            &content_sha, &extra, &a10_seps, &a10_meta,
+        ] {
+            write_test_file(path, path.to_string_lossy().as_bytes());
+        }
+        let manifest_a3 = root.join("a3_manifest.json");
+        let manifest_a10 = root.join("a10_manifest.json");
+        write_test_file(&manifest_a3, b"{}");
+        write_test_file(&manifest_a10, b"{}");
+        let identity = synthetic_identity(&tok, &cfg);
+
+        let a3_root = json!({
+            "container": {"path": path_string(&container)},
+            "raw_corpus": {"path": path_string(&raw)},
+            "tokenizer": {"path": path_string(&tok)},
+            "token_id_stream": {"path": path_string(&stream)},
+            "boundary_bitvector": {"path": path_string(&bits)},
+            "map": {"path": path_string(&a3_seps)},
+            "per_document": {"file": path_string(&docs)},
+            "files": {
+                "documents": {"path": path_string(&docs)},
+                "external_docid_map": {"path": path_string(&extra)},
+                "token_id_stream": {"path": path_string(&stream)},
+            },
+        });
+        let a3_bound = collect_bound_input_paths(&a3_root, &manifest_a3, &identity, &raw)
+            .expect("A3 bound inputs");
+        assert_eq!(
+            bound_label_paths(&a3_bound, "seps"),
+            vec![std::fs::canonicalize(&a3_seps).unwrap()]
+        );
+        assert!(bound_label_paths(&a3_bound, "meta").is_empty());
+        assert_bound_inputs_regular_unique(&a3_bound);
+        assert_bound_input_hashes_unchanged(&a3_bound);
+
+        let a10_root = json!({
+            "container": {"path": path_string(&container)},
+            "raw_corpus": {"path": path_string(&raw)},
+            "tokenizer": {"path": path_string(&tok)},
+            "token_id_stream": {"path": path_string(&stream)},
+            "boundary_bitvector": {"path": path_string(&bits)},
+            "map": {
+                "path": path_string(&a10_dir),
+                "seps": {"path": path_string(&a10_seps)},
+                "meta": {"path": path_string(&a10_meta)},
+            },
+            "per_document": {
+                "documents_file": path_string(&docs),
+                "token_counts_file": path_string(&counts),
+                "content_sha256_file": path_string(&content_sha),
+            },
+            "files": {
+                "documents": {"path": path_string(&docs)},
+                "content_sha256": {"path": path_string(&content_sha)},
+                "token_counts": {"path": path_string(&counts)},
+                "token_id_stream": {"path": path_string(&stream)},
+            },
+        });
+        let a10_bound = collect_bound_input_paths(&a10_root, &manifest_a10, &identity, &raw)
+            .expect("A10 bound inputs");
+        assert_eq!(
+            bound_label_paths(&a10_bound, "seps"),
+            vec![std::fs::canonicalize(&a10_seps).unwrap()]
+        );
+        assert_eq!(
+            bound_label_paths(&a10_bound, "meta"),
+            vec![std::fs::canonicalize(&a10_meta).unwrap()]
+        );
+        let a10_dir_canon = std::fs::canonicalize(&a10_dir).unwrap();
+        assert!(
+            !a10_bound.iter().any(|(_, p)| p == &a10_dir_canon),
+            "A10 map.path directory must not be bound as a file input"
+        );
+        assert_bound_inputs_regular_unique(&a10_bound);
+        assert_bound_input_hashes_unchanged(&a10_bound);
+    }
+
+    #[test]
+    fn manifest_bound_input_paths_fail_closed_on_missing_or_directory_inputs() {
+        let tmp = tempfile::tempdir().context("tempdir").unwrap();
+        let root = tmp.path();
+        let raw = root.join("raw.bin");
+        let tok = root.join("tokenizer.json");
+        let cfg = root.join("tokenizer_config.json");
+        let container = root.join("container.sxi2");
+        let stream = root.join("token_ids.bin");
+        let bits = root.join("boundary_bits.bin");
+        let map_dir = root.join("pilemap10");
+        let seps = map_dir.join("seps.bin");
+        let meta = map_dir.join("meta.bin");
+        for path in [&raw, &tok, &cfg, &container, &stream, &bits, &seps, &meta] {
+            write_test_file(path, path.to_string_lossy().as_bytes());
+        }
+        let manifest = root.join("manifest.json");
+        write_test_file(&manifest, b"{}");
+        let identity = synthetic_identity(&tok, &cfg);
+        let base = |map: Value| {
+            json!({
+                "container": {"path": path_string(&container)},
+                "raw_corpus": {"path": path_string(&raw)},
+                "tokenizer": {"path": path_string(&tok)},
+                "token_id_stream": {"path": path_string(&stream)},
+                "boundary_bitvector": {"path": path_string(&bits)},
+                "map": map,
+                "per_document": {},
+                "files": {},
+            })
+        };
+
+        let flat_dir = base(json!({"path": path_string(&map_dir)}));
+        let err = collect_bound_input_paths(&flat_dir, &manifest, &identity, &raw)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("bound input seps") && err.contains("not a regular file"),
+            "{err}"
+        );
+
+        let nested_missing_on_disk = base(json!({
+            "path": path_string(&map_dir),
+            "seps": {"path": path_string(&map_dir.join("missing_seps.bin"))},
+            "meta": {"path": path_string(&meta)},
+        }));
+        let err = collect_bound_input_paths(&nested_missing_on_disk, &manifest, &identity, &raw)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("bound input seps") && err.contains("resolve"),
+            "{err}"
+        );
+
+        let nested_path_missing = base(json!({
+            "path": path_string(&map_dir),
+            "seps": {},
+            "meta": {"path": path_string(&meta)},
+        }));
+        let err = collect_bound_input_paths(&nested_path_missing, &manifest, &identity, &raw)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.starts_with(REFUSAL_TOKENIZER_POLICY_REFUSED)
+                && err.contains("/map/seps/path missing"),
+            "{err}"
+        );
+
+        let nested_dir = base(json!({
+            "path": path_string(&map_dir),
+            "seps": {"path": path_string(&map_dir)},
+            "meta": {"path": path_string(&meta)},
+        }));
+        let err = collect_bound_input_paths(&nested_dir, &manifest, &identity, &raw)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("bound input seps") && err.contains("not a regular file"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn a10_manifest_bound_input_paths_preflight_if_assets_present() {
+        let Some((tok_path, cfg_path)) = accepted_paths() else {
+            eprintln!("skip: accepted tokenizer assets unavailable");
+            return;
+        };
+        let manifest = accepted_a10_manifest();
+        if !manifest.exists() {
+            eprintln!("skip: A10 Tier-1 manifest unavailable");
+            return;
+        }
+        let root: Value =
+            serde_json::from_slice(&std::fs::read(&manifest).unwrap()).expect("A10 manifest JSON");
+        let raw_path = PathBuf::from(
+            root.pointer("/raw_corpus/path")
+                .and_then(Value::as_str)
+                .expect("raw_corpus.path"),
+        );
+        let identity = synthetic_identity(&tok_path, &cfg_path);
+        let bound = collect_bound_input_paths(&root, &manifest, &identity, &raw_path)
+            .expect("A10 bound inputs");
+        let seps_expected = std::fs::canonicalize(
+            root.pointer("/map/seps/path")
+                .and_then(Value::as_str)
+                .expect("map.seps.path"),
+        )
+        .unwrap();
+        let meta_expected = std::fs::canonicalize(
+            root.pointer("/map/meta/path")
+                .and_then(Value::as_str)
+                .expect("map.meta.path"),
+        )
+        .unwrap();
+        let map_dir = std::fs::canonicalize(
+            root.pointer("/map/path")
+                .and_then(Value::as_str)
+                .expect("map.path"),
+        )
+        .unwrap();
+        assert_eq!(bound_label_paths(&bound, "seps"), vec![seps_expected.clone()]);
+        assert_eq!(bound_label_paths(&bound, "meta"), vec![meta_expected.clone()]);
+        assert!(
+            !bound.iter().any(|(_, p)| p == &map_dir),
+            "A10 map.path directory must not be a bound file input"
+        );
+        assert_bound_inputs_regular_unique(&bound);
+        let (seps_bytes, seps_sha) =
+            sha256_file(&seps_expected, "bound input seps").expect("hash A10 seps.bin");
+        assert_eq!(
+            seps_sha,
+            root.pointer("/map/seps/sha256").and_then(Value::as_str).unwrap()
+        );
+        assert_eq!(
+            seps_bytes,
+            root.pointer("/map/seps/bytes").and_then(Value::as_u64).unwrap()
+        );
+        let (meta_bytes, meta_sha) =
+            sha256_file(&meta_expected, "bound input meta").expect("hash A10 meta.bin");
+        assert_eq!(
+            meta_sha,
+            root.pointer("/map/meta/sha256").and_then(Value::as_str).unwrap()
+        );
+        assert_eq!(
+            meta_bytes,
+            root.pointer("/map/meta/bytes").and_then(Value::as_u64).unwrap()
         );
     }
 
