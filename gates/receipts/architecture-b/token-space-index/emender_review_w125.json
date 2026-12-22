@@ -1,0 +1,70 @@
+{
+  "created_utc": "2026-12-22T14:58:19Z",
+  "schema": "sxgc-token-space-index-emender-review-w125-v1",
+  "status": "w125_accepted_partial_evidence_only; not_full_bounded_kernel_acceptance; no_100gb_readiness; w126_s3_s4_s5_lane_authorized",
+  "decision": "ACCEPT as partial bounded-kernel completion evidence only (not full bounded-kernel acceptance, no 100GB readiness). Follow-up lane required (NO actual 100GB build) for S3/S4/S5 streaming.",
+  "base_main": "270acbf0",
+  "merged_commit": "c864850f",
+  "w125_worker_commits": ["4615901d", "93bde260", "e48728e1"],
+  "receipt": "gates/receipts/architecture-b/token-space-index/bounded-kernel-completion-w125/",
+  "receipt_sha256": {
+    "README.md": "ed999217993c5b09f918d1eaf750e35dcc665d515b7a443902f30c6f688e7a35",
+    "checks.json": "85e47b1d6affada3729e442df8f4ebf0dbbf1a4af09ffee17693955c839c1222",
+    "MANIFEST.sha256": "2d892cf1a3b4d843d3b1eb3166e5f9a97fcb8f827d91ee19a968548f702a43f3"
+  },
+  "confirmed": {
+    "s2_streaming_decode": true,
+    "s2_bounded_batched_tails": true,
+    "s2_tail_resident_credit_bytes": 4294967296,
+    "s2_tail_scratch_ceiling_bytes": 24000000000,
+    "tails_byte_identical_vs_w124": true,
+    "streaming_query_open": true,
+    "query_rss_bytes_range": [6734860, 8501252],
+    "corrected_scratch_union_accounting": true,
+    "a10_single_direct_mode2": {
+      "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+      "matches_w122_pin": true,
+      "corrected_true_scratch_peak_bytes": 16304443793,
+      "scratch_cap_bytes": 32000000000,
+      "scratch_dir_walk_peak_bytes": 16271937937,
+      "scratch_unlinked_or_mapped_peak_bytes": 3176251580,
+      "reported_cpp_ledger_peak_bytes": 4446744336,
+      "tail_spill_bytes": 0,
+      "tree_rss_peak_kb": 70191684,
+      "wall_s": 5022.295
+    },
+    "a10_gate": "PASS (verifier, Tier2 42/42, depth 40/40, 88 probes, spans, 42/42 refusals, no mutation)",
+    "a3_logical_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+    "byte_pins": {
+      "100MB": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "1GB": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b"
+    },
+    "cargo_tests": {"passed": 162, "same_preexisting_failures": 5},
+    "guard": {"raw_forbidden": 370, "effective_forbidden": 0},
+    "no_100gb_build_container_or_mutation": true
+  },
+  "remaining_blockers_accepted": [
+    "S3 streaming MSD/BWT/SA emit (current in-RAM; A10 fits 128 GiB but exceeds declared 32 GiB S3 stage credit)",
+    "S4 streaming wavelet + single-cycle LF self-check",
+    "S5 streaming pack/publish",
+    "no 100GB readiness"
+  ],
+  "approved_followup_lane": {
+    "name": "W126 S3/S4/S5 streaming kernels (NO actual 100GB build)",
+    "implement": [
+      "S3 streaming stable MSD distribution expansion + sequential BWT/SA emit",
+      "S4 streaming 17-level wavelet + streaming single-cycle LF-walk self-check",
+      "S5 streaming pack/publish"
+    ],
+    "constraints": [
+      "fixed credits <= 32 GiB per stage",
+      "preserve exact logical digests/query/range/refusals/one global SymbolTape/TERM/SEP/no shards",
+      "corrected scratch accounting",
+      "nvme2/nvme1 scratch not /tmp",
+      "rerun A3/A10/100MB/1GB/A10 10GB true scratch <=32GB and query/verifier regressions",
+      "guard effective0",
+      "no Tier1/Tier2/raw/map mutation"
+    ],
+    "100gb_status": "actual 100GB remains blocked pending full S0-S5 acceptance + fresh 100GB preflight/oracle plan acceptance + separate operator go-ahead; no 100GB Tier2/G4/serving/scale"
+  }
+}
