@@ -549,6 +549,20 @@ byte SXI2 pins `ee8d83b1…` (91,598,584 B) and `5aa10bac…` (846,903,896 B).
    reader still `read_to_end`s the whole container and copies the wavelet.  Not
    implemented.
 
+### 9.4 A10 true-extent scratch-cap residual risk (W124 finding)
+
+W124's approved monitor reported A10 scratch peak `31,783,946,917 B`
+(`caps_ok=True`), but `parse.cpp` unlinks the `naming.records` extent
+(`m*40 = 3.18 GB`) while keeping it mapped, and the monitor cannot see that
+unlinked extent.  Under the design's 32 GiB S2 stage credit, the 21.30 GB A10
+ambiguous-tail volume spills whole, so true concurrent extents are about
+**35.5 GB** (`Q.ids 9.82 + unlinked naming.records 3.18 + spilled
+ambiguous.tails 21.30 + parse.u64 0.32 + typemeta 0.61`), i.e. **~3.5 GB above
+the W122 A10 32 GB scratch cap** while still well below the accepted 256 GB
+provisional cap.  This is an explicit blocker/residual risk; resolving it
+requires the S2 batched/streamed tail compare (or an approved A10 scratch-cap
+adjustment for the bounded engine).  No cap was relaxed or silently hidden.
+
 Consequently **no 100GB readiness/acceptance is claimed**, and the 100GB build
 remains unauthorized: S2/S3/S4/S5 and the streaming open are prerequisites for
 any 100GB run, together with a separate 100GB preflight/oracle acceptance and
