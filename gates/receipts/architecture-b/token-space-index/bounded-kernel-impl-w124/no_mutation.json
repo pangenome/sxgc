@@ -1,0 +1,15 @@
+{
+ "checks": {
+  "asset_stat_snapshot_unchanged": true,
+  "frozen_hashes_unchanged": true,
+  "historical_receipts_unchanged": true,
+  "key_asset_hashes_unchanged": true,
+  "tier2_role": "oracle_only_read_only",
+  "tier2_shards_stat_only": true
+ },
+ "lane": "W124",
+ "raw_map_tokenizer_container_tier1_unchanged": true,
+ "schema": "sxgc-w124-no-mutation-v1",
+ "source": "gates/token_space_xstk2_w124_gate.py no_mutation check (snapshot_assets before/after + key hashes + frozen hashes + historical receipts)",
+ "tier2_read_only": true
+}

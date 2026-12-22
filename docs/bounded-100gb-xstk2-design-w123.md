@@ -453,3 +453,103 @@ was not run. Implementation of the bounded kernels in a separately authorized
 lane, a fresh gate on the final caps, and an explicit operator go-ahead are all
 required before any actual 100GB build. No 100GB acceptance/readiness-to-run,
 G4, Pile, serving or scale claim is made.
+
+---
+
+## 9. W124 implementation addendum (bounded kernels; approved deltas + status)
+
+**Lane W124** (base `364a7da6`; isolated worktree, one writer; no push/merge; **no
+100GB build/container**).  This addendum records the implementation facts that
+differ from the W123 projections above (supervisor-approved deltas) and the
+implemented vs remaining bounded kernels.  No cap was relaxed.
+
+**Approved ledger deltas (supervisor decision, recorded honestly):**
+- **Q.ids / PFP column width = 4 B/symbol (not 3 B).**  The shared
+  `XSCIDS01`/`XSCTYP01`/`XSCINV01` column format (`xsa/src/build_pfp/columns.rs`,
+  `xsa/runtime/pfp/columns.hpp`) pins `width = col_width(k-1)`; for the 100280
+  alphabet that is 4 B.  The shared byte/token column format is unchanged (byte
+  pins preserved); the internal S3/S4 BWT scratch file is 3 B packed symbols
+  (`ceil(17/8)`).  With actual 4 B `Q.ids`: S1 ~172.5 GB, S2 ~206 GB (incl. the
+  24 GB tail ceiling and the lift wire+inverse charge), S3 ~188.2 GB, S4
+  **209.14 GB** (3 B BWT ping-pong + packed/rb/samples).  S4 remains the peak at
+  0.817x the 256 GB scratch cap (46.86 GB headroom).
+- **`pfp_lift` scratch cap is census-charged, not a fixed 2 GiB assertion.**  The
+  lift `cap` argument is now `max(2 GiB, child.owned*16 + 64 + child.n*width)`
+  checked against the 256 GB scratch cap with `TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED`
+  (W123 fixed `LIFT_FREE_BYTES=2 GiB` would refuse a 100 GB child census).
+  `LIFT_SORT_BYTES` (RSS dial) stays 2 GiB; the byte path is untouched.
+- **Ambiguous tails**: the charge/ceiling is implemented in the Rust planner
+  (`pfp_tail_credit_check`, 4 GiB resident credit, 24 GB scratch ceiling,
+  `TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED`), and the A10 P1 tail volume
+  21,299,072,720 B fits the 24 GB ceiling.  The C++ batched/streamed tail
+  compare is **not** implemented in W124 (explicit remaining blocker, §9.3).
+- **S4 BWT-inversion self-check** becomes a streaming single-cycle LF walk over
+  the wavelet (no `lf`/`rev`/`4N bwt_sha` arrays); its wall is priced in the S0
+  wall model.  Implementation is **not** completed in W124 (§9.3).
+
+### 9.1 Implemented in W124 (verified)
+
+- **S0 charged-budget-before-allocation gate** (`xsa/src/bounded.rs`,
+  `xsa/src/token_build.rs`, `xsa/src/symbol_expansion.rs`): accepted caps
+  (`XSTK2 <= 80,000,000,000`; scratch ledger `<= 256,000,000,000`; per-stage
+  credit `<= 32 GiB` and projected tree RSS `<= 256 GiB`; wall `<= 86,400 s`;
+  `statvfs` free `>= (scratch_peak + output) * 1.10`) are charged from projected
+  or actual `N, D, m, k` and refuse *before* any corpus-proportional allocation
+  with `TOKEN_INDEX_OUTPUT_CAP_REFUSED`, `TOKEN_INDEX_SCRATCH_BUDGET_REFUSED`,
+  `TOKEN_INDEX_RSS_CREDIT_REFUSED`, `TOKEN_INDEX_FREE_SPACE_REFUSED`,
+  `TOKEN_INDEX_WALL_BUDGET_REFUSED`, `TOKEN_INDEX_SCRATCH_REFUSED`,
+  `TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED`,
+  `TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED`,
+  `TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED`.  Pre-tokenize (docs-map
+  projection), post-tokenize (actual `N`) and post-PFP (actual/charged) checks.
+- **S1 streaming front-end** (`ProductTapeSink` in `token_build.rs`,
+  `PackedTape`/`DocsSpool` in `bounded.rs`, `write_q_ids_from_packed` in
+  `symbol_expansion.rs`): documents are tokenized in m15 order straight into a
+  3 B packed `S` scratch tape plus a docs-row spool (never an O(N) `Vec<u32>`
+  and never the `content_bytes` over-reserve); the 17-bit stream digest and
+  per-doc counts digest are accumulated O(1); one bounded reverse pass writes
+  `Q.ids` (4 B `XSCIDS01`) and retires `S`; `SymbolTape::from_bounded` validates
+  the boundary policy by a sequential scan.  All three input modes stream.
+- **Q.ids without transient O(N) copies**: `run_pfp_chain` charges budgets
+  before writing `Q.ids` and no longer materialises `index_order_tape()` or an
+  8 B/symbol `u64` copy.
+- **Charged lift scratch**: `run_pfp_chain` reads the child census and passes a
+  census-charged `cap` (see above) instead of the fixed 2 GiB.
+
+Exactness at the accepted pins: A3 `logical_index_sha256`
+`69fb6de6…` (oracle-writer logical members equal, range invariance, 38/38
+frozen Tier-2, all-op direct-scan oracle, 35 refusal kinds, deterministic
+rebuild, guard by_class preserved); A10 10GB direct mode-2 single rebuild
+`logical_index_sha256` `9b8e8748…`; 100 MB token logical digest `39bf09c4…`;
+byte SXI2 pins `ee8d83b1…` (91,598,584 B) and `5aa10bac…` (846,903,896 B).
+
+### 9.2 Receipt
+
+`gates/receipts/architecture-b/token-space-index/bounded-kernel-impl-w124/`.
+
+### 9.3 Explicit remaining blockers (not completed in W124)
+
+1. **S2 `pfp_parse ids` streaming decode**: the C++ parse still decodes the
+   packed lower tape into a `u64[n]` array (`8*n`), charged at `8*n + controls`
+   against the 32 GiB stage credit.  It fits A10 (19.65 GB) but refuses 100 GB
+   fail-closed with `TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED` before allocation.
+   A 100 GB build therefore still cannot pass S2.
+2. **S2 bounded/streamed ambiguous-tail compare**: the C++ gather is still
+   whole-`m` (spill-to-disk when over the resident credit); no batched or
+   extended-prefix exact refinement yet.  The charge/ceiling refusal is in place.
+3. **S3 streaming stable MSD distribution expansion + sequential BWT/SA emit**:
+   the current expansion still materialises `Q` (4N) plus `occ_of_pos`/`order`
+   (8N each) anonymously; `num_transient` exceeds the declared S3 32 GiB credit
+   at 100 GB.  Not implemented.
+4. **S4 streaming 17-level wavelet + streaming LF-walk self-check**: the wavelet
+   builder still builds levels in RAM and the inversion check uses `lf`/`rev`.
+   Not implemented.
+5. **S5 streaming container pack/publish** and **streaming query open**: the
+   writer still builds the wavelet member and whole container in memory; the
+   reader still `read_to_end`s the whole container and copies the wavelet.  Not
+   implemented.
+
+Consequently **no 100GB readiness/acceptance is claimed**, and the 100GB build
+remains unauthorized: S2/S3/S4/S5 and the streaming open are prerequisites for
+any 100GB run, together with a separate 100GB preflight/oracle acceptance and
+operator go-ahead.

@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2 --patterns /mnt/nvme2n1/erikg/w124/a10gate/one.pat --op query --corpus /mnt/nvme2n1/erikg/w124/a10gate/wrong_raw.bin
+rc=1 wall_s=0.027358
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_IDENTITY_MISMATCH: --corpus assertion /mnt/nvme2n1/erikg/w124/a10gate/wrong_raw.bin disagrees with direct binding raw corpus /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin

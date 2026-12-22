@@ -1,0 +1,28 @@
+TOKEN_BUILD_BUDGET phase=pre_tokenize_direct_projection s0_gate=true n=2455979819 docs=1606585 proj_m=79407164 proj_k=75878984 output_projection_bytes=6230575203 scratch_peak_bytes=42011701220 peak_stage=S2 rss_credit_bytes=34359738368 projected_tree_rss_bytes=36507222016 projected_wall_s=2970 free_required_bytes=53066504066 free_bytes=5195325399040 caps_ok=true
+TOKEN_BUILD_OPEN source=builtin_tokenizer_local_direct format=xstk2_v2 raw=/mnt/nvme2n1/erikg/pf-10gb.txt raw_sha256=178f411b196e6741c473b4bbf442086bc64e8c4ae102359fc3c0e3f17a12085d docs_map=/mnt/nvme2n1/erikg/emend/real/qa/pilemap10 seps_sha256=c3401ef96a89c134e53acc723bdd91aaac20c8b5394670592e2566ebbf8e2e58 meta_sha256=ce640f17d91226c8df3638a5771bd0a6234f8f5397ec1bf768e03b5835a252ed policy=xpm1_pile_seps_meta_v1 tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 config_sha256=61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a vocab_sha256=865b2fe998843435177058318fe61ebac2db3ab2fe15324ebb5c01a6dec9fe85 docs=1606585 tokens=2454373233 tokenize_ms=3677564.10
+TOKEN_BUILD_BUDGET phase=post_tokenize_actual s0_gate=true n=2455979819 docs=1606585 proj_m=79407164 proj_k=75878984 output_projection_bytes=6230575203 scratch_peak_bytes=42011701220 peak_stage=S2 rss_credit_bytes=34359738368 projected_tree_rss_bytes=36507222016 projected_wall_s=2970 free_required_bytes=53066504066 free_bytes=5178515771392 caps_ok=true
+TOKEN_BUILD_PLAN format=xstk2_v2 docs=1606585 tokens=2454373233 symbol_count=2455979819 global_terminator_count=1 exec_range_ranks=0 expansion=generic_pfp_prefix_radix
+TOKEN_BUILD_STATS out=/mnt/nvme2n1/erikg/w124/a10/out/a10.xstk2 out_bytes=6230545696 out_sha256=42de193e9d2377416d261548ed33aea429255f3536f7a0bc85c452dc6a6e793b logical_index_sha256=9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f wall_s=5281.770 peak_rss_kb=70144380 rss_start_kb=5984 rss_end_kb=15147060 threads=16 docs=1606585 tokens=2454373233 symbol_count=2455979819 global_terminator_count=1 separator_count=1606585 execution_range_count=0 exec_range_ranks=0 pfp_levels=7 expansion_total_ms=1433640.40 expansion_ms=260468.32 verification_ms=402594.62 pack_ms=28237.25 index_validation_ms=42287.06 tokenize_ms=3677564.10 tier1_open_ms=0.0 loadavg=111.52,110.57,116.42 input_mode=builtin_tokenizer_local_direct_sidecar_free policy=xpm1_pile_seps_meta_v1 direct_suffix_oracle_in_builder=false
+	Command being timed: "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa token-build --input-mode builtin-tokenizer --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json --corpus /mnt/nvme2n1/erikg/pf-10gb.txt --docs-map /mnt/nvme2n1/erikg/emend/real/qa/pilemap10 -o /mnt/nvme2n1/erikg/w124/a10/out/a10.xstk2 -T /mnt/nvme2n1/erikg/w124/a10/scratch -j 16 --exec-range-ranks 0"
+	User time (seconds): 10600.04
+	System time (seconds): 420.50
+	Percent of CPU this job got: 208%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:28:03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 70144380
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 139311
+	Minor (reclaiming a frame) page faults: 175769876
+	Voluntary context switches: 195089
+	Involuntary context switches: 928217
+	Swaps: 0
+	File system inputs: 26178184
+	File system outputs: 102222800
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

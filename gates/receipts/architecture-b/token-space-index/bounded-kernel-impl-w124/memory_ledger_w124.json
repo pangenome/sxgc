@@ -1,0 +1,87 @@
+{
+ "accepted_caps": {
+  "scratch_ledger_peak_bytes": 256000000000,
+  "stage_rss_credit_bytes": 34359738368,
+  "tail_resident_credit_bytes": 4294967296,
+  "tail_scratch_ceiling_bytes": 24000000000,
+  "tree_rss_cap_bytes": 274877906944,
+  "wall_cap_s": 86400,
+  "xstk2_output_bytes": 80000000000
+ },
+ "approved_deltas": {
+  "lift_scratch": "census-charged cap max(2 GiB, child.owned*16 + 64 + child.n*width); fixed 2 GiB cap would refuse 100GB child census",
+  "q_ids_width": "4 B/symbol (existing XSCIDS01 col_width convention) instead of 3 B; S3/S4 internal BWT scratch uses 3 B packed symbols",
+  "tails_ceiling": "24,000,000,000 B declared; A10 P1 volume 21,299,072,720 B fits; C++ batched compare not implemented (blocker)"
+ },
+ "cap_compliance": {
+  "100GB": {
+   "headroom_bytes": 46857509275,
+   "output_ok": true,
+   "output_projection": 62305888788,
+   "output_ratio": 0.7788,
+   "peak_stage": "S4",
+   "scratch_ok": true,
+   "scratch_peak": 209142490725,
+   "scratch_ratio": 0.817
+  },
+  "A10": {
+   "output_ok": true,
+   "output_projection": 6230575203,
+   "peak_stage": "S2",
+   "scratch_ok": true,
+   "scratch_peak": 42011612512
+  }
+ },
+ "charge_formulas": {
+  "S1": "S(3N+32) + Q.ids(64 + N*col_width(sigma-1)) + docs_spool(32+16D)",
+  "S2": "Q.ids + parse_scratch[occ.ends 8(m+1) + naming.records 40m + parse.u64 transient 64+8m + typemeta 64+k*(w(m)+w(n)) + tail ceiling 24e9] + higher_levels 1.5*L1_columns + lift_postings 16m",
+  "S3": "Q.ids + L1 columns(parse+L1 typemeta+inverse) + BWT 3N + SA samples 8*ceil(N/64)",
+  "S4": "2*3N (BWT ping-pong) + 17*(N/8) packed + 17*ceil(N/512)*8 rank blocks + SA samples",
+  "S5": "wavelet member 168+17*(N/8+ceil(N/512)*8) + docs + token_starts + SA samples + projected output 2.5369*N",
+  "output_projection": "ceil(N * 2.5369) bytes (A10 measured)"
+ },
+ "design_ref": "docs/bounded-100gb-xstk2-design-w123.md",
+ "lane": "W124",
+ "projections": {
+  "100GB_design_projection": {
+   "S1": 172176881086,
+   "S2": 206013490757,
+   "S3": 188170560992,
+   "S4": 209142490725,
+   "S5": 124605103733,
+   "docs": 16119767,
+   "k": 758789866,
+   "l1_columns": 13181614690,
+   "m": 794063213,
+   "n": 24559852098,
+   "output_projection": 62305888788,
+   "parse_scratch_charge": 75296648858,
+   "peak": 209142490725,
+   "peak_stage": "S4",
+   "q_ids_label4b": 98239408456,
+   "s_tape_label3b": 73679556326,
+   "wavelet_member": 58713396721
+  },
+  "A10_10GB": {
+   "S1": 17217564221,
+   "S2": 42011612512,
+   "S3": 18741136237,
+   "S4": 20914203280,
+   "S5": 12460314553,
+   "docs": 1606585,
+   "k": 75878820,
+   "l1_columns": 1242279928,
+   "m": 79406147,
+   "n": 2455979819,
+   "output_projection": 6230575203,
+   "parse_scratch_charge": 29053774928,
+   "peak": 42011612512,
+   "peak_stage": "S2",
+   "q_ids_label4b": 9823919340,
+   "s_tape_label3b": 7367939489,
+   "wavelet_member": 5871326990
+  }
+ },
+ "reality_note": "Ledger S1/S2/S3/S4/S5 values are the S0 charged formula. Implemented in W124: S0 gate, S1 streaming, lift census-charge. S2 parse decode (8N), S3 expansion RAM, S4/S5 in-RAM wavelet/pack and query open remain as declared blockers (design addendum 9.3); the 100GB ledger is therefore a design projection, not an executed bound.",
+ "schema": "sxgc-w124-bounded-kernel-memory-ledger-v1"
+}

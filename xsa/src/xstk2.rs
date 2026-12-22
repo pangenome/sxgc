@@ -505,33 +505,37 @@ pub struct Xstk2WriteSummary {
     pub file_sha256: [u8; 32],
 }
 
-fn make_docs_member(tape: &crate::symbol_expansion::SymbolTape) -> Vec<u8> {
-    let mut out = Vec::with_capacity(32 + tape.rows.len() * 16);
+fn make_docs_member(tape: &crate::symbol_expansion::SymbolTape) -> Result<Vec<u8>> {
+    let rows = tape.row_count();
+    let mut out = Vec::with_capacity(32 + (rows as usize).saturating_mul(16));
     out.extend_from_slice(MAGIC_DOCS);
     out.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
     out.extend_from_slice(&16u32.to_le_bytes());
     out.extend_from_slice(&tape.doc_count.to_le_bytes());
     out.extend_from_slice(&tape.token_count.to_le_bytes());
-    for r in &tape.rows {
-        out.extend_from_slice(&r.token_first.to_le_bytes());
-        out.extend_from_slice(&(r.token_count as u32).to_le_bytes());
-        out.extend_from_slice(&(u32::from(r.empty)).to_le_bytes());
-    }
-    out
+    tape.for_each_row(|_d, token_first, token_count, empty| {
+        out.extend_from_slice(&token_first.to_le_bytes());
+        out.extend_from_slice(&token_count.to_le_bytes());
+        out.extend_from_slice(&(u32::from(empty)).to_le_bytes());
+        Ok(())
+    })?;
+    Ok(out)
 }
 
-fn make_token_starts_member(tape: &crate::symbol_expansion::SymbolTape) -> Vec<u8> {
-    let mut out = Vec::with_capacity(32 + tape.rows.len() * 16);
+fn make_token_starts_member(tape: &crate::symbol_expansion::SymbolTape) -> Result<Vec<u8>> {
+    let rows = tape.row_count();
+    let mut out = Vec::with_capacity(32 + (rows as usize).saturating_mul(16));
     out.extend_from_slice(MAGIC_TOKEN_STARTS);
     out.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
     out.extend_from_slice(&16u32.to_le_bytes());
     out.extend_from_slice(&tape.doc_count.to_le_bytes());
     out.extend_from_slice(&tape.token_count.to_le_bytes());
-    for (d, r) in tape.rows.iter().enumerate() {
-        out.extend_from_slice(&r.token_first.to_le_bytes());
-        out.extend_from_slice(&(r.token_first + d as u64).to_le_bytes());
-    }
-    out
+    tape.for_each_row(|d, token_first, _token_count, _empty| {
+        out.extend_from_slice(&token_first.to_le_bytes());
+        out.extend_from_slice(&(token_first + d).to_le_bytes());
+        Ok(())
+    })?;
+    Ok(out)
 }
 
 fn make_c_table_member(c: &[u64], n: u64) -> Vec<u8> {
@@ -715,10 +719,12 @@ fn make_manifest(
     root.insert("member_receipts".into(), Value::Object(receipts));
     root.insert("span_source_policy".into(), json!(span_policy_name(span_policy_id)));
     {
-        let mut sep_bytes = Vec::with_capacity(req.tape.rows.len() * 8);
-        for r in &req.tape.rows {
-            sep_bytes.extend_from_slice(&r.sep_pos.to_le_bytes());
-        }
+        let mut sep_bytes = Vec::with_capacity((req.tape.row_count() as usize).saturating_mul(8));
+        req.tape.for_each_row(|d, token_first, token_count, _empty| {
+            let sep_pos = token_first + d + u64::from(token_count);
+            sep_bytes.extend_from_slice(&sep_pos.to_le_bytes());
+            Ok(())
+        })?;
         root.insert(
             "global_sep_positions_sha256".into(),
             json!(sha256_hex(&sep_bytes)),
@@ -768,16 +774,17 @@ pub fn build_xstk2_bytes(req: Xstk2WriteRequest<'_>) -> Result<(Vec<u8>, Xstk2Wr
         gi.sa_samples.len() as u64 == (tape.symbol_count + SA_STRIDE - 1) / SA_STRIDE,
         "{R_SA_SAMPLE}: SA sample count mismatch"
     );
-    let docs_bytes = make_docs_member(tape);
-    let token_starts_bytes = make_token_starts_member(tape);
+    let docs_bytes = make_docs_member(tape)?;
+    let token_starts_bytes = make_token_starts_member(tape)?;
     let c_bytes = make_c_table_member(&gi.c_table, tape.symbol_count);
     let wavelet_bytes = gi.wavelet.to_member();
     let sa_bytes = make_sa_member(&gi.sa_samples, tape.symbol_count);
     let docs_sha = sha256_bytes(&docs_bytes);
-    let mut counts_bytes = Vec::with_capacity(tape.rows.len() * 4);
-    for r in &tape.rows {
-        counts_bytes.extend_from_slice(&(r.token_count as u32).to_le_bytes());
-    }
+    let mut counts_bytes = Vec::with_capacity((tape.row_count() as usize).saturating_mul(4));
+    tape.for_each_row(|_d, _token_first, token_count, _empty| {
+        counts_bytes.extend_from_slice(&token_count.to_le_bytes());
+        Ok(())
+    })?;
     let token_counts_sha = sha256_bytes(&counts_bytes);
     ensure!(
         req.identity.docs_sha256 == [0u8; 32] || req.identity.docs_sha256 == docs_sha,

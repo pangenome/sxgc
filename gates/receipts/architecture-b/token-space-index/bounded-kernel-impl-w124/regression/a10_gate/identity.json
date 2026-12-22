@@ -1,0 +1,84 @@
+{
+ "base_main": "364a7da6",
+ "binary_bytes": 84575376,
+ "binary_sha256": "91e5ecf9c650bcd7479648052414ea8eb03b2090253700ec3dd44887323e3ee4",
+ "build": {
+  "cap_breach": {
+   "at_s": null,
+   "breached": false,
+   "killed_pids": [],
+   "reason": null
+  },
+  "caps_ok": true,
+  "command": [
+   "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+   "token-build",
+   "--input-mode",
+   "builtin-tokenizer",
+   "--tokenizer",
+   "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+   "--tokenizer-config",
+   "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+   "--corpus",
+   "/mnt/nvme2n1/erikg/pf-10gb.txt",
+   "--docs-map",
+   "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+   "-o",
+   "/mnt/nvme2n1/erikg/w124/a10/out/a10.xstk2",
+   "-T",
+   "/mnt/nvme2n1/erikg/w124/a10/scratch",
+   "-j",
+   "16",
+   "--exec-range-ranks",
+   "0"
+  ],
+  "loadavg_end": [
+   111.32,
+   110.54,
+   116.38
+  ],
+  "loadavg_start": [
+   112.87,
+   126.55,
+   108.02
+  ],
+  "monitor_peaks": {
+   "main_pss_kb": 117,
+   "main_rss_kb": 1492,
+   "max_concurrent_procs": 3,
+   "max_proc_rss_kb": 70247060,
+   "out_partial_bytes": 6230545696,
+   "scratch_bytes": 31783946917,
+   "tree_pss_kb": 70245012,
+   "tree_rss_kb": 70248528
+  },
+  "out_bytes": 6230545696,
+  "out_sha256": "42de193e9d2377416d261548ed33aea429255f3536f7a0bc85c452dc6a6e793b",
+  "rc": 0,
+  "scratch_peak_bytes": 31783946917,
+  "time_v": {
+   "cpu_pct": 208.0,
+   "max_rss_kb": 70144380,
+   "sys_s": 420.5,
+   "user_s": 10600.04,
+   "wall_s": 5283.0
+  },
+  "wall_s": 5283.575
+ },
+ "caps": {
+  "build_wall_max_s": 21600,
+  "peak_build_rss_max_bytes": 137438953472,
+  "peak_build_rss_max_gib": 128,
+  "query_latency_note": "record honest; no serving threshold",
+  "query_rss_max_bytes": 137438953472,
+  "scratch_order_metadata_max_bytes": 32000000000,
+  "xstk2_storage_max_bytes": 8000000000
+ },
+ "git_head_at_gate": "364a7da6cf73cd8b1d78cbffbfb8c99645f2eb84",
+ "git_status_xsa_porcelain": "M xsa/src/main.rs\n M xsa/src/symbol_expansion.rs\n M xsa/src/token_build.rs\n M xsa/src/xstk2.rs\n?? xsa/src/bounded.rs",
+ "lane": "W124",
+ "note": "single direct mode-2 k=0 A10 build (approved W124 option a); nvme scratch, not /tmp",
+ "schema": "sxgc-w124-a10-single-build-identity-v1",
+ "scratch_root": "/mnt/nvme2n1/erikg/w124/a10/scratch",
+ "xsa_source_digest": "03f37354c63bc9cf55a521720495cb96c4d87caca32f03c47f13364bf3f597e4"
+}
