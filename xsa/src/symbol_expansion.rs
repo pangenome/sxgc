@@ -13,6 +13,10 @@
 //! offsets into the full global suffix order by MSD radix prefix refinement on
 //! the finite PFP representative window, successor phrase rank and position.
 
+use crate::bounded::{
+    charge_s2_parse_scratch, STAGE_RSS_CREDIT_BYTES, TAIL_RESIDENT_CREDIT_BYTES,
+    TAIL_SCRATCH_CEILING_BYTES,
+};
 use crate::build_pfp::columns::{IDS_MAGIC, INV_MAGIC, TYPE_MAGIC, HEADER as COL_HEADER, width_for as col_width_for};
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use rayon::prelude::*;
@@ -30,21 +34,17 @@ pub const MAX_PFP_LEVELS: u32 = 20;
 const PREFIX_CUTOFF: u64 = 64;
 const SORT_LEAF: usize = 32;
 const PFP_SORT_BYTES: u64 = 1 << 30;
-const PFP_SCRATCH_BYTES: u64 = 1 << 32;
-/// Charged per-symbol parse workspace: one decoded u64 lower tape (8 B) plus a
-/// 16 B bounded tail arena. `pfp_parse ids` admits resident ambiguous tails up
-/// to half of `memory - fixed`, so this keeps the A10 tails resident instead of
-/// writing a >20 GB `ambiguous.tails` scratch extent.
+/// Historical 4 GiB scratch floor for small tapes (A3/100 MB).
+const PFP_SCRATCH_FLOOR_BYTES: u64 = 1 << 32;
+/// `pfp_parse ids` decodes the packed lower tape into `n` u64 words (`8n` B)
+/// and keeps its radix/tail arena inside the same declared stage credit.  The
+/// charge is checked before any allocation; the decode is refused above the
+/// 32 GiB per-stage credit with `TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED`.
 const PFP_DECODE_BYTES_PER_SYMBOL: u64 = 8;
-const PFP_TAIL_ARENA_BYTES_PER_SYMBOL: u64 = 16;
-const PFP_WORKSPACE_BYTES_PER_SYMBOL: u64 =
-    PFP_DECODE_BYTES_PER_SYMBOL + PFP_TAIL_ARENA_BYTES_PER_SYMBOL;
-/// Explicit upper bound for the naming-workspace (RSS) grant.
-const PFP_MAX_NAMING_WORKSPACE_BYTES: u64 = 64 << 30;
-/// Charged per-symbol parse scratch/order-metadata extent (disk ledger, not RSS).
-const PFP_SCRATCH_BYTES_PER_SYMBOL: u64 = 8;
-/// Approved A10 scratch/order-metadata cap.
-const PFP_MAX_SCRATCH_BYTES: u64 = 32_000_000_000;
+/// Bounded anonymous controls (cut blocks, cursors, per-worker pages).
+const PFP_FIXED_CONTROL_BYTES: u64 = 64 << 20;
+/// Fixed lift sort/free credits (2 GiB each; the scratch `cap` argument is the
+/// census-charged S2 scratch allowance passed from the Rust planner).
 const LIFT_SORT_BYTES: u64 = 1 << 31;
 const LIFT_FREE_BYTES: u64 = 1 << 31;
 
@@ -92,8 +92,14 @@ pub struct DocRow {
 #[derive(Clone, Debug)]
 pub struct SymbolTape {
     pub alphabet: Alphabet,
+    /// In-memory symbol tape (`S` order); empty for the disk-backed product tape.
     pub symbols: Vec<u32>,
+    /// In-memory document rows; empty when `spool` is used (product path).
     pub rows: Vec<DocRow>,
+    /// Disk-backed global index-order column (`Q.ids`, `XSCIDS01`); product path.
+    pub q_column: Option<PathBuf>,
+    /// Disk-backed document-row spool; product path.
+    pub spool: Option<crate::bounded::DocsSpool>,
     pub doc_count: u64,
     pub token_count: u64,
     pub symbol_count: u64,
@@ -188,6 +194,8 @@ impl SymbolTape {
             alphabet,
             symbols,
             rows,
+            q_column: None,
+            spool: None,
             doc_count,
             token_count: token_first,
             symbol_count: n,
@@ -196,8 +204,164 @@ impl SymbolTape {
         })
     }
 
+    /// Adopt a disk-backed product tape: `Q.ids` column plus document spool.
+    /// The boundary policy is validated by one sequential scan of `Q` and the
+    /// docs spool accounting; the global TERM is `Q[N-1]`.
+    pub fn from_bounded(
+        alphabet: Alphabet,
+        q_column: PathBuf,
+        spool: crate::bounded::DocsSpool,
+    ) -> Result<Self> {
+        ensure!(
+            spool.doc_count > 0,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: document spool is empty"
+        );
+        let n = spool
+            .token_count
+            .checked_add(spool.doc_count)
+            .and_then(|v| v.checked_add(1))
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_GLOBAL_TABLE_INVALID: symbol count overflow"))?;
+        let (mut seps, mut terms) = (0u64, 0u64);
+        {
+            // Sequential bounded-block validation of the Q column boundary policy.
+            let f = File::open(&q_column).with_context(|| format!("open Q column {}", q_column.display()))?;
+            let mut head = [0u8; COL_HEADER as usize];
+            read_at_full(&f, 0, &mut head)?;
+            ensure!(
+                &head[0..8] == IDS_MAGIC,
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad Q column header in {}",
+                q_column.display()
+            );
+            let m = u64::from_le_bytes(head[8..16].try_into().unwrap());
+            let k = u64::from_le_bytes(head[16..24].try_into().unwrap());
+            let w = u64::from_le_bytes(head[24..32].try_into().unwrap());
+            let file_len = f.metadata()?.len();
+            ensure!(
+                (1..=8).contains(&w)
+                    && w as u8 == col_width_for(k.saturating_sub(1))
+                    && m == n
+                    && k == u64::from(alphabet.sigma)
+                    && file_len == COL_HEADER + n * w,
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad Q column geometry in {}",
+                q_column.display()
+            );
+            let w = w as usize;
+            let block_syms: u64 = 1 << 20;
+            let mut raw = vec![0u8; block_syms as usize * w];
+            let mut at = 0u64;
+            let mut last = 0u64;
+            while at < n {
+                let take = (n - at).min(block_syms);
+                read_at_full(&f, COL_HEADER + at * w as u64, &mut raw[..take as usize * w])?;
+                for chunk in raw[..take as usize * w].chunks_exact(w) {
+                    let mut v = 0u64;
+                    for (j, &b) in chunk.iter().enumerate() {
+                        v |= u64::from(b) << (8 * j);
+                    }
+                    last = v;
+                    if v == u64::from(alphabet.sep_id) {
+                        seps += 1;
+                    } else if v == u64::from(alphabet.term_id) {
+                        terms += 1;
+                    } else {
+                        ensure!(
+                            v <= u64::from(alphabet.content_max),
+                            "TOKEN_INDEX_SEP_POLICY_INVALID: invalid content symbol {v} in Q"
+                        );
+                    }
+                }
+                at += take;
+            }
+            ensure!(
+                last == u64::from(alphabet.term_id),
+                "TOKEN_INDEX_TERM_POLICY_INVALID: Q must end with exactly one global TERM"
+            );
+        }
+        ensure!(
+            terms == 1,
+            "TOKEN_INDEX_TERM_POLICY_INVALID: expected exactly one global TERM"
+        );
+        ensure!(
+            seps == spool.doc_count,
+            "TOKEN_INDEX_SEP_POLICY_INVALID: separator count must equal document count"
+        );
+        let doc_count = spool.doc_count;
+        let token_count = spool.token_count;
+        Ok(Self {
+            alphabet,
+            symbols: Vec::new(),
+            rows: Vec::new(),
+            q_column: Some(q_column),
+            spool: Some(spool),
+            doc_count,
+            token_count,
+            symbol_count: n,
+            separator_count: seps,
+            global_terminator_count: terms,
+        })
+    }
+
+    /// Number of documents in the tape (memory rows or spool).
+    pub fn row_count(&self) -> u64 {
+        if let Some(sp) = &self.spool {
+            sp.doc_count
+        } else {
+            self.doc_count
+        }
+    }
+
+    /// Iterate document rows as `(doc_id, token_first, token_count, empty)`.
+    pub fn for_each_row<F: FnMut(u64, u64, u32, bool) -> Result<()>>(&self, mut f: F) -> Result<()> {
+        if let Some(sp) = &self.spool {
+            sp.for_each_row(|tf, cnt, empty, d| f(d, tf, cnt, empty))?;
+        } else {
+            for (d, r) in self.rows.iter().enumerate() {
+                f(d as u64, r.token_first, r.token_count as u32, r.empty)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Load the global index-order tape `Q` into memory (test/small helper; the
+    /// product streaming kernels read `Q` from the column file).
+    pub fn load_q_symbols(&self) -> Result<Vec<u32>> {
+        if let Some(path) = &self.q_column {
+            let bytes = fs::read(path)
+                .with_context(|| format!("read Q column {}", path.display()))?;
+            ensure!(
+                bytes.len() >= COL_HEADER as usize && &bytes[0..8] == IDS_MAGIC,
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad Q column header in {}",
+                path.display()
+            );
+            let m = u64::from_le_bytes(bytes[8..16].try_into().unwrap());
+            let k = u64::from_le_bytes(bytes[16..24].try_into().unwrap());
+            let w = u64::from_le_bytes(bytes[24..32].try_into().unwrap());
+            ensure!(
+                (1..=8).contains(&w)
+                    && w as u8 == col_width_for(k.saturating_sub(1))
+                    && m == self.symbol_count
+                    && k == u64::from(self.alphabet.sigma)
+                    && bytes.len() as u64 == COL_HEADER + m * w,
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad Q column geometry in {}",
+                path.display()
+            );
+            let mut out = Vec::with_capacity(m as usize);
+            for i in 0..m {
+                out.push(get_packed(&bytes, i, w as u8) as u32);
+            }
+            ensure!(
+                out.last().copied() == Some(self.alphabet.term_id),
+                "TOKEN_INDEX_TERM_POLICY_INVALID: Q must end with one global TERM"
+            );
+            Ok(out)
+        } else {
+            Ok(self.index_order_tape())
+        }
+    }
+
     /// Global index-order tape `Q = rotate_left(reverse(S), 1)`; the unique
-    /// global TERM is Q[N-1].
+    /// global TERM is Q[N-1].  Test/small-tape helper; the product builder
+    /// streams Q into scratch without materialising this vector.
     pub fn index_order_tape(&self) -> Vec<u32> {
         let n = self.symbols.len();
         let mut q = Vec::with_capacity(n);
@@ -207,9 +371,33 @@ impl SymbolTape {
         q.push(self.alphabet.term_id);
         q
     }
+
+    /// Address one global symbol of `S` (in-memory tapes only).
+    #[inline]
+    pub fn symbol(&self, i: u64) -> Result<u32> {
+        ensure!(
+            i < self.symbols.len() as u64,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: symbol index {i} outside in-memory tape"
+        );
+        Ok(self.symbols[i as usize])
+    }
 }
 
 // ------------------------------------------------------------------ columns
+
+/// Bounded `pread` filling the whole buffer from `off`.
+pub(crate) fn read_at_full(f: &File, mut off: u64, mut buf: &mut [u8]) -> Result<()> {
+    use std::os::unix::fs::FileExt;
+    while !buf.is_empty() {
+        let n = f.read_at(buf, off)?;
+        if n == 0 {
+            bail!("TOKEN_INDEX_TRUNCATED: short read at {off}");
+        }
+        off += n as u64;
+        buf = &mut buf[n..];
+    }
+    Ok(())
+}
 
 fn get_packed(bytes: &[u8], i: u64, width: u8) -> u64 {
     let at = COL_HEADER as usize + i as usize * width as usize;
@@ -226,18 +414,89 @@ fn write_packed(out: &mut Vec<u8>, v: u64, width: u8) {
     }
 }
 
-fn write_ids_column(path: &Path, ids: &[u64], k: u64) -> Result<()> {
-    let width = col_width_for(k.saturating_sub(1));
-    let mut out = vec![0u8; COL_HEADER as usize];
-    out[0..8].copy_from_slice(IDS_MAGIC);
-    out[8..16].copy_from_slice(&(ids.len() as u64).to_le_bytes());
-    out[16..24].copy_from_slice(&k.to_le_bytes());
-    out[24..32].copy_from_slice(&(width as u64).to_le_bytes());
-    out.reserve(ids.len() * width as usize);
-    for &v in ids {
-        write_packed(&mut out, v, width);
+/// `sha256` over the packed symbol tape as `u32` LE words (the accepted virtual
+/// sequence digest), streamed in bounded blocks.
+pub fn packed_tape_sequence_sha256(
+    tape: &crate::bounded::PackedTape,
+) -> Result<[u8; 32]> {
+    let mut h = Sha256::new();
+    let mut buf = Vec::new();
+    let mut at = 0u64;
+    while at < tape.n {
+        let take = (tape.n - at).min(1 << 20);
+        tape.read_block(at, take, &mut buf)?;
+        for &s in &buf {
+            h.update(s.to_le_bytes());
+        }
+        at += take;
     }
-    fs::write(path, out).with_context(|| format!("write ids column {}", path.display()))
+    Ok(h.finalize().into())
+}
+
+/// Stream `Q.ids` directly from the packed `S` tape (`Q = rotate_left(reverse(S), 1)`)
+/// into the `XSCIDS01` column format, with a bounded block buffer.
+pub fn write_q_ids_from_packed(path: &Path, tape: &crate::bounded::PackedTape, k: u64) -> Result<()> {
+    let width = col_width_for(k.saturating_sub(1));
+    let n = tape.n;
+    ensure!(n > 1, "TOKEN_INDEX_GLOBAL_TABLE_INVALID: tape too short for Q.ids");
+    let mut head = vec![0u8; COL_HEADER as usize];
+    head[0..8].copy_from_slice(IDS_MAGIC);
+    head[8..16].copy_from_slice(&n.to_le_bytes());
+    head[16..24].copy_from_slice(&k.to_le_bytes());
+    head[24..32].copy_from_slice(&(width as u64).to_le_bytes());
+    let mut f = File::create(path).with_context(|| format!("create {}", path.display()))?;
+    f.write_all(&head)?;
+    let mut buf: Vec<u8> = Vec::with_capacity(1 << 20);
+    let mut block: Vec<u32> = Vec::new();
+    // S positions [0, n-1); Q emits them in reverse, then the global TERM.
+    let mut hi = n - 1;
+    while hi > 0 {
+        let take = hi.min(1 << 20);
+        let lo = hi - take;
+        tape.read_block(lo, take, &mut block)?;
+        for &s in block.iter().rev() {
+            write_packed(&mut buf, u64::from(s), width);
+            if buf.len() >= (1 << 20) {
+                f.write_all(&buf)?;
+                buf.clear();
+            }
+        }
+        hi = lo;
+    }
+    write_packed(&mut buf, u64::from(tape.sigma.saturating_sub(1) as u32), width);
+    // The last symbol of S is always the unique global TERM (sigma-1).
+    f.write_all(&buf)?;
+    f.flush()?;
+    Ok(())
+}
+
+/// Stream `Q.ids` (`Q = rotate_left(reverse(S), 1)`) into the existing
+/// `XSCIDS01` column format with a bounded write buffer; no `4N` order tape or
+/// `8N` `u64` temporary is allocated.
+fn write_q_ids_column(path: &Path, tape: &SymbolTape, k: u64) -> Result<()> {
+    let width = col_width_for(k.saturating_sub(1));
+    let n = tape.symbol_count;
+    ensure!(n > 1, "TOKEN_INDEX_GLOBAL_TABLE_INVALID: tape too short for Q.ids");
+    let mut head = vec![0u8; COL_HEADER as usize];
+    head[0..8].copy_from_slice(IDS_MAGIC);
+    head[8..16].copy_from_slice(&n.to_le_bytes());
+    head[16..24].copy_from_slice(&k.to_le_bytes());
+    head[24..32].copy_from_slice(&(width as u64).to_le_bytes());
+    let mut f = File::create(path).with_context(|| format!("create {}", path.display()))?;
+    f.write_all(&head)?;
+    let mut buf: Vec<u8> = Vec::with_capacity(1 << 20);
+    for i in (0..n - 1).rev() {
+        let v = u64::from(tape.symbol(i)?);
+        write_packed(&mut buf, v, width);
+        if buf.len() >= (1 << 20) {
+            f.write_all(&buf)?;
+            buf.clear();
+        }
+    }
+    write_packed(&mut buf, u64::from(tape.alphabet.term_id), width);
+    f.write_all(&buf)?;
+    f.flush()?;
+    Ok(())
 }
 
 struct IdsColumn {
@@ -432,46 +691,53 @@ fn ensure_scratch_dir(path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Naming-workspace grant (`memory`) for one `pfp_parse ids` level over `n`
-/// packed lower symbols. `parse.cpp` decodes the lower tape into `n` u64 words
-/// (`8*n` B) and keeps its anonymous radix/tail arena inside the same grant:
-/// `arena = memory - fixed`, resident tails up to `arena/2`. Charge the decoded
-/// extent plus the bounded tail arena (`24*n`), keep the historical 1 GiB floor
-/// for small tapes (A3/100 MB), and fail closed above an explicit 64 GiB cap.
+/// Naming-workspace (RSS) stage credit for one `pfp_parse ids` level over `n`
+/// packed lower symbols.  The declared credit is the fixed 32 GiB stage dial;
+/// the charged decode `8*n` must fit inside `credit - fixed controls` and is
+/// refused with numbers *before* any allocation.
 fn pfp_naming_workspace_bytes(n: u64) -> Result<u64> {
-    let charged = n
-        .checked_mul(PFP_WORKSPACE_BYTES_PER_SYMBOL)
-        .ok_or_else(|| {
-            anyhow!("TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED: naming workspace overflow for n={n}")
-        })?;
+    let decode = n.checked_mul(PFP_DECODE_BYTES_PER_SYMBOL).ok_or_else(|| {
+        anyhow!("TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED: decode charge overflow for n={n}")
+    })?;
+    let need = decode.saturating_add(PFP_FIXED_CONTROL_BYTES);
     ensure!(
-        charged <= PFP_MAX_NAMING_WORKSPACE_BYTES,
-        "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED: n={n} needs {charged} B naming workspace (> {} B cap)",
-        PFP_MAX_NAMING_WORKSPACE_BYTES
+        need <= STAGE_RSS_CREDIT_BYTES,
+        "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED: n={n} needs {need} B decode+controls (> {} B stage credit)",
+        STAGE_RSS_CREDIT_BYTES
     );
-    Ok(charged.max(PFP_SORT_BYTES))
+    Ok(STAGE_RSS_CREDIT_BYTES)
 }
 
-/// Scratch/order-metadata grant (`cap`) for one `pfp_parse ids` level over `n`
-/// packed lower symbols. This is the disk-backed stage ledger, not the RSS
-/// naming grant. Charge `8*n` with the historical 4 GiB floor and refuse above
-/// the approved A10 32 GB scratch/order cap.
+/// Charged scratch/order-metadata allowance (`cap`) for one `pfp_parse ids`
+/// level over `n` packed lower symbols with projected occurrence/dictionary
+/// counts: ambiguous tails are capped at the declared 24 GB ceiling, and the
+/// whole parse scratch ledger is checked against the accepted 256 GB cap.
 fn pfp_parse_scratch_bytes(n: u64) -> Result<u64> {
-    let charged = n
-        .checked_mul(PFP_SCRATCH_BYTES_PER_SYMBOL)
-        .ok_or_else(|| {
-            anyhow!("TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED: parse scratch overflow for n={n}")
-        })?;
+    let (m, k) = crate::bounded::projected_mk(n);
+    let ledger = charge_s2_parse_scratch(n, m, k, 100_280);
     ensure!(
-        charged <= PFP_MAX_SCRATCH_BYTES,
-        "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED: n={n} needs {charged} B parse scratch (> {} B cap)",
-        PFP_MAX_SCRATCH_BYTES
+        ledger <= crate::bounded::SCRATCH_LEDGER_CAP_BYTES,
+        "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED: n={n} parse scratch {ledger} B > {} B cap",
+        crate::bounded::SCRATCH_LEDGER_CAP_BYTES
     );
-    Ok(charged.max(PFP_SCRATCH_BYTES))
+    Ok(ledger.max(PFP_SCRATCH_FLOOR_BYTES))
 }
 
 fn pfp_stage_budgets(n: u64) -> Result<(u64, u64)> {
     Ok((pfp_naming_workspace_bytes(n)?, pfp_parse_scratch_bytes(n)?))
+}
+
+/// Charged ambiguous-tail check before the C++ gather allocates anything:
+/// resident credit is fixed at 4 GiB and the spilled extent is capped at the
+/// declared 24 GB ceiling.
+fn pfp_tail_credit_check(volume: u64) -> Result<()> {
+    ensure!(
+        volume <= TAIL_SCRATCH_CEILING_BYTES,
+        "TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED: tail volume {volume} B > {} B ceiling (resident credit {} B)",
+        TAIL_SCRATCH_CEILING_BYTES,
+        TAIL_RESIDENT_CREDIT_BYTES
+    );
+    Ok(())
 }
 
 /// Run the generic recursive PFP parse/lift chain on `Q` and return the P1
@@ -482,8 +748,7 @@ pub fn run_pfp_chain(
     workers: usize,
 ) -> Result<(PathBuf, u64)> {
     let alphabet = tape.alphabet;
-    let q = tape.index_order_tape();
-    let n = q.len() as u64;
+    let n = tape.symbol_count;
     ensure!(
         n > 1,
         "TOKEN_INDEX_GLOBAL_TABLE_INVALID: tape too short for suffix order"
@@ -497,8 +762,14 @@ pub fn run_pfp_chain(
     let (p1_workspace, p1_scratch) = pfp_stage_budgets(n)?;
     let root = scratch.join("symbol-expansion");
     ensure_scratch_dir(&root)?;
-    let qids = root.join("Q.ids");
-    write_ids_column(&qids, &q.iter().map(|&s| u64::from(s)).collect::<Vec<_>>(), u64::from(alphabet.sigma))?;
+    let qids = if let Some(pre) = &tape.q_column {
+        // Product path: S1 already streamed Q.ids from the packed tape.
+        pre.clone()
+    } else {
+        let qids = root.join("Q.ids");
+        write_q_ids_column(&qids, tape, u64::from(alphabet.sigma))?;
+        qids
+    };
 
     let tools = tool_root()?;
     let parse_bin = tools.join("pfp_parse");
@@ -561,6 +832,23 @@ pub fn run_pfp_chain(
         let lower = levels[i].join("parse.u64");
         let child = &levels[i + 1];
         let out_inv = levels[i].join("inverse");
+        // Charged lift scratch allowance from the child census (wire postings +
+        // the new packed inverse + header), never a silent fixed cap.
+        let cc = read_census(&child.join("census"))?;
+        let inv_w = u64::from(col_width_for(cc.n.saturating_sub(1)));
+        let lift_charge = cc
+            .owned
+            .saturating_mul(16)
+            .saturating_add(COL_HEADER)
+            .saturating_add(cc.n.saturating_mul(inv_w));
+        ensure!(
+            lift_charge <= crate::bounded::SCRATCH_LEDGER_CAP_BYTES,
+            "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED: lift P{}->P{} charge {lift_charge} B > {} B cap",
+            i + 2,
+            i + 1,
+            crate::bounded::SCRATCH_LEDGER_CAP_BYTES
+        );
+        let lift_cap = lift_charge.max(LIFT_FREE_BYTES);
         run_tool(
             &lift_bin,
             &[
@@ -569,7 +857,7 @@ pub fn run_pfp_chain(
                 out_inv.to_string_lossy().into_owned(),
                 w.clone(),
                 LIFT_SORT_BYTES.to_string(),
-                LIFT_FREE_BYTES.to_string(),
+                lift_cap.to_string(),
             ],
             &format!("pfp_lift P{}->P{}", i + 2, i + 1),
         )?;
@@ -755,7 +1043,7 @@ pub fn expand_owned_offsets(
     let n = tape.symbol_count;
     // The PFP columns were built over the global index-order tape Q; the owned
     // offsets and window symbols are positions/symbols of that same tape.
-    let q_symbols = tape.index_order_tape();
+    let q_symbols = tape.load_q_symbols()?;
     let symbols = &q_symbols;
     ensure!(
         symbols.len() as u64 == n,
@@ -1444,7 +1732,7 @@ pub fn build_global_index(
         }
     }
     let alphabet = tape.alphabet;
-    let q = tape.index_order_tape();
+    let q = tape.load_q_symbols()?;
     let mut bwt = vec![0u32; n as usize];
     let mut ranges: Vec<(u64, u64)> = Vec::new();
     if exec_range_ranks == 0 || exec_range_ranks >= n {
@@ -1509,7 +1797,7 @@ pub fn build_global_index(
         }
         for i in 0..n as usize {
             ensure!(
-                rev[i] == tape.symbols[n as usize - 1 - i],
+                rev[i] == q[(i + n as usize - 1) % n as usize],
                 "TOKEN_INDEX_C_TABLE_MISMATCH: global BWT inversion failed at {i}"
             );
         }
@@ -1591,6 +1879,11 @@ pub fn build_generic_global_index(
     let (sa_q, stats) = expand_owned_offsets(tape, &l1, levels, workers)?;
     let build = build_global_index(tape, &sa_q, exec_range_ranks)?;
     Ok((build, stats))
+}
+
+/// Test-visible `sha256` helper (exact `Sha256::digest` bytes).
+pub(crate) fn sha256_bytes_for_test(bytes: &[u8]) -> [u8; 32] {
+    Sha256::digest(bytes).into()
 }
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
@@ -1728,41 +2021,41 @@ mod tests {
 
     #[test]
     fn pfp_naming_workspace_is_charged_bounded_and_preserves_small_tape_floor() {
-        // Historical 1 GiB workspace floor preserves A3 (835,804 symbols) and
-        // the 100 MB pin corpus (24,270,243 symbols) exactly.
-        assert_eq!(pfp_naming_workspace_bytes(835_804).unwrap(), PFP_SORT_BYTES);
-        assert_eq!(pfp_naming_workspace_bytes(24_270_243).unwrap(), PFP_SORT_BYTES);
-        assert_eq!(pfp_parse_scratch_bytes(835_804).unwrap(), PFP_SCRATCH_BYTES);
-        assert_eq!(pfp_parse_scratch_bytes(24_270_243).unwrap(), PFP_SCRATCH_BYTES);
-        // A10 10 GB symbol tape.
+        // The declared stage credit is the fixed 32 GiB dial for every tape
+        // that fits its 8 B/symbol decode charge inside the credit.
+        assert_eq!(pfp_naming_workspace_bytes(835_804).unwrap(), STAGE_RSS_CREDIT_BYTES);
+        assert_eq!(pfp_naming_workspace_bytes(24_270_243).unwrap(), STAGE_RSS_CREDIT_BYTES);
+        // A10 10 GB symbol tape: decode 8*n fits inside the 32 GiB credit.
         let n = 2_455_979_819u64;
         let workspace = pfp_naming_workspace_bytes(n).unwrap();
-        assert_eq!(workspace, n * PFP_WORKSPACE_BYTES_PER_SYMBOL);
-        assert_eq!(workspace, 58_943_515_656);
-        assert!(workspace <= PFP_MAX_NAMING_WORKSPACE_BYTES);
+        assert_eq!(workspace, STAGE_RSS_CREDIT_BYTES);
         let decode = n * PFP_DECODE_BYTES_PER_SYMBOL;
         assert_eq!(decode, 19_647_838_552);
-        let fixed_upper = 64 << 20; // parse.cpp controls for workers <= 256
-        assert!(workspace > decode + fixed_upper + 256 * 40);
-        let tail_budget = (workspace - fixed_upper) / 2;
-        // Observed W119 A10 Q.ids P1 tail volume (21,299,072,720 B) stays resident.
-        assert!(tail_budget >= 21_299_072_720);
+        assert!(decode + PFP_FIXED_CONTROL_BYTES <= workspace);
+        // The parse scratch allowance charges the declared 24 GB tail ceiling
+        // for every tape (conservative upper bound on the spill extent).
+        assert!(pfp_parse_scratch_bytes(835_804).unwrap() >= TAIL_SCRATCH_CEILING_BYTES);
         let scratch = pfp_parse_scratch_bytes(n).unwrap();
-        assert_eq!(scratch, decode);
-        assert!(scratch <= PFP_MAX_SCRATCH_BYTES);
+        assert!(scratch >= TAIL_SCRATCH_CEILING_BYTES);
+        assert!(scratch <= crate::bounded::SCRATCH_LEDGER_CAP_BYTES);
         assert_eq!(pfp_stage_budgets(n).unwrap(), (workspace, scratch));
+        // The tail ceiling is charged before allocation and refuses above it.
+        pfp_tail_credit_check(21_299_072_720).unwrap();
+        let e = pfp_tail_credit_check(TAIL_SCRATCH_CEILING_BYTES + 1).unwrap_err().to_string();
+        assert!(e.contains("TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED"), "{e}");
     }
 
     #[test]
     fn pfp_naming_workspace_refuses_above_explicit_cap() {
-        let max_n = PFP_MAX_NAMING_WORKSPACE_BYTES / PFP_WORKSPACE_BYTES_PER_SYMBOL;
+        let cap = STAGE_RSS_CREDIT_BYTES - PFP_FIXED_CONTROL_BYTES;
+        let max_n = cap / PFP_DECODE_BYTES_PER_SYMBOL;
         assert!(pfp_naming_workspace_bytes(max_n).is_ok());
         let over = pfp_naming_workspace_bytes(max_n + 1).unwrap_err().to_string();
-        assert!(over.contains("TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED"));
+        assert!(over.contains("TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED"), "{over}");
         let overflow = pfp_naming_workspace_bytes(u64::MAX).unwrap_err().to_string();
-        assert!(overflow.contains("TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED"));
-        let scratch_over = pfp_parse_scratch_bytes(PFP_MAX_SCRATCH_BYTES).unwrap_err().to_string();
-        assert!(scratch_over.contains("TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED"));
+        assert!(overflow.contains("TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED"), "{overflow}");
+        let scratch_over = pfp_parse_scratch_bytes(u64::MAX).unwrap_err().to_string();
+        assert!(scratch_over.contains("TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED"), "{scratch_over}");
     }
 
     #[test]

@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w124/a10gate/bin/xstk2_container_lab make-invalid /mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2 /mnt/nvme2n1/erikg/w124/a10gate/invalid/version1.xstk2 version1
+rc=0 wall_s=0.004987
+--- stdout ---
+MADE_INVALID kind=version1 expect=TOKEN_INDEX_SHARDED_XSTK1_REFUSED

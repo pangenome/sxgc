@@ -1,0 +1,47 @@
+{
+ "baseline_exception_verification": {
+  "baseline_class_iii_unmatched": 172,
+  "exact_pre_existing_baseline_matches": 370,
+  "new_token_xstk2_module_class_iii": 0,
+  "raw_class_iii": 370,
+  "raw_report_preserved_unchanged": true,
+  "unmatched_new_or_changed_class_iii": 0
+ },
+ "baseline_report": {
+  "class_iii": 560,
+  "path": "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/gates/receipts/architecture-b/token-space-index/format-guard-w101/guard_report.json",
+  "sha256": "5622f85f7befc61610080afd112461743846486e9ca05f2ca20ae67b179b5b31"
+ },
+ "effective_forbidden": 0,
+ "lane": "W124",
+ "notes": [
+  "Raw guard report preserved unchanged and honest (not filtered/edited).",
+  "W104 approval pinned raw_report_sha256=d7b7bcac for W104 main; base main eb6a7f89 includes later W110-W118 byte-path commits, so the fresh raw report sha differs while every raw class-iii hit remains an exact W101 baseline match (file+pattern+text).",
+  "No new waiver/exception is requested; same narrow approved W104 scope conditions re-verified: unmatched=0, new token/XSTK2 module class-iii=0, raw count=370, unregistered=0."
+ ],
+ "operator_approval": {
+  "approval_reference": "operator authorization in chat, session turn after W104 guard explanation",
+  "approval_statement": "I authorize it",
+  "approved": true,
+  "path": "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/gates/receipts/architecture-b/token-space-index/w104_guard_baseline_exception_approval.json",
+  "scope": "narrow_w104_a3_baseline_exception_no_blanket_waiver",
+  "sha256": "1ea28727cb0e8d0cea9bb9dd5d299288b8d9bb1318154e0c7cd5d440874138a4"
+ },
+ "problems": [],
+ "raw_guard_report": {
+  "by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "hits_total": 642,
+  "path": "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/gates/receipts/architecture-b/token-space-index/bounded-kernel-impl-w124/regression/a10_gate/guard_report_raw.json",
+  "raw_forbidden": 370,
+  "scanned_files": 192,
+  "sha256": "a731977705efccbd76ebefabeac302a1213c329316a400806a58efee36fc222a",
+  "unregistered": 0
+ },
+ "schema": "sxgc-w124-guard-effective-v1",
+ "status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION"
+}

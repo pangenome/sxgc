@@ -1,0 +1,20 @@
+attempt to subtract with overflow
+
+---- qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2 stdout ----
+
+thread 'qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2' (1945948) panicked at src/consult.inc.rs:3639:9:
+assertion `left == right` failed
+  left: (false, false)
+ right: (true, false)
+
+
+failures:
+    build_pfp::forward::tests::forward_dense_starts_giant_and_end
+    chain::tests::finish_as_gb_parses_and_defaults
+    chain::tests::skip_fit_check_is_the_flag_and_allow_infeasible_is_a_silent_alias
+    chain::tests::wit_ram_over_the_memory_cap_is_refused
+    plan::tests::the_skip_line_carries_the_numbers_and_the_plan_journals_it
+    qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2
+
+test result: FAILED. 160 passed; 6 failed; 2 ignored; 0 measured; 0 filtered out; finished in 28.19s
+

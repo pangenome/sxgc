@@ -9,9 +9,13 @@
 //! direct-SA path, no per-shard terminator, no codec chooser and no fallback.
 //! Historical sharded XSTK1 files are refused by the reader by name.
 
+use crate::bounded::{DocsSpoolWriter, PackedTape, PackedTapeWriter};
 use crate::docstarts::{DocStarts, M15};
 use crate::qlite::Reader;
-use crate::symbol_expansion::{build_generic_global_index, SymbolTape, TOKEN_ALPHABET};
+use crate::symbol_expansion::{
+    build_generic_global_index, packed_tape_sequence_sha256, write_q_ids_from_packed, SymbolTape,
+    TOKEN_ALPHABET,
+};
 use crate::tier1::Tier1;
 use crate::token_tokenizer::{
     validate_content_token_ids, validate_manifest_tokenizer_binding, BuiltinTokenizer,
@@ -422,13 +426,127 @@ fn read_raw_doc(file: &File, start: u64, end: u64) -> Result<Vec<u8>> {
 }
 
 
-fn finish_symbol_tape(
-    symbols: Vec<u32>,
-    counts: &[u32],
-) -> Result<SymbolTape> {
-    let mut symbols = symbols;
-    symbols.push(TOKEN_ALPHABET.term_id);
-    SymbolTape::from_symbols(TOKEN_ALPHABET, symbols, Some(counts))
+/// S1 streaming front-end: one packed symbol tape (`S`, 3 B/symbol) plus a
+/// docs-row spool written sequentially as documents are tokenized. No
+/// corpus-proportional anonymous buffer is held; `finish` streams the reverse
+/// `Q` pass, retires `S`, and returns the disk-backed `SymbolTape`.
+struct ProductTapeSink {
+    s_writer: PackedTapeWriter,
+    docs_writer: DocsSpoolWriter,
+    ids_hasher: Packed17BitHasher,
+    running_tokens: u64,
+    doc_count: u64,
+}
+
+struct ProductTapeParts {
+    tape: SymbolTape,
+    token_id_stream_sha256: String,
+    token_counts_sha256: String,
+    sequence_sha256: [u8; 32],
+    token_count: u64,
+    doc_count: u64,
+}
+
+impl ProductTapeSink {
+    fn create(scratch_dir: &Path) -> Result<Self> {
+        let s_path = scratch_dir.join("S.pak");
+        let d_path = scratch_dir.join("docs.spool");
+        Ok(Self {
+            s_writer: PackedTape::create(
+                &s_path,
+                u64::from(TOKEN_ALPHABET.sigma),
+                crate::bounded::packed_symbol_width(TOKEN_ALPHABET.word_bits),
+                0,
+            )?,
+            docs_writer: DocsSpoolWriter::create(&d_path)?,
+            ids_hasher: Packed17BitHasher::new(),
+            running_tokens: 0,
+            doc_count: 0,
+        })
+    }
+
+    fn push_doc(&mut self, ids: &[u32], expect_count: Option<u32>) -> Result<u32> {
+        validate_content_token_ids(ids)?;
+        let tok_count = u32::try_from(ids.len()).map_err(|_| {
+            anyhow!("TOKEN_INDEX_INVALID_TOKEN_ID: doc {} token count exceeds u32", self.doc_count)
+        })?;
+        if let Some(want) = expect_count {
+            ensure!(
+                want == tok_count,
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: doc {} token count {tok_count} != expected {want}",
+                self.doc_count
+            );
+        }
+        for &id in ids {
+            self.ids_hasher.push(id)?;
+        }
+        self.s_writer.push_all(ids)?;
+        self.s_writer.push(TOKEN_ALPHABET.sep_id)?;
+        self.docs_writer
+            .push(self.running_tokens, tok_count, tok_count == 0)?;
+        self.running_tokens += u64::from(tok_count);
+        self.doc_count += 1;
+        Ok(tok_count)
+    }
+
+    fn finish(mut self, scratch_dir: &Path) -> Result<ProductTapeParts> {
+        self.s_writer.push(TOKEN_ALPHABET.term_id)?;
+        let s_path = self.s_writer.path.clone();
+        let s_tape = self.s_writer.finish()?;
+        let sequence_sha256 = packed_tape_sequence_sha256(&s_tape)?;
+        let (spool, counts_sha) = self.docs_writer.finish()?;
+        let token_id_stream_sha256 = self.ids_hasher.finish();
+        let q_column = scratch_dir.join("Q.ids");
+        write_q_ids_from_packed(&q_column, &s_tape, u64::from(TOKEN_ALPHABET.sigma))?;
+        drop(s_tape);
+        let _ = std::fs::remove_file(&s_path);
+        let tape = SymbolTape::from_bounded(TOKEN_ALPHABET, q_column, spool)?;
+        Ok(ProductTapeParts {
+            token_count: tape.token_count,
+            doc_count: tape.doc_count,
+            tape,
+            token_id_stream_sha256,
+            token_counts_sha256: crate::bounded::hex32(&counts_sha),
+            sequence_sha256,
+        })
+    }
+}
+
+/// S0 charged-budget gate: charge the accepted provisional caps from the
+/// projected or actual symbol count *before* any corpus-proportional allocation.
+fn s0_budget_check(
+    n: u64,
+    docs: u64,
+    workers: usize,
+    scratch_dir: &Path,
+    phase: &str,
+) -> Result<crate::bounded::BudgetDecision> {
+    let (m, k) = crate::bounded::projected_mk(n);
+    let free = crate::bounded::free_bytes_on(scratch_dir).ok();
+    let d = crate::bounded::check_charged_budgets(
+        n,
+        docs,
+        m,
+        k,
+        u64::from(TOKEN_ALPHABET.sigma),
+        workers as u64,
+        free,
+    )?;
+    eprintln!(
+        "TOKEN_BUILD_BUDGET phase={phase} s0_gate=true n={n} docs={docs} proj_m={m} proj_k={k} \
+         output_projection_bytes={} scratch_peak_bytes={} peak_stage={} rss_credit_bytes={} \
+         projected_tree_rss_bytes={} projected_wall_s={} free_required_bytes={} free_bytes={} \
+         caps_ok=true",
+        d.projected_output_bytes,
+        d.ledger.peak,
+        d.ledger.peak_stage(),
+        crate::bounded::STAGE_RSS_CREDIT_BYTES,
+        d.projected_tree_rss_bytes,
+        d.projected_wall_s,
+        d.free_bytes_required,
+        d.free_bytes,
+    );
+    Ok(d)
 }
 
 fn hex_or_zero(v: Option<&str>, what: &str) -> Result<[u8; 32]> {
@@ -661,8 +779,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     let mut mode_a_evidence: Option<ModeAValidationEvidence> = None;
     let mut identity_before_tier1: Option<Vec<String>> = None;
     let mut direct_input_pre: Vec<(String, String, u64, [u8; 32])> = Vec::new();
-    let token_counts: Vec<u32>;
-    let mut symbols: Vec<u32> = Vec::new();
+    let mut product_parts: Option<ProductTapeParts> = None;
     let mut input_mode_id: u32;
     let mut input_mode_str: String;
     let mut policy_name: String;
@@ -683,28 +800,43 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         tier1_open_ms = t0.elapsed().as_secs_f64() * 1e3;
         let n_docs = tier1.n_docs();
         let token_count = tier1.total_tokens();
-        let mut counts: Vec<u32> = Vec::with_capacity(n_docs as usize);
-        symbols.reserve((token_count + n_docs + 1) as usize);
-        let mut running = 0u64;
+        // S0: charge the accepted caps from the exact sidecar counts before any
+        // corpus-proportional allocation.
+        s0_budget_check(
+            token_count.saturating_add(n_docs).saturating_add(1),
+            n_docs,
+            a.threads,
+            &scratch.dir,
+            "pre_tokenize_tier1_sidecar",
+        )?;
+        let mut sink = ProductTapeSink::create(&scratch.dir)?;
         for d in 0..n_docs {
             let info = tier1.doc_info(d)?;
             ensure!(
-                info.token_first == running,
-                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: doc {d} token_first {} != running {running}",
-                info.token_first
+                info.token_first == sink.running_tokens,
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: doc {d} token_first {} != running {}",
+                info.token_first,
+                sink.running_tokens
             );
-            let ids = tier1.token_ids_at_global(running, info.token_count as usize)?;
-            validate_content_token_ids(&ids)?;
-            symbols.extend_from_slice(&ids);
-            symbols.push(TOKEN_ALPHABET.sep_id);
-            running += u64::from(info.token_count);
-            counts.push(info.token_count);
+            let ids = tier1.token_ids_at_global(info.token_first, info.token_count as usize)?;
+            sink.push_doc(&ids, Some(info.token_count))?;
         }
         ensure!(
-            running == token_count,
-            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: doc token sum {running} != tier1 total_tokens {token_count}"
+            sink.running_tokens == token_count,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: doc token sum {} != tier1 total_tokens {token_count}",
+            sink.running_tokens
         );
-        token_counts = counts;
+        let parts = sink.finish(&scratch.dir)?;
+        ensure!(
+            parts.token_id_stream_sha256 == tier1.token_id_stream_sha256()
+                && parts.token_counts_sha256 == tier1.token_counts_sha256(),
+            "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: streamed S1 tape digests disagree with accepted Tier-1 sidecar"
+        );
+        let stream_sha_ok = parts.token_id_stream_sha256.clone();
+        let counts_sha_ok = parts.token_counts_sha256.clone();
+        product_parts = Some(parts);
+        direct_stream_sha = Some(stream_sha_ok);
+        direct_counts_sha = Some(counts_sha_ok);
         input_mode_id = INPUT_MODE_TIER1_SIDECAR;
         input_mode_str = "tier1_sidecar_local".to_string();
         validation_reference = "tier1_sidecar_local:Tier1::open".to_string();
@@ -766,14 +898,14 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             ));
         }
         let n_docs = docs_map.doc_count;
-        let total_tokens: u64 = docs_map
-            .content_end
-            .iter()
-            .zip(docs_map.content_start.iter())
-            .map(|(&e, &s)| e - s)
-            .sum();
-        // Reserve conservatively (upper bound on tokens <= content bytes).
-        symbols.reserve((total_tokens + n_docs + 1) as usize);
+        // S0: charge the accepted caps before tokenization.  Token count is
+        // projected from the docs-map content bytes at the accepted A10
+        // density; the actual symbol count is re-charged after tokenization.
+        {
+            let proj_tokens = ((docs_map.text_len as u128) * 2_454_373_233u128 / 10_000_000_000u128) as u64;
+            let n_proj = proj_tokens.saturating_add(n_docs).saturating_add(1);
+            s0_budget_check(n_proj, n_docs, a.threads, &scratch.dir, "pre_tokenize_direct_projection")?;
+        }
         if let Some(manifest_path) = validation_manifest.clone() {
             let mj = sidecar_manifest_json.as_ref().unwrap();
             validate_manifest_tokenizer_binding(builtin.identity(), mj)?;
@@ -798,9 +930,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                     && builtin.identity().tokenizer_sha256 == tier1.tokenizer_sha256(),
                 "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: direct raw/docs-map/tokenizer hashes disagree with validation sidecar"
             );
-            let counts_cell = std::cell::RefCell::new(Vec::<u32>::with_capacity(n_docs as usize));
-            let symbols_cell = std::cell::RefCell::new(Vec::<u32>::new());
-            symbols_cell.borrow_mut().reserve((tier1.total_tokens() + n_docs + 1) as usize);
+            let sink_cell = std::cell::RefCell::new(ProductTapeSink::create(&scratch.dir)?);
             let t_tok = Instant::now();
             let ev = builtin.validate_against_tier1(
                 Path::new(&manifest_path),
@@ -808,34 +938,29 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                 &tier1,
                 |out| {
                     let info = tier1.doc_info(out.doc_id)?;
-                    let mut sb = symbols_cell.borrow_mut();
-                    sb.extend_from_slice(out.ids);
-                    sb.push(TOKEN_ALPHABET.sep_id);
-                    counts_cell.borrow_mut().push(info.token_count);
+                    sink_cell.borrow_mut().push_doc(out.ids, Some(info.token_count))?;
                     Ok(())
                 },
             )?;
             tokenize_ms = t_tok.elapsed().as_secs_f64() * 1e3;
-            let mut syms = symbols_cell.into_inner();
-            let counts = counts_cell.into_inner();
+            let sink = sink_cell.into_inner();
             ensure!(
-                counts.len() as u64 == n_docs && syms.len() as u64 == tier1.total_tokens() + n_docs,
+                sink.doc_count == n_docs && sink.running_tokens == tier1.total_tokens(),
                 "TOKEN_INDEX_GLOBAL_TABLE_INVALID: validation sequence count mismatch"
             );
+            let parts = sink.finish(&scratch.dir)?;
             ensure!(
-                counts.iter().map(|&c| u64::from(c)).sum::<u64>() == tier1.total_tokens(),
-                "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: direct token count disagrees with validation sidecar"
-            );
-            let mut sym_bytes: Vec<u8> = syms.iter().flat_map(|s| s.to_le_bytes()).collect();
-            sym_bytes.extend_from_slice(&TOKEN_ALPHABET.term_id.to_le_bytes());
-            ensure!(
-                _sha_bytes(&sym_bytes) == ev.sequence_sha256,
+                crate::bounded::hex32(&parts.sequence_sha256) == ev.sequence_sha256,
                 "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: direct virtual sequence disagrees with validation evidence"
             );
-            symbols = std::mem::take(&mut syms);
-            token_counts = counts;
+            ensure!(
+                parts.token_id_stream_sha256 == ev.token_id_stream_sha256_recomputed
+                    && parts.token_counts_sha256 == ev.token_counts_sha256_recomputed,
+                "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: streamed S1 digests disagree with validation evidence"
+            );
             direct_stream_sha = Some(ev.token_id_stream_sha256_recomputed.clone());
             direct_counts_sha = Some(ev.token_counts_sha256_recomputed.clone());
+            product_parts = Some(parts);
             input_mode_id = INPUT_MODE_BUILTIN_VALIDATED;
             input_mode_str =
                 "builtin_tokenizer_local_direct_validated_against_tier1".to_string();
@@ -862,36 +987,24 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             direct_rederive = true;
             tier1_opt = Some(tier1);
         } else {
-            // Sidecar-free direct tokenization into one global SymbolTape.
+            // Sidecar-free direct tokenization into one packed global SymbolTape.
             let mut raw_file = File::open(&raw_canon)
                 .with_context(|| format!("raw corpus: open {}", raw_canon.display()))?;
-            let mut ids_hasher = Packed17BitHasher::new();
-            let mut counts_hasher = sha2::Sha256::new();
-            let mut counts: Vec<u32> = Vec::with_capacity(n_docs as usize);
-            let mut running = 0u64;
+            let mut sink = ProductTapeSink::create(&scratch.dir)?;
             let t_tok = Instant::now();
             for doc_id in 0..n_docs {
                 let start = docs_map.content_start[doc_id as usize];
                 let end = docs_map.content_end[doc_id as usize];
                 let buf = read_raw_doc(&raw_file, start, end)?;
                 let tokenized = builtin.tokenize_bytes(&buf)?;
-                validate_content_token_ids(&tokenized.ids)?;
-                let tok_count = u32::try_from(tokenized.ids.len())
-                    .map_err(|_| anyhow!("TOKEN_INDEX_INVALID_TOKEN_ID: doc {doc_id} token count exceeds u32"))?;
-                for &id in &tokenized.ids {
-                    ids_hasher.push(id)?;
-                }
-                counts_hasher.update(tok_count.to_le_bytes());
-                symbols.extend_from_slice(&tokenized.ids);
-                symbols.push(TOKEN_ALPHABET.sep_id);
-                counts.push(tok_count);
-                running += u64::from(tok_count);
+                sink.push_doc(&tokenized.ids, None)?;
             }
             tokenize_ms = t_tok.elapsed().as_secs_f64() * 1e3;
-            token_counts = counts;
-            direct_stream_sha = Some(ids_hasher.finish());
-            let counts_digest: [u8; 32] = counts_hasher.finalize().into();
-            direct_counts_sha = Some(bytes32_to_hex(&counts_digest));
+            let final_tokens = sink.running_tokens;
+            let parts = sink.finish(&scratch.dir)?;
+            direct_stream_sha = Some(parts.token_id_stream_sha256.clone());
+            direct_counts_sha = Some(parts.token_counts_sha256.clone());
+            product_parts = Some(parts);
             input_mode_id = INPUT_MODE_BUILTIN_DIRECT;
             input_mode_str = "builtin_tokenizer_local_direct_sidecar_free".to_string();
             validation_reference =
@@ -911,17 +1024,23 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                 builtin.identity().config_sha256,
                 builtin.identity().vocab_sha256,
                 n_docs,
-                running
+                final_tokens
             );
         }
         docs_map_opt = Some(docs_map);
         builtin_opt = Some(builtin);
     }
 
-    let tape = finish_symbol_tape(symbols, &token_counts)?;
+    let parts = product_parts
+        .take()
+        .ok_or_else(|| anyhow!("token-build: tokenization produced no bounded tape"))?;
+    let _ = (parts.token_count, parts.doc_count);
+    let tape = parts.tape;
     let n_docs = tape.doc_count;
     let token_count = tape.token_count;
     let symbol_count = tape.symbol_count;
+    // S0 re-charge on the actual symbol count before the PFP/expansion stages.
+    s0_budget_check(symbol_count, n_docs, a.threads, &scratch.dir, "post_tokenize_actual")?;
     let policy_id = policy_id_from_name(&policy_name)?;
 
     // ----------------------------------------------------------- identity binding
@@ -1374,18 +1493,63 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     Ok(())
 }
 
-fn _sha_bytes(bytes: &[u8]) -> String {
-    let d = sha2::Sha256::digest(bytes);
-    let mut out = String::with_capacity(64);
-    for b in d {
-        out.push_str(&format!("{b:02x}"));
-    }
-    out
-}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn product_tape_sink_streams_packed_tape_q_and_docs_spool() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut sink = ProductTapeSink::create(dir.path()).unwrap();
+        sink.push_doc(&[1, 2, 3], Some(3)).unwrap();
+        sink.push_doc(&[], Some(0)).unwrap();
+        sink.push_doc(&[4, 5], Some(2)).unwrap();
+        let parts = sink.finish(dir.path()).unwrap();
+        let sep = TOKEN_ALPHABET.sep_id;
+        let term = TOKEN_ALPHABET.term_id;
+        let tape = parts.tape;
+        assert_eq!(tape.doc_count, 3);
+        assert_eq!(tape.token_count, 5);
+        assert_eq!(tape.symbol_count, 9);
+        assert_eq!(tape.separator_count, 3);
+        assert_eq!(tape.global_terminator_count, 1);
+        // S = [1,2,3,SEP, SEP, 4,5,SEP, TERM]; Q = rotate_left(reverse(S),1).
+        let q = tape.load_q_symbols().unwrap();
+        assert_eq!(q, vec![sep, 5, 4, sep, sep, 3, 2, 1, term]);
+        let mut rows = Vec::new();
+        tape.for_each_row(|d, tf, c, e| {
+            rows.push((d, tf, c, e));
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(
+            rows,
+            vec![(0, 0, 3, false), (1, 3, 0, true), (2, 3, 2, false)]
+        );
+        // S tape was retired after the streamed Q pass.
+        assert!(!dir.path().join("S.pak").exists());
+        assert!(dir.path().join("Q.ids").exists());
+        // Sequence digest is sha256(S as u32 LE incl TERM).
+        let s_full = [1u32, 2, 3, sep, sep, 4, 5, sep, term];
+        let mut bytes = Vec::new();
+        for v in s_full {
+            bytes.extend_from_slice(&v.to_le_bytes());
+        }
+        let want: [u8; 32] = crate::symbol_expansion::sha256_bytes_for_test(&bytes);
+        assert_eq!(parts.sequence_sha256, want);
+        // Counts digest is sha256 over per-doc u32 token counts.
+        let counts: Vec<u8> = [3u32, 0, 2].iter().flat_map(|c| c.to_le_bytes()).collect();
+        let want_c = crate::bounded::hex32(&crate::symbol_expansion::sha256_bytes_for_test(&counts));
+        assert_eq!(parts.token_counts_sha256, want_c);
+        // Expected doc count mismatch fails closed.
+        let mut sink2 = ProductTapeSink::create(dir.path()).unwrap();
+        let e = sink2.push_doc(&[1, 2], Some(3)).unwrap_err().to_string();
+        assert!(e.contains("TOKEN_INDEX_GLOBAL_TABLE_INVALID"), "{e}");
+        // Out-of-range content id is refused by the token validator.
+        let e = sink2.push_doc(&[100_278], None).unwrap_err().to_string();
+        assert!(e.contains("INVALID_TOKEN_ID"), "{e}");
+    }
 
     #[test]
     fn local_path_guard_refuses_remote_schemes() {

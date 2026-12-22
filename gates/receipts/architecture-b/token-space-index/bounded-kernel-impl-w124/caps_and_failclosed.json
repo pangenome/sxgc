@@ -1,0 +1,48 @@
+{
+ "accepted_provisional_caps": {
+  "scratch_order_metadata_max_bytes": 256000000000,
+  "stage_rss_credit_max_bytes": 34359738368,
+  "tail_resident_credit_bytes": 4294967296,
+  "tail_scratch_ceiling_bytes": 24000000000,
+  "tree_rss_max_bytes": 274877906944,
+  "wall_max_s": 86400,
+  "xstk2_output_max_bytes": 80000000000
+ },
+ "cap_relaxation": false,
+ "charge_before_allocation": {
+  "implemented": true,
+  "order_evidence": "A3/100MB/A10 build journals emit TOKEN_BUILD_BUDGET phase=pre_tokenize_* before TOKEN_BUILD_OPEN/tokenization; run_pfp_chain calls pfp_stage_budgets(n) before writing Q.ids or spawning pfp_parse",
+  "source": "xsa/src/bounded.rs check_charged_budgets / charge_scratch_extent; xsa/src/token_build.rs s0_budget_check (pre-tokenize projection, post-tokenize actual, post-PFP); xsa/src/symbol_expansion.rs pfp_stage_budgets/pfp_tail_credit_check and run_pfp_chain charge order"
+ },
+ "design_ref": "docs/bounded-100gb-xstk2-design-w123.md",
+ "lane": "W124",
+ "refusal_names": {
+  "TOKEN_INDEX_FREE_SPACE_REFUSED": "bounded.rs check_charged_budgets statvfs free < (scratch_peak+output)*1.10 or free unavailable (unit: free_space_and_wall_refuse_with_names)",
+  "TOKEN_INDEX_OUTPUT_CAP_REFUSED": "bounded.rs check_charged_budgets projected/actual output > 80e9 B (unit: output_cap_refuses_with_name)",
+  "TOKEN_INDEX_RSS_CREDIT_REFUSED": "bounded.rs check_charged_budgets declared stage credit > 32GiB or projected tree RSS > 256GiB (unit: accepted_caps_and_thresholds_are_exact/rss_credit_refuses_with_name)",
+  "TOKEN_INDEX_SCRATCH_BUDGET_REFUSED": "bounded.rs check_charged_budgets stage ledger peak > 256e9 B (unit: scratch_budget_refuses_with_name)",
+  "TOKEN_INDEX_SCRATCH_REFUSED": "bounded.rs charge_scratch_extent live+extent > charged cap (unit: rss_credit_refuses_with_name)",
+  "TOKEN_INDEX_TAIL_CREDIT_REFUSED": "not introduced; design name TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED used",
+  "TOKEN_INDEX_WALL_BUDGET_REFUSED": "bounded.rs check_wall_budget projected wall > 86400 s (unit: free_space_and_wall_refuse_with_names)",
+  "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED": "symbol_expansion.rs pfp_parse_scratch_bytes / lift census charge > 256e9 B",
+  "TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED": "symbol_expansion.rs pfp_tail_credit_check tail volume > 24e9 B ceiling (unit: pfp_naming_workspace_is_charged_bounded_...)",
+  "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED": "symbol_expansion.rs pfp_naming_workspace_bytes: decode 8n+controls > 32GiB stage credit, checked before allocation; at 100GB N=24.56e9 this refuses fail-closed (S2 decode blocker)"
+ },
+ "remaining_failclosed_gaps": [
+  "S2 C++ parse still charges decode 8n (no streaming); 100GB refuses with TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED before allocation",
+  "C++ tail gather is whole-m with spill; the 24GB ceiling refusal is enforced in Rust only for the projected/declared charge (pfp_tail_credit_check); the C++ spill extent is bounded by the charged parse `cap` (scratch XSACRATCH charge) but no batched compare",
+  "S3/S4/S5 and streaming query open are not yet bounded at 100GB scale (explicit blockers)"
+ ],
+ "schema": "sxgc-w124-caps-and-failclosed-v1",
+ "unit_test_evidence": {
+  "cargo_test_release": {
+   "failed": 5,
+   "ignored": 2,
+   "log": "logs/cargo_test_release.log",
+   "passed": 161,
+   "same_pre_existing_failures": true
+  },
+  "count_added": 16,
+  "file": "xsa/src/bounded.rs #[cfg(test)] + xsa/src/symbol_expansion.rs tests + xsa/src/token_build.rs sink test"
+ }
+}

@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w124/a10gate/invalid/logical_digest_bad.xstk2 --patterns /mnt/nvme2n1/erikg/w124/a10gate/one.pat --op next-token
+rc=1 wall_s=0.026881
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_LOGICAL_DIGEST_MISMATCH: computed logical_index_sha256 disagrees with header

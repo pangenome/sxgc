@@ -1,0 +1,1651 @@
+{
+ "a3_assets": {
+  "S_u32_sha256": "7424bb34830a3cfe5b20ccc41692ebe9927d0b69b5f5da5d50c01e40b07abd54",
+  "canonical_vectors_sha256": "a6d67953bd8da8e361e9e16c9e4c6ef5fcb80ba07c9626929818ce09db11a460",
+  "container": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+  "container_sha256": "253a4e9f0f4287c867a97dbd43d2c0acffd95d94d1aa6bcaaa45474bea808b1b",
+  "raw": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+  "raw_sha256": "a5def32e0f42d7af2ce80563021fb506c62a23f483e61c048fc5febb209ae1b7",
+  "seps_sha256": "b560dcb1ebc725f56f7b49a5f55f90e9c4cf9d8bcbd7d2409ada8da3dbf667be",
+  "tier1_manifest": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+  "tier1_manifest_sha256": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec",
+  "tier2_manifest": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+  "tier2_manifest_sha256": "9f36f27a27cfa08fb4b8e4df562fb7273dfa9b205a4938816dedc3cc30cb53a7",
+  "tokenizer_config_sha256": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a",
+  "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300"
+ },
+ "baseline_main": "831d8fde",
+ "commands": [
+  {
+   "cmd": [
+    "g++",
+    "-O3",
+    "-std=c++20",
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/gates/token_space_global_lab.cpp",
+    "-o",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/token_space_global_lab"
+   ],
+   "log": "logs/001_build_w100_oracle.log",
+   "name": "build_w100_oracle",
+   "rc": 0,
+   "wall_s": 4.321806
+  },
+  {
+   "cmd": [
+    "g++",
+    "-O3",
+    "-std=c++20",
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/gates/xstk2_container_lab.cpp",
+    "-lcrypto",
+    "-o",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab"
+   ],
+   "log": "logs/002_build_xstk2_lab.log",
+   "name": "build_xstk2_lab",
+   "rc": 0,
+   "wall_s": 7.32525
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/token_space_global_lab",
+    "direct-sa",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/Q.u32",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/Q.sa.oracle.u32"
+   ],
+   "log": "logs/003_independent_direct_sa_Q.log",
+   "name": "independent_direct_sa_Q",
+   "rc": 0,
+   "wall_s": 0.17245
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "build-xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_inputs/a3/S.u32",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/Q.sa.oracle.u32",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/expected_oracle.xstk2",
+    "0",
+    "-",
+    "--span-policy",
+    "0"
+   ],
+   "log": "logs/004_independent_oracle_xstk2_writer.log",
+   "name": "independent_oracle_xstk2_writer",
+   "rc": 0,
+   "wall_s": 0.195148
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-build",
+    "--input-mode",
+    "builtin-tokenizer",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map",
+    "-o",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "-T",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/scratch",
+    "-j",
+    "8",
+    "--exec-range-ranks",
+    "0"
+   ],
+   "log": "logs/005_build_product_a3_k0.log",
+   "name": "build_product_a3_k0",
+   "rc": 0,
+   "wall_s": 1.998689
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-build",
+    "--input-mode",
+    "builtin-tokenizer",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map",
+    "-o",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k262144/a3.xstk2",
+    "-T",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k262144/scratch",
+    "-j",
+    "8",
+    "--exec-range-ranks",
+    "262144"
+   ],
+   "log": "logs/006_build_product_a3_k262144.log",
+   "name": "build_product_a3_k262144",
+   "rc": 0,
+   "wall_s": 2.105001
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-build",
+    "--input-mode",
+    "builtin-tokenizer",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map",
+    "-o",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k4096/a3.xstk2",
+    "-T",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k4096/scratch",
+    "-j",
+    "8",
+    "--exec-range-ranks",
+    "4096"
+   ],
+   "log": "logs/007_build_product_a3_k4096.log",
+   "name": "build_product_a3_k4096",
+   "rc": 0,
+   "wall_s": 2.199192
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-build",
+    "--input-mode",
+    "builtin-tokenizer",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map",
+    "-o",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0_rebuild/a3.xstk2",
+    "-T",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0_rebuild/scratch",
+    "-j",
+    "8",
+    "--exec-range-ranks",
+    "0"
+   ],
+   "log": "logs/008_build_product_a3_k0_deterministic_rebuild.log",
+   "name": "build_product_a3_k0_deterministic_rebuild",
+   "rc": 0,
+   "wall_s": 2.076675
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-build",
+    "--input-mode",
+    "builtin-tokenizer",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map",
+    "--validate-against-tier1",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+    "-o",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_direct_validated/a3.xstk2",
+    "-T",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_direct_validated/scratch",
+    "-j",
+    "8",
+    "--exec-range-ranks",
+    "0"
+   ],
+   "log": "logs/009_build_product_a3_direct_validated.log",
+   "name": "build_product_a3_direct_validated",
+   "rc": 0,
+   "wall_s": 2.205225
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-build",
+    "--input-mode",
+    "tier1-sidecar",
+    "--tokenizer-sidecar",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+    "-o",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_tier1/a3.xstk2",
+    "-T",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_tier1/scratch",
+    "-j",
+    "8",
+    "--exec-range-ranks",
+    "0"
+   ],
+   "log": "logs/010_build_product_a3_tier1.log",
+   "name": "build_product_a3_tier1",
+   "rc": 0,
+   "wall_s": 0.519581
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "query-oracle",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_inputs/a3/S.u32",
+    "-",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.ids",
+    "next-token",
+    "4",
+    "10000",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/oracle_next-token.jsonl"
+   ],
+   "log": "logs/011_oracle_query_next-token.log",
+   "name": "oracle_query_next-token",
+   "rc": 0,
+   "wall_s": 0.078793
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "query-oracle",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_inputs/a3/S.u32",
+    "-",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.ids",
+    "count",
+    "4",
+    "10000",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/oracle_count.jsonl"
+   ],
+   "log": "logs/012_oracle_query_count.log",
+   "name": "oracle_query_count",
+   "rc": 0,
+   "wall_s": 0.079273
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "query-oracle",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_inputs/a3/S.u32",
+    "-",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.ids",
+    "branch",
+    "4",
+    "10000",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/oracle_branch.jsonl"
+   ],
+   "log": "logs/013_oracle_query_branch.log",
+   "name": "oracle_query_branch",
+   "rc": 0,
+   "wall_s": 0.07871
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "query-oracle",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_inputs/a3/S.u32",
+    "-",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.ids",
+    "query",
+    "4",
+    "10000",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/oracle_query.jsonl"
+   ],
+   "log": "logs/014_oracle_query_query.log",
+   "name": "oracle_query_query",
+   "rc": 0,
+   "wall_s": 0.071159
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.ids",
+    "--op",
+    "next-token",
+    "--exact-budget",
+    "1000000",
+    "-j",
+    "8",
+    "--repeat",
+    "2"
+   ],
+   "log": "logs/015_query_product_k0_next-token.log",
+   "name": "query_product_k0_next-token",
+   "rc": 0,
+   "wall_s": 0.032697
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.ids",
+    "--op",
+    "count",
+    "--exact-budget",
+    "1000000",
+    "-j",
+    "8"
+   ],
+   "log": "logs/016_query_product_k0_count.log",
+   "name": "query_product_k0_count",
+   "rc": 0,
+   "wall_s": 0.030479
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.ids",
+    "--op",
+    "branch",
+    "--exact-budget",
+    "1000000",
+    "-j",
+    "8",
+    "-k",
+    "4"
+   ],
+   "log": "logs/017_query_product_k0_branch.log",
+   "name": "query_product_k0_branch",
+   "rc": 0,
+   "wall_s": 0.030822
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.ids",
+    "--op",
+    "query",
+    "--exact-budget",
+    "1000000",
+    "-j",
+    "8",
+    "--limit",
+    "10000"
+   ],
+   "log": "logs/018_query_product_k0_query.log",
+   "name": "query_product_k0_query",
+   "rc": 0,
+   "wall_s": 3.744512
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k262144/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.ids",
+    "--op",
+    "next-token",
+    "--exact-budget",
+    "1000000",
+    "-j",
+    "8",
+    "--repeat",
+    "2"
+   ],
+   "log": "logs/019_query_product_k262144_next-token.log",
+   "name": "query_product_k262144_next-token",
+   "rc": 0,
+   "wall_s": 0.033871
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k262144/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.ids",
+    "--op",
+    "count",
+    "--exact-budget",
+    "1000000",
+    "-j",
+    "8"
+   ],
+   "log": "logs/020_query_product_k262144_count.log",
+   "name": "query_product_k262144_count",
+   "rc": 0,
+   "wall_s": 0.031331
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k262144/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.ids",
+    "--op",
+    "branch",
+    "--exact-budget",
+    "1000000",
+    "-j",
+    "8",
+    "-k",
+    "4"
+   ],
+   "log": "logs/021_query_product_k262144_branch.log",
+   "name": "query_product_k262144_branch",
+   "rc": 0,
+   "wall_s": 0.031265
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k262144/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.ids",
+    "--op",
+    "query",
+    "--exact-budget",
+    "1000000",
+    "-j",
+    "8",
+    "--limit",
+    "10000"
+   ],
+   "log": "logs/022_query_product_k262144_query.log",
+   "name": "query_product_k262144_query",
+   "rc": 0,
+   "wall_s": 3.846107
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k4096/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.ids",
+    "--op",
+    "next-token",
+    "--exact-budget",
+    "1000000",
+    "-j",
+    "8",
+    "--repeat",
+    "2"
+   ],
+   "log": "logs/023_query_product_k4096_next-token.log",
+   "name": "query_product_k4096_next-token",
+   "rc": 0,
+   "wall_s": 0.03307
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k4096/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.ids",
+    "--op",
+    "count",
+    "--exact-budget",
+    "1000000",
+    "-j",
+    "8"
+   ],
+   "log": "logs/024_query_product_k4096_count.log",
+   "name": "query_product_k4096_count",
+   "rc": 0,
+   "wall_s": 0.032119
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k4096/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.ids",
+    "--op",
+    "branch",
+    "--exact-budget",
+    "1000000",
+    "-j",
+    "8",
+    "-k",
+    "4"
+   ],
+   "log": "logs/025_query_product_k4096_branch.log",
+   "name": "query_product_k4096_branch",
+   "rc": 0,
+   "wall_s": 0.032217
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k4096/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.ids",
+    "--op",
+    "query",
+    "--exact-budget",
+    "1000000",
+    "-j",
+    "8",
+    "--limit",
+    "10000"
+   ],
+   "log": "logs/026_query_product_k4096_query.log",
+   "name": "query_product_k4096_query",
+   "rc": 0,
+   "wall_s": 3.79542
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "--tokenizer-sidecar",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.ids",
+    "--op",
+    "query",
+    "--exact-budget",
+    "1000000",
+    "--limit",
+    "10000",
+    "-j",
+    "8"
+   ],
+   "log": "logs/027_query_product_k0_query_tier1_sidecar.log",
+   "name": "query_product_k0_query_tier1_sidecar",
+   "rc": 0,
+   "wall_s": 0.576317
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/a3_patterns.jsonl",
+    "--patterns-format",
+    "jsonl",
+    "--op",
+    "next-token",
+    "--exact-budget",
+    "1000000",
+    "-j",
+    "8"
+   ],
+   "log": "logs/028_query_product_k0_next_jsonl_batch.log",
+   "name": "query_product_k0_next_jsonl_batch",
+   "rc": 0,
+   "wall_s": 0.029585
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/xstk1_magic.xstk2",
+    "xstk1_magic"
+   ],
+   "log": "logs/029_make_invalid_xstk1_magic.log",
+   "name": "make_invalid_xstk1_magic",
+   "rc": 0,
+   "wall_s": 0.003004
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/xstk1_magic.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/030_refusal_xstk1_magic.log",
+   "name": "refusal_xstk1_magic",
+   "rc": 1,
+   "wall_s": 0.003307
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/sxi2_magic.xstk2",
+    "sxi2_magic"
+   ],
+   "log": "logs/031_make_invalid_sxi2_magic.log",
+   "name": "make_invalid_sxi2_magic",
+   "rc": 0,
+   "wall_s": 0.002517
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/sxi2_magic.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/032_refusal_sxi2_magic.log",
+   "name": "refusal_sxi2_magic",
+   "rc": 1,
+   "wall_s": 0.002768
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/version3.xstk2",
+    "version3"
+   ],
+   "log": "logs/033_make_invalid_version3.log",
+   "name": "make_invalid_version3",
+   "rc": 0,
+   "wall_s": 0.005364
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/version3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/034_refusal_version3.log",
+   "name": "refusal_version3",
+   "rc": 1,
+   "wall_s": 0.004398
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/version1.xstk2",
+    "version1"
+   ],
+   "log": "logs/035_make_invalid_version1.log",
+   "name": "make_invalid_version1",
+   "rc": 0,
+   "wall_s": 0.00482
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/version1.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/036_refusal_version1.log",
+   "name": "refusal_version1",
+   "rc": 1,
+   "wall_s": 0.004845
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/flags1.xstk2",
+    "flags1"
+   ],
+   "log": "logs/037_make_invalid_flags1.log",
+   "name": "make_invalid_flags1",
+   "rc": 0,
+   "wall_s": 0.00471
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/flags1.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/038_refusal_flags1.log",
+   "name": "refusal_flags1",
+   "rc": 1,
+   "wall_s": 0.004594
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/header_bytes_bad.xstk2",
+    "header_bytes_bad"
+   ],
+   "log": "logs/039_make_invalid_header_bytes_bad.log",
+   "name": "make_invalid_header_bytes_bad",
+   "rc": 0,
+   "wall_s": 0.005047
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/header_bytes_bad.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/040_refusal_header_bytes_bad.log",
+   "name": "refusal_header_bytes_bad",
+   "rc": 1,
+   "wall_s": 0.00441
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/truncated_head.xstk2",
+    "truncated_head"
+   ],
+   "log": "logs/041_make_invalid_truncated_head.log",
+   "name": "make_invalid_truncated_head",
+   "rc": 0,
+   "wall_s": 0.004816
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/truncated_head.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/042_refusal_truncated_head.log",
+   "name": "refusal_truncated_head",
+   "rc": 1,
+   "wall_s": 0.003293
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/footer_checksum_bad.xstk2",
+    "footer_checksum_bad"
+   ],
+   "log": "logs/043_make_invalid_footer_checksum_bad.log",
+   "name": "make_invalid_footer_checksum_bad",
+   "rc": 0,
+   "wall_s": 0.004753
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/footer_checksum_bad.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/044_refusal_footer_checksum_bad.log",
+   "name": "refusal_footer_checksum_bad",
+   "rc": 1,
+   "wall_s": 0.004333
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/member_sha_bad.xstk2",
+    "member_sha_bad"
+   ],
+   "log": "logs/045_make_invalid_member_sha_bad.log",
+   "name": "make_invalid_member_sha_bad",
+   "rc": 0,
+   "wall_s": 0.004614
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/member_sha_bad.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/046_refusal_member_sha_bad.log",
+   "name": "refusal_member_sha_bad",
+   "rc": 1,
+   "wall_s": 0.007032
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/legacy_member_id16.xstk2",
+    "legacy_member_id16"
+   ],
+   "log": "logs/047_make_invalid_legacy_member_id16.log",
+   "name": "make_invalid_legacy_member_id16",
+   "rc": 0,
+   "wall_s": 0.016265
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/legacy_member_id16.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/048_refusal_legacy_member_id16.log",
+   "name": "refusal_legacy_member_id16",
+   "rc": 1,
+   "wall_s": 0.00444
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/shard_dir_magic.xstk2",
+    "shard_dir_magic"
+   ],
+   "log": "logs/049_make_invalid_shard_dir_magic.log",
+   "name": "make_invalid_shard_dir_magic",
+   "rc": 0,
+   "wall_s": 0.015983
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/shard_dir_magic.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/050_refusal_shard_dir_magic.log",
+   "name": "refusal_shard_dir_magic",
+   "rc": 1,
+   "wall_s": 0.00496
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/unknown_member6.xstk2",
+    "unknown_member6"
+   ],
+   "log": "logs/051_make_invalid_unknown_member6.log",
+   "name": "make_invalid_unknown_member6",
+   "rc": 0,
+   "wall_s": 0.015769
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/unknown_member6.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/052_refusal_unknown_member6.log",
+   "name": "refusal_unknown_member6",
+   "rc": 1,
+   "wall_s": 0.005127
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/codec2.xstk2",
+    "codec2"
+   ],
+   "log": "logs/053_make_invalid_codec2.log",
+   "name": "make_invalid_codec2",
+   "rc": 0,
+   "wall_s": 0.01602
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/codec2.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/054_refusal_codec2.log",
+   "name": "refusal_codec2",
+   "rc": 1,
+   "wall_s": 0.00495
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/term_count2.xstk2",
+    "term_count2"
+   ],
+   "log": "logs/055_make_invalid_term_count2.log",
+   "name": "make_invalid_term_count2",
+   "rc": 0,
+   "wall_s": 0.01578
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/term_count2.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/056_refusal_term_count2.log",
+   "name": "refusal_term_count2",
+   "rc": 1,
+   "wall_s": 0.004718
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/sep_count_bad.xstk2",
+    "sep_count_bad"
+   ],
+   "log": "logs/057_make_invalid_sep_count_bad.log",
+   "name": "make_invalid_sep_count_bad",
+   "rc": 0,
+   "wall_s": 0.015538
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/sep_count_bad.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/058_refusal_sep_count_bad.log",
+   "name": "refusal_sep_count_bad",
+   "rc": 1,
+   "wall_s": 0.005066
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/symbol_count_bad.xstk2",
+    "symbol_count_bad"
+   ],
+   "log": "logs/059_make_invalid_symbol_count_bad.log",
+   "name": "make_invalid_symbol_count_bad",
+   "rc": 0,
+   "wall_s": 0.015639
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/symbol_count_bad.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/060_refusal_symbol_count_bad.log",
+   "name": "refusal_symbol_count_bad",
+   "rc": 1,
+   "wall_s": 0.004772
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/docs_tiling_bad.xstk2",
+    "docs_tiling_bad"
+   ],
+   "log": "logs/061_make_invalid_docs_tiling_bad.log",
+   "name": "make_invalid_docs_tiling_bad",
+   "rc": 0,
+   "wall_s": 0.015952
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/docs_tiling_bad.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/062_refusal_docs_tiling_bad.log",
+   "name": "refusal_docs_tiling_bad",
+   "rc": 1,
+   "wall_s": 0.006724
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/token_starts_bad.xstk2",
+    "token_starts_bad"
+   ],
+   "log": "logs/063_make_invalid_token_starts_bad.log",
+   "name": "make_invalid_token_starts_bad",
+   "rc": 0,
+   "wall_s": 0.016016
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/token_starts_bad.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/064_refusal_token_starts_bad.log",
+   "name": "refusal_token_starts_bad",
+   "rc": 1,
+   "wall_s": 0.007141
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k262144/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/range_dir_bad.xstk2",
+    "range_dir_bad"
+   ],
+   "log": "logs/065_make_invalid_range_dir_bad.log",
+   "name": "make_invalid_range_dir_bad",
+   "rc": 0,
+   "wall_s": 0.01621
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/range_dir_bad.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/066_refusal_range_dir_bad.log",
+   "name": "refusal_range_dir_bad",
+   "rc": 1,
+   "wall_s": 0.026554
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/sa_sample_bad.xstk2",
+    "sa_sample_bad"
+   ],
+   "log": "logs/067_make_invalid_sa_sample_bad.log",
+   "name": "make_invalid_sa_sample_bad",
+   "rc": 0,
+   "wall_s": 0.014878
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/sa_sample_bad.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/068_refusal_sa_sample_bad.log",
+   "name": "refusal_sa_sample_bad",
+   "rc": 1,
+   "wall_s": 0.026302
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/c_table_bad.xstk2",
+    "c_table_bad"
+   ],
+   "log": "logs/069_make_invalid_c_table_bad.log",
+   "name": "make_invalid_c_table_bad",
+   "rc": 0,
+   "wall_s": 0.014997
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/c_table_bad.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/070_refusal_c_table_bad.log",
+   "name": "refusal_c_table_bad",
+   "rc": 1,
+   "wall_s": 0.026763
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/wavelet_bad.xstk2",
+    "wavelet_bad"
+   ],
+   "log": "logs/071_make_invalid_wavelet_bad.log",
+   "name": "make_invalid_wavelet_bad",
+   "rc": 0,
+   "wall_s": 0.016766
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/wavelet_bad.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/072_refusal_wavelet_bad.log",
+   "name": "refusal_wavelet_bad",
+   "rc": 1,
+   "wall_s": 0.01877
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/manifest_identity_bad.xstk2",
+    "manifest_identity_bad"
+   ],
+   "log": "logs/073_make_invalid_manifest_identity_bad.log",
+   "name": "make_invalid_manifest_identity_bad",
+   "rc": 0,
+   "wall_s": 0.016529
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/manifest_identity_bad.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/074_refusal_manifest_identity_bad.log",
+   "name": "refusal_manifest_identity_bad",
+   "rc": 1,
+   "wall_s": 0.025843
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/manifest_shard_field.xstk2",
+    "manifest_shard_field"
+   ],
+   "log": "logs/075_make_invalid_manifest_shard_field.log",
+   "name": "make_invalid_manifest_shard_field",
+   "rc": 0,
+   "wall_s": 0.01562
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/manifest_shard_field.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/076_refusal_manifest_shard_field.log",
+   "name": "refusal_manifest_shard_field",
+   "rc": 1,
+   "wall_s": 0.026708
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/logical_digest_bad.xstk2",
+    "logical_digest_bad"
+   ],
+   "log": "logs/077_make_invalid_logical_digest_bad.log",
+   "name": "make_invalid_logical_digest_bad",
+   "rc": 0,
+   "wall_s": 0.015211
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/logical_digest_bad.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/078_refusal_logical_digest_bad.log",
+   "name": "refusal_logical_digest_bad",
+   "rc": 1,
+   "wall_s": 0.027026
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w124/a3work_final/bin/xstk2_container_lab",
+    "make-invalid",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/span_short_bad.xstk2",
+    "span_short_bad"
+   ],
+   "log": "logs/079_make_invalid_span_short_bad.log",
+   "name": "make_invalid_span_short_bad",
+   "rc": 0,
+   "wall_s": 0.015441
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid/span_short_bad.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/080_refusal_span_short_bad.log",
+   "name": "refusal_span_short_bad",
+   "rc": 1,
+   "wall_s": 0.025704
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/081_refusal_sxi2_mutual.log",
+   "name": "refusal_sxi2_mutual",
+   "rc": 1,
+   "wall_s": 0.005277
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_tier1/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "query"
+   ],
+   "log": "logs/082_refusal_span_source_required.log",
+   "name": "refusal_span_source_required",
+   "rc": 1,
+   "wall_s": 0.026098
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "query",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/wrong_raw.bin"
+   ],
+   "log": "logs/083_refusal_direct_identity_mismatch.log",
+   "name": "refusal_direct_identity_mismatch",
+   "rc": 1,
+   "wall_s": 0.026681
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid_sep_pattern.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/084_refusal_invalid_sep_pattern.log",
+   "name": "refusal_invalid_sep_pattern",
+   "rc": 1,
+   "wall_s": 0.002541
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid_term_pattern.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/085_refusal_invalid_term_pattern.log",
+   "name": "refusal_invalid_term_pattern",
+   "rc": 1,
+   "wall_s": 0.002465
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/invalid_out_of_vocab.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/086_refusal_invalid_out_of_vocab.log",
+   "name": "refusal_invalid_out_of_vocab",
+   "rc": 1,
+   "wall_s": 0.002593
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/exact_budget.pat",
+    "--op",
+    "query",
+    "--exact-budget",
+    "1"
+   ],
+   "log": "logs/087_refusal_exact_budget.log",
+   "name": "refusal_exact_budget",
+   "rc": 1,
+   "wall_s": 0.512121
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+    "--container",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+    "--tokenizer-sidecar",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/088_refusal_source_conflict.log",
+   "name": "refusal_source_conflict",
+   "rc": 1,
+   "wall_s": 0.002876
+  },
+  {
+   "cmd": [
+    "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+    "token-view",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w124/a3work_final/one.pat",
+    "--op",
+    "next-token"
+   ],
+   "log": "logs/089_refusal_source_required.log",
+   "name": "refusal_source_required",
+   "rc": 1,
+   "wall_s": 0.00356
+  }
+ ],
+ "frozen_hashes_after": [
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+   "sha256": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+   "sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+   "sha256": "9f36f27a27cfa08fb4b8e4df562fb7273dfa9b205a4938816dedc3cc30cb53a7"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+   "sha256": "1da7abfcc10f21796b3598dd651bc32b58745523147b6c89990bbcf6ff05dac7"
+  },
+  {
+   "path": "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json",
+   "sha256": "a6d67953bd8da8e361e9e16c9e4c6ef5fcb80ba07c9626929818ce09db11a460"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json",
+   "sha256": "9f0f1a0e8902b50eb1ef7c8e11ce492a938c2d5c57da8a805ab974fdef787884"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+   "sha256": "df3aacd2b5b815f5bdaa6275f80dae4e4398f015c5218334cd3171d4ab1413f0"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+   "sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+   "sha256": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+   "sha256": "253a4e9f0f4287c867a97dbd43d2c0acffd95d94d1aa6bcaaa45474bea808b1b"
+  }
+ ],
+ "frozen_hashes_before": [
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+   "sha256": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+   "sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+   "sha256": "9f36f27a27cfa08fb4b8e4df562fb7273dfa9b205a4938816dedc3cc30cb53a7"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+   "sha256": "1da7abfcc10f21796b3598dd651bc32b58745523147b6c89990bbcf6ff05dac7"
+  },
+  {
+   "path": "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json",
+   "sha256": "a6d67953bd8da8e361e9e16c9e4c6ef5fcb80ba07c9626929818ce09db11a460"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json",
+   "sha256": "9f0f1a0e8902b50eb1ef7c8e11ce492a938c2d5c57da8a805ab974fdef787884"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+   "sha256": "df3aacd2b5b815f5bdaa6275f80dae4e4398f015c5218334cd3171d4ab1413f0"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+   "sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+   "sha256": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a"
+  },
+  {
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+   "sha256": "253a4e9f0f4287c867a97dbd43d2c0acffd95d94d1aa6bcaaa45474bea808b1b"
+  }
+ ],
+ "gate_command": "/usr/bin/python3 gates/token_space_xstk2_w104.py xsa/target/release/xsa --work-dir /mnt/nvme2n1/erikg/w124/a3work_final --out-dir /mnt/nvme2n1/erikg/w124/a3out_final",
+ "gate_wall_s": 41.025,
+ "git_head": "364a7da6cf73cd8b1d78cbffbfb8c99645f2eb84",
+ "lane": "W104",
+ "loadavg_end": [
+  101.15,
+  115.44,
+  108.07
+ ],
+ "oracle": {
+  "direct_sa_N": 835804,
+  "direct_sa_binary_source": "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/gates/token_space_global_lab.cpp",
+  "direct_sa_sha256": "b5cb0f356af098d5c5a9e4b8f3ef8e74dd0d30237cc432da22b4c9bd8743f5c4",
+  "direct_sa_source_sha256": "c79cc46548dd1cf32c31f343128c5610695221e4103a0d6fe06dd696108f77dc",
+  "xstk2_lab_source": "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/gates/xstk2_container_lab.cpp",
+  "xstk2_lab_source_sha256": "1240e0eca6ccaef0cfcbacc668ecf42e72d77165b51c12806dca02f311ff7904"
+ },
+ "products": {
+  "direct_validated": {
+   "bytes": 2991520,
+   "path": "/mnt/nvme2n1/erikg/w124/a3work_final/build_direct_validated/a3.xstk2",
+   "sha256": "bb448395c63e8ff80c505cdcd33627535e7437b01601fe7072b840b5e438e0f7"
+  },
+  "k0": {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2",
+   "sha256": "7b57197e5c2b47cca315a7b176d71dcf719124b3819bd5ef30c5d15ad331f11e"
+  },
+  "k262144": {
+   "bytes": 2984696,
+   "path": "/mnt/nvme2n1/erikg/w124/a3work_final/build_k262144/a3.xstk2",
+   "sha256": "91178b856c55952276176f202173269dc52127e4dfa1c319005723bb68d18c5c"
+  },
+  "k4096": {
+   "bytes": 3002392,
+   "path": "/mnt/nvme2n1/erikg/w124/a3work_final/build_k4096/a3.xstk2",
+   "sha256": "c427db261f204d5bad2d47ad6d021624ce9a8e39bd01696966f98fc1a4f07a2a"
+  },
+  "tier1": {
+   "bytes": 2981072,
+   "path": "/mnt/nvme2n1/erikg/w124/a3work_final/build_tier1/a3.xstk2",
+   "sha256": "c4ae6e638890da853363c2abdb2f361fb01059eb8eb66a57c7b398c299d0b122"
+  }
+ },
+ "schema": "sxgc-w104-product-xstk2-a3-gate-identity-v1",
+ "scope_note": "A3 product gate only; no A10/10GB/100GB/Pile/serving/scale; acceptance NOT claimed",
+ "xsa_binary": "/home/erikg/worktrees/sxgc/pi-worktree-3884e693-bfdb-410c-ad8d-6968240b8d30-s0-0/xsa/target/release/xsa",
+ "xsa_binary_bytes": 84575376,
+ "xsa_binary_sha256": "91e5ecf9c650bcd7479648052414ea8eb03b2090253700ec3dd44887323e3ee4"
+}

@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w124/a10gate/bin/xstk2_container_lab make-invalid /mnt/nvme2n1/erikg/w124/a3work_final/build_k0/a3.xstk2 /mnt/nvme2n1/erikg/w124/a10gate/invalid/wavelet_bad.xstk2 wavelet_bad
+rc=0 wall_s=0.014847
+--- stdout ---
+MADE_INVALID kind=wavelet_bad expect=TOKEN_INDEX_WAVELET_INVALID
