@@ -665,3 +665,89 @@ implementation). The S2 charged ledger still includes the declared 24 GB
 single-group spill ceiling as a conservative upper bound (S0 charged peak A10
 ~42.01 GB, 100 GB S4 209.14 GB, both versus the 256 GB provisional cap); the
 measured A10 true extents are 16.30 GB.
+
+---
+
+## 11. W126 S3/S4/S5 streaming-kernel addendum (full bounded streaming kernels)
+
+**Lane W126** (base `7b834fba`; isolated worktree, one writer; no push/merge; **no
+100 GB build/container**). Receipt:
+`gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/`.
+No cap was relaxed. Acceptance is **not** claimed here; Emender/operator review
+required.
+
+### 11.1 Implemented in W126 (verified)
+
+- **S3 streaming stable MSD distribution expansion + sequential BWT/SA emit**
+  (`xsa/src/symbol_expansion.rs` `expand_streaming` / `expand_streaming_impl`):
+  delta-varint ascending position runs in scratch; runs larger than the
+  4,194,304-position leaf cap are split (parent deleted after distribution) by
+  9+8 bit symbol digits and by 4 successor-rank bytes for equal-window EOF
+  groups; runs `<= leaf_max` are refined in memory with the reference schedule
+  (stable counting partition, `(successor phrase rank, position)` EOF order,
+  exact comparator for `<= 32`/`>= 64`-deep leaves, global 64-bit bucket/rank
+  bases); position-sorted groups preserved; no direct suffix oracle in the
+  builder; BWT (`Q[p-1]` wrap drain) and SA samples `(p+1) mod N` emitted
+  sequentially in final rank order; streamed permutation bitmap and
+  leaf/cross-leaf strict-order verification (`TOKEN_SPACE_EXPANSION_ORDER_INVALID`);
+  `Q.ids` and PFP L1 columns retired at S3 end. No whole-N in-RAM
+  `Q`/`occ_of_pos`/`order`/`SA_R`; fixed S3 resident charge checked against the
+  32 GiB stage credit before allocation (`TOKEN_SPACE_EXPANSION_CREDIT_REFUSED`).
+- **S4 streaming 17-level wavelet + streaming single-cycle LF-walk self-check**
+  (`build_wavelet_streaming`, `validate_wavelet_member_file`,
+  `inverse_wavelet_decode_to_bwt`, `lf_walk_self_check`): levels stream from the
+  packed BWT scratch through ping-pong next-level BWT extents into the final
+  member layout with bounded buffers; header backfilled; streamed rank-block/
+  zeros/padding validation; exact C-table vs BWT-histogram cross-check; inverse
+  wavelet decode recovers the BWT sequentially; in-place packed 5 B LF extent
+  (`lf` row; symbol recovered from the C table at walk time); single-cycle walk
+  from the TERM row verifies the reconstructed reverse-Q digest and cycle
+  closure; no whole-N `lf`/`rev`/`bwt_sha` arrays in RAM; LF-walk wall priced in
+  the S0/S4 wall model; fail-closed wall cap preserved.
+- **S5 streaming container pack/publish** (`xsa/src/xstk2.rs`
+  `write_xstk2_file`; `token_build.rs` writes the `.partial` path directly):
+  deterministic layout written incrementally with member SHA-256 and canonical
+  logical digest; docs/token_starts streamed from rows; wavelet member and SA
+  samples streamed from scratch files; no whole-container `Vec` and no member
+  copy; refusals and streaming open validation/atomic publish preserved.
+- **Ledger/wall**: `charge_stage_ledger` S3 ~237.93 GB (peak stage; 0.929× the
+  256 GB cap), S4 ~209.40 GB, S5 ~124.61 GB at 100 GB projected; wall model
+  prices streaming expansion passes + LF walk (1,664 ns/symbol at 8 workers =
+  40,867 s <= 86,400 s cap). Fixed credits <= 32 GiB.
+- **Tests**: `streaming_expansion_matches_naive_order_in_memory_and_external`
+  (leaf_max 4M/8/4/2), `global_index_is_generic_and_range_invariant_for_byte_and_token_alphabets`
+  (streamed wavelet member byte-identical to the in-memory reference; range
+  invariance), `wavelet_from_file_region_matches_member_bytes`; cargo release
+  163 passed / same 5 pre-existing failures / 0 new.
+
+### 11.2 A10 10 GB proof under corrected accounting (W126)
+
+Single direct mode-2 `k=0` build on nvme2 scratch (`-j 16`, no flags/env): rc 0,
+wall **6382.369 s** (loadavg 17.51→7.88), output **6,230,545,696 B**
+(`cf0e8553…`), logical index SHA **`9b8e8748…`** == W122 pin, tree RSS peak
+**19,156,561,920 B** (19.16 GB; W125 70.19 GB), corrected true scratch peak
+**28,307,848,586 B <= 32,000,000,000 B** (dir walk peak 25,758,564,434 B;
+unlinked/mapped peak 14,735,878,978 B; union peak 28.31 GB at the S4 wavelet
+ping-pong transition = 20.94 GB live + 7.37 GB transient still-open deleted BWT
+extent; reported C++ ledger peak 4,446,744,336 B). Stage timings: tokenize
+3,575.5 s; S3+S4 pipeline `expansion_total` 2,695.2 s (S3 `expansion_ms`
+1,117.1 s); pack 13.6 s; open validation 32.3 s. The A10 gate
+(`gates/token_space_xstk2_w125_gate.py`, wall 2233.1 s) PASS: frozen read-only
+Tier-2 42/42, depth 40/40, 88 probes (86 exact + 2 over), direct-vs-Tier-1 spans
+equal, 42/42 refusals, independent global-order/sequence verifier (wall
+629.59 s), no mutation, guard effective 0. A3 exact (`69fb6de6…`), 100 MB/1 GB
+byte SXI2 pins (`ee8d83b1…` / `5aa10bac…`), 100 MB direct token (`39bf09c4…`)
+all exact.
+
+### 11.3 Limits (honest)
+
+- A10 build wall is 1.27× the W125 in-RAM kernel wall (6382.369 s vs 5022.295 s)
+  under lower shared-host load; 100 GB wall must be re-measured on the gate host.
+- The LF walk is a random single-cycle walk over the page-cache-backed LF extent
+  (12.28 GB at A10; 122.8 GB projected at 100 GB); page-cache-backed scratch is
+  charged in the scratch ledger per this design, not the RSS dial.
+- The A10 corrected true scratch peak (28.31 GB) is 3.69 GB under the 32 GB cap;
+  the S4 BWT ping-pong/deleted-extent transition is the driver.
+- **Actual 100 GB build remains unauthorized**: complete S0–S5 acceptance, a
+  fresh 100 GB preflight/oracle plan acceptance and a separate operator go-ahead
+  are still required. No 100 GB Tier-2/G4/Pile/serving/scale claim.

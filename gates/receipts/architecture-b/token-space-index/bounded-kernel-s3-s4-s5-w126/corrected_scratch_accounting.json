@@ -1,0 +1,72 @@
+{
+ "a10_caps": {
+  "build_wall_limit_s": 21600,
+  "build_wall_ok": true,
+  "build_wall_s": 6382.369,
+  "peak_build_max_proc_rss_bytes": 19155030016,
+  "peak_build_rss_limit_bytes": 137438953472,
+  "peak_build_rss_ok": true,
+  "peak_build_tree_pss_bytes": 19151676416,
+  "peak_build_tree_rss_bytes": 19156561920,
+  "scratch_accounting": "corrected_union_of_dir_walk_open_fds_and_mapped_extents",
+  "scratch_dir_walk_peak_bytes": 25758564434,
+  "scratch_final_bytes": 6204030491,
+  "scratch_limit_bytes": 32000000000,
+  "scratch_ok": true,
+  "scratch_peak_bytes": 28307848586,
+  "scratch_reported_ledger_peak_bytes": 4446744336,
+  "scratch_unlinked_or_mapped_peak_bytes": 14735878978,
+  "xstk2_storage_bytes": 6230545696,
+  "xstk2_storage_limit_bytes": 8000000000,
+  "xstk2_storage_ok": true
+ },
+ "a10_p1_tail_stats": {
+  "max_spill_bytes": 0,
+  "note": "tail_spill_bytes=0 proves every tied prefix group fit the fixed 4 GiB resident tail credit",
+  "total_tail_bytes": 21299072720
+ },
+ "a10_scratch_cap_bytes": 32000000000,
+ "accounting": "union of (a) directory-walk live files under the scratch root, (b) open fds in the process group (including (deleted)), and (c) file-backed /proc/<pid>/maps extents under the scratch root (including (deleted)); per-extent max keyed by (st_dev, st_ino)",
+ "corrected_true_peak_bytes": 28307848586,
+ "dir_walk_peak_bytes": 25758564434,
+ "lane": "W126",
+ "monitor_sample_interval_s": 2.0,
+ "monitor_samples_count": 2834,
+ "peak_sample": {
+  "loadavg": [
+   28.53,
+   39.1,
+   34.61
+  ],
+  "main_pss_kb": 142,
+  "main_rss_kb": 1496,
+  "max_proc_rss_kb": 4788704,
+  "out_bytes": 0,
+  "out_partial_bytes": 0,
+  "procs": 2,
+  "scratch_bytes": 28307848586,
+  "scratch_dir_walk_bytes": 13571969608,
+  "scratch_extent_count": 7,
+  "scratch_unlinked_or_mapped_bytes": 14735878978,
+  "t_s": 4855.12,
+  "tree_pss_kb": 4785439,
+  "tree_rss_kb": 4790200
+ },
+ "reported_cpp_ledger_peak_bytes": 4446744336,
+ "schema": "sxgc-w126-corrected-scratch-accounting-v1",
+ "source": "gates/w119_build_run.py proc_group_scratch_extents / reported_scratch_ledger_peaks",
+ "true_peak_ok_le_32gb": true,
+ "unlinked_or_mapped_peak_bytes": 14735878978,
+ "w126_self_test_100mb_direct_token": {
+  "corrected_true_peak_bytes": 279752509,
+  "dir_walk_peak_bytes": 238759846,
+  "note": "corrected union charges the external LF/WCAP/BWT/run scratch extents (page-cache-backed and unlinked) plus directory-walk files; the union peak is strictly above the directory-walk peak, proving unlinked/mapped extents are visible to the cap",
+  "path": "logs/monitor_selftest_record.json",
+  "unlinked_or_mapped_peak_bytes": 145621522
+ },
+ "w126_streaming_stage_extents": {
+  "S3": "Q.ids 4N + PFP L1 columns + wcap 1N + delta-varint position runs (parent run deleted after each distribution) / sequential BWT packed 3N + samples + permutation bitmap N/8 + docs spool; Q/L1/wcap/runs retired at end of S3",
+  "S4": "packed BWT 3N + ping-pong next-level BWT 3N + streamed wavelet member (17*(N/8 + ceil(N/512)*8)) + samples; then inverse-wavelet decode ping-pong 3N + 3N and in-place packed LF extent 5N + wavelet member + samples",
+  "S5": "wavelet member + docs/token_starts/c/samples + incremental partial container (no whole-container Vec, no member copy)"
+ }
+}

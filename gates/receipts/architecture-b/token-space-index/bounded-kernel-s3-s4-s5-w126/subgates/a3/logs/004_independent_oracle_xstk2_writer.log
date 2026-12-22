@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w126/a3work/bin/xstk2_container_lab build-xstk2 /mnt/nvme2n1/erikg/w126/a3work/a3_inputs/a3/S.u32 /mnt/nvme2n1/erikg/w126/a3work/Q.sa.oracle.u32 /mnt/nvme2n1/erikg/w126/a3work/expected_oracle.xstk2 0 - --span-policy 0
+rc=0 wall_s=0.197248
+--- stdout ---
+BUILD_XSTK2 N=835804 docs=2209 tokens=833594 seps=2209 terms=1 range_ranks=0 ranges=0 wavelet_chunks=17 file_bytes=2979480 logical_sha256=fbae3616de122eb842929ddba5de072dafcf5d3059ba3756be08e6801f710781

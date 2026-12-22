@@ -1,0 +1,73 @@
+{
+ "a10_build": {
+  "caps_ok": true,
+  "command": [
+   "/usr/bin/time",
+   "-v",
+   "xsa/target/release/xsa",
+   "token-build",
+   "--input-mode",
+   "builtin-tokenizer",
+   "--tokenizer",
+   "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+   "--tokenizer-config",
+   "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+   "--corpus",
+   "/mnt/nvme2n1/erikg/pf-10gb.txt",
+   "--docs-map",
+   "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+   "-o",
+   "/mnt/nvme2n1/erikg/w126/a10/out/a10.xstk2",
+   "-T",
+   "/mnt/nvme2n1/erikg/w126/a10/scratch",
+   "-j",
+   "16",
+   "--exec-range-ranks",
+   "0"
+  ],
+  "loadavg_end": [
+   7.88,
+   7.87,
+   13.12
+  ],
+  "loadavg_start": [
+   17.51,
+   21.72,
+   21.61
+  ],
+  "monitor_peaks": {
+   "main_pss_kb": 150,
+   "main_rss_kb": 1496,
+   "max_concurrent_procs": 3,
+   "max_proc_rss_kb": 18706084,
+   "out_partial_bytes": 6230545696,
+   "scratch_bytes": 28307848586,
+   "scratch_dir_walk_bytes": 25758564434,
+   "scratch_unlinked_or_mapped_bytes": 14735878978,
+   "tree_pss_kb": 18702809,
+   "tree_rss_kb": 18707580
+  },
+  "out_bytes": 6230545696,
+  "out_sha256": "cf0e8553ae6e18bef78a61a2eb4de5c51baf99c1ef628960f9abcc0884e9f4ee",
+  "rc": 0,
+  "scratch_dir": "/mnt/nvme2n1/erikg/w126/a10/scratch",
+  "scratch_peak_bytes": 28307848586,
+  "wall_s": 6382.369
+ },
+ "base_main": "7b834fba",
+ "binary_bytes": 84761904,
+ "binary_path": "/home/erikg/worktrees/sxgc/pi-worktree-be46d166-dc0d-48e9-b999-96a828659063-s0-0/xsa/target/release/xsa",
+ "binary_sha256": "1274711873e5c136990539878ce00beb5bc7fe715b81770124ceaed844fbe95c",
+ "changed_gate_files": [],
+ "changed_product_files": [
+  "xsa/src/bounded.rs",
+  "xsa/src/symbol_expansion.rs",
+  "xsa/src/token_build.rs",
+  "xsa/src/xstk2.rs"
+ ],
+ "git_head_at_receipt": "7b834fba2f90e0d8fab62c95fe0597e7ec342ddc",
+ "git_status_porcelain": "M docs/bounded-100gb-xstk2-design-w123.md\n M docs/one-day-roadmap.md\n M xsa/src/bounded.rs\n M xsa/src/symbol_expansion.rs\n M xsa/src/token_build.rs\n M xsa/src/xstk2.rs\n?? gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/",
+ "lane": "W126",
+ "note": "isolated worktree, one writer; nvme2 scratch (not /tmp); no 100GB build/container; no push/merge",
+ "schema": "sxgc-w126-bounded-kernel-s3-s4-s5-identity-v1"
+}

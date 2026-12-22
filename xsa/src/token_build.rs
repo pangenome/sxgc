@@ -22,8 +22,8 @@ use crate::token_tokenizer::{
     DirectDocsMap, ModeAValidationEvidence, Packed17BitHasher,
 };
 use crate::xstk2::{
-    build_xstk2_bytes, bytes32_to_hex, hex_to_bytes32, policy_id_from_name,
-    SpanBindingInput, Xstk2Identity, Xstk2Index, Xstk2WriteRequest, INPUT_MODE_BUILTIN_DIRECT,
+    bytes32_to_hex, hex_to_bytes32, policy_id_from_name, write_xstk2_file, SpanBindingInput,
+    Xstk2Identity, Xstk2Index, Xstk2WriteRequest, INPUT_MODE_BUILTIN_DIRECT,
     INPUT_MODE_BUILTIN_VALIDATED, INPUT_MODE_TIER1_SIDECAR,
 };
 use anyhow::{anyhow, bail, ensure, Context, Result};
@@ -1343,32 +1343,28 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         "direct_suffix_oracle_in_builder": false,
     }));
 
-    // --------------------------------------------------------- pack XSTK2 bytes
+    // --------------------------------------------------------- pack XSTK2 file
     let t_pack = Instant::now();
-    let (bytes, summary) = build_xstk2_bytes(Xstk2WriteRequest {
-        tape: &tape,
-        global_index: &global_index,
-        identity,
-        policy_id,
-        input_mode_id,
-        exec_range_ranks: a.exec_range_ranks,
-        span_binding,
-        manifest_extra: extra,
-        build_tool: json!({
-            "name": "xsa token-build",
-            "package_version": env!("CARGO_PKG_VERSION"),
-            "lane": LANE,
-        }),
-    })?;
-    let pack_ms = t_pack.elapsed().as_secs_f64() * 1e3;
     let partial_path = PathBuf::from(format!("{out_path_str}.partial"));
-    {
-        let mut f = File::create(&partial_path)
-            .with_context(|| format!("token-build: create {}", partial_path.display()))?;
-        f.write_all(&bytes)?;
-        f.flush()?;
-        f.sync_all()?;
-    }
+    let summary = write_xstk2_file(
+        &Xstk2WriteRequest {
+            tape: &tape,
+            global_index: &global_index,
+            identity,
+            policy_id,
+            input_mode_id,
+            exec_range_ranks: a.exec_range_ranks,
+            span_binding,
+            manifest_extra: extra,
+            build_tool: json!({
+                "name": "xsa token-build",
+                "package_version": env!("CARGO_PKG_VERSION"),
+                "lane": LANE,
+            }),
+        },
+        &partial_path,
+    )?;
+    let pack_ms = t_pack.elapsed().as_secs_f64() * 1e3;
     append_journal(
         &journal_path,
         &json!({

@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-be46d166-dc0d-48e9-b999-96a828659063-s0-0/xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w126/a3work/invalid/manifest_shard_field.xstk2 --patterns /mnt/nvme2n1/erikg/w126/a3work/one.pat --op next-token
+rc=1 wall_s=0.026346
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN: forbidden sharded manifest field shard_count
