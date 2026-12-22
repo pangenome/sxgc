@@ -1,0 +1,53 @@
+{
+ "expected_counts": {
+  "doc_count": 16119767,
+  "doc_count_source": "pilemap100 MANIFEST/seps/meta exact",
+  "global_terminator_count": 1,
+  "parse_l1_basis": "A10 measured m/N and k/N ratios",
+  "parse_l1_k_projection": 758789866,
+  "parse_l1_m_projection": 794063213,
+  "separator_count": 16119767,
+  "symbol_count_formula": "token_count + doc_count + 1 (one global TERM)",
+  "symbol_count_projection": 24559852098,
+  "token_count_projection": 24543732330,
+  "token_count_projection_basis": "A10 measured 0.2454373233 tokens/byte x 100e9 bytes; projection only (no 100GB tokenization run)",
+  "token_count_projection_range": {
+   "high_a10_density": 24543732330,
+   "low_100mb_density": 24253686000
+  }
+ },
+ "inputs": {
+  "a10_token_density_tokens_per_byte": 0.2454373233,
+  "doc_count": 16119767,
+  "max_doc_bytes_measured_map": 47678952,
+  "raw_bytes": 100000000000
+ },
+ "output_projection": {
+  "bytes_per_symbol_a10_measured": 2.536893435279486,
+  "cap_bytes": 80000000000,
+  "cap_ratio": 0.7788215944875,
+  "headroom_bytes": 17694272441,
+  "xstk2_projection_bytes": 62305727559
+ },
+ "query_projections": {
+  "a10_open_validation_ms": 38356.1,
+  "a10_query_max_rss_kb": 12490896,
+  "cap_ratio": 0.4653,
+  "direct_query_span_cost_a10": "21.2-21.3 min per 86-pattern invocation (15,148 docs / 709M tokens re-tokenized on demand)",
+  "linear_100gb_open_validation_s": 384,
+  "linear_100gb_query_rss_bytes": 127907055791,
+  "query_rss_cap_bytes": 274877906944,
+  "serving_claim": false
+ },
+ "wall_projection_linear_current_kernel": {
+  "a10_wall_s": 6332.841,
+  "cap_ratio": 0.733,
+  "cap_s": 86400,
+  "expansion_total_ms_linear_projection_s": 24603,
+  "non_expansion_non_tokenize_projection_s": 1005,
+  "projected_100gb_wall_s": 63329,
+  "seconds_per_symbol": 2.578539510385122e-06,
+  "tokenize_ms_linear_projection_s": 37721,
+  "tokenize_note": "current direct mode2 tokenization loop is single-threaded (j is ignored for tokenization); 10x linear alone is ~10.5 h"
+ }
+}

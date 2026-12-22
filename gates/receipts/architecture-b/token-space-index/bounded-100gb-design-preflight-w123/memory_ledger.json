@@ -1,0 +1,848 @@
+{
+ "a10_w122_measured_calibration": {
+  "N": 2455979819,
+  "build_ratio_measured": {
+   "note": "A10 peaks measured inside the W122 approved caps (128 GiB RSS / 32 GB scratch / 8 GB output / 21600 s wall)",
+   "peak_rss_gib_range": [
+    76.2,
+    82.3
+   ],
+   "scratch_final_bytes": 11108392705
+  },
+  "build_tree_rss_bytes": 81784004608,
+  "build_wall_s": 6332.841,
+  "build_xsa_peak_rss_bytes": 81551667200,
+  "bytes_per_symbol": {
+   "build_tree_rss": 33.29994976966054,
+   "build_xsa_peak_rss": 33.205349070500645,
+   "output": 2.536893435279486,
+   "query_max_rss": 5.207973373823558,
+   "scratch_peak": 5.167389615671756,
+   "wall_us": 2.578539510385122
+  },
+  "docs": 1606585,
+  "expansion_ms": 387853.75,
+  "expansion_total_ms": 2460312.16,
+  "index_validation_ms": 39591.48,
+  "max_doc_bytes": 8394481,
+  "out_bytes": 6230559080,
+  "owned_distinct_strides": 2393229742,
+  "pack_ms": 24907.31,
+  "parse_l1_k": 75878820,
+  "parse_l1_m": 79406147,
+  "pfp_levels": 7,
+  "query_max_rss_kb": 12490896,
+  "query_open_validation_ms": 38356.1,
+  "radix_symbol_buckets": 100018,
+  "raw_bytes": 10000000000,
+  "scratch_peak_bytes": 12691004613,
+  "tokenize_ms": 3772055.56,
+  "tokens": 2454373233,
+  "verification_ms": 710760.25
+ },
+ "bounded_design_100gb_ledger": {
+  "design_query_ledger": {
+   "cap_bytes": 274877906944,
+   "current_open_projection_bytes": 127932835947,
+   "direct_op_query_span_cost": "on-demand document re-tokenization; A10 measured 21.2-21.3 min per 86-pattern invocation (15,148 docs / 709M tokens); 100GB worst case scales with re-tokenized occurrences; honest cost, no serving claim",
+   "open_streaming_cap_ratio": 0.228,
+   "open_streaming_formula": "one wavelet copy ~2.39*N + samples 0.125*N + docs 48*D + O(1) buffers",
+   "open_streaming_projection_bytes": 62557126889,
+   "open_validation_projection_s": 384,
+   "warm_query_latency": "us-to-ms per pattern after open; LF steps bounded by SA_STRIDE=64; no serving threshold/claim"
+  },
+  "design_resident_credit_ceiling_GiB": 32.0,
+  "design_resident_credit_ceiling_bytes": 34359738368,
+  "design_rss_cap_bytes": 274877906944,
+  "design_rss_headroom_bytes": 240518168576,
+  "design_rss_note": "xsa parent + tool/rayon children are each bounded by the stage dial; declared ceiling 32 GiB per stage process, projected tree peak <= 96 GiB (<=0.35x the 256 GiB cap)",
+  "design_scratch_cap_bytes": 256000000000,
+  "design_scratch_cap_ratio": 0.817,
+  "design_scratch_headroom_bytes": 46857509339,
+  "design_scratch_peak_bytes": 209142490661,
+  "design_scratch_peak_stage": "S4_global_bwt_wavelet_index",
+  "design_stage_scratch_peaks_bytes": {
+   "S1_frontend_tokenize_and_tape": 147939424200,
+   "S2_pfp_recursive_parse_lift": 156043615355,
+   "S3_owned_offset_expansion": 163610708606,
+   "S4_global_bwt_wavelet_index": 209142490661,
+   "S5_container_pack_and_publish": 124669417244
+  },
+  "design_wall_projection": {
+   "cap_ratio": 0.375,
+   "cap_s": 86400,
+   "expansion_in_ram_sort_10x_projection_s": 3879,
+   "expansion_streaming_passes_projection_s": 800,
+   "frontend_parallel_tokenize_s": 4715,
+   "frontend_tape_reverse_pass_s": 300,
+   "headroom_s": 54032,
+   "pack_streaming_projection_s": 249,
+   "pfp_chain_10x_projection_s": 13617,
+   "streaming_order_verification_10x_projection_s": 7108,
+   "total_projection_s": 32368,
+   "wavelet_streaming_17_levels_projection_s": 1700
+  },
+  "one_mode_rule": "every phase resident set = declared dial credit + O(1) buffers; page-cache-backed scratch extents are charged in the scratch ledger, not the RSS dial",
+  "stage_mechanics_and_ledgers": {
+   "S1_frontend_tokenize_and_tape": {
+    "mechanics": [
+     "Stream documents in m15 ordinal order; per-doc bounded read+tokenize with max_doc_bytes credit; write packed S tape (3 B/symbol) sequentially and accumulate the exact token_ids 17-bit stream hash, per-doc u32 counts hash, docs/token_start row spools on scratch.",
+     "One sequential reverse block pass over S writes Q.ids (Q=rotate_left(reverse(S),1)); delete S; identity hashes unchanged (digest definitions unchanged)."
+    ],
+    "refusals": [
+     "TOKEN_INDEX_DOC_EXCEEDS_BUFFER_CREDIT (doc bytes > declared per-doc credit)",
+     "TOKEN_INDEX_SCRATCH_BUDGET_REFUSED (charged scratch > SCRATCH_MAX, printed with numbers)",
+     "TOKEN_INDEX_FREE_SPACE_REFUSED (statvfs free < scratch_peak + partial_output + 10%)"
+    ],
+    "resident_credit_ceiling_bytes": 17179869184,
+    "resident_formula": "workers*(tokenizer + max_doc_bytes + ids + spans) + ordered reorder window + O(1) hash/spool buffers",
+    "scratch_ledger": [
+     {
+      "GB": 73.68,
+      "GiB": 68.62,
+      "bytes": 73679556294,
+      "formula": "3*N",
+      "name": "S_tape_packed",
+      "note": "present only during front-end pass"
+     },
+     {
+      "GB": 73.68,
+      "GiB": 68.62,
+      "bytes": 73679556294,
+      "formula": "3*N",
+      "name": "Q_ids_packed",
+      "note": "written by reverse pass; retained for PFP/expansion"
+     },
+     {
+      "GB": 0.58,
+      "GiB": 0.54,
+      "bytes": 580311612,
+      "formula": "36*D",
+      "name": "docs_token_starts_spools",
+      "note": "written streaming; never O(N) RAM"
+     }
+    ]
+   },
+   "S2_pfp_recursive_parse_lift": {
+    "mechanics": [
+     "pfp_parse ids streams the packed lower tape in bounded blocks (64 MiB stripe, MAP_PRIVATE or pread MiB blocks) instead of allocating a decoded u64 n-array; the trigger needs only W-1=7 carry symbols at stripe edges and windows crossing an edge are owned by the stripe containing their start and read lookahead from the mapping.",
+     "All m-sized columns (parse.u64, typemeta, naming.records, occ.ends, inverse) remain MAP_SHARED scratch extents charged in the scratch ledger, not anonymous RSS.",
+     "Ambiguous tails always spill to a bounded charged extent; resident tail credit fixed (4 GiB), never scaled with n; tail gather uses MiB-block depth-first pread/pwrite (MACHINE_LAW).",
+     "pfp_lift keeps its fixed LIFT_SORT_BYTES=2 GiB / LIFT_FREE_BYTES=2 GiB per range/wave; wave count is execution-only and range-size invariant (exact inverse)."
+    ],
+    "refusals": [
+     "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED replaced by fixed-credit refusal: parsed workspace charge > PFP_NAMING_WORKSPACE_MAX",
+     "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED (ledger > SCRATCH_MAX)",
+     "TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED (tail volume > declared ceiling)"
+    ],
+    "resident_credit_ceiling_bytes": 34359738368,
+    "resident_formula": "fixed(parse.cpp controls) + decoded_block(<=64 MiB) + min(tail_volume, tail_credit=4 GiB) + O(workers) radix stacks; independent of n",
+    "scratch_ledger": [
+     {
+      "GB": 73.68,
+      "GiB": 68.62,
+      "bytes": 73679556294,
+      "formula": "3*N",
+      "name": "Q_ids_packed",
+      "note": "retained through expansion"
+     },
+     {
+      "GB": 3.18,
+      "GiB": 2.96,
+      "bytes": 3176252852,
+      "formula": "4*m",
+      "name": "l1_parse_u64",
+      "note": ""
+     },
+     {
+      "GB": 6.83,
+      "GiB": 6.36,
+      "bytes": 6829108794,
+      "formula": "9*k",
+      "name": "l1_typemeta",
+      "note": ""
+     },
+     {
+      "GB": 3.18,
+      "GiB": 2.96,
+      "bytes": 3176252852,
+      "formula": "4*m",
+      "name": "l1_inverse",
+      "note": ""
+     },
+     {
+      "GB": 19.06,
+      "GiB": 17.75,
+      "bytes": 19057517112,
+      "formula": "24*m",
+      "name": "naming_records",
+      "note": "MAP_SHARED scratch extent"
+     },
+     {
+      "GB": 6.35,
+      "GiB": 5.92,
+      "bytes": 6352505704,
+      "formula": "8*m",
+      "name": "occ_ends",
+      "note": "retired after naming"
+     },
+     {
+      "GB": 24.0,
+      "GiB": 22.35,
+      "bytes": 24000000000,
+      "formula": "declared ceiling",
+      "name": "ambiguous_tails_ceiling",
+      "note": "hard charged ceiling; refuse if tail volume exceeds it"
+     },
+     {
+      "GB": 19.77,
+      "GiB": 18.41,
+      "bytes": 19772421747,
+      "formula": "<=1.5*l1_live",
+      "name": "higher_levels",
+      "note": "conservative sum of remaining PFP levels"
+     }
+    ]
+   },
+   "S3_owned_offset_expansion": {
+    "mechanics": [
+     "Streaming stable MSD distribution expansion (MACHINE_LAW range-bucket pattern): partition the global order by first symbol with bounded sequential passes over Q; group position lists stay in ascending position order after every stable route, so occurrence metadata joins remain monotone/sequential (occ via in-RAM 5*m occ_start prefix = 4 GB, succ via sequential inverse reads).",
+     "Each group is refined by symbol digit in bounded RAM up to a declared position credit (pass credit <= 2^31 positions/5 B = 10 GiB; groups larger than the credit split across sequential passes by the next symbol); leaves <= SORT_LEAF=32 or depth >= PREFIX_CUTOFF=64 use the exact comparator; equal-window groups are ordered by (successor phrase rank, position) as today.",
+     "Final ranks are assigned by global 64-bit bucket bases; BWT symbol Q[p-1] (wrap Q[N-1]=TERM) and SA_R samples ((p+1) mod N at every 64th rank) are emitted sequentially in final rank order during the emit pass (no SA_R whole-array spool), with exec_range_dir global base/carry rows only when requested.",
+     "No whole-N arrays resident; no direct suffix oracle; same generic engine for byte/token (only word width/range and boundary policy differ)."
+    ],
+    "pass_cost": "passes >= ceil(N / pass_credit_positions) first-symbol range passes; each pass reads Q sequentially (3*N bytes); worst-case <= 64 refinement depths before comparator leaf fallback",
+    "refusals": [
+     "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED (group/kind > declared dial)",
+     "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED",
+     "TOKEN_SPACE_EXPANSION_ORDER_INVALID (strict order/permutation verification on emitted stream)"
+    ],
+    "resident_credit_ceiling_bytes": 34359738368,
+    "resident_formula": "dial: position_credit*5 B + RefineWs(tmp<=group size*8 B) + occ_start 5*m + group directory (<= #buckets*24 B) + O(workers) buffers",
+    "scratch_ledger": [
+     {
+      "GB": 73.68,
+      "GiB": 68.62,
+      "bytes": 73679556294,
+      "formula": "3*N",
+      "name": "Q_ids_packed",
+      "note": "sequential scans per pass"
+     },
+     {
+      "GB": 13.18,
+      "GiB": 12.28,
+      "bytes": 13181614498,
+      "formula": "4*m+9*k+4*m",
+      "name": "l1_columns",
+      "note": ""
+     },
+     {
+      "GB": 73.68,
+      "GiB": 68.62,
+      "bytes": 73679556294,
+      "formula": "3*N",
+      "name": "bwt_packed",
+      "note": "emitted sequentially in final rank order"
+     },
+     {
+      "GB": 3.07,
+      "GiB": 2.86,
+      "bytes": 3069981520,
+      "formula": "8*ceil(N/64)",
+      "name": "sa_samples",
+      "note": ""
+     }
+    ]
+   },
+   "S4_global_bwt_wavelet_index": {
+    "mechanics": [
+     "Build the 17-level global wavelet by streaming stable-partition passes over the BWT scratch file: level l reads BWT (3 B/symbol) sequentially, writes packed bitvector n/8 + rank blocks n/512*8, and writes the permuted next-level BWT (3*N) sequentially; ping-pong files only.",
+     "C table (100281 u64) and global 64-bit counters stay small; SA samples are already 8 B global.",
+     "Cross-check C frequencies against wavelet histogram and BWT inversion on a streaming single-cycle LF walk (no whole-N lf/rev arrays)."
+    ],
+    "refusals": [
+     "TOKEN_INDEX_WAVELET_INVALID (structure/rank/histogram invariants)",
+     "TOKEN_INDEX_C_TABLE_MISMATCH",
+     "TOKEN_INDEX_SCRATCH_REFUSED"
+    ],
+    "resident_credit_ceiling_bytes": 17179869184,
+    "resident_formula": "blocked stream buffers (1-8 MiB) + C table 0.8 MB + level metadata 17*(n/512)*... streamed",
+    "scratch_ledger": [
+     {
+      "GB": 73.68,
+      "GiB": 68.62,
+      "bytes": 73679556294,
+      "formula": "3*N",
+      "name": "bwt_current",
+      "note": ""
+     },
+     {
+      "GB": 73.68,
+      "GiB": 68.62,
+      "bytes": 73679556294,
+      "formula": "3*N",
+      "name": "bwt_next_level",
+      "note": "ping-pong permutation"
+     },
+     {
+      "GB": 52.19,
+      "GiB": 48.61,
+      "bytes": 52189685721,
+      "formula": "17*N/8",
+      "name": "wavelet_packed_17_levels",
+      "note": ""
+     },
+     {
+      "GB": 6.52,
+      "GiB": 6.08,
+      "bytes": 6523710832,
+      "formula": "17*ceil(N/512)*8",
+      "name": "wavelet_rank_blocks",
+      "note": ""
+     },
+     {
+      "GB": 3.07,
+      "GiB": 2.86,
+      "bytes": 3069981520,
+      "formula": "8*ceil(N/64)",
+      "name": "sa_samples",
+      "note": ""
+     }
+    ]
+   },
+   "S5_container_pack_and_publish": {
+    "mechanics": [
+     "Write header placeholder, members in ascending id order with 8-byte alignment, directory and footer streaming to OUT.partial; hash each member and the logical digest incrementally; no whole-container Vec<u8>.",
+     "docs/token_starts/counts members stream from the front-end spools; wavelet member streams from the per-level packed/rb files; SA samples/exec_range_dir/span_binding/manifest are small or streamed.",
+     "Fail-closed open validation is performed by streaming the .partial file (member SHA-256 and structure checks); atomic hard_link publish; pre/post asset hash no-mutation checks."
+    ],
+    "refusals": [
+     "TOKEN_INDEX_OUTPUT_EXISTS / TOKEN_INDEX_OUTPUT_PATH_REFUSED",
+     "TOKEN_INDEX_INPUT_MUTATED",
+     "XSTK2_PATH_UNIFICATION_GUARD_REFUSED (internal xstk2 invariants: one global TERM, SEP==doc_count, no sharded fields)"
+    ],
+    "resident_credit_ceiling_bytes": 8589934592,
+    "resident_formula": "Io buffers (<=8 MiB) + manifest JSON (KB) + header/dir/footer",
+    "scratch_ledger": [
+     {
+      "GB": 58.71,
+      "GiB": 54.68,
+      "bytes": 58713396553,
+      "formula": "~2.39*N",
+      "name": "wavelet_members_final",
+      "note": ""
+     },
+     {
+      "GB": 3.65,
+      "GiB": 3.4,
+      "bytes": 3650293132,
+      "formula": "36*D + 8*ceil(N/64)",
+      "name": "docs_token_starts_sa",
+      "note": ""
+     },
+     {
+      "GB": 62.31,
+      "GiB": 58.03,
+      "bytes": 62305727559,
+      "formula": "2.5369*N",
+      "name": "partial_output",
+      "note": "OUT.partial; renamed to final at publish"
+     }
+    ]
+   }
+  }
+ },
+ "current_engine_100gb_projection": {
+  "breaches": {
+   "current_engine_workspace_refusal_at_100gb": {
+    "n": 24559852098,
+    "naming_workspace_cap_bytes": 68719476736,
+    "naming_workspace_charge_24n": 589436450352,
+    "refusal_before_any_100gb_build": true,
+    "scratch_cap_bytes": 32000000000,
+    "scratch_charge_8n": 196478816784,
+    "source_refs": [
+     "xsa/src/symbol_expansion.rs:42-47 (PFP_MAX_NAMING_WORKSPACE_BYTES=64GiB, PFP_MAX_SCRATCH_BYTES=32e9)",
+     "xsa/src/symbol_expansion.rs:441-472 (pfp_naming_workspace_bytes / pfp_parse_scratch_bytes)",
+     "xsa/src/symbol_expansion.rs:496-500 (run_pfp_chain calls index_order_tape() BEFORE pfp_stage_budgets(n))"
+    ]
+   },
+   "output_cap_bytes": 80000000000,
+   "output_projection_bytes": 62305727559,
+   "peak_build_rss_cap_bytes": 274877906944,
+   "peak_build_rss_linear_projection_bytes": 817841841214,
+   "peak_build_rss_over_cap_ratio": 2.975,
+   "scratch_cap_bytes": 256000000000,
+   "scratch_linear_projection_bytes": 126910324694
+  },
+  "linear_a10_calibration_projection": {
+   "build_tree_rss_cap_ratio": 2.975,
+   "build_tree_rss_linear_projection_bytes": 817841841214,
+   "build_xsa_peak_rss_linear_projection_bytes": 815518462034,
+   "query_max_rss_linear_projection_bytes": 127907055791,
+   "query_rss_cap_ratio": 0.465,
+   "scratch_peak_cap_ratio": 0.496,
+   "scratch_peak_linear_projection_bytes": 126910324694
+  },
+  "source_structure_refs": [
+   "xsa/src/token_build.rs:846-848 symbols.reserve((total_tokens+n_docs+1)) upper bound = content bytes",
+   "xsa/src/token_build.rs:868-890 direct mode2 per-doc tokenize loop (single-threaded)",
+   "xsa/src/symbol_expansion.rs:95-123 SymbolTape (symbols Vec<u32> + rows Vec<DocRow>)",
+   "xsa/src/symbol_expansion.rs:201-209 index_order_tape()",
+   "xsa/src/symbol_expansion.rs:753-980 expand_owned_offsets (occ_of_pos/order Vec<u64>, seen Vec<bool>)",
+   "xsa/src/symbol_expansion.rs:1446-1570 build_global_index (bwt/lf/rev/temp/wavelet/sa_samples)",
+   "xsa/src/symbol_expansion.rs:993-1120 WaveletGlobal::build (cur/next/packed/rb)",
+   "xsa/src/xstk2.rs:756-983 build_xstk2_bytes (member copies + whole out Vec<u8>)",
+   "xsa/src/xstk2.rs:1021-1025 Xstk2Index::open read_to_end whole container"
+  ],
+  "stage_totals_bytes": {
+   "expansion_current_peak_estimate": 854378285610,
+   "frontend_current_peak_estimate": 598471250940,
+   "index_current_peak_estimate": 1142416870372,
+   "pack_current_peak_estimate": 281622222163,
+   "pfp_current_peak_alloc_estimate": 1708661579978,
+   "query_current_peak_estimate": 127932835947
+  },
+  "stage_totals_note": "stage_totals_bytes are sums of the listed formula terms per stage (conservative upper bounds); the linear W122 A10 calibration projection below is the measured reference",
+  "stages": {
+   "container_pack": [
+    {
+     "GB": 98.24,
+     "GiB": 91.49,
+     "bytes": 98239408392,
+     "formula": "4*N",
+     "name": "tape_symbols",
+     "note": ""
+    },
+    {
+     "GB": 58.71,
+     "GiB": 54.68,
+     "bytes": 58713396540,
+     "formula": "~2.39*N",
+     "name": "wavelet_members",
+     "note": "WaveletGlobal packed+rb"
+    },
+    {
+     "GB": 58.71,
+     "GiB": 54.68,
+     "bytes": 58713396540,
+     "formula": "~2.39*N",
+     "name": "wavelet_to_member_copy",
+     "note": "to_member() allocates a second full copy"
+    },
+    {
+     "GB": 0.58,
+     "GiB": 0.54,
+     "bytes": 580311612,
+     "formula": "36*D",
+     "name": "docs_token_starts_counts",
+     "note": "docs 16B + token_starts 16B + counts 4B per doc"
+    },
+    {
+     "GB": 3.07,
+     "GiB": 2.86,
+     "bytes": 3069981520,
+     "formula": "8*N/64",
+     "name": "sa_member",
+     "note": ""
+    },
+    {
+     "GB": 62.31,
+     "GiB": 58.03,
+     "bytes": 62305727559,
+     "formula": "2.5369*N",
+     "name": "out_buffer",
+     "note": "build_xstk2_bytes builds the whole container in one Vec<u8>"
+    }
+   ],
+   "frontend_tokenize_and_tape": [
+    {
+     "GB": 98.24,
+     "GiB": 91.49,
+     "bytes": 98239408392,
+     "formula": "4*N",
+     "name": "symbols_vec_u32",
+     "note": "token_build.rs direct loop; single Vec<u32> of all content+SEP symbols, then TERM"
+    },
+    {
+     "GB": 400.0,
+     "GiB": 372.53,
+     "bytes": 400000000008,
+     "formula": "4*(content_bytes + D + 1)",
+     "name": "symbols_reserve_capacity",
+     "note": "symbols.reserve((total_tokens+n_docs+1)) with total_tokens=sum(content_end-content_start)=content bytes (upper bound)"
+    },
+    {
+     "GB": 0.77,
+     "GiB": 0.72,
+     "bytes": 773748816,
+     "formula": "48*D",
+     "name": "rows_docrow",
+     "note": "DocRow (5xu64+bool padded) Vec<DocRow> from SymbolTape::from_symbols"
+    },
+    {
+     "GB": 0.06,
+     "GiB": 0.06,
+     "bytes": 64479068,
+     "formula": "4*D",
+     "name": "token_counts",
+     "note": "Vec<u32> per-doc counts"
+    },
+    {
+     "GB": 0.87,
+     "GiB": 0.81,
+     "bytes": 872483432,
+     "formula": "seps+meta+starts+content_end",
+     "name": "docs_map_open_transient",
+     "note": "DirectDocsMap::open reads seps.bin and meta.bin whole plus start/end arrays"
+    },
+    {
+     "GB": 0.28,
+     "GiB": 0.26,
+     "bytes": 281722832,
+     "formula": "max_doc_bytes + 4*max_doc_tokens + 16*max_doc_tokens",
+     "name": "per_doc_transient",
+     "note": "one doc raw buf + tokenize_bytes ids + TokenByteSpan spans (W97 projected max doc tokens 11,702,194)"
+    }
+   ],
+   "global_index_bwt_wavelet": [
+    {
+     "GB": 98.24,
+     "GiB": 91.49,
+     "bytes": 98239408392,
+     "formula": "4*N",
+     "name": "tape_symbols",
+     "note": ""
+    },
+    {
+     "GB": 196.48,
+     "GiB": 182.99,
+     "bytes": 196478816784,
+     "formula": "8*N",
+     "name": "sa_q",
+     "note": "owned permutation indexed by rank"
+    },
+    {
+     "GB": 98.24,
+     "GiB": 91.49,
+     "bytes": 98239408392,
+     "formula": "4*N",
+     "name": "q_symbols",
+     "note": "index_order_tape() third copy"
+    },
+    {
+     "GB": 98.24,
+     "GiB": 91.49,
+     "bytes": 98239408392,
+     "formula": "4*N",
+     "name": "bwt",
+     "note": "Vec<u32> BWT"
+    },
+    {
+     "GB": 196.48,
+     "GiB": 182.99,
+     "bytes": 196478816784,
+     "formula": "8*N",
+     "name": "bwt_inversion_lf",
+     "note": "LF vector inside BWT-inversion check block"
+    },
+    {
+     "GB": 98.24,
+     "GiB": 91.49,
+     "bytes": 98239408392,
+     "formula": "4*N",
+     "name": "bwt_inversion_rev",
+     "note": "reversed sequence check vector"
+    },
+    {
+     "GB": 196.48,
+     "GiB": 182.99,
+     "bytes": 196478816784,
+     "formula": "8*N",
+     "name": "wavelet_cur_next",
+     "note": "cur=bwt.to_vec() + next permuted copy"
+    },
+    {
+     "GB": 52.19,
+     "GiB": 48.61,
+     "bytes": 52189685708,
+     "formula": "17*N/8",
+     "name": "wavelet_packed_17_levels",
+     "note": "packed bitvectors all levels resident"
+    },
+    {
+     "GB": 6.52,
+     "GiB": 6.08,
+     "bytes": 6523710832,
+     "formula": "17*ceil(N/512)*8",
+     "name": "wavelet_rank_blocks",
+     "note": "512-bit cumulative rank blocks"
+    },
+    {
+     "GB": 3.07,
+     "GiB": 2.86,
+     "bytes": 3069981520,
+     "formula": "8*ceil(N/64)",
+     "name": "sa_samples",
+     "note": "global SA_R samples"
+    },
+    {
+     "GB": 98.24,
+     "GiB": 91.49,
+     "bytes": 98239408392,
+     "formula": "4*N",
+     "name": "bwt_sha_temp",
+     "note": "bwt.iter().flat_map(to_le_bytes()).collect::<Vec<u8>>() for BWT SHA-256"
+    }
+   ],
+   "owned_offset_expansion": [
+    {
+     "GB": 98.24,
+     "GiB": 91.49,
+     "bytes": 98239408392,
+     "formula": "4*N",
+     "name": "tape_symbols",
+     "note": "SymbolTape.symbols still resident"
+    },
+    {
+     "GB": 98.24,
+     "GiB": 91.49,
+     "bytes": 98239408392,
+     "formula": "4*N",
+     "name": "q_symbols_copy",
+     "note": "expand_owned_offsets index_order_tape() copy"
+    },
+    {
+     "GB": 6.35,
+     "GiB": 5.92,
+     "bytes": 6352505704,
+     "formula": "8*m",
+     "name": "parse_ids_vec_u64",
+     "note": "read_ids_column Vec<u64>"
+    },
+    {
+     "GB": 12.14,
+     "GiB": 11.31,
+     "bytes": 12140637856,
+     "formula": "16*k",
+     "name": "typemeta_freqs_strides",
+     "note": "Vec<u64> freqs + strides"
+    },
+    {
+     "GB": 6.35,
+     "GiB": 5.92,
+     "bytes": 6352505704,
+     "formula": "8*m",
+     "name": "inverse_ranks_vec_u64",
+     "note": "read_inverse_column Vec<u64>"
+    },
+    {
+     "GB": 19.06,
+     "GiB": 17.75,
+     "bytes": 19057517112,
+     "formula": "24*m",
+     "name": "occ_start_rep_len_succ",
+     "note": "three Vec<u64> per occurrence"
+    },
+    {
+     "GB": 196.48,
+     "GiB": 182.99,
+     "bytes": 196478816784,
+     "formula": "8*N",
+     "name": "occ_of_pos",
+     "note": "Vec<u64> position -> occurrence"
+    },
+    {
+     "GB": 196.48,
+     "GiB": 182.99,
+     "bytes": 196478816784,
+     "formula": "8*N",
+     "name": "order",
+     "note": "Vec<u64> global suffix permutation"
+    },
+    {
+     "GB": 24.56,
+     "GiB": 22.87,
+     "bytes": 24559852098,
+     "formula": "1*N",
+     "name": "seen_perm_check",
+     "note": "Vec<bool> permutation/strict-order verification"
+    },
+    {
+     "GB": 196.48,
+     "GiB": 182.99,
+     "bytes": 196478816784,
+     "formula": "<=8*N per active worker (bucket-bounded)",
+     "name": "refine_ws_tmp",
+     "note": "RefineWs.tmp resize to slice len; worst-case one full bucket"
+    }
+   ],
+   "pfp_chain": [
+    {
+     "GB": 98.24,
+     "GiB": 91.49,
+     "bytes": 98239408392,
+     "formula": "4*N",
+     "name": "q_index_order_copy",
+     "note": "tape.index_order_tape() copy allocated in run_pfp_chain BEFORE the charged budget refusal"
+    },
+    {
+     "GB": 196.48,
+     "GiB": 182.99,
+     "bytes": 196478816784,
+     "formula": "8*N",
+     "name": "write_ids_ids_u64",
+     "note": "write_ids_column transient Vec<u64>"
+    },
+    {
+     "GB": 98.24,
+     "GiB": 91.49,
+     "bytes": 98239408392,
+     "formula": "4*N",
+     "name": "write_ids_out_u8",
+     "note": "write_ids_column packed out Vec<u8> width_for(sigma-1)=4"
+    },
+    {
+     "GB": 589.44,
+     "GiB": 548.96,
+     "bytes": 589436450352,
+     "formula": "24*N",
+     "name": "p1_naming_workspace_charge",
+     "note": "pfp_naming_workspace_bytes: decode 8B + tail arena 16B per symbol; REFUSED above 64 GiB cap"
+    },
+    {
+     "GB": 196.48,
+     "GiB": 182.99,
+     "bytes": 196478816784,
+     "formula": "8*N",
+     "name": "p1_scratch_charge",
+     "note": "pfp_parse_scratch_bytes; REFUSED above 32 GB A10 cap"
+    },
+    {
+     "GB": 196.48,
+     "GiB": 182.99,
+     "bytes": 196478816784,
+     "formula": "8*N",
+     "name": "parse_decoded_u64",
+     "note": "parse.cpp ids level decoded anonymous u64 lower tape"
+    },
+    {
+     "GB": 294.72,
+     "GiB": 274.48,
+     "bytes": 294718225176,
+     "formula": "<= (memory-fixed)/2",
+     "name": "parse_tail_arena_resident",
+     "note": "resident ambiguous tails up to arena/2 when volume fits; otherwise spilled"
+    },
+    {
+     "GB": 3.18,
+     "GiB": 2.96,
+     "bytes": 3176252852,
+     "formula": "4*m",
+     "name": "parse_u64_column",
+     "note": "parse.u64 packed column (width_for(k-1)=4)"
+    },
+    {
+     "GB": 6.83,
+     "GiB": 6.36,
+     "bytes": 6829108794,
+     "formula": "9*k",
+     "name": "typemeta_column",
+     "note": "typemeta freqs width_for(m)=4 + strides width_for(n)=5"
+    },
+    {
+     "GB": 19.06,
+     "GiB": 17.75,
+     "bytes": 19057517112,
+     "formula": "24*m",
+     "name": "naming_records",
+     "note": "Occ records (mmap MAP_SHARED scratch)"
+    },
+    {
+     "GB": 6.35,
+     "GiB": 5.92,
+     "bytes": 6352505704,
+     "formula": "8*m",
+     "name": "occ_ends",
+     "note": "trigger occurrences scratch"
+    },
+    {
+     "GB": 3.18,
+     "GiB": 2.96,
+     "bytes": 3176252852,
+     "formula": "4*m",
+     "name": "inverse_column",
+     "note": "lifted P1 inverse packed column"
+    }
+   ],
+   "query_open": [
+    {
+     "GB": 62.31,
+     "GiB": 58.03,
+     "bytes": 62305727559,
+     "formula": "2.5369*N",
+     "name": "container_read_to_end",
+     "note": "Xstk2Index::open reads the entire container into raw Vec<u8>"
+    },
+    {
+     "GB": 58.71,
+     "GiB": 54.68,
+     "bytes": 58713396540,
+     "formula": "~2.39*N",
+     "name": "wavelet_from_member_copy",
+     "note": "WaveletGlobal::from_member copies packed+rb out of raw"
+    },
+    {
+     "GB": 0.77,
+     "GiB": 0.72,
+     "bytes": 773748816,
+     "formula": "48*D",
+     "name": "docs_rows",
+     "note": "Vec<Xstk2DocRow>"
+    },
+    {
+     "GB": 3.07,
+     "GiB": 2.86,
+     "bytes": 3069981520,
+     "formula": "8*N/64",
+     "name": "sa_samples",
+     "note": ""
+    },
+    {
+     "GB": 3.07,
+     "GiB": 2.86,
+     "bytes": 3069981512,
+     "formula": "N/8",
+     "name": "sa_duplicate_seen_bitmap",
+     "note": "duplicate sample check bitmap"
+    }
+   ]
+  }
+ },
+ "lane": "W123",
+ "note": "All byte figures are 100GB projections on N=projected symbol count unless marked measured A10.",
+ "schema": "sxgc-w123-bounded-100gb-design-memory-ledger-v1",
+ "symbols_and_widths": {
+  "N_projected": 24559852098,
+  "current_tape_width_rule": "width_for(sigma-1)=4 B (columns.rs width_for)",
+  "design_internal_tape_width_rule": "ceil(word_bits/8)=3 B token / 1 B byte (generic alphabet width; scratch-only)",
+  "doc_count": 16119767,
+  "parse_l1_k_projected": 758789866,
+  "parse_l1_m_projected": 794063213,
+  "sep_id": 100278,
+  "sigma_token": 100280,
+  "term_id": 100279,
+  "token_content_max": 100277,
+  "widths": {
+   "current_symbol_u32": 4,
+   "design_symbol_17bit": 3,
+   "meta_u32": 4,
+   "pos_packed_100gb": 5,
+   "pos_u64": 8,
+   "rank_block": 512,
+   "sa_stride": 64,
+   "waves": 17
+  },
+  "word_bits": 17
+ }
+}

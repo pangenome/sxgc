@@ -1,0 +1,60 @@
+{
+ "child_max_rss_kb": 126724,
+ "chunks": 16,
+ "corpus": {
+  "bytes": 3956451,
+  "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+  "sha256": "a5def32e0f42d7af2ce80563021fb506c62a23f483e61c048fc5febb209ae1b7"
+ },
+ "doc_window": [
+  0,
+  2209
+ ],
+ "docs_map": {
+  "anchor_count": 35,
+  "anchor_stride": 64,
+  "doc_count": 2209,
+  "meta_bytes": null,
+  "meta_sha256": null,
+  "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map",
+  "policy": "xsep_v1_flags1_last_partial_tail",
+  "separator_count": 2208,
+  "seps_bytes": 9164,
+  "seps_sha256": "b560dcb1ebc725f56f7b49a5f55f90e9c4cf9d8bcbd7d2409ada8da3dbf667be"
+ },
+ "docs_processed": 2209,
+ "framing_bytes_checked": 2208,
+ "lane": "W123",
+ "loadavg_end": [
+  "50.93",
+  "52.93",
+  "55.58"
+ ],
+ "max_doc_bytes": 20089,
+ "memory_formula": "workers*(tokenizer + max_doc_bytes + ids + spellings) + 4*doc_count (ordered counts streaming digest) + patterns*(1+sigma_next) counters; no global token stream, no index, no spool",
+ "no_index_read": true,
+ "no_sidecar": true,
+ "no_tier2_shard_read": true,
+ "parent_max_rss_kb": 622592,
+ "patterns": {
+  "count": 122,
+  "path": "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/predeclared_100gb_patterns.ids",
+  "sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd"
+ },
+ "role": "sidecar_free_independent_streaming_exact_global_oracle",
+ "schema": "sxgc-w123-streaming-global-oracle-v1",
+ "tiling_docs_checked": 2209,
+ "token_count": 833594,
+ "token_counts_sha256": "96af9eec4f83d3172164e00392888939921813e4eb4008f6a413a5ac149447ff",
+ "token_id_stream_sha256": "90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672",
+ "tokenizer": {
+  "config_path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+  "config_sha256": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a",
+  "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+  "sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+  "vocab_sha256": "865b2fe998843435177058318fe61ebac2db3ab2fe15324ebb5c01a6dec9fe85",
+  "vocab_size": 100278
+ },
+ "wall_s": 1.289,
+ "workers": 8
+}

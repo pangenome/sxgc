@@ -1,0 +1,279 @@
+{
+ "acceptance_claimed": false,
+ "authorization_boundary": {
+  "a100_tier1_dependency": false,
+  "bounded_small_calibration_runs_only": true,
+  "g4_pile_scale_claim": false,
+  "no_100gb_tier2_g4": true,
+  "one_writer_isolated_worktree": true,
+  "product_source_default_flag_edit": false,
+  "push_or_merge": false,
+  "separate_operator_go_ahead_required": true,
+  "serving_claim": false,
+  "tier1_tier2_raw_map_tokenizer_container_mutation": false,
+  "tier2_role": "oracle_only_read_only",
+  "token_100gb_build_authorized": false,
+  "token_100gb_run": false
+ },
+ "base_main": "0b61319c33746902d064f646819dd438d218118f",
+ "commands": [
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/emend/phase4/tpilot/venv/bin/python",
+    "-c",
+    "import json,hashlib,sys,tokenizers;from tokenizers import Tokenizer;t=Tokenizer.from_file(sys.argv[1]);v=t.get_vocab(with_added_tokens=True);print(tokenizers.__version__);print(len(v));print(hashlib.sha256(json.dumps(v,sort_keys=True,separators=(',',':')).encode()).hexdigest())",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json"
+   ],
+   "loadavg_end": "44.88 51.98 55.33",
+   "loadavg_start": "44.88 51.98 55.33",
+   "log": "logs/verify_assets.log",
+   "rc": 0,
+   "wall_s": 0.368
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/emend/phase4/tpilot/venv/bin/python",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/token_space_stream_oracle_w123.py",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--patterns",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/predeclared_100gb_patterns.ids",
+    "--out",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/oracle_calibration_a3.jsonl",
+    "--meta-out",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/oracle_calibration_a3_meta.json",
+    "--workers",
+    "8",
+    "--chunks",
+    "16",
+    "--hash-raw"
+   ],
+   "loadavg_end": "50.93 52.93 55.58",
+   "loadavg_start": "46.84 52.16 55.35",
+   "log": "logs/oracle_calibration_a3.log",
+   "rc": 0,
+   "wall_s": 1.382
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/emend/phase4/tpilot/venv/bin/python",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/token_space_stream_oracle_w123.py",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/pf-10gb.txt",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--patterns",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/predeclared_100gb_patterns.ids",
+    "--out",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/oracle_calibration_a10.jsonl",
+    "--meta-out",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/oracle_calibration_a10_meta.json",
+    "--workers",
+    "96",
+    "--chunks",
+    "384",
+    "--hash-raw"
+   ],
+   "loadavg_end": "103.43 83.36 67.24",
+   "loadavg_start": "51.34 52.98 55.58",
+   "log": "logs/oracle_calibration_a10.log",
+   "rc": 0,
+   "wall_s": 170.326
+  },
+  {
+   "cmd": [
+    "cargo",
+    "test",
+    "--offline",
+    "--locked",
+    "--manifest-path",
+    "xsa/Cargo.toml",
+    "-p",
+    "xsa",
+    "--bin",
+    "xsa",
+    "pfp_naming_workspace",
+    "--",
+    "--nocapture"
+   ],
+   "loadavg_end": "103.43 83.36 67.24",
+   "loadavg_start": "103.43 83.36 67.24",
+   "log": "logs/cargo_test_pfp_naming_workspace.log",
+   "rc": 0,
+   "wall_s": 0.172
+  },
+  {
+   "cmd": [
+    "python3",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/path_unification_guard.py",
+    "--report",
+    "--extra-register",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/format-guard-w101/format_rules_register.json",
+    "--extra-register",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/product-xstk2-w104/format_rules_register_w104.json",
+    "--json",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/guard_report_raw.json"
+   ],
+   "loadavg_end": "97.14 82.39 67.01",
+   "loadavg_start": "103.43 83.36 67.24",
+   "log": "logs/guard_report_raw.log",
+   "rc": 0,
+   "wall_s": 2.635
+  },
+  {
+   "cmd": [
+    "python3",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/path_unification_guard.py",
+    "--check-confirmation",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/design_confirmation.json"
+   ],
+   "loadavg_end": "97.14 82.39 67.01",
+   "loadavg_start": "97.14 82.39 67.01",
+   "log": "logs/guard_check_confirmation_w123.log",
+   "rc": 1,
+   "wall_s": 0.06
+  },
+  {
+   "cmd": [
+    "git",
+    "diff",
+    "--name-only",
+    "0b61319c33746902d064f646819dd438d218118f",
+    "--",
+    "xsa"
+   ],
+   "loadavg_end": "97.14 82.39 67.01",
+   "loadavg_start": "97.14 82.39 67.01",
+   "log": "logs/git_diff_xsa.log",
+   "rc": 0,
+   "wall_s": 0.015
+  },
+  {
+   "cmd": [
+    "python3",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/path_unification_guard.py",
+    "--report",
+    "--extra-register",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/format-guard-w101/format_rules_register.json",
+    "--extra-register",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/product-xstk2-w104/format_rules_register_w104.json",
+    "--json",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/guard_report_raw.json"
+   ],
+   "loadavg_end": "97.14 82.39 67.01",
+   "loadavg_start": "97.14 82.39 67.01",
+   "log": "logs/guard_report_raw.log",
+   "rc": 0,
+   "wall_s": 2.719
+  },
+  {
+   "cmd": [
+    "python3",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/path_unification_guard.py",
+    "--check-confirmation",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/design_confirmation.json"
+   ],
+   "loadavg_end": "97.14 82.39 67.01",
+   "loadavg_start": "97.14 82.39 67.01",
+   "log": "logs/guard_check_confirmation_w123.log",
+   "rc": 0,
+   "wall_s": 0.049
+  },
+  {
+   "cmd": [
+    "git",
+    "diff",
+    "--name-only",
+    "0b61319c33746902d064f646819dd438d218118f",
+    "--",
+    "xsa"
+   ],
+   "loadavg_end": "97.14 82.39 67.01",
+   "loadavg_start": "97.14 82.39 67.01",
+   "log": "logs/git_diff_xsa.log",
+   "rc": 0,
+   "wall_s": 0.014
+  },
+  {
+   "cmd": [
+    "python3",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/path_unification_guard.py",
+    "--check-confirmation",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/design_confirmation.json"
+   ],
+   "loadavg_end": "97.14 82.39 67.01",
+   "loadavg_start": "97.14 82.39 67.01",
+   "log": "logs/guard_check_confirmation_w123_final.log",
+   "rc": 0,
+   "wall_s": 0.057
+  },
+  {
+   "cmd": [
+    "git",
+    "rev-parse",
+    "HEAD"
+   ],
+   "loadavg_end": "97.14 82.39 67.01",
+   "loadavg_start": "97.14 82.39 67.01",
+   "log": null,
+   "rc": 0,
+   "wall_s": 0.003
+  },
+  {
+   "cmd": [
+    "git",
+    "status",
+    "--short"
+   ],
+   "loadavg_end": "97.14 82.39 67.01",
+   "loadavg_start": "97.14 82.39 67.01",
+   "log": null,
+   "rc": 0,
+   "wall_s": 0.065
+  }
+ ],
+ "created_utc": "2026-12-22T08:57:18Z",
+ "explicit_statement": "The 100GB token build is NOT authorized and NOT launched in W123. This receipt is a design and bounded read-only preflight only; a separate operator go-ahead is required before any actual 100GB build.",
+ "harness": {
+  "path": "gates/token_space_xstk2_w123_preflight.py",
+  "sha256": "81dcaee4d214fd3a394546e4d67f2353ca7281e970644ce406e61eb202333dde"
+ },
+ "host": {
+  "concurrency": {
+   "cargo_test_jobs": "cargo default",
+   "oracle_a10_workers": 96,
+   "oracle_a3_workers": 8
+  },
+  "loadavg_end": "97.14 82.39 67.01",
+  "loadavg_start": "97.14 82.39 67.01",
+  "meminfo_total_gib": 1007.7,
+  "nproc": 256
+ },
+ "lane": "W123",
+ "no_100gb_build_run": true,
+ "no_100gb_container_created": true,
+ "no_mutation": true,
+ "oracle_script": {
+  "path": "gates/token_space_stream_oracle_w123.py",
+  "sha256": "aca68bf08e82db8457a5485244736ad0b1234bccabeb4a82b0480e8387eab0a7"
+ },
+ "schema": "sxgc-w123-bounded-100gb-design-preflight-identity-v1",
+ "scope": "bounded 100GB global XSTK2 design + read-only preflight; NO 100GB build; NO operator go-ahead claimed",
+ "wall_s": 269.36,
+ "worktree_head_before_commit": "0b61319c33746902d064f646819dd438d218118f",
+ "worktree_status_before_commit": [
+  "?? gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/",
+  "?? gates/token_space_stream_oracle_w123.py",
+  "?? gates/token_space_xstk2_w123_preflight.py"
+ ]
+}

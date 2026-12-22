@@ -1,0 +1,23 @@
+{
+ "mutation_between_snapshots": [],
+ "no_mutation": true,
+ "read_only_inputs": [
+  "100GB raw prefix (read/hash only)",
+  "pilemap100 seps/meta/MANIFEST (read/hash only)",
+  "tokenizer bundle (read/hash only; pinned tokenizers 0.22.2 venv called read-only)",
+  "A3/A10 frozen Tier-2 oracle manifests/oracle jsonl (read-only LazyTier2Index queries)",
+  "A10 Tier-1 stream/counts/manifest and A3 Tier-1 stream (read/hash only)",
+  "canonical W92 container + pilemap100 names/titles (stat only)"
+ ],
+ "schema": "sxgc-w123-no-mutation-v1",
+ "snapshot_scope": {
+  "hashed_files": 28,
+  "historical_receipt_dirs": [
+   "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/a10-global-xstk2-gate-w122",
+   "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-index-100g-readiness-w97"
+  ],
+  "stat_only_files": 17,
+  "tier2_shards_stat_only": true
+ },
+ "tier2_role": "oracle_only_read_only"
+}

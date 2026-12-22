@@ -1,0 +1,19 @@
+{
+ "lane": "W123",
+ "no_100gb_tier2_or_g4": true,
+ "no_mutation_evidence": "no_mutation.json (before/after snapshots identical)",
+ "schema": "sxgc-w123-tier2-role-v1",
+ "tier2_100gb_g4_oracle_created": false,
+ "tier2_manifest_hashes": {
+  "a10_tier2_manifest_sha256": "1da7abfcc10f21796b3598dd651bc32b58745523147b6c89990bbcf6ff05dac7",
+  "a3_tier2_manifest_sha256": "9f36f27a27cfa08fb4b8e4df562fb7273dfa9b205a4938816dedc3cc30cb53a7"
+ },
+ "tier2_mutated": false,
+ "tier2_read_only": true,
+ "tier2_rebuilt_or_resharded": false,
+ "tier2_role": "oracle_only",
+ "tier2_used_as": [
+  "read-only frozen expected answers for the A3 and A10 streaming-oracle calibration",
+  "read-only positive control reference (no format reuse, no product path)"
+ ]
+}
