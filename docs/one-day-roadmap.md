@@ -189,3 +189,6 @@ Operator approved the recommendation: (1) Route stop divergence histograms up to
 
 
 - **W120 merged:** fixed A10 Tier-1 manifest `map.path` directory binding in `token_tokenizer.rs` (`collect_bound_input_paths` uses nested `map.seps.path` for A10, flat `map.path` for A3; fail-closed regular-file checks). A3 full mode-(a) parity exact, A10 manifest preflight exact; cargo 148 pass/5 pre-existing failures/0 new; guard raw370 effective0 unchanged. W119's mode-3 validated-build blocker remains recorded on W119's pre-fix base; after W119 completes, rerun bounded A10 mode-3 validated build on merged W120 as a follow-up. No A10/100GB gate claim from W120.
+
+
+- **W119 A10 gate BLOCKED (blocker-only receipt merged):** no A10 container produced. Exact product blockers on pre-fix base eb6a7f89: (1) `symbol_expansion.rs` hardcoded `PFP_SCRATCH_BYTES=4GiB`; A10 needs 2,455,979,819×8=19.65GB naming workspace -> `pfp_parse P1 packed lower decode exceeds naming workspace`; (2) mode-3 A10 Tier1 `map.path` directory binding (fixed by merged W120). Calibration: A10 88-probe direct-scan oracle matches frozen Tier2 42/42 + depth40/40; A3/100MB order calibration exact; no mutation/guard effective0; caps not breached (RSS~48GB/scratch~9.8GB). W121 fixing naming workspace; then rerun full A10 gate on fixed binary.
