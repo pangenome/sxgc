@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w127-preflight/a3work/bin/xstk2_container_lab make-invalid /mnt/nvme2n1/erikg/w127-preflight/a3work/build_k0/a3.xstk2 /mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/docs_tiling_bad.xstk2 docs_tiling_bad
+rc=0 wall_s=0.020819
+--- stdout ---
+MADE_INVALID kind=docs_tiling_bad expect=TOKEN_INDEX_GLOBAL_TABLE_INVALID

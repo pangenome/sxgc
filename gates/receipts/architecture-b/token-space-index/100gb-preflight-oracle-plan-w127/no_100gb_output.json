@@ -1,0 +1,275 @@
+{
+ "authorization_statement": "The 100GB XSTK2 build is NOT authorized and NOT launched in W127; no 100GB container exists; only small bounded A3 fixture containers (~3 MB each) from the fresh A3 product gate were created under nvme2 work dir; separate operator go-ahead is required before any actual 100GB build.",
+ "lane": "W127",
+ "large_xstk2_ge_1gb": [],
+ "no_100gb_container_produced": true,
+ "schema": "sxgc-w127-no-100gb-output-v1",
+ "small_bounded_fixture_containers": [
+  {
+   "bytes": 2979480,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/expected_oracle.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/build_k0/a3.xstk2"
+  },
+  {
+   "bytes": 2984696,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/build_k262144/a3.xstk2"
+  },
+  {
+   "bytes": 3002392,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/build_k4096/a3.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/build_k0_rebuild/a3.xstk2"
+  },
+  {
+   "bytes": 2991520,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/build_direct_validated/a3.xstk2"
+  },
+  {
+   "bytes": 2981072,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/build_tier1/a3.xstk2"
+  },
+  {
+   "bytes": 600,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/xstk1_magic.xstk2"
+  },
+  {
+   "bytes": 600,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/sxi2_magic.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/version3.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/version1.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/flags1.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/header_bytes_bad.xstk2"
+  },
+  {
+   "bytes": 100,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/truncated_head.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/footer_checksum_bad.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/member_sha_bad.xstk2"
+  },
+  {
+   "bytes": 2983984,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/legacy_member_id16.xstk2"
+  },
+  {
+   "bytes": 2984064,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/shard_dir_magic.xstk2"
+  },
+  {
+   "bytes": 2983984,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/unknown_member6.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/codec2.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/term_count2.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/sep_count_bad.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/symbol_count_bad.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/docs_tiling_bad.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/token_starts_bad.xstk2"
+  },
+  {
+   "bytes": 2984696,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/range_dir_bad.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/sa_sample_bad.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/c_table_bad.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/wavelet_bad.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/manifest_identity_bad.xstk2"
+  },
+  {
+   "bytes": 2983920,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/manifest_shard_field.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/logical_digest_bad.xstk2"
+  },
+  {
+   "bytes": 2983872,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/span_short_bad.xstk2"
+  }
+ ],
+ "xstk2_files_found_under_touched_roots": [
+  {
+   "bytes": 2979480,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/expected_oracle.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/build_k0/a3.xstk2"
+  },
+  {
+   "bytes": 2984696,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/build_k262144/a3.xstk2"
+  },
+  {
+   "bytes": 3002392,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/build_k4096/a3.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/build_k0_rebuild/a3.xstk2"
+  },
+  {
+   "bytes": 2991520,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/build_direct_validated/a3.xstk2"
+  },
+  {
+   "bytes": 2981072,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/build_tier1/a3.xstk2"
+  },
+  {
+   "bytes": 600,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/xstk1_magic.xstk2"
+  },
+  {
+   "bytes": 600,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/sxi2_magic.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/version3.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/version1.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/flags1.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/header_bytes_bad.xstk2"
+  },
+  {
+   "bytes": 100,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/truncated_head.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/footer_checksum_bad.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/member_sha_bad.xstk2"
+  },
+  {
+   "bytes": 2983984,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/legacy_member_id16.xstk2"
+  },
+  {
+   "bytes": 2984064,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/shard_dir_magic.xstk2"
+  },
+  {
+   "bytes": 2983984,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/unknown_member6.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/codec2.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/term_count2.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/sep_count_bad.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/symbol_count_bad.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/docs_tiling_bad.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/token_starts_bad.xstk2"
+  },
+  {
+   "bytes": 2984696,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/range_dir_bad.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/sa_sample_bad.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/c_table_bad.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/wavelet_bad.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/manifest_identity_bad.xstk2"
+  },
+  {
+   "bytes": 2983920,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/manifest_shard_field.xstk2"
+  },
+  {
+   "bytes": 2983904,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/logical_digest_bad.xstk2"
+  },
+  {
+   "bytes": 2983872,
+   "path": "/mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/span_short_bad.xstk2"
+  }
+ ]
+}

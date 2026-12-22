@@ -1,0 +1,7 @@
+$ python3 /home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/path_unification_guard.py --check-confirmation /home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/design_confirmation.json
+rc=0 wall_s=0.061
+--- stdout ---
+TOKEN_SPACE_INDEX_CONFIRMATION_VALID
+
+--- stderr ---
+

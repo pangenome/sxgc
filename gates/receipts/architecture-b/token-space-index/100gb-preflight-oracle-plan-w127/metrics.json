@@ -1,0 +1,142 @@
+{
+ "commands_count": 11,
+ "host": {
+  "concurrency": {
+   "a3_gate_threads": 8,
+   "build_threads_recommended_for_100gb": 16,
+   "cargo_test_jobs": "cargo default",
+   "oracle_a10_workers": 96,
+   "oracle_a3_workers": 8
+  },
+  "loadavg_end": "30.90 36.20 24.06",
+  "loadavg_peak_load1_observed": 63.42,
+  "loadavg_start": "18.34 26.31 16.94",
+  "meminfo_end": {
+   "Buffers": {
+    "gib": 10.26,
+    "kb": 10754508
+   },
+   "Cached": {
+    "gib": 810.46,
+    "kb": 849831760
+   },
+   "Dirty": {
+    "gib": 0.07,
+    "kb": 72300
+   },
+   "MemAvailable": {
+    "gib": 808.98,
+    "kb": 848278776
+   },
+   "MemFree": {
+    "gib": 116.77,
+    "kb": 122444544
+   },
+   "MemTotal": {
+    "gib": 1007.65,
+    "kb": 1056599340
+   },
+   "SwapFree": {
+    "gib": 0.0,
+    "kb": 52
+   },
+   "SwapTotal": {
+    "gib": 8.0,
+    "kb": 8388604
+   },
+   "Writeback": {
+    "gib": 0.0,
+    "kb": 0
+   }
+  },
+  "meminfo_start": {
+   "Buffers": {
+    "gib": 10.25,
+    "kb": 10749256
+   },
+   "Cached": {
+    "gib": 787.63,
+    "kb": 825884760
+   },
+   "Dirty": {
+    "gib": 0.0,
+    "kb": 208
+   },
+   "MemAvailable": {
+    "gib": 809.76,
+    "kb": 849097908
+   },
+   "MemFree": {
+    "gib": 140.4,
+    "kb": 147215560
+   },
+   "MemTotal": {
+    "gib": 1007.65,
+    "kb": 1056599340
+   },
+   "SwapFree": {
+    "gib": 0.0,
+    "kb": 52
+   },
+   "SwapTotal": {
+    "gib": 8.0,
+    "kb": 8388604
+   },
+   "Writeback": {
+    "gib": 0.0,
+    "kb": 96
+   }
+  },
+  "nproc": 256
+ },
+ "lane": "W127",
+ "no_100gb_build_or_container": true,
+ "schema": "sxgc-w127-metrics-v1",
+ "timings": {
+  "a3_gate_wall_s": 43.986,
+  "asset_verify_and_raw_rehash": {
+   "raw100_canonical_hash_s": 77.977,
+   "raw100_nvme2_copy_hash_s": 72.525
+  },
+  "cargo_build_release": {
+   "command": [
+    "cargo",
+    "build",
+    "--release",
+    "--locked",
+    "--offline",
+    "--manifest-path",
+    "xsa/Cargo.toml"
+   ],
+   "loadavg_end": "63.42 41.54 24.93",
+   "loadavg_start": "63.42 41.54 24.93",
+   "ok": true,
+   "rc": 0,
+   "wall_s": 0.171
+  },
+  "cargo_test": {
+   "bounded_failed": 0,
+   "bounded_passed": 10,
+   "bounded_wall_s": 0.166,
+   "failed": 5,
+   "full_wall_s": 3.637,
+   "passed": 163,
+   "same_pre_existing_failures": true
+  },
+  "oracle_calibration": {
+   "a10": {
+    "loadavg_end": "63.42 41.54 24.93",
+    "loadavg_start": "10.60 20.78 16.54",
+    "wall_s": 133.933,
+    "workers": 96
+   },
+   "a3": {
+    "loadavg_end": "11.61 21.32 16.66",
+    "loadavg_start": "11.61 21.32 16.66",
+    "wall_s": 1.146,
+    "workers": 8
+   }
+  }
+ },
+ "wall_s": 356.76
+}

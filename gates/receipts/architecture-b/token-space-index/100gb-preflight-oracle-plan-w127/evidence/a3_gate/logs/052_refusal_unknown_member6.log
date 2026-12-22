@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/unknown_member6.xstk2 --patterns /mnt/nvme2n1/erikg/w127-preflight/a3work/one.pat --op next-token
+rc=1 wall_s=0.003365
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_UNSUPPORTED_MEMBER: unknown member id 6

@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w127-preflight/a3work/bin/xstk2_container_lab make-invalid /mnt/nvme2n1/erikg/w127-preflight/a3work/build_k0/a3.xstk2 /mnt/nvme2n1/erikg/w127-preflight/a3work/invalid/shard_dir_magic.xstk2 shard_dir_magic
+rc=0 wall_s=0.017816
+--- stdout ---
+MADE_INVALID kind=shard_dir_magic expect=TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN

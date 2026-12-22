@@ -1,0 +1,7 @@
+$ /mnt/nvme2n1/erikg/emend/phase4/tpilot/venv/bin/python /home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/token_space_stream_oracle_w123.py --corpus /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin --docs-map /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json --patterns /home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_100gb_patterns.ids --out /home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a3.jsonl --meta-out /home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a3_meta.json --workers 8 --chunks 16 --hash-raw
+rc=0 wall_s=1.146
+--- stdout ---
+STREAM_ORACLE docs=2209 tokens=833594 patterns=122 wall_s=1.049 counts_sha=96af9eec4f83 stream_sha=90aa05fe5910
+
+--- stderr ---
+

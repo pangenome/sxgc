@@ -1,0 +1,209 @@
+{
+ "caps": {
+  "position_leaf_max_positions": 4194304,
+  "projected_100gb": {
+   "N": 24559852098,
+   "measured_a10_linear_wall_s": 63823.8,
+   "output_projection_bytes": 62305888788,
+   "projected_tree_rss_bytes": 36507222016,
+   "projected_wall_s_8_workers": 40868,
+   "required_free_bytes": 333216562906,
+   "scratch_cap_ratio": 0.939915,
+   "scratch_headroom_bytes": 15381740692,
+   "scratch_ledger_peak_bytes": 240618259308,
+   "scratch_peak_stage": "S3"
+  },
+  "scratch_order_metadata_max_bytes": 256000000000,
+  "stage_rss_credit_max_bytes": 34359738368,
+  "tail_resident_credit_bytes": 4294967296,
+  "tail_scratch_ceiling_bytes": 24000000000,
+  "tree_rss_max_bytes": 274877906944,
+  "wall_max_s": 86400,
+  "xstk2_output_max_bytes": 80000000000
+ },
+ "exact_build_command": [
+  "/usr/bin/time",
+  "-v",
+  "xsa/target/release/xsa",
+  "token-build",
+  "--input-mode",
+  "builtin-tokenizer",
+  "--tokenizer",
+  "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+  "--tokenizer-config",
+  "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+  "--corpus",
+  "/mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt",
+  "--docs-map",
+  "/mnt/nvme2n1/erikg/pilemap100",
+  "-o",
+  "/mnt/nvme2n1/erikg/w127-100gb/out/pile-head100.xstk2",
+  "-T",
+  "/mnt/nvme2n1/erikg/w127-100gb/scratch",
+  "-j",
+  "16",
+  "--exec-range-ranks",
+  "0"
+ ],
+ "exact_build_command_note": "ordinary default direct mode 2 (builtin tokenizer), one global order, no shards, no A100 Tier-1 sidecar, no flags/env beyond the documented ones; scratch and output on nvme2 (never /tmp); threads -j recorded with loadavg/concurrency",
+ "explicit_non_authorization": "The 100GB token build is NOT authorized and NOT launched in W127. This receipt is a fresh 100GB preflight/oracle-plan acceptance evidence package only. Actual 100GB build requires acceptance of this preflight/oracle plan AND a separate operator go-ahead. No 100GB XSTK2 container exists; no 100GB Tier-2/G4; no G4/Pile/serving/scale claim.",
+ "fail_closed_and_abort_rules": [
+  "Pre-run: if any canonical asset hash/statvfs/oracle pre-registration check differs, do not start the build (abort, no output).",
+  "Product S0 gate: charge caps before any O(N) allocation; refuse by name with numbers (list above); exit non-zero, no container, no JSONL stdout.",
+  "Post-tokenize and post-PFP: re-check the charged ledger with actual N/m/k; refuse fail-closed if any cap/ledger formula is exceeded.",
+  "Stage refusals: any named refusal above aborts the build with non-zero exit and no published output.",
+  "Monitor abort (kill launched process group by explicit PID): corrected true-extent scratch union > 256,000,000,000 B; tree RSS > 274,877,906,944 B (256 GiB); output/.partial > 80,000,000,000 B; elapsed > 86,400 s; outer timeout > wall_cap+60 s.",
+  "LF-walk wall risk: if measured page-fault rate/load implies the projected wall exceeds 86,400 s (or the LF miss fraction exceeds ~0.33% under the model wall / ~0.18% under the measured linear wall), abort by explicit PID and record numbers; do not relax the cap.",
+  "Operator abort: only explicit PID/process-group signals to the launched build PID (e.g. kill -TERM <pid> / kill -KILL <pid> or os.killpg(pgid, SIGKILL) of the launched session); no pkill/pgrep/killall pattern kills.",
+  "No signals from the product (NO SIGNALS law: files and exit codes); only the external gate monitor may SIGKILL the launched process group on a cap breach.",
+  "Any cap breach or refusal: record the exact reason, elapsed time, loadavg, scratch union, tree RSS/PSS, output bytes, exit code; no silent rerun/relaxation; no acceptance claim."
+ ],
+ "free_disk_thresholds": {
+  "formula": "required_free_bytes = ceil((scratch_peak + output) * 1.10)",
+  "output_bytes": 62305888788,
+  "placement_plan": "primary scratch/output /mnt/nvme2n1/erikg/w127-100gb/{scratch,out}; alternate /mnt/nvme1n1/erikg/w127-100gb/{scratch,out}; never /tmp",
+  "preflight_ok": true,
+  "preflight_statvfs": {
+   "nvme1_avail_bytes": 3062240288768,
+   "nvme1_total_bytes": 15360854417408,
+   "nvme1_use_pct": 80.06,
+   "nvme2_avail_bytes": 5113568587776,
+   "nvme2_total_bytes": 15360854417408,
+   "nvme2_use_pct": 66.71,
+   "root_tmp_avail_bytes": 1065686892544,
+   "root_tmp_use_pct": 93.01
+  },
+  "refusal": "TOKEN_INDEX_FREE_SPACE_REFUSED if statvfs free < required (numbers printed); the gate must also re-check before the monitored run and record df/statvfs start/end",
+  "required_free_bytes": 333216562906,
+  "scratch_peak_bytes": 240618259308
+ },
+ "future_100gb_gate_authorization_status": "NOT AUTHORIZED; requires this preflight/oracle-plan acceptance + separate operator go-ahead",
+ "lane": "W127",
+ "lf_walk_io_page_cache_summary": {
+  "cold_first_touch_s": 17988.2,
+  "lf_extent_bytes_100gb": 122799260522,
+  "lf_pages_4k": 29980289,
+  "max_miss_fraction_for_wall_cap": 0.00334,
+  "one_percent_step_miss_s": 147359.1,
+  "warm_model_s": 3684,
+  "worst_case_s": 14735911.3
+ },
+ "monitored_invocation_requirement": {
+  "caps_argument": "MUST pass the accepted 100GB caps dict; do NOT reuse the A10 defaults (8 GB out / 32 GB scratch / 128 GiB RSS / 21,600 s wall)",
+  "caps_dict": {
+   "build_wall_max_s": 86400,
+   "peak_build_rss_max_bytes": 274877906944,
+   "scratch_order_metadata_max_bytes": 256000000000,
+   "xstk2_storage_max_bytes": 80000000000
+  },
+  "runner": "gates/w119_build_run.py run_build(cmd, out_path=..., scratch_dir=..., logs_dir=..., tag='100gb_build', caps=W127_100GB_CAPS, poll_s=2.0)",
+  "scratch_accounting": "corrected union of directory-walk live files, open fds (including deleted) and file-backed /proc/<pid>/maps extents (including deleted) under the scratch root, keyed by (st_dev, st_ino); cap enforced on the union, reported C++ ledger peaks recorded"
+ },
+ "monitoring_and_kill_rules": {
+  "explicit_pids_only": true,
+  "kill_method": "the launched build is started with subprocess.Popen(..., start_new_session=True); its PID is the process-group id (pgid). On a cap/wall breach the monitor calls os.killpg(pgid, signal.SIGKILL) and records the killed explicit PIDs returned by proc_group_pids(pgid).",
+  "loadavg_concurrency_recording": {
+   "concurrency": "record nproc (256 on this host), build threads -j (proposed 16), oracle workers/chunks (proposed 96/384 for the 100GB oracle), and cargo/test jobs; wall must be interpreted with loadavg and occupancy recorded",
+   "loadavg": "record /proc/loadavg at start/end, every 2 s monitor sample, and the peak load1; report the shared-host load context with wall",
+   "meminfo": "record MemTotal/MemAvailable/Buffers/Cached/Swap at gate start/end; LF extent 122.80 GB must be page-cache resident for the wall model"
+  },
+  "monitor_runner": "gates/w119_build_run.py run_build (corrected true-extent scratch union, PID-only process-group kill)",
+  "no_pgrep_killall_pattern_kills": true,
+  "no_pkill_patterns": true,
+  "no_signals_in_product": true,
+  "poll_interval_s": 2.0,
+  "sample_metrics": [
+   "tree RSS (sum over process-group PIDs) and tree PSS",
+   "max single-process RSS",
+   "scratch corrected union: dir-walk live files + open fds (incl deleted) + file-backed /proc/<pid>/maps extents (incl deleted) keyed by (st_dev, st_ino); also dir-walk-only, unlinked/mapped-only and reported C++ ledger peaks",
+   "output and .partial bytes",
+   "process count / concurrency, loadavg",
+   "df -B1 start/end and statvfs avail; MemAvailable / Dirty / Writeback sampled at gate start/end; page-fault counters if available"
+  ]
+ },
+ "oracle_plan": {
+  "100gb_oracle_command": [
+   "/mnt/nvme2n1/erikg/emend/phase4/tpilot/venv/bin/python",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/token_space_stream_oracle_w123.py",
+   "--corpus",
+   "/mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt",
+   "--docs-map",
+   "/mnt/nvme2n1/erikg/pilemap100",
+   "--tokenizer",
+   "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+   "--tokenizer-config",
+   "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+   "--patterns",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_100gb_patterns.ids",
+   "--out",
+   "<100gb_gate_dir>/oracle_100gb.jsonl",
+   "--meta-out",
+   "<100gb_gate_dir>/oracle_100gb_meta.json",
+   "--workers",
+   "96",
+   "--chunks",
+   "384",
+   "--hash-raw"
+  ],
+  "100gb_oracle_projected_wall_s": 1703,
+  "calibration_a10_ok": true,
+  "calibration_a3_ok": true,
+  "canonical_patterns_sha256": "ad58040ead0fd89ad9bc310e6cfd019aa1f9254217e493aa39e3ce384b127a5c",
+  "ids_file_sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd",
+  "not_run_in_w127": true,
+  "predeclared_patterns_count": 122
+ },
+ "post_run_validation_checklist": [
+  "build exit code 0; output published at the designated path; no .partial left; output bytes <= 80,000,000,000 B; output sha256 recorded",
+  "corrected true-extent scratch union peak <= 256,000,000,000 B (record dir-walk, unlinked/mapped, reported C++ ledger); tree RSS <= 274,877,906,944 B; per-stage credits <= 32 GiB; wall <= 86,400 s; no cap breach; stage wall with loadavg/occupancy recorded",
+  "one global object: global_terminator_count == 1; separator_count == doc_count == 16,119,767 (SEP after every document including empty); global docs/token_starts tables; global 64-bit bases/carry; no semantic shards/shard_dir/per-shard TERM/virtual_base/shard aggregation/2^30 index boundary; historical XSTK1 refused by name",
+  "logical identity: record logical_index_sha256 and logical members 2/3/32/33/34; identity hashes consistent with the bound tokenizer/raw/map hashes; token_id_stream_sha256 / token_counts_sha256 / token_count / doc_count recorded",
+  "oracle: run the pre-registered 122-pattern streaming oracle on raw + map + tokenizer with exactly predeclared_100gb_patterns.ids (sha d3139b30...); compare 122/122 exact against product next-token/count/branch answers (normalized v1 schema/accounting, no TERM/SEP) and direct-mode query spans; record oracle wall/RSS/loadavg and output hashes; no 100GB Tier-2/G4 oracle",
+  "global order verification: independent order/sequence certificate over the built container (wavelet decode + LF single cycle + all-N sequence vs independent oracle/Tier-1-free stream checks + all SA samples + adjacent rank pairs); NOTE the existing W119/W126 verifier is linear-RSS (~458.3 GB projected at 100GB > 256 GiB cap), so a bounded/streaming verifier adaptation or explicit operator-approved verifier memory allowance is required before this step",
+  "refusals: run the A3 fixture format refusal battery + header/corruption refusals on copies; all expected refusal codes, non-zero rc, empty stdout; record count",
+  "no mutation: before/after hashes of canonical raw/pilemap100/tokenizer/Tier-1/Tier-2/historical receipts unchanged; Tier2 oracle_only/no rebuild/no reshard; no 100GB Tier2/G4",
+  "guard: whole-product guard raw report matches the recorded baseline; effective_forbidden 0 under the existing narrow W104 operator-approved exception; unmatched/new token-module class-iii 0; product source unchanged; no hidden env gate/flag/codec chooser/fallback",
+  "query/open: streaming open validation recorded (RSS <= 256 GiB, wall); no serving claim; direct mode-2 --op query span re-tokenization cost recorded honestly",
+  "loadavg/concurrency recorded; wall reported with shared-host context; cleanup scratch per gate policy (never /tmp scratch); no push/merge; explicit non-authorization statement retained if anything is not authorized"
+ ],
+ "preconditions": [
+  "acceptance of this W127 preflight/oracle-plan receipt and a separate operator go-ahead (recorded in a new approval file)",
+  "fresh clean release build of xsa from the approved commit; binary sha256 + bundle identity recorded",
+  "canonical asset hashes re-verified read-only: raw100 100,000,000,000 B de79fe96..., pilemap100 MANIFEST 65cce205.../seps daab7cf7.../meta ae89d3d8... doc_count 16,119,767 partial_tail, tokenizer 18e309ad.../61ee5d65.../vocab 865b2fe9... 100278 pinned 0.22.2",
+  "free-space placement check: scratch and output root on nvme1 or nvme2 (never /tmp); statvfs avail >= required_free_bytes = (scratch_peak + output) * 1.10 = 333,216,562,906 B",
+  "oracle pre-registration verified: predeclared_100gb_patterns.ids sha256 d3139b30... (canonical patterns sha ad58040e...); A3/A10 calibration exact",
+  "product source unchanged from the approved commit; guard whole-product raw baseline + effective_forbidden 0 under the existing narrow W104 exception; no hidden flag/env gate"
+ ],
+ "s0_s3_s4_s5_ledger_formulas_and_refusals": {
+  "s0_check_charged_budgets_order": [
+   "TOKEN_INDEX_OUTPUT_CAP_REFUSED if projected_output_bytes(N) > 80,000,000,000",
+   "TOKEN_INDEX_SCRATCH_BUDGET_REFUSED if charge_stage_ledger peak > 256,000,000,000",
+   "TOKEN_INDEX_RSS_CREDIT_REFUSED if any stage credit > 32 GiB or projected_tree_rss_bytes > 256 GiB",
+   "TOKEN_INDEX_WALL_BUDGET_REFUSED if projected_wall_s(N, workers) > 86,400",
+   "TOKEN_INDEX_FREE_SPACE_REFUSED if statvfs free < (scratch_peak+output)*1.10"
+  ],
+  "s0_s1_s2_s3_s4_s5_formulas": {
+   "s1": "s_tape(32+3N) + q_col(64+4N) + docs(32+16D)",
+   "s2": "q_col + charge_s2_parse_scratch(n,m,k) + higher_levels(1.5*l1) + lift_postings(16m)",
+   "s2_parse_scratch": "occ_ends(8(m+1)) + naming(40m) + parse_transient(64+8m) + typemeta(64+k*(colw(m)+colw(n))) + tail_scratch_ceiling(24,000,000,000)",
+   "s3": "q_col + l1_columns + wcap(32+N) + runs_or_bwt(64+4N) + samples(8*ceil(N/64)) + perm_bitmap(32+ceil(N/8)) + docs",
+   "s3_l1_columns": "parse_col(64+m*colw(k-1)) + typemeta(64+k*(colw(m)+colw(n))) + inverse(64+m*colw(m))",
+   "s4": "max(lf_phase, wavelet_phase); lf_phase = lf_record(32+5N) + wavelet_member(168+17*(ceil(N/8)+8*ceil(N/512))) + samples + docs; wavelet_phase = 2*s_tape + wavelet_member + samples + docs",
+   "s5": "wavelet_member + c_member(24+8*100280) + docs + docs + samples + partial_output(ceil(N*25369/10000)) + 8192"
+  },
+  "stage_refusal_names": {
+   "TOKEN_INDEX_C_TABLE_MISMATCH": "C table vs BWT/wavelet histogram mismatch or streaming LF-cycle inversion/digest failure",
+   "TOKEN_INDEX_INPUT_MUTATED": "pre/post input hash no-mutation check failed",
+   "TOKEN_INDEX_OUTPUT_CAP_REFUSED": "output projection/actual > 80,000,000,000 B",
+   "TOKEN_INDEX_OUTPUT_EXISTS / TOKEN_INDEX_OUTPUT_PATH_REFUSED": "output exists / invalid output path",
+   "TOKEN_INDEX_SCRATCH_REFUSED": "live+extent > charged cap",
+   "TOKEN_INDEX_WAVELET_INVALID": "streamed wavelet schema/extent/rank-block/zeros/padding/decoding failure",
+   "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED": "S3 resident charge > 32 GiB credit or symbol count > packed 5 B LF row limit",
+   "TOKEN_SPACE_EXPANSION_ORDER_INVALID": "streamed permutation/leaf/cross-leaf strict-order verification failure",
+   "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED": "parse/lift/expansion/S3/S4 scratch ledger > 256,000,000,000 B",
+   "TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED": "single-group ambiguous tail volume > 24,000,000,000 B ceiling",
+   "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED": "fixed streaming workspace charge > 32 GiB stage credit"
+  }
+ },
+ "schema": "sxgc-w127-100gb-gate-commands-and-abort-rules-v1"
+}

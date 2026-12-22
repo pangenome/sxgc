@@ -1,0 +1,2065 @@
+{
+ "canonical_patterns_sha256": "ad58040ead0fd89ad9bc310e6cfd019aa1f9254217e493aa39e3ce384b127a5c",
+ "count": 122,
+ "equals_w123_receipt_ids_file": true,
+ "expected_canonical_patterns_sha256": "ad58040ead0fd89ad9bc310e6cfd019aa1f9254217e493aa39e3ce384b127a5c",
+ "expected_ids_file_sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd",
+ "ids_file": "predeclared_100gb_patterns.ids",
+ "ids_file_format": "one pattern per line, space-separated decimal content token IDs (0..=100277), depth 1..16",
+ "ids_file_sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd",
+ "lane": "W127",
+ "matches_w123_canonical_patterns_sha256": true,
+ "matches_w123_ids_file_sha256": true,
+ "pre_registered": true,
+ "pre_registered_before_any_100gb_run": true,
+ "predeclaration_rule": "A 100GB oracle run (not authorized yet) MUST use exactly these patterns in this order and this ids_file_sha256; any change requires a new pre-registration receipt before the run.",
+ "provenance": {
+  "a10_depth_sample_40": 40,
+  "a3_depth_and_sep": 18,
+  "a3_frozen_expected": 20,
+  "depth_max": 16,
+  "depth_min": 1,
+  "frozen_a10_tier2_42": 42,
+  "union_count": 122,
+  "w119_predeclared_a10_probes": 88
+ },
+ "records": [
+  {
+   "depth": 3,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    220,
+    3113,
+    22627
+   ],
+   "pattern_id": 0,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    322,
+    24268,
+    9
+   ],
+   "pattern_id": 1,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    369,
+    22923,
+    7106
+   ],
+   "pattern_id": 2,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    555,
+    51965,
+    1611
+   ],
+   "pattern_id": 3,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    906,
+    527,
+    2736
+   ],
+   "pattern_id": 4,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    1199,
+    8,
+    443
+   ],
+   "pattern_id": 5,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    2181,
+    374,
+    2884
+   ],
+   "pattern_id": 6,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    5910,
+    24801,
+    11
+   ],
+   "pattern_id": 7,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    9135,
+    14963,
+    1408
+   ],
+   "pattern_id": 8,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    19249,
+    1924,
+    369
+   ],
+   "pattern_id": 9,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    12,
+    8201,
+    39,
+    13
+   ],
+   "pattern_id": 10,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    20,
+    705,
+    13673,
+    7061
+   ],
+   "pattern_id": 11,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    40,
+    2751,
+    264,
+    15508
+   ],
+   "pattern_id": 12,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    48,
+    1473,
+    12243,
+    37684
+   ],
+   "pattern_id": 13,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    198,
+    34,
+    3895,
+    13
+   ],
+   "pattern_id": 14,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    322,
+    24268,
+    9,
+    8729
+   ],
+   "pattern_id": 15,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    369,
+    22923,
+    7106,
+    5820
+   ],
+   "pattern_id": 16,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    791,
+    24717,
+    315,
+    279
+   ],
+   "pattern_id": 17,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    905,
+    11,
+    430,
+    374
+   ],
+   "pattern_id": 18,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    2181,
+    374,
+    2884,
+    11
+   ],
+   "pattern_id": 19,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    4070,
+    3596,
+    1047,
+    0
+   ],
+   "pattern_id": 20,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    5907,
+    1665,
+    39094,
+    534
+   ],
+   "pattern_id": 21,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    9135,
+    14963,
+    1408,
+    3247
+   ],
+   "pattern_id": 22,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    11424,
+    35683,
+    12488,
+    220
+   ],
+   "pattern_id": 23,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    45035,
+    84474,
+    69911,
+    3695
+   ],
+   "pattern_id": 24,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    99999,
+    99998,
+    99997,
+    99996
+   ],
+   "pattern_id": 25,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)",
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274
+   ],
+   "pattern_id": 26,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)",
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    39,
+    8869,
+    71,
+    6491,
+    25545
+   ],
+   "pattern_id": 27,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    40,
+    2751,
+    264,
+    15508,
+    709
+   ],
+   "pattern_id": 28,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    48,
+    1473,
+    4808,
+    688,
+    10500
+   ],
+   "pattern_id": 29,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    48,
+    1473,
+    12243,
+    37684,
+    8572
+   ],
+   "pattern_id": 30,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    48,
+    1473,
+    16834,
+    264,
+    28905
+   ],
+   "pattern_id": 31,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    220,
+    3113,
+    22627,
+    280,
+    633
+   ],
+   "pattern_id": 32,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    322,
+    24268,
+    9,
+    8729,
+    23
+   ],
+   "pattern_id": 33,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    369,
+    22923,
+    7106,
+    5820,
+    304
+   ],
+   "pattern_id": 34,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    387,
+    4245,
+    311,
+    420,
+    17383
+   ],
+   "pattern_id": 35,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    1038,
+    19017,
+    2041,
+    555,
+    1708
+   ],
+   "pattern_id": 36,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    2181,
+    374,
+    2884,
+    11,
+    323
+   ],
+   "pattern_id": 37,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    9135,
+    14963,
+    1408,
+    3247,
+    11424
+   ],
+   "pattern_id": 38,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    38658,
+    2147,
+    11010,
+    14344,
+    1198
+   ],
+   "pattern_id": 39,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    99995,
+    99994,
+    99993,
+    99992,
+    99991
+   ],
+   "pattern_id": 40,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)",
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": true,
+   "pattern": [
+    100273,
+    100272,
+    100271,
+    100270,
+    100269
+   ],
+   "pattern_id": 41,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)",
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 1,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    100277
+   ],
+   "pattern_id": 42,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 2,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    100277,
+    100276
+   ],
+   "pattern_id": 43,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    100277,
+    100276,
+    100275
+   ],
+   "pattern_id": 44,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273
+   ],
+   "pattern_id": 45,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 6,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272
+   ],
+   "pattern_id": 46,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 7,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271
+   ],
+   "pattern_id": 47,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 8,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270
+   ],
+   "pattern_id": 48,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 9,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270,
+    100269
+   ],
+   "pattern_id": 49,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 10,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270,
+    100269,
+    100268
+   ],
+   "pattern_id": 50,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 11,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270,
+    100269,
+    100268,
+    100267
+   ],
+   "pattern_id": 51,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 12,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270,
+    100269,
+    100268,
+    100267,
+    100266
+   ],
+   "pattern_id": 52,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 13,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270,
+    100269,
+    100268,
+    100267,
+    100266,
+    100265
+   ],
+   "pattern_id": 53,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 14,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270,
+    100269,
+    100268,
+    100267,
+    100266,
+    100265,
+    100264
+   ],
+   "pattern_id": 54,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 15,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270,
+    100269,
+    100268,
+    100267,
+    100266,
+    100265,
+    100264,
+    100263
+   ],
+   "pattern_id": 55,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 16,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    100277,
+    100276,
+    100275,
+    100274,
+    100273,
+    100272,
+    100271,
+    100270,
+    100269,
+    100268,
+    100267,
+    100266,
+    100265,
+    100264,
+    100263,
+    100262
+   ],
+   "pattern_id": 56,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 1,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    84057
+   ],
+   "pattern_id": 57,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 1,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    73303
+   ],
+   "pattern_id": 58,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 2,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    60,
+    30058
+   ],
+   "pattern_id": 59,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    15,
+    60,
+    30058
+   ],
+   "pattern_id": 60,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "pattern_id": 61,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "pattern_id": 62,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 6,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "pattern_id": 63,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 7,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "pattern_id": 64,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 8,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "pattern_id": 65,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 9,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    1384,
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "pattern_id": 66,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 10,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    0,
+    1384,
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "pattern_id": 67,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 11,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    40411,
+    0,
+    1384,
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "pattern_id": 68,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 12,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    482,
+    40411,
+    0,
+    1384,
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "pattern_id": 69,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 13,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    5044,
+    482,
+    40411,
+    0,
+    1384,
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "pattern_id": 70,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 14,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2875,
+    5044,
+    482,
+    40411,
+    0,
+    1384,
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "pattern_id": 71,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 15,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    856,
+    2875,
+    5044,
+    482,
+    40411,
+    0,
+    1384,
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "pattern_id": 72,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 16,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    323,
+    856,
+    2875,
+    5044,
+    482,
+    40411,
+    0,
+    1384,
+    288,
+    372,
+    1847,
+    11,
+    3021,
+    1880,
+    366,
+    18
+   ],
+   "pattern_id": 73,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    19465,
+    61086,
+    1253
+   ],
+   "pattern_id": 74,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    13,
+    16,
+    374,
+    7554
+   ],
+   "pattern_id": 75,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2541,
+    382,
+    2520,
+    3187,
+    25
+   ],
+   "pattern_id": 76,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 6,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    627,
+    40,
+    2846,
+    4560,
+    311,
+    1501
+   ],
+   "pattern_id": 77,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 7,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    627,
+    40,
+    2846,
+    4560,
+    311,
+    1501,
+    430
+   ],
+   "pattern_id": 78,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 8,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2541,
+    382,
+    2520,
+    3187,
+    25,
+    311,
+    1440,
+    279
+   ],
+   "pattern_id": 79,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 16,
+   "in_a10_depth_40": true,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2541,
+    382,
+    2520,
+    3187,
+    25,
+    311,
+    1440,
+    279,
+    1614,
+    315,
+    264,
+    12235,
+    320,
+    14965,
+    25241,
+    433
+   ],
+   "pattern_id": 80,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 1,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    19249
+   ],
+   "pattern_id": 81,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 1,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2181
+   ],
+   "pattern_id": 82,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 1,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    322
+   ],
+   "pattern_id": 83,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 2,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    369,
+    22923
+   ],
+   "pattern_id": 84,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 2,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    220,
+    3113
+   ],
+   "pattern_id": 85,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 2,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    18,
+    1340
+   ],
+   "pattern_id": 86,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 2,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    13,
+    33
+   ],
+   "pattern_id": 87,
+   "sources": [
+    "w119_predeclared_a10_probes (42 frozen Tier2 + 40 depth sample + 5 shallow-wide + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 1,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    1
+   ],
+   "pattern_id": 88,
+   "sources": [
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 1,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    3
+   ],
+   "pattern_id": 89,
+   "sources": [
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 1,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    100257
+   ],
+   "pattern_id": 90,
+   "sources": [
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 2,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    1,
+    2
+   ],
+   "pattern_id": 91,
+   "sources": [
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    1,
+    2,
+    3
+   ],
+   "pattern_id": 92,
+   "sources": [
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    362,
+    26038
+   ],
+   "pattern_id": 93,
+   "sources": [
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    2672,
+    1413
+   ],
+   "pattern_id": 94,
+   "sources": [
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    3277,
+    3021
+   ],
+   "pattern_id": 95,
+   "sources": [
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    1884,
+    315,
+    279
+   ],
+   "pattern_id": 96,
+   "sources": [
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    362,
+    26038,
+    5603
+   ],
+   "pattern_id": 97,
+   "sources": [
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    3277,
+    3021,
+    9221
+   ],
+   "pattern_id": 98,
+   "sources": [
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    362,
+    26038,
+    5603,
+    311
+   ],
+   "pattern_id": 99,
+   "sources": [
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    2672,
+    1413,
+    15592,
+    304
+   ],
+   "pattern_id": 100,
+   "sources": [
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    3277,
+    3021,
+    9221,
+    264
+   ],
+   "pattern_id": 101,
+   "sources": [
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    3639,
+    12838,
+    264,
+    5008
+   ],
+   "pattern_id": 102,
+   "sources": [
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 1,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    218
+   ],
+   "pattern_id": 103,
+   "sources": [
+    "a3_frozen_expected (19 tier2_query_eval_report + 1 a3_framing_probe)"
+   ]
+  },
+  {
+   "depth": 1,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2
+   ],
+   "pattern_id": 104,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 2,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    5659
+   ],
+   "pattern_id": 105,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 3,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    5659,
+    33247
+   ],
+   "pattern_id": 106,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 4,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    5659,
+    33247,
+    1317
+   ],
+   "pattern_id": 107,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 5,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    5659,
+    33247,
+    1317,
+    2875
+   ],
+   "pattern_id": 108,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 6,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    5659,
+    33247,
+    1317,
+    2875,
+    9860
+   ],
+   "pattern_id": 109,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 7,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    5659,
+    33247,
+    1317,
+    2875,
+    9860,
+    5044
+   ],
+   "pattern_id": 110,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 8,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    5659,
+    33247,
+    1317,
+    2875,
+    9860,
+    5044,
+    14488
+   ],
+   "pattern_id": 111,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 9,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    5659,
+    33247,
+    1317,
+    2875,
+    9860,
+    5044,
+    14488,
+    311
+   ],
+   "pattern_id": 112,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 10,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    5659,
+    33247,
+    1317,
+    2875,
+    9860,
+    5044,
+    14488,
+    311,
+    19815
+   ],
+   "pattern_id": 113,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 11,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    5659,
+    33247,
+    1317,
+    2875,
+    9860,
+    5044,
+    14488,
+    311,
+    19815,
+    7394
+   ],
+   "pattern_id": 114,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 12,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    5659,
+    33247,
+    1317,
+    2875,
+    9860,
+    5044,
+    14488,
+    311,
+    19815,
+    7394,
+    30295
+   ],
+   "pattern_id": 115,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 13,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    5659,
+    33247,
+    1317,
+    2875,
+    9860,
+    5044,
+    14488,
+    311,
+    19815,
+    7394,
+    30295,
+    449
+   ],
+   "pattern_id": 116,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 14,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    5659,
+    33247,
+    1317,
+    2875,
+    9860,
+    5044,
+    14488,
+    311,
+    19815,
+    7394,
+    30295,
+    449,
+    5044
+   ],
+   "pattern_id": 117,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 15,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    5659,
+    33247,
+    1317,
+    2875,
+    9860,
+    5044,
+    14488,
+    311,
+    19815,
+    7394,
+    30295,
+    449,
+    5044,
+    271
+   ],
+   "pattern_id": 118,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 16,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    2,
+    5659,
+    33247,
+    1317,
+    2875,
+    9860,
+    5044,
+    14488,
+    311,
+    19815,
+    7394,
+    30295,
+    449,
+    5044,
+    271,
+    1687
+   ],
+   "pattern_id": 119,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 1,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    627
+   ],
+   "pattern_id": 120,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  },
+  {
+   "depth": 2,
+   "in_a10_depth_40": false,
+   "in_frozen_a10_42": false,
+   "pattern": [
+    627,
+    2
+   ],
+   "pattern_id": 121,
+   "sources": [
+    "a3_depth_and_sep (16 depth 1..16 + 2 sep/doc)"
+   ]
+  }
+ ],
+ "schema": "sxgc-w127-predeclared-100gb-oracle-pattern-set-v1"
+}
