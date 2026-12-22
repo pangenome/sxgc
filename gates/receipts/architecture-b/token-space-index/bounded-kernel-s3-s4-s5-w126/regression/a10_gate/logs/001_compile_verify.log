@@ -1,0 +1,2 @@
+$ g++ -O3 -std=c++20 -Wno-deprecated-declarations /home/erikg/worktrees/sxgc/pi-worktree-be46d166-dc0d-48e9-b999-96a828659063-s0-0/gates/xstk2_global_verify_w119.cpp -lcrypto -pthread -o /mnt/nvme2n1/erikg/w126/a10gate_work/bin/xstk2_global_verify_w119
+rc=0 wall_s=3.275776

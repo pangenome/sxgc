@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-be46d166-dc0d-48e9-b999-96a828659063-s0-0/xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w126/a10gate_work/invalid/term_count2.xstk2 --patterns /mnt/nvme2n1/erikg/w126/a10gate_work/one.pat --op next-token
+rc=1 wall_s=0.004325
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_TERM_POLICY_INVALID: global_terminator_count must be exactly 1

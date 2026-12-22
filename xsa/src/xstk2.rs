@@ -17,7 +17,9 @@ use anyhow::{anyhow, bail, ensure, Context, Result};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
-use std::fs::File;
+use std::fs::{File, OpenOptions};
+use std::io::Read;
+use std::path::Path;
 
 use std::time::Instant;
 
@@ -499,14 +501,6 @@ fn put_dir_entry(out: &mut Vec<u8>, e: &DirEntry) {
 }
 
 #[derive(Clone, Debug)]
-struct MemberOut {
-    id: u32,
-    codec: u32,
-    count: u64,
-    bytes: Vec<u8>,
-}
-
-#[derive(Clone, Debug)]
 pub struct Xstk2DocRow {
     pub token_first_global: u64,
     pub token_count: u32,
@@ -713,11 +707,147 @@ fn refuses_sharded_manifest_key(key: &str) -> bool {
     REFUSED_SHARDED_MANIFEST_FIELDS.iter().any(|f| lower == *f)
 }
 
-fn make_manifest(
+/// Metadata of one container member (bytes and SHA-256 computed incrementally
+/// from the streaming source, never from a whole-member buffer).
+struct MemberMeta {
+    id: u32,
+    codec: u32,
+    count: u64,
+    bytes: u64,
+    sha256: [u8; 32],
+}
+
+/// Sequential output stream over the container `.partial` file with incrementally
+/// updated SHA-256 (no whole-container buffer).
+struct OutStream {
+    w: std::io::BufWriter<File>,
+    h: sha2::Sha256,
+    pos: u64,
+}
+
+impl OutStream {
+    fn new(f: File) -> Self {
+        Self { w: std::io::BufWriter::with_capacity(1 << 20, f), h: sha2::Sha256::new(), pos: 0 }
+    }
+    fn write(&mut self, b: &[u8]) -> Result<()> {
+        use std::io::Write as _;
+        self.w.write_all(b)?;
+        self.h.update(b);
+        self.pos += b.len() as u64;
+        Ok(())
+    }
+    fn zeros(&mut self, mut n: u64) -> Result<()> {
+        let z = [0u8; 4096];
+        while n > 0 {
+            let take = n.min(z.len() as u64) as usize;
+            self.write(&z[..take])?;
+            n -= take as u64;
+        }
+        Ok(())
+    }
+    fn finish(mut self) -> Result<([u8; 32], u64)> {
+        use std::io::Write as _;
+        self.w.flush()?;
+        let f = self.w.into_inner().map_err(|e| anyhow!("{R_FOOTER}: flush failed: {e}"))?;
+        f.sync_all()?;
+        Ok((self.h.finalize().into(), self.pos))
+    }
+}
+
+fn sha256_file_path(path: &Path) -> Result<(u64, [u8; 32])> {
+    let mut f = File::open(path).with_context(|| format!("open member source {}", path.display()))?;
+    let mut h = sha2::Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    let mut total = 0u64;
+    loop {
+        let n = f.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+        total += n as u64;
+    }
+    Ok((total, h.finalize().into()))
+}
+
+fn stream_file_into(out: &mut OutStream, path: &Path, expect_bytes: u64, expect_sha: &[u8; 32], what: &str) -> Result<()> {
+    let mut f = File::open(path).with_context(|| format!("open member source {}", path.display()))?;
+    let mut h = sha2::Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    let mut total = 0u64;
+    loop {
+        let n = f.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+        out.write(&buf[..n])?;
+        total += n as u64;
+    }
+    let sha: [u8; 32] = h.finalize().into();
+    ensure!(
+        total == expect_bytes && &sha == expect_sha,
+        "{R_MEMBER_SHA}: streamed {what} member bytes/digest changed during pack"
+    );
+    Ok(())
+}
+
+fn docs_header_bytes(tape: &crate::symbol_expansion::SymbolTape) -> [u8; 32] {
+    let mut h = [0u8; 32];
+    h[0..8].copy_from_slice(MAGIC_DOCS);
+    h[8..12].copy_from_slice(&FORMAT_VERSION.to_le_bytes());
+    h[12..16].copy_from_slice(&16u32.to_le_bytes());
+    h[16..24].copy_from_slice(&tape.doc_count.to_le_bytes());
+    h[24..32].copy_from_slice(&tape.token_count.to_le_bytes());
+    h
+}
+
+fn token_starts_header_bytes(tape: &crate::symbol_expansion::SymbolTape) -> [u8; 32] {
+    let mut h = [0u8; 32];
+    h[0..8].copy_from_slice(MAGIC_TOKEN_STARTS);
+    h[8..12].copy_from_slice(&FORMAT_VERSION.to_le_bytes());
+    h[12..16].copy_from_slice(&16u32.to_le_bytes());
+    h[16..24].copy_from_slice(&tape.doc_count.to_le_bytes());
+    h[24..32].copy_from_slice(&tape.token_count.to_le_bytes());
+    h
+}
+
+/// Hash the docs/token-starts/counts/sep streams in one bounded pass over the
+/// document rows (no whole-member buffers).
+fn hash_row_members(
+    tape: &crate::symbol_expansion::SymbolTape,
+) -> Result<([u8; 32], [u8; 32], [u8; 32], [u8; 32])> {
+    use sha2::Digest as _;
+    let mut hd = sha2::Sha256::new();
+    hd.update(docs_header_bytes(tape));
+    let mut ht = sha2::Sha256::new();
+    ht.update(token_starts_header_bytes(tape));
+    let mut hc = sha2::Sha256::new();
+    let mut hs = sha2::Sha256::new();
+    tape.for_each_row(|d, token_first, token_count, empty| {
+        let mut row = [0u8; 16];
+        row[0..8].copy_from_slice(&token_first.to_le_bytes());
+        row[8..12].copy_from_slice(&token_count.to_le_bytes());
+        row[12..16].copy_from_slice(&(u32::from(empty)).to_le_bytes());
+        hd.update(&row);
+        let mut ts = [0u8; 16];
+        ts[0..8].copy_from_slice(&token_first.to_le_bytes());
+        ts[8..16].copy_from_slice(&(token_first + d).to_le_bytes());
+        ht.update(&ts);
+        hc.update(token_count.to_le_bytes());
+        let sep_pos = token_first + d + u64::from(token_count);
+        hs.update(sep_pos.to_le_bytes());
+        Ok(())
+    })?;
+    Ok((hd.finalize().into(), ht.finalize().into(), hc.finalize().into(), hs.finalize().into()))
+}
+
+fn build_manifest_from_meta(
     h: &Xstk2Header,
-    members: &[MemberOut],
+    members: &[MemberMeta],
     req: &Xstk2WriteRequest<'_>,
     span_policy_id: u32,
+    sep_positions_sha256: [u8; 32],
 ) -> Result<Vec<u8>> {
     let mut ids = Map::new();
     let arr = h.identity.to_array();
@@ -729,10 +859,10 @@ fn make_manifest(
         receipts.insert(
             m.id.to_string(),
             json!({
-                "bytes": m.bytes.len() as u64,
+                "bytes": m.bytes,
                 "codec": m.codec,
                 "count": m.count,
-                "sha256": sha256_hex(&m.bytes),
+                "sha256": bytes32_to_hex(&m.sha256),
             }),
         );
     }
@@ -768,18 +898,7 @@ fn make_manifest(
     root.insert("logical_index_sha256".into(), json!(bytes32_to_hex(&h.identity.logical_index_sha256)));
     root.insert("member_receipts".into(), Value::Object(receipts));
     root.insert("span_source_policy".into(), json!(span_policy_name(span_policy_id)));
-    {
-        let mut sep_bytes = Vec::with_capacity((req.tape.row_count() as usize).saturating_mul(8));
-        req.tape.for_each_row(|d, token_first, token_count, _empty| {
-            let sep_pos = token_first + d + u64::from(token_count);
-            sep_bytes.extend_from_slice(&sep_pos.to_le_bytes());
-            Ok(())
-        })?;
-        root.insert(
-            "global_sep_positions_sha256".into(),
-            json!(sha256_hex(&sep_bytes)),
-        );
-    }
+    root.insert("global_sep_positions_sha256".into(), json!(bytes32_to_hex(&sep_positions_sha256)));
     if h.execution_range_count > 0 {
         root.insert(
             "execution_range_policy".into(),
@@ -808,8 +927,16 @@ fn make_manifest(
     Ok(canonical_json(&Value::Object(root)).into_bytes())
 }
 
-/// Build the complete XSTK2 container bytes deterministically in memory.
-pub fn build_xstk2_bytes(req: Xstk2WriteRequest<'_>) -> Result<(Vec<u8>, Xstk2WriteSummary)> {
+/// Streaming container pack/publish writer: writes the complete XSTK2 container
+/// directly to `out_path` (the `.partial` path) in the deterministic layout with
+/// 8-byte aligned members, incrementally hashing each member and the canonical
+/// logical digest. No whole-container `Vec<u8>` and no whole wavelet member copy
+/// are materialised; `docs`/`token_starts` stream from the document rows and the
+/// wavelet member / SA samples stream from their scratch files.
+pub fn write_xstk2_file(
+    req: &Xstk2WriteRequest<'_>,
+    out_path: &Path,
+) -> Result<Xstk2WriteSummary> {
     let tape = req.tape;
     let gi = req.global_index;
     ensure!(
@@ -821,21 +948,18 @@ pub fn build_xstk2_bytes(req: Xstk2WriteRequest<'_>) -> Result<(Vec<u8>, Xstk2Wr
         "{R_C_TABLE}: C table length mismatch"
     );
     ensure!(
-        gi.sa_samples.len() as u64 == (tape.symbol_count + SA_STRIDE - 1) / SA_STRIDE,
+        gi.samples.n == tape.symbol_count
+            && gi.samples.count == (tape.symbol_count + SA_STRIDE - 1) / SA_STRIDE,
         "{R_SA_SAMPLE}: SA sample count mismatch"
     );
-    let docs_bytes = make_docs_member(tape)?;
-    let token_starts_bytes = make_token_starts_member(tape)?;
-    let c_bytes = make_c_table_member(&gi.c_table, tape.symbol_count);
-    let wavelet_bytes = gi.wavelet.to_member();
-    let sa_bytes = make_sa_member(&gi.sa_samples, tape.symbol_count);
-    let docs_sha = sha256_bytes(&docs_bytes);
-    let mut counts_bytes = Vec::with_capacity((tape.row_count() as usize).saturating_mul(4));
-    tape.for_each_row(|_d, _token_first, token_count, _empty| {
-        counts_bytes.extend_from_slice(&token_count.to_le_bytes());
-        Ok(())
-    })?;
-    let token_counts_sha = sha256_bytes(&counts_bytes);
+    ensure!(
+        gi.wavelet.n == tape.symbol_count
+            && gi.wavelet.levels == WAVELET_LEVELS
+            && gi.wavelet.sigma == ALPHABET,
+        "{R_WAVELET}: wavelet member geometry mismatch"
+    );
+    // Pass 1: hash every streamed member without materialising it.
+    let (docs_sha, token_starts_sha, token_counts_sha, sep_positions_sha) = hash_row_members(tape)?;
     ensure!(
         req.identity.docs_sha256 == [0u8; 32] || req.identity.docs_sha256 == docs_sha,
         "{R_IDENTITY}: docs_sha256 disagrees with global docs member"
@@ -848,74 +972,69 @@ pub fn build_xstk2_bytes(req: Xstk2WriteRequest<'_>) -> Result<(Vec<u8>, Xstk2Wr
     let mut identity = req.identity;
     identity.docs_sha256 = docs_sha;
     identity.token_counts_sha256 = token_counts_sha;
-
-    let mut members: Vec<MemberOut> = Vec::new();
-    members.push(MemberOut {
-        id: MEMBER_ID_DOCS,
-        codec: CODEC_DOCS16,
-        count: tape.doc_count,
-        bytes: docs_bytes,
-    });
-    members.push(MemberOut {
-        id: MEMBER_ID_TOKEN_STARTS,
-        codec: CODEC_TOKEN_STARTS16,
-        count: tape.doc_count,
-        bytes: token_starts_bytes,
-    });
-    members.push(MemberOut {
-        id: MEMBER_ID_GLOBAL_C_TABLE,
-        codec: CODEC_GLOBAL_C_TABLE,
-        count: u64::from(ALPHABET) + 1,
-        bytes: c_bytes,
-    });
-    members.push(MemberOut {
-        id: MEMBER_ID_GLOBAL_WAVELET,
-        codec: CODEC_GLOBAL_WAVELET,
-        count: u64::from(WAVELET_LEVELS),
-        bytes: wavelet_bytes,
-    });
-    members.push(MemberOut {
-        id: MEMBER_ID_GLOBAL_SA_SAMPLES,
-        codec: CODEC_GLOBAL_SA_SAMPLES,
-        count: gi.sa_samples.len() as u64,
-        bytes: sa_bytes,
-    });
-    if gi.range_count > 0 {
-        let range_bytes = make_range_dir_member(&gi.ranges, tape.symbol_count);
-        members.push(MemberOut {
-            id: MEMBER_ID_EXEC_RANGE_DIR,
-            codec: CODEC_EXEC_RANGE_DIR88,
-            count: gi.range_count,
-            bytes: range_bytes,
-        });
-    }
+    let docs_bytes = 32 + tape.row_count() * 16;
+    let token_starts_bytes = 32 + tape.row_count() * 16;
+    let c_bytes = make_c_table_member(&gi.c_table, tape.symbol_count);
+    let c_sha = sha256_bytes(&c_bytes);
+    let (wavelet_file_bytes, wavelet_sha) = sha256_file_path(&gi.wavelet.path)?;
+    ensure!(
+        wavelet_file_bytes == gi.wavelet.bytes,
+        "{R_WAVELET}: wavelet member file extent mismatch"
+    );
+    let (samples_file_bytes, samples_sha) = sha256_file_path(&gi.samples.path)?;
+    ensure!(
+        samples_file_bytes == gi.samples.bytes,
+        "{R_SA_SAMPLE}: SA samples member file extent mismatch"
+    );
+    let range_bytes = if gi.range_count > 0 {
+        Some(make_range_dir_member(&gi.ranges, tape.symbol_count))
+    } else {
+        None
+    };
     let span_policy_id = req
         .span_binding
         .as_ref()
         .map(|s| s.span_policy_id)
         .unwrap_or(3);
-    if let Some(sb) = &req.span_binding {
+    let span_bytes = if let Some(sb) = &req.span_binding {
         ensure!(
             sb.span_policy_id >= 1 && sb.span_policy_id <= 3,
             "{R_UNSUPPORTED_MEMBER}: invalid span_policy_id"
         );
-        let bytes = make_span_binding_member(sb, tape.doc_count);
-        members.push(MemberOut {
+        Some(make_span_binding_member(sb, tape.doc_count))
+    } else {
+        None
+    };
+    let mut metas: Vec<MemberMeta> = vec![
+        MemberMeta { id: MEMBER_ID_DOCS, codec: CODEC_DOCS16, count: tape.doc_count, bytes: docs_bytes, sha256: docs_sha },
+        MemberMeta { id: MEMBER_ID_TOKEN_STARTS, codec: CODEC_TOKEN_STARTS16, count: tape.doc_count, bytes: token_starts_bytes, sha256: token_starts_sha },
+        MemberMeta { id: MEMBER_ID_GLOBAL_C_TABLE, codec: CODEC_GLOBAL_C_TABLE, count: u64::from(ALPHABET) + 1, bytes: c_bytes.len() as u64, sha256: c_sha },
+        MemberMeta { id: MEMBER_ID_GLOBAL_WAVELET, codec: CODEC_GLOBAL_WAVELET, count: u64::from(WAVELET_LEVELS), bytes: wavelet_file_bytes, sha256: wavelet_sha },
+        MemberMeta { id: MEMBER_ID_GLOBAL_SA_SAMPLES, codec: CODEC_GLOBAL_SA_SAMPLES, count: gi.samples.count, bytes: samples_file_bytes, sha256: samples_sha },
+    ];
+    if let Some(rb) = &range_bytes {
+        metas.push(MemberMeta {
+            id: MEMBER_ID_EXEC_RANGE_DIR,
+            codec: CODEC_EXEC_RANGE_DIR88,
+            count: gi.range_count,
+            bytes: rb.len() as u64,
+            sha256: sha256_bytes(rb),
+        });
+    }
+    if let Some(sb) = &span_bytes {
+        metas.push(MemberMeta {
             id: MEMBER_ID_SPAN_BINDING,
             codec: CODEC_SPAN_BINDING,
             count: 0,
-            bytes,
+            bytes: sb.len() as u64,
+            sha256: sha256_bytes(sb),
         });
     }
-    members.sort_by_key(|m| m.id);
+    metas.sort_by_key(|m| m.id);
     ensure!(
-        !members.iter().any(|m| (16..=31).contains(&m.id)),
+        !metas.iter().any(|m| (16..=31).contains(&m.id)),
         "{R_SHARD_STRUCTURE}: legacy member id in new container"
     );
-    let dir_small: Vec<(u32, u64, [u8; 32])> = members
-        .iter()
-        .map(|m| (m.id, m.bytes.len() as u64, sha256_bytes(&m.bytes)))
-        .collect();
     let mut h = Xstk2Header {
         format_version: FORMAT_VERSION,
         flags: 0,
@@ -957,33 +1076,35 @@ pub fn build_xstk2_bytes(req: Xstk2WriteRequest<'_>) -> Result<(Vec<u8>, Xstk2Wr
         h.symbol_count == h.token_count + h.doc_count + 1,
         "{R_GLOBAL_TABLE}: symbol_count accounting mismatch"
     );
+    let dir_small: Vec<(u32, u64, [u8; 32])> = metas
+        .iter()
+        .map(|m| (m.id, m.bytes, m.sha256))
+        .collect();
     h.identity.logical_index_sha256 = compute_logical_digest(&h, &dir_small);
-    let manifest_bytes = make_manifest(&h, &members, &req, span_policy_id)?;
-    members.push(MemberOut {
+    let manifest_bytes = build_manifest_from_meta(&h, &metas, req, span_policy_id, sep_positions_sha)?;
+    let manifest_sha = sha256_bytes(&manifest_bytes);
+    metas.push(MemberMeta {
         id: MEMBER_ID_MANIFEST,
         codec: CODEC_MANIFEST_JSON,
         count: 1,
-        bytes: manifest_bytes,
+        bytes: manifest_bytes.len() as u64,
+        sha256: manifest_sha,
     });
-    members.sort_by_key(|m| m.id);
-
-    // Deterministic layout: 560 B header, packed 8-byte aligned members,
-    // sorted 72 B directory entries, 72 B footer.
-    let mut dir: Vec<DirEntry> = Vec::with_capacity(members.len());
+    metas.sort_by_key(|m| m.id);
+    let mut dir: Vec<DirEntry> = Vec::with_capacity(metas.len());
     let mut off = HEADER_BYTES as u64;
-    for m in &members {
-        let e = DirEntry {
+    for m in &metas {
+        dir.push(DirEntry {
             member_id: m.id,
             codec: m.codec,
             flags: 0,
             reserved: 0,
             offset: off,
-            bytes: m.bytes.len() as u64,
+            bytes: m.bytes,
             count: m.count,
-            sha256: sha256_bytes(&m.bytes),
-        };
-        dir.push(e);
-        off += m.bytes.len() as u64;
+            sha256: m.sha256,
+        });
+        off += m.bytes;
         off = align_up(off, 8);
     }
     h.member_count = dir.len() as u32;
@@ -997,46 +1118,99 @@ pub fn build_xstk2_bytes(req: Xstk2WriteRequest<'_>) -> Result<(Vec<u8>, Xstk2Wr
     h.manifest_member_offset = manifest_entry.offset;
     h.manifest_member_bytes = manifest_entry.bytes;
     h.manifest_member_sha256 = manifest_entry.sha256;
-
     let mut dir_raw = Vec::with_capacity(dir.len() * MEMBER_ENTRY_BYTES);
     for e in &dir {
         put_dir_entry(&mut dir_raw, e);
     }
     let payload_checksum = sha256_bytes(&dir_raw);
-    let mut out = Vec::with_capacity(h.file_bytes as usize);
-    out.extend_from_slice(&h.put());
-    for (m, e) in members.iter().zip(dir.iter()) {
-        debug_assert_eq!(out.len() as u64, e.offset);
-        out.extend_from_slice(&m.bytes);
-        while out.len() as u64 % 8 != 0 {
-            out.push(0);
+    let f = OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .read(true)
+        .write(true)
+        .open(out_path)
+        .with_context(|| format!("token-build: create {}", out_path.display()))?;
+    let mut out = OutStream::new(f);
+    out.write(&h.put())?;
+    for (m, e) in metas.iter().zip(dir.iter()) {
+        debug_assert_eq!(out.pos, e.offset);
+        match m.id {
+            MEMBER_ID_MANIFEST => out.write(&manifest_bytes)?,
+            MEMBER_ID_DOCS => {
+                out.write(&docs_header_bytes(tape))?;
+                let mut row = [0u8; 16];
+                tape.for_each_row(|_d, token_first, token_count, empty| {
+                    row[0..8].copy_from_slice(&token_first.to_le_bytes());
+                    row[8..12].copy_from_slice(&token_count.to_le_bytes());
+                    row[12..16].copy_from_slice(&(u32::from(empty)).to_le_bytes());
+                    out.write(&row)?;
+                    Ok(())
+                })?;
+            }
+            MEMBER_ID_TOKEN_STARTS => {
+                out.write(&token_starts_header_bytes(tape))?;
+                let mut row = [0u8; 16];
+                tape.for_each_row(|d, token_first, _token_count, _empty| {
+                    row[0..8].copy_from_slice(&token_first.to_le_bytes());
+                    row[8..16].copy_from_slice(&(token_first + d).to_le_bytes());
+                    out.write(&row)?;
+                    Ok(())
+                })?;
+            }
+            MEMBER_ID_EXEC_RANGE_DIR => {
+                out.write(range_bytes.as_ref().expect("range member"))?;
+            }
+            MEMBER_ID_SPAN_BINDING => {
+                out.write(span_bytes.as_ref().expect("span member"))?;
+            }
+            MEMBER_ID_GLOBAL_C_TABLE => out.write(&c_bytes)?,
+            MEMBER_ID_GLOBAL_WAVELET => {
+                stream_file_into(&mut out, &gi.wavelet.path, m.bytes, &m.sha256, "wavelet")?;
+            }
+            MEMBER_ID_GLOBAL_SA_SAMPLES => {
+                stream_file_into(&mut out, &gi.samples.path, m.bytes, &m.sha256, "sa_samples")?;
+            }
+            other => bail!("{R_UNSUPPORTED_MEMBER}: unexpected member id {other}"),
+        }
+        let pad = align_up(out.pos, 8) - out.pos;
+        if pad > 0 {
+            out.zeros(pad)?;
         }
     }
-    debug_assert_eq!(out.len() as u64, h.member_directory_offset);
-    out.extend_from_slice(&dir_raw);
-    out.extend_from_slice(MAGIC_XSTK2);
-    out.extend_from_slice(&h.member_directory_offset.to_le_bytes());
-    out.extend_from_slice(&dir_bytes.to_le_bytes());
-    out.extend_from_slice(&h.member_count.to_le_bytes());
-    out.extend_from_slice(&0u32.to_le_bytes());
-    out.extend_from_slice(&payload_checksum);
-    out.extend_from_slice(&h.file_bytes.to_le_bytes());
+    debug_assert_eq!(out.pos, h.member_directory_offset);
+    out.write(&dir_raw)?;
+    let mut footer = Vec::with_capacity(FOOTER_BYTES);
+    footer.extend_from_slice(MAGIC_XSTK2);
+    footer.extend_from_slice(&h.member_directory_offset.to_le_bytes());
+    footer.extend_from_slice(&dir_bytes.to_le_bytes());
+    footer.extend_from_slice(&h.member_count.to_le_bytes());
+    footer.extend_from_slice(&0u32.to_le_bytes());
+    footer.extend_from_slice(&payload_checksum);
+    footer.extend_from_slice(&h.file_bytes.to_le_bytes());
+    out.write(&footer)?;
     ensure!(
-        out.len() as u64 == h.file_bytes,
+        out.pos == h.file_bytes,
         "{R_FOOTER}: packed file extent mismatch"
     );
-    let file_sha = sha256_bytes(&out);
-    Ok((
-        out,
-        Xstk2WriteSummary {
-            file_bytes: h.file_bytes,
-            member_count: h.member_count,
-            logical_index_sha256: h.identity.logical_index_sha256,
-            docs_sha256: h.identity.docs_sha256,
-            token_counts_sha256: h.identity.token_counts_sha256,
-            file_sha256: file_sha,
-        },
-    ))
+    let (file_sha, written) = out.finish()?;
+    ensure!(written == h.file_bytes, "{R_FOOTER}: packed file extent mismatch");
+    Ok(Xstk2WriteSummary {
+        file_bytes: h.file_bytes,
+        member_count: h.member_count,
+        logical_index_sha256: h.identity.logical_index_sha256,
+        docs_sha256: h.identity.docs_sha256,
+        token_counts_sha256: h.identity.token_counts_sha256,
+        file_sha256: file_sha,
+    })
+}
+
+/// Test/small helper: stream the container to a temp file and return its bytes.
+pub fn build_xstk2_bytes(req: Xstk2WriteRequest<'_>) -> Result<(Vec<u8>, Xstk2WriteSummary)> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("container.xstk2");
+    let summary = write_xstk2_file(&req, &path)?;
+    let bytes = std::fs::read(&path)?;
+    Ok((bytes, summary))
 }
 
 // ------------------------------------------------------------------ reader
@@ -2339,7 +2513,7 @@ mod tests {
     use crate::symbol_expansion::{build_global_index, SymbolTape, TOKEN_ALPHABET};
     use std::io::Write;
 
-    fn small_tape_and_index() -> (SymbolTape, GlobalIndexBuild) {
+    fn small_tape_and_index() -> (SymbolTape, GlobalIndexBuild, tempfile::TempDir) {
         let s = vec![
             1,
             2,
@@ -2356,8 +2530,9 @@ mod tests {
         let mut sa: Vec<usize> = (0..q.len()).collect();
         sa.sort_by(|&a, &b| q[a..].cmp(&q[b..]));
         let sa_q: Vec<u64> = sa.into_iter().map(|v| v as u64).collect();
-        let gi = build_global_index(&tape, &sa_q, 0).unwrap();
-        (tape, gi)
+        let dir = tempfile::tempdir().unwrap();
+        let gi = build_global_index(&tape, &sa_q, 0, dir.path()).unwrap();
+        (tape, gi, dir)
     }
 
     fn small_request<'a>(
@@ -2414,7 +2589,7 @@ mod tests {
 
     #[test]
     fn xstk2_writer_reader_roundtrip_and_global_query() {
-        let (tape, gi) = small_tape_and_index();
+        let (tape, gi, _s4dir) = small_tape_and_index();
         let req = small_request(&tape, &gi, Map::new());
         let (bytes, summary) = build_xstk2_bytes(req).unwrap();
         assert_eq!(summary.member_count, 6);

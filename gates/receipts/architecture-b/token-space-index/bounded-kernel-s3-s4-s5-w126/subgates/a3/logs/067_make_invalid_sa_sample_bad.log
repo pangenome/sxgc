@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w126/a3work/bin/xstk2_container_lab make-invalid /mnt/nvme2n1/erikg/w126/a3work/build_k0/a3.xstk2 /mnt/nvme2n1/erikg/w126/a3work/invalid/sa_sample_bad.xstk2 sa_sample_bad
+rc=0 wall_s=0.018729
+--- stdout ---
+MADE_INVALID kind=sa_sample_bad expect=TOKEN_INDEX_SA_SAMPLE_OUT_OF_RANGE

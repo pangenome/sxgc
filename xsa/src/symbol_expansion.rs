@@ -14,15 +14,17 @@
 //! the finite PFP representative window, successor phrase rank and position.
 
 use crate::bounded::{
-    charge_s2_parse_scratch, STAGE_RSS_CREDIT_BYTES, TAIL_RESIDENT_CREDIT_BYTES,
+    charge_s2_parse_scratch, packed_symbol_width, PackedTape, PackedTapeWriter, PACKED_HEADER_BYTES,
+    POSITION_LEAF_MAX, STAGE_RSS_CREDIT_BYTES, TAIL_RESIDENT_CREDIT_BYTES,
     TAIL_SCRATCH_CEILING_BYTES,
 };
 use crate::build_pfp::columns::{IDS_MAGIC, INV_MAGIC, TYPE_MAGIC, HEADER as COL_HEADER, width_for as col_width_for};
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use rayon::prelude::*;
 use sha2::{Digest, Sha256};
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
+use std::os::unix::fs::FileExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
@@ -1277,6 +1279,7 @@ pub struct WaveletGlobal {
 }
 
 impl WaveletGlobal {
+    #[cfg(test)]
     pub fn build(
         bwt: &[u32],
         alphabet: Alphabet,
@@ -1781,6 +1784,2139 @@ impl WaveletGlobal {
     }
 }
 
+// ------------------------------------------------- streaming S4 kernels (W126)
+//
+// The builder streams the global BWT, the 17-level wavelet and the streaming
+// single-cycle LF-walk self-check with bounded anonymous memory: every large
+// structure is a page-cache-backed scratch extent charged in the scratch
+// ledger (never a whole-N in-RAM array).
+
+const S4_BWT_WIDTH_MAX: u8 = 3;
+/// Maximum representable row/symbol for the packed LF extent (`5 B` row,
+/// `17-bit` symbol; `2^40` rows covers the projected 100 GB tape).
+const LF_MAX_ROW: u64 = 1 << 40;
+
+/// Packed symbol width for the internal BWT scratch (`ceil(word_bits/8)` via
+/// the sigma range; 1 B for bytes, 3 B for the 17-bit token alphabet).
+fn bwt_symbol_width(sigma: u32) -> u8 {
+    if sigma <= 0x100 {
+        1
+    } else if sigma <= 0x10000 {
+        2
+    } else {
+        S4_BWT_WIDTH_MAX
+    }
+}
+const LF_RECORD_BYTES: u64 = 5;
+const STREAM_BLOCK_SYMS: u64 = 1 << 20;
+const STREAM_IO_BUF: usize = 1 << 20;
+
+/// Read-only symbol source for the global index-order tape `Q`.
+enum QSource {
+    Mem(Vec<u32>),
+    Column(memmap2::Mmap, usize),
+}
+
+impl QSource {
+    fn open(tape: &SymbolTape) -> Result<Self> {
+        if let Some(path) = &tape.q_column {
+            let f = File::open(path)
+                .with_context(|| format!("open Q column {}", path.display()))?;
+            let mut head = [0u8; COL_HEADER as usize];
+            read_at_full(&f, 0, &mut head)?;
+            ensure!(
+                &head[0..8] == IDS_MAGIC,
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad Q column header in {}",
+                path.display()
+            );
+            let m = u64::from_le_bytes(head[8..16].try_into().unwrap());
+            let k = u64::from_le_bytes(head[16..24].try_into().unwrap());
+            let w = u64::from_le_bytes(head[24..32].try_into().unwrap());
+            let file_len = f.metadata()?.len();
+            ensure!(
+                (1..=8).contains(&w)
+                    && w as u8 == col_width_for(k.saturating_sub(1))
+                    && m == tape.symbol_count
+                    && k == u64::from(tape.alphabet.sigma)
+                    && file_len == COL_HEADER + m * w,
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad Q column geometry in {}",
+                path.display()
+            );
+            let mmap = unsafe { memmap2::Mmap::map(&f) }
+                .with_context(|| format!("map Q column {}", path.display()))?;
+            Ok(QSource::Column(mmap, w as usize))
+        } else {
+            Ok(QSource::Mem(tape.index_order_tape()))
+        }
+    }
+
+    #[inline]
+    fn n(&self) -> u64 {
+        match self {
+            QSource::Mem(v) => v.len() as u64,
+            QSource::Column(m, w) => ((m.len() as u64 - COL_HEADER) / *w as u64),
+        }
+    }
+
+    #[inline]
+    fn get(&self, i: u64) -> u32 {
+        match self {
+            QSource::Mem(v) => v[i as usize],
+            QSource::Column(m, w) => {
+                let at = COL_HEADER as usize + i as usize * *w;
+                let mut v = 0u64;
+                for j in 0..*w {
+                    v |= u64::from(m[at + j]) << (8 * j);
+                }
+                v as u32
+            }
+        }
+    }
+}
+
+/// sha256 over `Q[n-2], Q[n-3], ..., Q[0]` as little-endian u32 words (the
+/// sequence the streaming LF walk must reconstruct, checked by the single-cycle
+/// walk without keeping Q resident).
+fn q_reverse_digest(q: &QSource) -> Result<[u8; 32]> {
+    let n = q.n();
+    ensure!(n > 1, "TOKEN_INDEX_GLOBAL_TABLE_INVALID: Q too short");
+    let mut h = Sha256::new();
+    let mut buf: Vec<u8> = Vec::with_capacity(1 << 20);
+    let mut i = n - 1;
+    while i > 0 {
+        i -= 1;
+        buf.extend_from_slice(&q.get(i).to_le_bytes());
+        if buf.len() >= (1 << 20) {
+            h.update(&buf);
+            buf.clear();
+        }
+    }
+    if !buf.is_empty() {
+        h.update(&buf);
+    }
+    Ok(h.finalize().into())
+}
+
+/// Bounded buffered writer at a monotone file offset (`write_all_at`).
+struct BlockWriter {
+    f: File,
+    pos: u64,
+    buf: Vec<u8>,
+    cap: usize,
+}
+
+impl BlockWriter {
+    fn new(f: File, start: u64, cap: usize) -> Self {
+        Self { f, pos: start, buf: Vec::with_capacity(cap), cap }
+    }
+    fn write(&mut self, b: &[u8]) -> Result<()> {
+        self.buf.extend_from_slice(b);
+        if self.buf.len() >= self.cap {
+            self.flush()?;
+        }
+        Ok(())
+    }
+    #[inline]
+    fn write_byte(&mut self, b: u8) -> Result<()> {
+        if self.buf.len() >= self.cap {
+            self.flush()?;
+        }
+        self.buf.push(b);
+        Ok(())
+    }
+    fn flush(&mut self) -> Result<()> {
+        if !self.buf.is_empty() {
+            self.f.write_all_at(&self.buf, self.pos)?;
+            self.pos += self.buf.len() as u64;
+            self.buf.clear();
+        }
+        Ok(())
+    }
+}
+
+/// Sequential packed-symbol cursor over a `PackedTape` file (bounded blocks).
+struct PackedCursor {
+    f: File,
+    width: usize,
+    n: u64,
+    block_start: u64,
+    block: Vec<u8>,
+    block_syms: u64,
+}
+
+impl PackedCursor {
+    fn open(path: &Path, width: usize, n: u64) -> Result<Self> {
+        let f = File::open(path)?;
+        Ok(Self { f, width, n, block_start: u64::MAX, block: Vec::new(), block_syms: STREAM_BLOCK_SYMS })
+    }
+    #[inline]
+    fn get(&mut self, i: u64) -> Result<u32> {
+        debug_assert!(i < self.n);
+        if i < self.block_start || i >= self.block_start + self.block_syms {
+            let want = (self.n - i).min(self.block_syms);
+            let bytes = want as usize * self.width;
+            self.block.resize(bytes, 0);
+            read_at_full(&self.f, PACKED_HEADER_BYTES + i * self.width as u64, &mut self.block)?;
+            self.block_start = i;
+        }
+        let at = ((i - self.block_start) as usize) * self.width;
+        let mut v = 0u64;
+        for j in 0..self.width {
+            v |= u64::from(self.block[at + j]) << (8 * j);
+        }
+        Ok(v as u32)
+    }
+}
+
+/// One streaming S4 wavelet member file (final member layout; no in-RAM levels).
+#[derive(Clone, Debug)]
+pub struct WaveletFileRef {
+    pub path: PathBuf,
+    pub n: u64,
+    pub sigma: u32,
+    pub levels: u32,
+    pub zeros: Vec<u64>,
+    pub nbytes: u64,
+    pub nblocks: u64,
+    pub bytes: u64,
+}
+
+/// One streaming S3 SA-samples member file (XGSA2 layout).
+#[derive(Clone, Debug)]
+pub struct SamplesFileRef {
+    pub path: PathBuf,
+    pub n: u64,
+    pub count: u64,
+    pub bytes: u64,
+}
+
+/// Streaming BWT/SA-sample emit (rank order; exact `BWT[r]=Q[p-1]`,
+/// `SA[r%64]= (p+1) mod N`) plus the global C-table counts and BWT digest.
+fn emit_bwt_and_samples(
+    tape: &SymbolTape,
+    sa_q: &[u64],
+    q: &QSource,
+    s4dir: &Path,
+) -> Result<(PackedTape, SamplesFileRef, Vec<u64>, [u8; 32])> {
+    let n = tape.symbol_count;
+    let sigma = tape.alphabet.sigma as usize;
+    ensure!(
+        sa_q.len() as u64 == n,
+        "TOKEN_INDEX_SA_SAMPLE_OUT_OF_RANGE: SA_Q length mismatch"
+    );
+    let bwt_path = s4dir.join("bwt0.pak");
+    let samples_path = s4dir.join("samples.bin");
+    let sample_count = (n + SA_STRIDE - 1) / SA_STRIDE;
+    // Samples member: XGSA2 header + u64 LE rows.
+    let mut sf = OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .read(true)
+        .write(true)
+        .open(&samples_path)?;
+    {
+        let mut h = [0u8; 32];
+        h[0..8].copy_from_slice(b"XGSA2\0\0\0");
+        h[8..12].copy_from_slice(&2u32.to_le_bytes());
+        h[12..16].copy_from_slice(&(SA_STRIDE as u32).to_le_bytes());
+        h[16..24].copy_from_slice(&n.to_le_bytes());
+        h[24..32].copy_from_slice(&sample_count.to_le_bytes());
+        sf.write_all_at(&h, 0)?;
+    }
+    let mut s_writer = BlockWriter::new(sf.try_clone()?, 32, STREAM_IO_BUF);
+    let bwt_width = packed_symbol_width(tape.alphabet.word_bits);
+    let mut bwt_writer = PackedTape::create(&bwt_path, u64::from(tape.alphabet.sigma), bwt_width, n)?;
+    let mut counts = vec![0u64; sigma];
+    let _ = POSITION_LEAF_MAX;
+    let _ = TAIL_RESIDENT_CREDIT_BYTES;
+    let _ = TAIL_SCRATCH_CEILING_BYTES;
+    let mut seen: Vec<u64> = vec![0u64; ((n + 63) / 64) as usize];
+    let mut bwt_hasher = Sha256::new();
+    let mut hash_buf: Vec<u8> = Vec::with_capacity(1 << 20);
+    for r in 0..n {
+        let p = sa_q[r as usize];
+        ensure!(
+            p < n,
+            "TOKEN_INDEX_SA_SAMPLE_OUT_OF_RANGE: SA_R out of range"
+        );
+        let word = (p / 64) as usize;
+        let bit = 1u64 << (p % 64);
+        ensure!(
+            seen[word] & bit == 0,
+            "TOKEN_INDEX_SA_SAMPLE_OUT_OF_RANGE: SA_Q is not a permutation"
+        );
+        seen[word] |= bit;
+        let prev = if p == 0 { n - 1 } else { p - 1 };
+        let sym = q.get(prev);
+        ensure!(
+            (sym as usize) < sigma,
+            "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol outside alphabet"
+        );
+        counts[sym as usize] += 1;
+        bwt_writer.push(sym)?;
+        hash_buf.extend_from_slice(&sym.to_le_bytes());
+        if hash_buf.len() >= (1 << 20) {
+            bwt_hasher.update(&hash_buf);
+            hash_buf.clear();
+        }
+        if r % SA_STRIDE == 0 {
+            let sa_r = (p + 1) % n;
+            ensure!(
+                sa_r < n,
+                "TOKEN_INDEX_SA_SAMPLE_OUT_OF_RANGE: SA_R out of range"
+            );
+            s_writer.write(&sa_r.to_le_bytes())?;
+        }
+    }
+    if !hash_buf.is_empty() {
+        bwt_hasher.update(&hash_buf);
+    }
+    s_writer.flush()?;
+    drop(s_writer);
+    sf.sync_all()?;
+    let bwt = bwt_writer.finish()?;
+    ensure!(
+        counts[tape.alphabet.term_id as usize] == 1,
+        "TOKEN_INDEX_TERM_POLICY_INVALID: BWT must carry exactly one global TERM"
+    );
+    ensure!(
+        counts[tape.alphabet.sep_id as usize] == tape.doc_count,
+        "TOKEN_INDEX_SEP_POLICY_INVALID: BWT SEP frequency must equal doc_count"
+    );
+    let bwt_sha256: [u8; 32] = bwt_hasher.finalize().into();
+    let samples = SamplesFileRef {
+        path: samples_path,
+        n,
+        count: sample_count,
+        bytes: 32 + sample_count * 8,
+    };
+    Ok((bwt, samples, counts, bwt_sha256))
+}
+
+/// Stream the 17-level global wavelet matrix from the packed BWT scratch file
+/// into its final member layout (ping-pong next-level BWT files, bounded
+/// buffers; no whole-N level arrays and no whole BWT copy).
+fn build_wavelet_streaming(
+    bwt: &PackedTape,
+    alphabet: Alphabet,
+    ranges: &[(u64, u64)],
+    s4dir: &Path,
+    out_path: &Path,
+    c_table: &[u64],
+) -> Result<(WaveletFileRef, Vec<[u8; 32]>, u64)> {
+    let n = bwt.n;
+    ensure!(n > 0, "TOKEN_INDEX_WAVELET_INVALID: empty/invalid BWT length");
+    ensure!(!ranges.is_empty(), "TOKEN_INDEX_WAVELET_INVALID: execution ranges empty");
+    {
+        let mut prev = 0u64;
+        for &(lo, hi) in ranges {
+            ensure!(
+                lo == prev && hi >= lo,
+                "TOKEN_INDEX_WAVELET_INVALID: execution ranges must be contiguous"
+            );
+            prev = hi;
+        }
+        ensure!(prev == n, "TOKEN_INDEX_WAVELET_INVALID: execution ranges must cover N");
+    }
+    let sigma = alphabet.sigma as usize;
+    let levels = alphabet.levels as usize;
+    let width = packed_symbol_width(alphabet.word_bits) as usize;
+    ensure!((1..=3).contains(&width), "TOKEN_INDEX_WAVELET_INVALID: unexpected BWT symbol width");
+    let nbytes = (n + 7) / 8;
+    let nblocks = (n + RANK_BLOCK - 1) / RANK_BLOCK;
+    let level_stride = nbytes + nblocks * 8;
+    let header_bytes = 32u64 + 8 * levels as u64;
+    let member_len = header_bytes + levels as u64 * level_stride;
+    let out = OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .read(true)
+        .write(true)
+        .open(out_path)?;
+    out.set_len(member_len)?;
+    let pp_a = s4dir.join("bwt_pp_a.pak");
+    let pp_b = s4dir.join("bwt_pp_b.pak");
+    let mut zeros = vec![0u64; levels];
+    let mut zbase_all: Vec<Vec<u64>> = Vec::with_capacity(levels);
+    let mut obase_all: Vec<Vec<u64>> = Vec::with_capacity(levels);
+    let mut lz_all: Vec<Vec<u64>> = Vec::with_capacity(levels);
+    let mut lo_all: Vec<Vec<u64>> = Vec::with_capacity(levels);
+    let mut histogram = vec![0u64; sigma];
+    let mut cur_path = bwt.path.clone();
+    let mut cur_is_original = true;
+    let n_ranges = ranges.len();
+    for lv in 0..levels {
+        let bitpos = (levels - 1 - lv) as u32;
+        let cur = PackedTape::open(&cur_path, None)?;
+        // Pass 1: per-range zero counts (and a level-0 symbol histogram).
+        let mut local_zeros = vec![0u64; n_ranges];
+        {
+            let mut c = 0usize;
+            cur.for_each_block(STREAM_BLOCK_SYMS, |start, syms| {
+                let mut p = start;
+                for &sym in syms {
+                    while c + 1 < n_ranges && p >= ranges[c].1 {
+                        c += 1;
+                    }
+                    if lv == 0 {
+                        ensure!(
+                            (sym as usize) < sigma,
+                            "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol outside alphabet"
+                        );
+                        histogram[sym as usize] += 1;
+                    }
+                    if ((sym >> bitpos) & 1u32) == 0 {
+                        local_zeros[c] += 1;
+                    }
+                    p += 1;
+                }
+                Ok(())
+            })?;
+        }
+        let total_zeros: u64 = local_zeros.iter().sum();
+        let mut zbase = vec![0u64; n_ranges];
+        let mut obase = vec![0u64; n_ranges];
+        let mut lz = vec![0u64; n_ranges];
+        let mut lo_v = vec![0u64; n_ranges];
+        let mut cz = 0u64;
+        let mut co = 0u64;
+        for (c, &(lo, hi)) in ranges.iter().enumerate() {
+            zbase[c] = cz;
+            obase[c] = total_zeros + co;
+            let rows = hi - lo;
+            let z = local_zeros[c];
+            lz[c] = z;
+            lo_v[c] = rows - z;
+            cz += z;
+            co += rows - z;
+        }
+        ensure!(
+            cz == total_zeros && co == n - total_zeros,
+            "TOKEN_INDEX_WAVELET_INVALID: range carry accounting mismatch"
+        );
+        zeros[lv] = total_zeros;
+        zbase_all.push(zbase);
+        obase_all.push(obase);
+        lz_all.push(lz.clone());
+        lo_all.push(lo_v.clone());
+        // Pass 2: packed bitvector + rank blocks + permuted next-level BWT.
+        let level_off = header_bytes + lv as u64 * level_stride;
+        let mut pk_writer = BlockWriter::new(out.try_clone()?, level_off, STREAM_IO_BUF);
+        let mut rb_writer = BlockWriter::new(out.try_clone()?, level_off + nbytes, STREAM_IO_BUF);
+        let next_path = if lv % 2 == 0 { &pp_a } else { &pp_b };
+        let next = if lv + 1 < levels {
+            Some(PackedTape::create_preallocated(next_path, u64::from(alphabet.sigma), width as u8, n)?)
+        } else {
+            None
+        };
+        let mut z_writer;
+        let mut o_writer;
+        if let Some(nx) = &next {
+            z_writer = Some(BlockWriter::new(nx_file(nx)?, PACKED_HEADER_BYTES, STREAM_IO_BUF));
+            o_writer = Some(BlockWriter::new(
+                nx_file(nx)?,
+                PACKED_HEADER_BYTES + total_zeros * width as u64,
+                STREAM_IO_BUF,
+            ));
+        } else {
+            z_writer = None;
+            o_writer = None;
+        }
+        let mut running_ones = 0u64;
+        let mut z_seen = vec![0u64; n_ranges];
+        let mut o_seen = vec![0u64; n_ranges];
+        let mut pk_cur: u8 = 0;
+        let mut pk_bits: u8 = 0;
+        {
+            let mut c = 0usize;
+            cur.for_each_block(STREAM_BLOCK_SYMS, |start, syms| {
+                let mut p = start;
+                for &sym in syms {
+                    while c + 1 < n_ranges && p >= ranges[c].1 {
+                        c += 1;
+                    }
+                    if p % RANK_BLOCK == 0 {
+                        let b = (p / RANK_BLOCK) as usize;
+                        ensure!(
+                            b < nblocks as usize,
+                            "TOKEN_INDEX_WAVELET_INVALID: rank block overflow"
+                        );
+                        rb_writer.write(&running_ones.to_le_bytes())?;
+                    }
+                    let bit = (sym >> bitpos) & 1u32;
+                    if bit != 0 {
+                        pk_cur |= 1u8 << pk_bits;
+                    }
+                    pk_bits += 1;
+                    if pk_bits == 8 {
+                        pk_writer.write(&[pk_cur])?;
+                        pk_cur = 0;
+                        pk_bits = 0;
+                    }
+                    if bit != 0 {
+                        running_ones += 1;
+                        o_seen[c] += 1;
+                        if let Some(w) = o_writer.as_mut() {
+                            let at = (sym as u64).to_le_bytes();
+                            w.write(&at[..width])?;
+                        }
+                    } else {
+                        z_seen[c] += 1;
+                        if let Some(w) = z_writer.as_mut() {
+                            let at = (sym as u64).to_le_bytes();
+                            w.write(&at[..width])?;
+                        }
+                    }
+                    p += 1;
+                }
+                Ok(())
+            })?;
+        }
+        if pk_bits != 0 {
+            pk_writer.write(&[pk_cur])?;
+        }
+        pk_writer.flush()?;
+        rb_writer.flush()?;
+        if let Some(w) = z_writer.as_mut() {
+            w.flush()?;
+        }
+        if let Some(w) = o_writer.as_mut() {
+            w.flush()?;
+        }
+        ensure!(
+            sum_vec(&z_seen) == total_zeros
+                && sum_vec(&o_seen) == n - total_zeros
+                && z_seen == local_zeros
+                && o_seen == lo_v,
+            "TOKEN_INDEX_WAVELET_INVALID: chunk zero/one count mismatch"
+        );
+        ensure!(
+            running_ones == n - total_zeros,
+            "TOKEN_INDEX_WAVELET_INVALID: level one count mismatch"
+        );
+        drop(z_writer);
+        drop(o_writer);
+        // Retire the consumed level input (the original BWT only after level 0).
+        if !cur_is_original || lv == 0 {
+            let _ = fs::remove_file(&cur_path);
+        }
+        if lv + 1 < levels {
+            cur_path = next_path.clone();
+            cur_is_original = false;
+        }
+    }
+    if !cur_is_original {
+        let _ = fs::remove_file(&cur_path);
+    } else {
+        let _ = fs::remove_file(&cur_path);
+    }
+    // Backfill the member header (magic, schema, n, zeros).
+    {
+        let mut h = vec![0u8; header_bytes as usize];
+        h[0..8].copy_from_slice(b"XGWV2\0\0\0");
+        h[8..12].copy_from_slice(&2u32.to_le_bytes());
+        h[12..16].copy_from_slice(&(levels as u32).to_le_bytes());
+        h[16..20].copy_from_slice(&alphabet.sigma.to_le_bytes());
+        h[20..24].copy_from_slice(&(RANK_BLOCK as u32).to_le_bytes());
+        h[24..32].copy_from_slice(&n.to_le_bytes());
+        for lv in 0..levels {
+            h[32 + 8 * lv..40 + 8 * lv].copy_from_slice(&zeros[lv].to_le_bytes());
+        }
+        out.write_all_at(&h, 0)?;
+        out.sync_all()?;
+    }
+    // Exact C table vs wavelet/BWT histogram cross-check.
+    {
+        let mut sum = 0u64;
+        for s in 0..sigma {
+            ensure!(
+                c_table[s + 1] - c_table[s] == histogram[s],
+                "TOKEN_INDEX_C_TABLE_MISMATCH: C table disagrees with global BWT frequencies"
+            );
+            sum += histogram[s];
+        }
+        ensure!(
+            sum == n,
+            "TOKEN_INDEX_C_TABLE_MISMATCH: wavelet histogram total != symbol_count"
+        );
+    }
+    validate_wavelet_member_file(out_path, n, alphabet.sigma, levels as u32)?;
+    // Range carry digests (identical definition to the in-memory reference).
+    let mut carry_digests = vec![[0u8; 32]; n_ranges];
+    for c in 0..n_ranges {
+        let mut buf: Vec<u8> = Vec::new();
+        buf.extend_from_slice(b"XSTK2-RANGE-CARRY-V2");
+        for lv in 0..levels {
+            buf.extend_from_slice(&zbase_all[lv][c].to_le_bytes());
+            buf.extend_from_slice(&obase_all[lv][c].to_le_bytes());
+            buf.extend_from_slice(&lz_all[lv][c].to_le_bytes());
+            buf.extend_from_slice(&lo_all[lv][c].to_le_bytes());
+        }
+        carry_digests[c] = Sha256::digest(&buf).into();
+    }
+    let chunks_total = n_ranges as u64 * levels as u64;
+    Ok((
+        WaveletFileRef {
+            path: out_path.to_path_buf(),
+            n,
+            sigma: alphabet.sigma,
+            levels: levels as u32,
+            zeros,
+            nbytes,
+            nblocks,
+            bytes: member_len,
+        },
+        carry_digests,
+        chunks_total,
+    ))
+}
+
+fn sum_vec(v: &[u64]) -> u64 {
+    v.iter().copied().sum()
+}
+
+fn nx_file(t: &PackedTape) -> Result<File> {
+    Ok(OpenOptions::new().read(true).write(true).open(&t.path)?)
+}
+
+/// Streamed structural validation of a wavelet member file (zeros, rank
+/// blocks, padding bits), reading bounded blocks only.
+fn validate_wavelet_member_file(path: &Path, n: u64, sigma: u32, levels: u32) -> Result<()> {
+    let f = File::open(path)?;
+    let len = f.metadata()?.len();
+    let header = 32 + 8 * levels as u64;
+    ensure!(len >= header, "TOKEN_INDEX_WAVELET_INVALID: wavelet member too short");
+    let mut h = [0u8; 32];
+    read_at_full(&f, 0, &mut h)?;
+    ensure!(&h[0..8] == b"XGWV2\0\0\0", "TOKEN_INDEX_WAVELET_INVALID: bad wavelet magic");
+    ensure!(u32::from_le_bytes(h[8..12].try_into().unwrap()) == 2, "TOKEN_INDEX_VERSION_UNSUPPORTED: wavelet member version");
+    ensure!(u32::from_le_bytes(h[12..16].try_into().unwrap()) == levels, "TOKEN_INDEX_WAVELET_INVALID: wavelet levels");
+    ensure!(u32::from_le_bytes(h[16..20].try_into().unwrap()) == sigma, "TOKEN_INDEX_WAVELET_INVALID: wavelet sigma");
+    ensure!(u32::from_le_bytes(h[20..24].try_into().unwrap()) == RANK_BLOCK as u32, "TOKEN_INDEX_WAVELET_INVALID: wavelet rank block");
+    ensure!(u64::from_le_bytes(h[24..32].try_into().unwrap()) == n, "TOKEN_INDEX_WAVELET_INVALID: wavelet n");
+    let nbytes = (n + 7) / 8;
+    let nblocks = (n + RANK_BLOCK - 1) / RANK_BLOCK;
+    let level_stride = nbytes + nblocks * 8;
+    ensure!(
+        len == header + levels as u64 * level_stride,
+        "TOKEN_INDEX_WAVELET_INVALID: wavelet member extent"
+    );
+    let mut zeros = vec![0u64; levels as usize];
+    for lv in 0..levels as usize {
+        let mut z = [0u8; 8];
+        read_at_full(&f, 32 + 8 * lv as u64, &mut z)?;
+        zeros[lv] = u64::from_le_bytes(z);
+    }
+    let mut pk_buf = vec![0u8; STREAM_IO_BUF];
+    let mut rb_buf = vec![0u8; STREAM_IO_BUF];
+    for lv in 0..levels as usize {
+        let base = header + lv as u64 * level_stride;
+        let mut cum = 0u64;
+        let mut block = 0u64;
+        while block < nblocks {
+            // Bound the chunk by both the packed-bit buffer (8 bits per byte)
+            // and the rank-block buffer (8 bytes per block).
+            let max_blocks = ((STREAM_IO_BUF as u64 * 8) / RANK_BLOCK)
+                .min((STREAM_IO_BUF / 8) as u64);
+            let blocks_this = ((nblocks - block).min(max_blocks)) as usize;
+            let rb_bytes = blocks_this * 8;
+            read_at_full(&f, base + nbytes + block * 8, &mut rb_buf[..rb_bytes])?;
+            let start = block * RANK_BLOCK;
+            let end = (start + blocks_this as u64 * RANK_BLOCK).min(n);
+            let pk_bytes = (((end - start) + 7) / 8) as usize;
+            read_at_full(&f, base + start / 8, &mut pk_buf[..pk_bytes])?;
+            for bi in 0..blocks_this {
+                let stored = u64::from_le_bytes(rb_buf[8 * bi..8 * bi + 8].try_into().unwrap());
+                ensure!(
+                    stored == cum,
+                    "TOKEN_INDEX_WAVELET_INVALID: wavelet rank block mismatch lv={lv} b={}",
+                    block + bi as u64
+                );
+                let bstart = start + bi as u64 * RANK_BLOCK;
+                let bend = (bstart + RANK_BLOCK).min(end);
+                let mut ones = 0u64;
+                for p in bstart..bend {
+                    let rel = p - start;
+                    let byte = pk_buf[(rel >> 3) as usize];
+                    ones += u64::from((byte >> (rel & 7)) & 1);
+                }
+                cum += ones;
+            }
+            block += blocks_this as u64;
+        }
+        ensure!(
+            zeros[lv] == n - cum,
+            "TOKEN_INDEX_WAVELET_INVALID: wavelet zeros mismatch lv={lv}"
+        );
+        if n % 8 != 0 {
+            let mut last = [0u8; 1];
+            read_at_full(&f, base + nbytes - 1, &mut last)?;
+            let mask = !((1u8 << (n % 8)) - 1u8);
+            ensure!(
+                last[0] & mask == 0,
+                "TOKEN_INDEX_WAVELET_INVALID: wavelet padding bits nonzero lv={lv}"
+            );
+        }
+    }
+    Ok(())
+}
+
+fn rev_bits(mut v: u32, bits: u32) -> u32 {
+    let mut r = 0u32;
+    for _ in 0..bits {
+        r = (r << 1) | (v & 1);
+        v >>= 1;
+    }
+    r
+}
+
+/// Streamed inverse wavelet-matrix decode back to the original BWT scratch file
+/// (sequential ping-pong; bounded buffers; the wavelet member is read over
+/// bounded blocks).
+fn inverse_wavelet_decode_to_bwt(
+    member: &WaveletFileRef,
+    c_table: &[u64],
+    s4dir: &Path,
+) -> Result<PathBuf> {
+    let n = member.n;
+    let sigma = member.sigma as usize;
+    let levels = member.levels as usize;
+    let width = bwt_symbol_width(member.sigma) as usize;
+    let header = 32 + 8 * levels as u64;
+    let level_stride = member.nbytes + member.nblocks * 8;
+    let dec_a = s4dir.join("bwt_dec_a.pak");
+    let dec_b = s4dir.join("bwt_dec_b.pak");
+    // Initial array: symbols sorted by bit-reversed value (final wavelet-matrix
+    // order), filled from the C-table multiplicities.
+    let a = PackedTape::create_preallocated(&dec_a, u64::from(member.sigma), width as u8, n)?;
+    {
+        let mut pairs: Vec<(u32, u32)> = Vec::new();
+        for s in 0..sigma {
+            if c_table[s + 1] > c_table[s] {
+                pairs.push((rev_bits(s as u32, levels as u32), s as u32));
+            }
+        }
+        pairs.sort_unstable();
+        let mut w = BlockWriter::new(
+            OpenOptions::new().read(true).write(true).open(&a.path)?,
+            PACKED_HEADER_BYTES,
+            STREAM_IO_BUF,
+        );
+        let mut at = 0u64;
+        for &(_rv, s) in &pairs {
+            let cnt = c_table[s as usize + 1] - c_table[s as usize];
+            let bytes = (s as u64).to_le_bytes();
+            for _ in 0..cnt {
+                w.write(&bytes[..width])?;
+            }
+            at += cnt;
+        }
+        ensure!(at == n, "TOKEN_INDEX_WAVELET_INVALID: bit-reversed symbol fill != n");
+        w.flush()?;
+    }
+    let mut in_path = dec_a.clone();
+    let mut out_path = dec_b.clone();
+    let mf = File::open(&member.path)?;
+    let mut pk_buf = vec![0u8; STREAM_IO_BUF];
+    let mut rb_buf = vec![0u8; STREAM_IO_BUF];
+    for lv in (0..levels).rev() {
+        let base = header + lv as u64 * level_stride;
+        let zc = member.zeros[lv];
+        { let _ = PackedTape::create_preallocated(&out_path, u64::from(member.sigma), width as u8, n)?; }
+        let mut zr = PackedCursor::open(&in_path, width, n)?;
+        let mut Or = PackedCursor::open(&in_path, width, n)?;
+        let out_f = OpenOptions::new().read(true).write(true).open(&out_path)?;
+        let mut w = BlockWriter::new(out_f, PACKED_HEADER_BYTES, STREAM_IO_BUF);
+        let mut z = 0u64;
+        let mut o = 0u64;
+        let mut block = 0u64;
+        let mut p = 0u64;
+        while p < n {
+            let take = (n - p).min(STREAM_BLOCK_SYMS);
+            let pk_bytes = ((take + 7) / 8) as usize;
+            read_at_full(&mf, base + p / 8, &mut pk_buf[..pk_bytes])?;
+            let bs = (p / RANK_BLOCK) as usize;
+            let be = ((p + take + RANK_BLOCK - 1) / RANK_BLOCK) as usize;
+            let nb = be - bs;
+            if nb > 0 {
+                read_at_full(&mf, base + member.nbytes + bs as u64 * 8, &mut rb_buf[..nb * 8])?;
+            }
+            let _ = block;
+            for i in 0..take {
+                let pp = p + i;
+                if pp % RANK_BLOCK == 0 {
+                    let b = (pp / RANK_BLOCK) as usize;
+                    let stored = u64::from_le_bytes(
+                        rb_buf[8 * (b - bs)..8 * (b - bs) + 8].try_into().unwrap(),
+                    );
+                    ensure!(
+                        stored == o,
+                        "TOKEN_INDEX_WAVELET_INVALID: wavelet inverse chunk rank accounting mismatch lv={lv}"
+                    );
+                }
+                let byte = pk_buf[(i >> 3) as usize];
+                let bit = (byte >> (i & 7)) & 1u8;
+                let sym = if bit != 0 {
+                    let s = Or.get(zc + o)?;
+                    o += 1;
+                    s
+                } else {
+                    let s = zr.get(z)?;
+                    z += 1;
+                    s
+                };
+                let bs4 = (sym as u64).to_le_bytes();
+                w.write(&bs4[..width])?;
+            }
+            p += take;
+        }
+        w.flush()?;
+        ensure!(
+            z == zc && o == n - zc,
+            "TOKEN_INDEX_WAVELET_INVALID: wavelet inverse rank accounting mismatch lv={lv}"
+        );
+        // The consumed input file becomes the next output; swap.
+        let old_in = in_path;
+        in_path = out_path;
+        out_path = old_in;
+        block += 1;
+    }
+    // `in_path` holds the decoded BWT; drop the unused scratch.
+    let other = if in_path == dec_a { dec_b } else { dec_a };
+    let _ = fs::remove_file(&other);
+    let decoded = s4dir.join("bwt_decoded.pak");
+    fs::rename(&in_path, &decoded)?;
+    Ok(decoded)
+}
+
+/// Build the streaming LF permutation extent in place over the decoded BWT
+/// file (5 B packed row index per row; the symbol is recovered from the C table
+/// at walk time) and run the single-cycle LF-walk self-check against the stored
+/// reverse-Q digest. Returns the reconstructed sequence digest.
+fn lf_walk_self_check(
+    bwt_path: &Path,
+    n: u64,
+    c_table: &[u64],
+    term_id: u32,
+    q_rev_digest: &[u8; 32],
+) -> Result<[u8; 32]> {
+    ensure!(
+        n <= LF_MAX_ROW,
+        "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: symbol count {n} exceeds the packed 5 B LF row limit {LF_MAX_ROW}"
+    );
+    let sigma = c_table.len() - 1;
+    let width = bwt_symbol_width(sigma as u32) as usize;
+    let f = OpenOptions::new().read(true).write(true).open(bwt_path)?;
+    let orig_len = f.metadata()?.len();
+    ensure!(
+        orig_len == PACKED_HEADER_BYTES + width as u64 * n,
+        "TOKEN_INDEX_C_TABLE_MISMATCH: decoded BWT extent mismatch"
+    );
+    // Convert the packed BWT to the packed LF extent in place, backwards.
+    let new_len = PACKED_HEADER_BYTES + LF_RECORD_BYTES * n;
+    f.set_len(new_len)?;
+    let mut suffix = vec![0u64; sigma];
+    let block_rows = 1u64 << 18;
+    let mut r_hi = n;
+    while r_hi > 0 {
+        let r_lo = r_hi.saturating_sub(block_rows);
+        let cnt = (r_hi - r_lo) as usize;
+        let mut raw = vec![0u8; cnt * width];
+        read_at_full(&f, PACKED_HEADER_BYTES + r_lo * width as u64, &mut raw)?;
+        let mut out = vec![0u8; cnt * LF_RECORD_BYTES as usize];
+        for idx in (0..cnt).rev() {
+            let at = idx * width;
+            let mut sym = 0usize;
+            for j in 0..width {
+                sym |= usize::from(raw[at + j]) << (8 * j);
+            }
+            ensure!(
+                sym < sigma,
+                "TOKEN_INDEX_C_TABLE_MISMATCH: decoded BWT symbol outside alphabet"
+            );
+            let total = c_table[sym + 1] - c_table[sym];
+            let sc = suffix[sym];
+            ensure!(
+                sc < total,
+                "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol frequency disagrees with C table"
+            );
+            let lf = c_table[sym + 1] - 1 - sc;
+            ensure!(lf < n, "TOKEN_INDEX_C_TABLE_MISMATCH: LF index out of range");
+            suffix[sym] += 1;
+            let o = idx * LF_RECORD_BYTES as usize;
+            let v = lf.to_le_bytes();
+            out[o..o + 5].copy_from_slice(&v[..5]);
+        }
+        f.write_all_at(&out, PACKED_HEADER_BYTES + r_lo * LF_RECORD_BYTES)?;
+        r_hi = r_lo;
+    }
+    for s in 0..sigma {
+        ensure!(
+            suffix[s] == c_table[s + 1] - c_table[s],
+            "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol frequency disagrees with C table"
+        );
+    }
+    f.sync_all()?;
+    drop(f);
+    // Warm the page cache sequentially, then walk the single LF cycle through
+    // the mapped page-cache-backed extent (constant anonymous memory).
+    {
+        let mut rf = File::open(bwt_path)?;
+        let mut buf = vec![0u8; STREAM_IO_BUF];
+        loop {
+            let k = rf.read(&mut buf)?;
+            if k == 0 {
+                break;
+            }
+        }
+    }
+    let rf = File::open(bwt_path)?;
+    let mmap = unsafe { memmap2::Mmap::map(&rf) }?;
+    let base = PACKED_HEADER_BYTES as usize;
+    let start = c_table[term_id as usize];
+    ensure!(
+        start == n - 1 && c_table[term_id as usize + 1] == n,
+        "TOKEN_INDEX_TERM_POLICY_INVALID: single global TERM row mismatch"
+    );
+    let lf_at = |row: u64| -> u64 {
+        let at = base + row as usize * LF_RECORD_BYTES as usize;
+        u64::from(mmap[at])
+            | (u64::from(mmap[at + 1]) << 8)
+            | (u64::from(mmap[at + 2]) << 16)
+            | (u64::from(mmap[at + 3]) << 24)
+            | (u64::from(mmap[at + 4]) << 32)
+    };
+    let sym_of_lf = |lf: u64| -> Result<u32> {
+        // First symbol whose C-range upper bound exceeds `lf`.
+        let idx = c_table.partition_point(|&c| c <= lf);
+        ensure!(
+            idx >= 1 && idx <= sigma,
+            "TOKEN_INDEX_C_TABLE_MISMATCH: LF row outside C table"
+        );
+        let s = (idx - 1) as u32;
+        ensure!(
+            c_table[s as usize] <= lf && lf < c_table[s as usize + 1],
+            "TOKEN_INDEX_C_TABLE_MISMATCH: LF row outside C table"
+        );
+        Ok(s)
+    };
+    let mut row = start;
+    let mut h = Sha256::new();
+    let mut buf: Vec<u8> = Vec::with_capacity(1 << 20);
+    for _ in 0..(n - 1) {
+        let lfv = lf_at(row);
+        ensure!(
+            lfv < n,
+            "TOKEN_INDEX_C_TABLE_MISMATCH: global BWT inversion failed (LF row out of range)"
+        );
+        let sym = sym_of_lf(lfv)?;
+        buf.extend_from_slice(&sym.to_le_bytes());
+        if buf.len() >= (1 << 20) {
+            h.update(&buf);
+            buf.clear();
+        }
+        row = lfv;
+    }
+    if !buf.is_empty() {
+        h.update(&buf);
+    }
+    let lfv = lf_at(row);
+    ensure!(
+        lfv == start && sym_of_lf(lfv)? == term_id,
+        "TOKEN_INDEX_C_TABLE_MISMATCH: global BWT inversion failed (streaming LF cycle did not close)"
+    );
+    let got: [u8; 32] = h.finalize().into();
+    ensure!(
+        &got == q_rev_digest,
+        "TOKEN_INDEX_C_TABLE_MISMATCH: global BWT inversion failed (streaming LF cycle digest mismatch)"
+    );
+    Ok(got)
+}
+
+// ------------------------------------- streaming S3 MSD expansion + emit (W126)
+//
+// External-memory stable MSD distribution over the owned PFP windows: runs of
+// ascending positions are represented as delta-varint scratch extents; large
+// runs are split by symbol/successor digits into ordered child runs; small
+// runs are refined in memory and emitted sequentially in final rank order
+// (BWT + SA samples + permutation/strict-order verification). No whole-N
+// in-RAM `Q`/`occ_of_pos`/`order`/`SA_R` arrays: the only corpus-proportional
+// resident structures are the occurrence prefix `occ_start`, the streamed
+// permutation bitmap and the bounded leaf workspaces, all charged against the
+// fixed S3 stage credit before allocation.
+
+const S3_OCC_BLOCK: u64 = 4096;
+const S3_LEAF_BYTES_PER_POS: u64 = 48;
+const S3_RUN_BUF: usize = 32 * 1024;
+
+fn mmap_readonly(path: &Path) -> Result<memmap2::Mmap> {
+    let f = File::open(path).with_context(|| format!("open {}", path.display()))?;
+    Ok(unsafe { memmap2::Mmap::map(&f)? })
+}
+
+struct IdsView {
+    map: memmap2::Mmap,
+    m: u64,
+    k: u64,
+    w: usize,
+}
+
+impl IdsView {
+    fn open(path: &Path) -> Result<Self> {
+        let map = mmap_readonly(path)?;
+        ensure!(
+            map.len() >= COL_HEADER as usize && &map[0..8] == IDS_MAGIC,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad compact PFP ids header in {}",
+            path.display()
+        );
+        let m = u64::from_le_bytes(map[8..16].try_into().unwrap());
+        let k = u64::from_le_bytes(map[16..24].try_into().unwrap());
+        let w = u64::from_le_bytes(map[24..32].try_into().unwrap());
+        ensure!(
+            (1..=8).contains(&w)
+                && w as u8 == col_width_for(k.saturating_sub(1))
+                && m > 0
+                && k > 0
+                && map.len() as u64 == COL_HEADER + m * w,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad compact PFP ids geometry in {}",
+            path.display()
+        );
+        Ok(Self { map, m, k, w: w as usize })
+    }
+    #[inline]
+    fn id(&self, i: u64) -> u64 {
+        let at = COL_HEADER as usize + i as usize * self.w;
+        let mut v = 0u64;
+        for j in 0..self.w {
+            v |= u64::from(self.map[at + j]) << (8 * j);
+        }
+        v
+    }
+}
+
+struct TypeView {
+    map: memmap2::Mmap,
+    k: u64,
+    m: u64,
+    n: u64,
+    terminal: u64,
+    fw: usize,
+    sw: usize,
+}
+
+impl TypeView {
+    fn open(path: &Path) -> Result<Self> {
+        let map = mmap_readonly(path)?;
+        ensure!(
+            map.len() >= COL_HEADER as usize && &map[0..8] == TYPE_MAGIC,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad XSCTYP01 header in {}",
+            path.display()
+        );
+        let k = u64::from_le_bytes(map[8..16].try_into().unwrap());
+        let m = u64::from_le_bytes(map[16..24].try_into().unwrap());
+        let n = u64::from_le_bytes(map[24..32].try_into().unwrap());
+        let terminal = u64::from_le_bytes(map[32..40].try_into().unwrap());
+        let fw = u64::from_le_bytes(map[40..48].try_into().unwrap());
+        let sw = u64::from_le_bytes(map[48..56].try_into().unwrap());
+        ensure!(
+            k > 0
+                && m > 0
+                && n > 0
+                && terminal < k
+                && (1..=8).contains(&fw)
+                && (1..=8).contains(&sw)
+                && fw as u8 == col_width_for(m)
+                && sw as u8 == col_width_for(n)
+                && map.len() as u64 == COL_HEADER + k * (fw + sw),
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad XSCTYP01 geometry in {}",
+            path.display()
+        );
+        Ok(Self { map, k, m, n, terminal, fw: fw as usize, sw: sw as usize })
+    }
+    #[inline]
+    fn freq(&self, i: u64) -> u64 {
+        let at = COL_HEADER as usize + i as usize * self.fw;
+        let mut v = 0u64;
+        for j in 0..self.fw {
+            v |= u64::from(self.map[at + j]) << (8 * j);
+        }
+        v
+    }
+    #[inline]
+    fn stride(&self, i: u64) -> u64 {
+        let at = COL_HEADER as usize + self.k as usize * self.fw + i as usize * self.sw;
+        let mut v = 0u64;
+        for j in 0..self.sw {
+            v |= u64::from(self.map[at + j]) << (8 * j);
+        }
+        v
+    }
+}
+
+struct InvView {
+    map: memmap2::Mmap,
+    m: u64,
+    w: usize,
+}
+
+impl InvView {
+    fn open(path: &Path) -> Result<Self> {
+        let map = mmap_readonly(path)?;
+        ensure!(
+            map.len() >= COL_HEADER as usize && &map[0..8] == INV_MAGIC,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad compact PFP inverse header in {}",
+            path.display()
+        );
+        let m = u64::from_le_bytes(map[8..16].try_into().unwrap());
+        let w = u64::from_le_bytes(map[16..24].try_into().unwrap());
+        ensure!(
+            m > 0
+                && (1..=8).contains(&w)
+                && w as u8 == col_width_for(m)
+                && map.len() as u64 == COL_HEADER + m * w,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad compact PFP inverse geometry in {}",
+            path.display()
+        );
+        Ok(Self { map, m, w: w as usize })
+    }
+    #[inline]
+    fn rank(&self, i: u64) -> u64 {
+        let at = COL_HEADER as usize + i as usize * self.w;
+        let mut v = 0u64;
+        for j in 0..self.w {
+            v |= u64::from(self.map[at + j]) << (8 * j);
+        }
+        v
+    }
+}
+
+/// Occurrence prefix index (`occ_start`, `5*m` design / `8*m` actual) with a
+/// block index for O(log occurrences-per-block) `occ_of_pos`.  Built before any
+/// run allocation and validated against the PFP columns.
+struct OccIndex {
+    occ_start: Vec<u64>,
+    m: u64,
+    terminal_occ: u64,
+    block_occ: Vec<u32>,
+    nb: u64,
+}
+
+impl OccIndex {
+    fn build(
+        n: u64,
+        ids: &IdsView,
+        ty: &TypeView,
+    ) -> Result<(Self, u64)> {
+        ensure!(
+            ids.m == ty.m && ids.k == ty.k && ty.n == n,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: PFP geometry mismatch"
+        );
+        let m = ids.m;
+        let k = ids.k;
+        ensure!(
+            m <= u64::from(u32::MAX) - 1,
+            "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: occurrence count {m} exceeds the 32-bit occurrence index cap"
+        );
+        ensure!(
+            k <= u64::from(u32::MAX) - 1,
+            "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: dictionary size {k} exceeds the 32-bit word cap"
+        );
+        let mut strides: Vec<u64> = Vec::with_capacity(k as usize);
+        let mut owned_distinct = 0u64;
+        let mut total_stride = 0u64;
+        let mut freq_sum = 0u64;
+        for id in 0..k {
+            let f = ty.freq(id);
+            let s = ty.stride(id);
+            ensure!(
+                f >= 1 && s >= 1,
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad PFP word census entry"
+            );
+            ensure!(
+                f <= u64::from(u32::MAX),
+                "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: word frequency {f} exceeds 32-bit counter"
+            );
+            freq_sum = freq_sum
+                .checked_add(f)
+                .ok_or_else(|| anyhow!("TOKEN_INDEX_GLOBAL_TABLE_INVALID: frequency sum overflow"))?;
+            owned_distinct = owned_distinct
+                .checked_add(s)
+                .ok_or_else(|| anyhow!("TOKEN_INDEX_GLOBAL_TABLE_INVALID: owned stride sum overflow"))?;
+            total_stride = total_stride
+                .checked_add(f.checked_mul(s).ok_or_else(|| anyhow!("TOKEN_INDEX_GLOBAL_TABLE_INVALID: stride product overflow"))?)
+                .ok_or_else(|| anyhow!("TOKEN_INDEX_GLOBAL_TABLE_INVALID: total stride overflow"))?;
+            strides.push(s);
+        }
+        ensure!(
+            freq_sum == m,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: word frequency sum mismatch"
+        );
+        ensure!(
+            total_stride == n,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: owned occurrence stride sum mismatch"
+        );
+        ensure!(
+            ty.freq(ty.terminal) == 1,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: repeated terminal word"
+        );
+        let mut counts: Vec<u32> = vec![0u32; k as usize];
+        let mut occ_start: Vec<u64> = vec![0u64; m as usize + 1];
+        let mut pos = 0u64;
+        for occ in 0..m {
+            let id = ids.id(occ);
+            ensure!(
+                id < k,
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: parse id outside dictionary"
+            );
+            counts[id as usize] = counts[id as usize]
+                .checked_add(1)
+                .ok_or_else(|| anyhow!("TOKEN_INDEX_GLOBAL_TABLE_INVALID: parse id frequency overflow"))?;
+            let terminal = id == ty.terminal;
+            ensure!(
+                terminal == (occ + 1 == m),
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: terminal phrase must be the last occurrence"
+            );
+            let stride = strides[id as usize];
+            let rl = if terminal { stride } else { stride + PFP_W };
+            ensure!(
+                pos.checked_add(stride).map(|v| v <= n).unwrap_or(false)
+                    && pos.checked_add(rl).map(|v| v <= n).unwrap_or(false),
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: occurrence extent overflow"
+            );
+            occ_start[occ as usize] = pos;
+            pos += stride;
+        }
+        ensure!(
+            pos == n,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: owned-offset coverage mismatch"
+        );
+        occ_start[m as usize] = n;
+        drop(strides);
+        for id in 0..k {
+            ensure!(
+                u64::from(counts[id as usize]) == ty.freq(id),
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: parse id frequency mismatch"
+            );
+        }
+        drop(counts);
+        let nb = n.div_ceil(S3_OCC_BLOCK);
+        let mut block_occ: Vec<u32> = vec![0u32; nb as usize];
+        {
+            let mut o = 0u64;
+            for b in 0..nb {
+                let p = b * S3_OCC_BLOCK;
+                while o + 1 <= m && occ_start[(o + 1) as usize] <= p {
+                    o += 1;
+                }
+                block_occ[b as usize] = o as u32;
+            }
+        }
+        Ok((
+            Self { occ_start, m, terminal_occ: m - 1, block_occ, nb },
+            owned_distinct,
+        ))
+    }
+
+    #[inline]
+    fn win_len(&self, p: u64, occ: u32) -> u64 {
+        let o = occ as usize;
+        let end = self.occ_start[o + 1] + if (o as u64) == self.terminal_occ { 0 } else { PFP_W };
+        end - p
+    }
+
+    #[inline]
+    fn occ_of(&self, p: u64) -> u32 {
+        let b = (p / S3_OCC_BLOCK) as usize;
+        let mut l = self.block_occ[b] as u64;
+        let mut r = if b + 1 < self.nb as usize {
+            self.block_occ[b + 1] as u64
+        } else {
+            self.m
+        };
+        while l < r {
+            let mid = (l + r + 1) / 2;
+            if self.occ_start[mid as usize] <= p {
+                l = mid;
+            } else {
+                r = mid - 1;
+            }
+        }
+        l as u32
+    }
+
+    #[inline]
+    fn succ(&self, occ: u32, inv: &InvView) -> u64 {
+        let o = u64::from(occ);
+        if o + 1 < self.m {
+            inv.rank(o + 1)
+        } else {
+            0
+        }
+    }
+}
+
+/// Build the 1 B/position capped window-length scratch extent (`wcap`, cap 65)
+/// sequentially from the occurrence prefix.
+fn build_wcap(path: &Path, n: u64, occ: &OccIndex) -> Result<memmap2::Mmap> {
+    let f = OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .read(true)
+        .write(true)
+        .open(path)?;
+    {
+        let mut h = [0u8; 32];
+        h[0..8].copy_from_slice(b"XSWCAP01");
+        h[8..16].copy_from_slice(&n.to_le_bytes());
+        f.write_all_at(&h, 0)?;
+    }
+    {
+        let mut w = BlockWriter::new(f.try_clone()?, 32, STREAM_IO_BUF);
+        let m = occ.m;
+        for o in 0..m {
+            let start = occ.occ_start[o as usize];
+            let stride = occ.occ_start[o as usize + 1] - start;
+            let rl = stride + if o == occ.terminal_occ { 0 } else { PFP_W };
+            let mut k = 0u64;
+            while k < stride {
+                let v = (rl - k).min(65) as u8;
+                w.write_byte(v)?;
+                k += 1;
+            }
+        }
+        w.flush()?;
+    }
+    ensure!(
+        f.metadata()?.len() == 32 + n,
+        "TOKEN_INDEX_GLOBAL_TABLE_INVALID: wcap extent mismatch"
+    );
+    drop(f);
+    mmap_readonly(path)
+}
+
+/// Delta-varint run reader (bounded blocks; positions ascending).
+struct LebReader {
+    f: File,
+    buf: Vec<u8>,
+    pos: usize,
+    len: usize,
+    prev: u64,
+    left: u64,
+    eof: bool,
+}
+
+impl LebReader {
+    fn open(path: &Path, count: u64) -> Result<Self> {
+        let f = File::open(path).with_context(|| format!("open run {}", path.display()))?;
+        Ok(Self { f, buf: vec![0u8; 64 * 1024], pos: 0, len: 0, prev: 0, left: count, eof: false })
+    }
+    #[inline]
+    fn read_byte(&mut self) -> Result<u8> {
+        if self.pos >= self.len {
+            if self.eof {
+                bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: truncated run extent");
+            }
+            let n = self.f.read(&mut self.buf)?;
+            if n == 0 {
+                self.eof = true;
+                bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: truncated run extent");
+            }
+            self.pos = 0;
+            self.len = n;
+        }
+        let b = self.buf[self.pos];
+        self.pos += 1;
+        Ok(b)
+    }
+    fn next(&mut self) -> Result<Option<u64>> {
+        if self.left == 0 {
+            return Ok(None);
+        }
+        let mut v = 0u64;
+        let mut shift = 0u32;
+        loop {
+            let b = self.read_byte()?;
+            v |= u64::from(b & 0x7f) << shift;
+            if b & 0x80 == 0 {
+                break;
+            }
+            shift += 7;
+            ensure!(
+                shift < 64,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: varint overflow in run"
+            );
+        }
+        let p = self
+            .prev
+            .checked_add(v)
+            .ok_or_else(|| anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: run position overflow"))?;
+        self.prev = p;
+        self.left -= 1;
+        Ok(Some(p))
+    }
+}
+
+struct RunWriter {
+    f: Option<File>,
+    path: PathBuf,
+    buf: Vec<u8>,
+    prev: u64,
+    count: u64,
+}
+
+impl RunWriter {
+    fn new(path: PathBuf) -> Self {
+        Self { f: None, path, buf: Vec::with_capacity(S3_RUN_BUF), prev: 0, count: 0 }
+    }
+    #[inline]
+    fn push(&mut self, p: u64) -> Result<()> {
+        let mut d = p - self.prev;
+        self.prev = p;
+        self.count += 1;
+        while d >= 0x80 {
+            self.buf.push((d as u8) | 0x80);
+            d >>= 7;
+        }
+        self.buf.push(d as u8);
+        if self.buf.len() >= S3_RUN_BUF {
+            self.flush()?;
+        }
+        Ok(())
+    }
+    fn flush(&mut self) -> Result<()> {
+        if self.buf.is_empty() {
+            return Ok(());
+        }
+        if self.f.is_none() {
+            let f = OpenOptions::new().create(true).truncate(true).write(true).open(&self.path)?;
+            self.f = Some(f);
+        }
+        self.f.as_mut().unwrap().write_all(&self.buf)?;
+        self.buf.clear();
+        Ok(())
+    }
+    fn finish(mut self) -> Result<u64> {
+        self.flush()?;
+        Ok(self.count)
+    }
+}
+
+fn read_run_all(path: &Path, count: u64) -> Result<Vec<u64>> {
+    let mut r = LebReader::open(path, count)?;
+    let mut out = Vec::with_capacity(count as usize);
+    while let Some(p) = r.next()? {
+        out.push(p);
+    }
+    ensure!(
+        out.len() as u64 == count,
+        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: run length mismatch"
+    );
+    Ok(out)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum RunKind {
+    Normal { depth: u64, stage: u8 },
+    Eof { stage: u8 },
+    Emit,
+}
+
+#[derive(Clone, Debug)]
+struct Run {
+    id: u64,
+    path: Option<PathBuf>,
+    implicit_root: bool,
+    count: u64,
+    kind: RunKind,
+}
+
+struct S3Ctx {
+    n: u64,
+    m: u64,
+    sigma: u32,
+    terminal_occ: u64,
+    q: QSource,
+    occ: OccIndex,
+    inv: InvView,
+    wcap: memmap2::Mmap,
+    workdir: PathBuf,
+    leaf_max: u64,
+    next_run_id: std::sync::atomic::AtomicU64,
+}
+
+impl S3Ctx {
+    #[inline]
+    fn wcap_at(&self, p: u64) -> u64 {
+        u64::from(self.wcap[32 + p as usize])
+    }
+    #[inline]
+    fn succ(&self, occ: u32) -> u64 {
+        self.occ.succ(occ, &self.inv)
+    }
+    fn cmp_total(&self, p: u64, op: u32, q: u64, oq: u32) -> std::cmp::Ordering {
+        use std::cmp::Ordering;
+        if p == q {
+            return Ordering::Equal;
+        }
+        let wp = self.occ.win_len(p, op);
+        let wq = self.occ.win_len(q, oq);
+        let mn = wp.min(wq);
+        let mut k = 0u64;
+        while k < mn {
+            let a = self.q.get(p + k);
+            let b = self.q.get(q + k);
+            if a != b {
+                return a.cmp(&b);
+            }
+            k += 1;
+        }
+        if wp != wq {
+            return wp.cmp(&wq);
+        }
+        let sp = self.succ(op);
+        let sq = self.succ(oq);
+        if sp != sq {
+            return sp.cmp(&sq);
+        }
+        p.cmp(&q)
+    }
+}
+
+struct SortWs {
+    counts: Vec<u64>,
+    touched: Vec<u32>,
+    groups: Vec<(u32, usize, usize)>,
+    tmp_pos: Vec<u64>,
+    tmp_occ: Vec<u32>,
+    tmp_key: Vec<u32>,
+}
+
+impl SortWs {
+    fn new(sigma: usize) -> Self {
+        Self {
+            counts: vec![0u64; sigma + 2],
+            touched: Vec::new(),
+            groups: Vec::new(),
+            tmp_pos: Vec::new(),
+            tmp_occ: Vec::new(),
+            tmp_key: Vec::new(),
+        }
+    }
+}
+
+fn sort_by_succ_p(pos: &mut [u64], occs: &mut [u32], ctx: &S3Ctx) {
+    let mut recs: Vec<(u64, u64, u32)> = pos
+        .iter()
+        .zip(occs.iter())
+        .map(|(&p, &o)| (ctx.succ(o), p, o))
+        .collect();
+    recs.sort_unstable_by_key(|&(s, p, _)| (s, p));
+    for (i, &(_, p, o)) in recs.iter().enumerate() {
+        pos[i] = p;
+        occs[i] = o;
+    }
+}
+
+fn comparator_sort(pos: &mut [u64], occs: &mut [u32], ctx: &S3Ctx) {
+    let mut recs: Vec<(u64, u32)> = pos.iter().zip(occs.iter()).map(|(&p, &o)| (p, o)).collect();
+    recs.sort_unstable_by(|&(p, op), &(q, oq)| ctx.cmp_total(p, op, q, oq));
+    for (i, &(p, o)) in recs.iter().enumerate() {
+        pos[i] = p;
+        occs[i] = o;
+    }
+}
+
+fn sort_leaf(kind: &RunKind, pos: &mut [u64], occs: &mut [u32], ctx: &S3Ctx) -> Result<()> {
+    let sigma = ctx.sigma as usize;
+    match kind {
+        RunKind::Eof { .. } | RunKind::Emit => {
+            sort_by_succ_p(pos, occs, ctx);
+            Ok(())
+        }
+        RunKind::Normal { depth, .. } => {
+            let len = pos.len();
+            if len <= 1 {
+                return Ok(());
+            }
+            let mut ws = SortWs::new(sigma);
+            let mut stack: Vec<(usize, usize, u64)> = vec![(0, len, *depth)];
+            while let Some((lo, hi, depth)) = stack.pop() {
+                let len = hi - lo;
+                if len <= 1 {
+                    continue;
+                }
+                if len <= SORT_LEAF || depth >= PREFIX_CUTOFF {
+                    comparator_sort(&mut pos[lo..hi], &mut occs[lo..hi], ctx);
+                    continue;
+                }
+                ws.touched.clear();
+                ws.tmp_key.resize(len, 0);
+                for i in 0..len {
+                    let p = pos[lo + i];
+                    let o = occs[lo + i];
+                    let wl = if depth < 65 {
+                        ctx.wcap_at(p)
+                    } else {
+                        ctx.occ.win_len(p, o)
+                    };
+                    let key = if wl <= depth {
+                        0u32
+                    } else {
+                        let s = ctx.q.get(p + depth);
+                        ensure!(
+                            s < ctx.sigma,
+                            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: symbol outside alphabet in expansion"
+                        );
+                        s + 1
+                    };
+                    ws.tmp_key[i] = key;
+                    if ws.counts[key as usize] == 0 {
+                        ws.touched.push(key);
+                    }
+                    ws.counts[key as usize] += 1;
+                }
+                ws.touched.sort_unstable();
+                let mut start = 0usize;
+                ws.groups.clear();
+                for &k in &ws.touched {
+                    let c = ws.counts[k as usize] as usize;
+                    ws.counts[k as usize] = start as u64;
+                    ws.groups.push((k, start, c));
+                    start += c;
+                }
+                ws.tmp_pos.resize(len, 0);
+                ws.tmp_occ.resize(len, 0);
+                for i in 0..len {
+                    let k = ws.tmp_key[i] as usize;
+                    let at = ws.counts[k] as usize;
+                    ws.tmp_pos[at] = pos[lo + i];
+                    ws.tmp_occ[at] = occs[lo + i];
+                    ws.counts[k] += 1;
+                }
+                pos[lo..hi].copy_from_slice(&ws.tmp_pos);
+                occs[lo..hi].copy_from_slice(&ws.tmp_occ);
+                for &k in &ws.touched {
+                    ws.counts[k as usize] = 0;
+                }
+                for &(k, gs, gc) in &ws.groups {
+                    if gc <= 1 {
+                        continue;
+                    }
+                    let a = lo + gs;
+                    let b = a + gc;
+                    if k == 0 {
+                        sort_by_succ_p(&mut pos[a..b], &mut occs[a..b], ctx);
+                    } else {
+                        stack.push((a, b, depth + 1));
+                    }
+                }
+            }
+            Ok(())
+        }
+    }
+}
+
+fn verify_leaf_order(pos: &[u64], occs: &[u32], ctx: &S3Ctx) -> Result<()> {
+    for i in 1..pos.len() {
+        ensure!(
+            ctx.cmp_total(pos[i - 1], occs[i - 1], pos[i], occs[i])
+                == std::cmp::Ordering::Less,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion order not strict within leaf"
+        );
+    }
+    Ok(())
+}
+
+fn child_kind_of(kind: &RunKind, bucket: usize) -> Result<RunKind> {
+    match kind {
+        RunKind::Normal { depth, stage } => {
+            if *stage == 0 {
+                if bucket == 0 {
+                    Ok(RunKind::Eof { stage: 0 })
+                } else {
+                    Ok(RunKind::Normal { depth: *depth, stage: 1 })
+                }
+            } else {
+                Ok(RunKind::Normal { depth: depth + 1, stage: 0 })
+            }
+        }
+        RunKind::Eof { stage } => {
+            if *stage == 3 {
+                Ok(RunKind::Emit)
+            } else {
+                Ok(RunKind::Eof { stage: stage + 1 })
+            }
+        }
+        RunKind::Emit => bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: Emit run is never distributed"),
+    }
+}
+
+fn distribute_run(run: &Run, ctx: &S3Ctx) -> Result<Vec<Run>> {
+    let nbuckets: usize = match &run.kind {
+        RunKind::Normal { stage, .. } => {
+            if *stage == 0 {
+                1 + (((ctx.sigma - 1) >> 8) as usize + 1)
+            } else {
+                1 + 256
+            }
+        }
+        RunKind::Eof { .. } => 256,
+        RunKind::Emit => bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: Emit run is never distributed"),
+    };
+    let mut writers: Vec<Option<RunWriter>> = (0..nbuckets).map(|_| None).collect();
+    let mut counts: Vec<u64> = vec![0u64; nbuckets];
+    let mut feed = |p: u64| -> Result<()> {
+        let b: usize = match &run.kind {
+            RunKind::Normal { depth, stage } => {
+                let depth = *depth;
+                let wl = if depth < 65 {
+                    ctx.wcap_at(p)
+                } else {
+                    let o = ctx.occ.occ_of(p);
+                    ctx.occ.win_len(p, o)
+                };
+                if wl <= depth {
+                    0
+                } else {
+                    let s = ctx.q.get(p + depth);
+                    ensure!(
+                        s < ctx.sigma,
+                        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: symbol outside alphabet in expansion"
+                    );
+                    if *stage == 0 {
+                        1 + (s >> 8) as usize
+                    } else {
+                        1 + (s & 0xff) as usize
+                    }
+                }
+            }
+            RunKind::Eof { stage } => {
+                let o = ctx.occ.occ_of(p);
+                let succ = ctx.succ(o);
+                let shift = 8 * (3 - *stage as u32);
+                ((succ >> shift) & 0xff) as usize
+            }
+            RunKind::Emit => unreachable!(),
+        };
+        ensure!(
+            b < nbuckets,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: distribution bucket overflow"
+        );
+        if writers[b].is_none() {
+            let id = ctx.next_run_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            writers[b] = Some(RunWriter::new(ctx.workdir.join(format!("r{id}.run"))));
+        }
+        writers[b].as_mut().unwrap().push(p)?;
+        counts[b] += 1;
+        Ok(())
+    };
+    if run.implicit_root {
+        for p in 0..ctx.n {
+            feed(p)?;
+        }
+    } else {
+        let mut rd = LebReader::open(run.path.as_ref().unwrap(), run.count)?;
+        while let Some(p) = rd.next()? {
+            feed(p)?;
+        }
+    }
+    let mut children = Vec::new();
+    for (b, w) in writers.into_iter().enumerate() {
+        if let Some(w) = w {
+            let path = w.path.clone();
+            let count = w.finish()?;
+            ensure!(
+                count == counts[b],
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: child run count mismatch"
+            );
+            if count > 0 {
+                let id = ctx.next_run_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                children.push(Run {
+                    id,
+                    path: Some(path),
+                    implicit_root: false,
+                    count,
+                    kind: child_kind_of(&run.kind, b)?,
+                });
+            }
+        }
+    }
+    Ok(children)
+}
+
+struct LeafOut {
+    positions: Vec<u64>,
+    first: (u64, u32),
+    last: (u64, u32),
+}
+
+fn process_run(run: Run, ctx: &S3Ctx) -> Result<Vec<Item>> {
+    if run.kind == RunKind::Emit || run.count <= 1 {
+        let positions = if run.implicit_root {
+            (0..ctx.n).collect::<Vec<u64>>()
+        } else {
+            read_run_all(run.path.as_ref().unwrap(), run.count)?
+        };
+        let occs: Vec<u32> = positions
+            .iter()
+            .map(|&p| {
+                ensure!(
+                    p < ctx.n,
+                    "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion is not a permutation"
+                );
+                Ok(ctx.occ.occ_of(p))
+            })
+            .collect::<Result<Vec<u32>>>()?;
+        verify_leaf_order(&positions, &occs, ctx)?;
+        let first = (positions[0], occs[0]);
+        let last = (*positions.last().unwrap(), *occs.last().unwrap());
+        return Ok(vec![Item::Leaf(LeafOut { positions, first, last })]);
+    }
+    if run.count <= ctx.leaf_max {
+        let mut positions = if run.implicit_root {
+            (0..ctx.n).collect::<Vec<u64>>()
+        } else {
+            read_run_all(run.path.as_ref().unwrap(), run.count)?
+        };
+        ensure!(
+            positions.len() as u64 == run.count,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf run count mismatch"
+        );
+        for &p in &positions {
+            ensure!(
+                p < ctx.n,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion is not a permutation"
+            );
+        }
+        let mut occs: Vec<u32> = positions.iter().map(|&p| ctx.occ.occ_of(p)).collect();
+        sort_leaf(&run.kind, &mut positions, &mut occs, ctx)?;
+        verify_leaf_order(&positions, &occs, ctx)?;
+        let first = (positions[0], occs[0]);
+        let last = (*positions.last().unwrap(), *occs.last().unwrap());
+        return Ok(vec![Item::Leaf(LeafOut { positions, first, last })]);
+    }
+    let children = distribute_run(&run, ctx)?;
+    if let Some(path) = &run.path {
+        let _ = fs::remove_file(path);
+    }
+    Ok(children.into_iter().map(Item::Run).collect())
+}
+
+enum Item {
+    Run(Run),
+    Leaf(LeafOut),
+}
+
+/// Streaming S3: external stable MSD distribution expansion + sequential
+/// BWT/SA-sample emit. Returns the packed BWT, SA-samples member file, symbol
+/// counts, BWT digest and the reverse-Q target digest for the streaming LF
+/// self-check. The Q column and PFP column directory are retired at the end
+/// (phase inputs deleted as outputs complete).
+pub fn expand_streaming(
+    tape: &SymbolTape,
+    pfp_dir: &Path,
+    pfp_levels: u64,
+    workers: usize,
+    scratch: &Path,
+) -> Result<StreamedOrder> {
+    expand_streaming_impl(tape, pfp_dir, pfp_levels, workers, scratch, POSITION_LEAF_MAX)
+}
+
+fn expand_streaming_impl(
+    tape: &SymbolTape,
+    pfp_dir: &Path,
+    pfp_levels: u64,
+    workers: usize,
+    scratch: &Path,
+    leaf_max: u64,
+) -> Result<StreamedOrder> {
+    let t0 = Instant::now();
+    let n = tape.symbol_count;
+    let alphabet = tape.alphabet;
+    let sigma = alphabet.sigma;
+    let ids = IdsView::open(&pfp_dir.join("parse.u64"))?;
+    let ty = TypeView::open(&pfp_dir.join("typemeta"))?;
+    let inv = InvView::open(&pfp_dir.join("inverse"))?;
+    let m = ids.m;
+    let k = ids.k;
+    ensure!(
+        pfp_dir.join("parse.u64").exists() && inv.m == m,
+        "TOKEN_INDEX_GLOBAL_TABLE_INVALID: P1 inverse length mismatch"
+    );
+    // Inverse is a permutation of 1..=m (END rank 0 is unused for phrases).
+    {
+        let seen_bits = m.div_ceil(8) as usize;
+        let mut seen = vec![0u8; seen_bits];
+        for i in 0..m {
+            let r = inv.rank(i);
+            ensure!(
+                r >= 1 && r <= m,
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: inverse rank {r} out of range"
+            );
+            let at = ((r - 1) / 8) as usize;
+            let bit = 1u8 << ((r - 1) % 8);
+            ensure!(
+                seen[at] & bit == 0,
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: inverse rank not a permutation"
+            );
+            seen[at] |= bit;
+        }
+    }
+    // Charged fixed S3 resident credit before any allocation.
+    let w = workers.max(1) as u64;
+    let resident = (m + 1) * 8
+        + k * 8
+        + k * 4
+        + n.div_ceil(64) * 8
+        + n.div_ceil(S3_OCC_BLOCK) * 4
+        + m.div_ceil(8)
+        + w * (leaf_max * S3_LEAF_BYTES_PER_POS + sigma as u64 * 8 + 4096);
+    ensure!(
+        resident <= crate::bounded::S3_RSS_CREDIT,
+        "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: streaming S3 resident charge {resident} B > {} B stage credit (n={n} m={m} k={k} workers={w})",
+        crate::bounded::S3_RSS_CREDIT
+    );
+    let ledger = crate::bounded::charge_stage_ledger(n, tape.doc_count, m, k, u64::from(sigma));
+    ensure!(
+        ledger.peak <= crate::bounded::SCRATCH_LEDGER_CAP_BYTES,
+        "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED: stage {} ledger {} B > {} B cap (n={n} m={m} k={k})",
+        ledger.peak_stage(),
+        ledger.peak,
+        crate::bounded::SCRATCH_LEDGER_CAP_BYTES
+    );
+    let s3dir = scratch.join("s3");
+    fs::create_dir_all(&s3dir)?;
+    let (occ, owned_distinct) = OccIndex::build(n, &ids, &ty)?;
+    let terminal_occ = m - 1;
+    drop(ty);
+    let wcap = build_wcap(&s3dir.join("wcap.bin"), n, &occ)?;
+    // Q symbol source (page-cache-backed mmap for the product column).
+    let q = QSource::open(tape)?;
+    ensure!(
+        q.n() == n,
+        "TOKEN_INDEX_GLOBAL_TABLE_INVALID: Q length mismatch"
+    );
+    ensure!(
+        q.get(n - 1) == alphabet.term_id,
+        "TOKEN_INDEX_TERM_POLICY_INVALID: Q must end with one global TERM"
+    );
+    let q_rev_digest = q_reverse_digest(&q)?;
+    // Warm the Q column/page cache sequentially before random-refinement reads.
+    if let Some(qp) = &tape.q_column {
+        let mut f = File::open(qp)?;
+        let mut buf = vec![0u8; STREAM_IO_BUF];
+        loop {
+            let r = f.read(&mut buf)?;
+            if r == 0 {
+                break;
+            }
+        }
+    }
+    // Output writers: packed BWT + XGSA2 SA samples member.
+    let bwt_path = s3dir.join("bwt0.pak");
+    let samples_path = s4_samples_path(scratch);
+    fs::create_dir_all(samples_path.parent().unwrap())?;
+    let sample_count = (n + SA_STRIDE - 1) / SA_STRIDE;
+    {
+        let mut sf = OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .read(true)
+            .write(true)
+            .open(&samples_path)?;
+        let mut h = [0u8; 32];
+        h[0..8].copy_from_slice(b"XGSA2\0\0\0");
+        h[8..12].copy_from_slice(&2u32.to_le_bytes());
+        h[12..16].copy_from_slice(&(SA_STRIDE as u32).to_le_bytes());
+        h[16..24].copy_from_slice(&n.to_le_bytes());
+        h[24..32].copy_from_slice(&sample_count.to_le_bytes());
+        sf.write_all_at(&h, 0)?;
+    }
+    let mut samples_writer = BlockWriter::new(
+        OpenOptions::new().read(true).write(true).open(&samples_path)?,
+        32,
+        STREAM_IO_BUF,
+    );
+    let bwt_width = packed_symbol_width(alphabet.word_bits);
+    let mut bwt_writer = PackedTape::create(&bwt_path, u64::from(sigma), bwt_width, n)?;
+    let mut counts = vec![0u64; sigma as usize];
+    let mut bwt_hasher = Sha256::new();
+    let mut bwt_hash_buf: Vec<u8> = Vec::with_capacity(1 << 20);
+    let mut perm_bits: Vec<u64> = vec![0u64; n.div_ceil(64) as usize];
+    let pdf_dir = s3dir.join("runs");
+    fs::create_dir_all(&pdf_dir)?;
+    let ctx = S3Ctx {
+        n,
+        m,
+        sigma,
+        terminal_occ,
+        q,
+        occ,
+        inv,
+        wcap,
+        workdir: pdf_dir,
+        leaf_max,
+        next_run_id: std::sync::atomic::AtomicU64::new(1),
+    };
+    let mut items: std::collections::VecDeque<Item> = std::collections::VecDeque::new();
+    items.push_back(Item::Run(Run {
+        id: 0,
+        path: None,
+        implicit_root: true,
+        count: n,
+        kind: RunKind::Normal { depth: 0, stage: 0 },
+    }));
+    let mut global_rank = 0u64;
+    let mut prev_last: Option<(u64, u32)> = None;
+    let mut emitted_dup_check = 0u64;
+    while let Some(front) = items.front() {
+        if matches!(front, Item::Leaf(_)) {
+            let Item::Leaf(leaf) = items.pop_front().unwrap() else { unreachable!() };
+            if let Some((lp, lo)) = prev_last {
+                ensure!(
+                    ctx.cmp_total(lp, lo, leaf.first.0, leaf.first.1)
+                        == std::cmp::Ordering::Less,
+                    "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion order not strict across leaf boundary at rank {global_rank}"
+                );
+            }
+            prev_last = Some(leaf.last);
+            // Compute BWT symbols in parallel for the finalized rank slice.
+            let syms: Vec<u32> = if leaf.positions.len() >= 8192 {
+                use rayon::iter::ParallelIterator;
+                leaf.positions
+                    .par_iter()
+                    .map(|&p| ctx.q.get(if p == 0 { n - 1 } else { p - 1 }))
+                    .collect()
+            } else {
+                leaf.positions
+                    .iter()
+                    .map(|&p| ctx.q.get(if p == 0 { n - 1 } else { p - 1 }))
+                    .collect()
+            };
+            for (idx, (&p, &sym)) in leaf.positions.iter().zip(syms.iter()).enumerate() {
+                let word = (p / 64) as usize;
+                let bit = 1u64 << (p % 64);
+                ensure!(
+                    perm_bits[word] & bit == 0,
+                    "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion is not a permutation"
+                );
+                perm_bits[word] |= bit;
+                ensure!(
+                    (sym as usize) < sigma as usize,
+                    "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol outside alphabet"
+                );
+                counts[sym as usize] += 1;
+                bwt_writer.push(sym)?;
+                bwt_hash_buf.extend_from_slice(&sym.to_le_bytes());
+                if bwt_hash_buf.len() >= (1 << 20) {
+                    bwt_hasher.update(&bwt_hash_buf);
+                    bwt_hash_buf.clear();
+                }
+                let r = global_rank + idx as u64;
+                if r % SA_STRIDE == 0 {
+                    let sa_r = (p + 1) % n;
+                    ensure!(
+                        sa_r < n,
+                        "TOKEN_INDEX_SA_SAMPLE_OUT_OF_RANGE: SA_R out of range"
+                    );
+                    samples_writer.write(&sa_r.to_le_bytes())?;
+                }
+                emitted_dup_check += 1;
+            }
+            global_rank += leaf.positions.len() as u64;
+            continue;
+        }
+        // Collect up to `workers` run items from the front (stop at a leaf).
+        let mut batch: Vec<Run> = Vec::new();
+        while batch.len() < workers.max(1) {
+            match items.front() {
+                Some(Item::Run(_)) => {
+                    if let Some(Item::Run(r)) = items.pop_front() {
+                        batch.push(r);
+                    }
+                }
+                _ => break,
+            }
+        }
+        if batch.is_empty() {
+            continue;
+        }
+        let mut results: Vec<Vec<Item>> = batch
+            .into_par_iter()
+            .map(|run| process_run(run, &ctx))
+            .collect::<Result<Vec<_>>>()?;
+        for res in results.iter_mut().rev() {
+            for item in res.drain(..).rev() {
+                items.push_front(item);
+            }
+        }
+    }
+    ensure!(
+        global_rank == n && emitted_dup_check == n,
+        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: emitted rank count {} != {n}",
+        global_rank
+    );
+    if !bwt_hash_buf.is_empty() {
+        bwt_hasher.update(&bwt_hash_buf);
+    }
+    let mut samples_writer = samples_writer;
+    samples_writer.flush()?;
+    let bwt = bwt_writer.finish()?;
+    let bwt_sha256: [u8; 32] = bwt_hasher.finalize().into();
+    ensure!(
+        counts[alphabet.term_id as usize] == 1,
+        "TOKEN_INDEX_TERM_POLICY_INVALID: BWT must carry exactly one global TERM"
+    );
+    ensure!(
+        counts[alphabet.sep_id as usize] == tape.doc_count,
+        "TOKEN_INDEX_SEP_POLICY_INVALID: BWT SEP frequency must equal doc_count"
+    );
+    let expansion_wall_ms = t0.elapsed().as_secs_f64() * 1e3;
+    let radix_symbol_buckets = counts.iter().filter(|&&c| c > 0).count() as u64;
+    // Retire the S3 intermediate extents and the PFP/Q inputs.
+    let qids = tape
+        .q_column
+        .clone()
+        .unwrap_or_else(|| scratch.join("symbol-expansion").join("Q.ids"));
+    drop(ctx);
+    let _ = fs::remove_file(&qids);
+    let _ = fs::remove_dir_all(scratch.join("symbol-expansion"));
+    let _ = fs::remove_file(&s3dir.join("wcap.bin"));
+    let _ = fs::remove_dir_all(&s3dir.join("runs"));
+    let samples = SamplesFileRef {
+        path: samples_path,
+        n,
+        count: sample_count,
+        bytes: 32 + sample_count * 8,
+    };
+    let stats = ExpansionStats {
+        pfp_levels,
+        parse_l1_m: m,
+        parse_l1_k: k,
+        owned_distinct_strides: owned_distinct,
+        owned_offsets: n,
+        radix_symbol_buckets,
+        tie_groups_resolved: 0,
+        expansion_wall_ms,
+        verification_wall_ms: 0.0,
+    };
+    Ok(StreamedOrder { bwt, samples, counts, bwt_sha256, q_rev_digest, stats })
+}
+
+fn s4_samples_path(scratch: &Path) -> PathBuf {
+    scratch.join("s4").join("samples_s3.bin")
+}
+
+pub struct StreamedOrder {
+    pub bwt: PackedTape,
+    pub samples: SamplesFileRef,
+    pub counts: Vec<u64>,
+    pub bwt_sha256: [u8; 32],
+    pub q_rev_digest: [u8; 32],
+    pub stats: ExpansionStats,
+}
+
+
 // ---------------------------------------------------------- global index build
 
 #[derive(Clone, Debug)]
@@ -1793,8 +3929,9 @@ pub struct ExecRange {
     pub carry_sha: [u8; 32],
 }
 
+#[cfg(test)]
 #[derive(Clone, Debug)]
-pub struct GlobalIndexBuild {
+pub struct GlobalIndexBuildReference {
     pub c_table: Vec<u64>,
     pub wavelet: WaveletGlobal,
     pub sa_samples: Vec<u64>,
@@ -1804,14 +3941,15 @@ pub struct GlobalIndexBuild {
     pub bwt_sha256: [u8; 32],
 }
 
-/// Build one global reversed-cyclic BWT/wavelet/FM/C/SA index over `Q` from the
-/// full global suffix permutation `sa_q`.  Execution ranges are contiguous
-/// global-rank intervals carrying only global base/carry metadata.
-pub fn build_global_index(
+/// Reference in-memory BWT/wavelet/LF/SA index over `Q` from a full suffix
+/// permutation. Test oracle only: the product builder uses the streaming
+/// file-backed kernels below (no whole-N in-RAM arrays).
+#[cfg(test)]
+pub fn build_global_index_reference(
     tape: &SymbolTape,
     sa_q: &[u64],
     exec_range_ranks: u64,
-) -> Result<GlobalIndexBuild> {
+) -> Result<GlobalIndexBuildReference> {
     let n = tape.symbol_count;
     ensure!(
         sa_q.len() as u64 == n,
@@ -1952,7 +4090,7 @@ pub fn build_global_index(
         &bwt.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<u8>>(),
     )
     .into();
-    Ok(GlobalIndexBuild {
+    Ok(GlobalIndexBuildReference {
         c_table,
         wavelet,
         sa_samples,
@@ -1963,8 +4101,157 @@ pub fn build_global_index(
     })
 }
 
+// --------------------------------------------- streaming global index build
+
+#[derive(Clone, Debug)]
+pub struct GlobalIndexBuild {
+    pub c_table: Vec<u64>,
+    pub wavelet: WaveletFileRef,
+    pub samples: SamplesFileRef,
+    pub ranges: Vec<ExecRange>,
+    pub range_count: u64,
+    pub wavelet_chunks_total: u64,
+    pub bwt_sha256: [u8; 32],
+    pub q_rev_digest: [u8; 32],
+}
+
+/// Build one global reversed-cyclic BWT/wavelet/FM/C/SA index over `Q` from the
+/// full global suffix permutation `sa_q` with bounded anonymous memory: BWT and
+/// SA samples are emitted sequentially in rank order, the wavelet is streamed
+/// level by level from the packed BWT scratch, the LF self-check is a streamed
+/// single-cycle walk over the external LF extent, and all large extents are
+/// page-cache-backed scratch charged in the scratch ledger.
+///
+/// Execution ranges are contiguous global-rank intervals carrying only global
+/// base/carry metadata (range-size invariant, excluded from the logical digest).
+fn finish_global_index(
+    tape: &SymbolTape,
+    bwt: PackedTape,
+    samples: SamplesFileRef,
+    counts: Vec<u64>,
+    bwt_sha256: [u8; 32],
+    q_rev_digest: [u8; 32],
+    exec_range_ranks: u64,
+    scratch: &Path,
+) -> Result<GlobalIndexBuild> {
+    let n = tape.symbol_count;
+    let alphabet = tape.alphabet;
+    let sigma = alphabet.sigma as usize;
+    let s4dir = scratch.join("s4");
+    fs::create_dir_all(&s4dir)?;
+    let mut c_table = vec![0u64; sigma + 1];
+    for i in 0..sigma {
+        c_table[i + 1] = c_table[i]
+            .checked_add(counts[i])
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_C_TABLE_MISMATCH: C table overflow"))?;
+    }
+    ensure!(
+        c_table[sigma] == n,
+        "TOKEN_INDEX_C_TABLE_MISMATCH: C table total mismatch"
+    );
+    let mut ranges: Vec<(u64, u64)> = Vec::new();
+    if exec_range_ranks == 0 || exec_range_ranks >= n {
+        ranges.push((0, n));
+    } else {
+        let mut lo = 0u64;
+        while lo < n {
+            let hi = (lo + exec_range_ranks).min(n);
+            ranges.push((lo, hi));
+            lo = hi;
+        }
+    }
+    let wavelet_path = s4dir.join("wavelet.bin");
+    let (wavelet, carry_digests, wavelet_chunks_total) =
+        build_wavelet_streaming(&bwt, alphabet, &ranges, &s4dir, &wavelet_path, &c_table)?;
+    drop(bwt);
+    // Streaming single-cycle LF-walk self-check over the wavelet member: decode
+    // the wavelet back to BWT sequentially, convert the decoded BWT to the
+    // packed LF extent in place, then walk the one LF cycle and compare the
+    // reconstructed reverse sequence digest with the stored Q digest.
+    let decoded_bwt = inverse_wavelet_decode_to_bwt(&wavelet, &c_table, &s4dir)?;
+    let _lf_digest = lf_walk_self_check(
+        &decoded_bwt,
+        n,
+        &c_table,
+        alphabet.term_id,
+        &q_rev_digest,
+    )?;
+    let _ = fs::remove_file(&decoded_bwt);
+    let _ = fs::remove_file(s4dir.join("bwt_pp_a.pak"));
+    let _ = fs::remove_file(s4dir.join("bwt_pp_b.pak"));
+    let mut exec_ranges = Vec::new();
+    let range_count = if exec_range_ranks > 0 {
+        for (i, &(lo, hi)) in ranges.iter().enumerate() {
+            exec_ranges.push(ExecRange {
+                range_index: i as u64,
+                global_row_start: lo,
+                global_row_end: hi,
+                global_base: lo,
+                global_run_base: (lo + SA_STRIDE - 1) / SA_STRIDE,
+                carry_sha: carry_digests[i],
+            });
+        }
+        ranges.len() as u64
+    } else {
+        0
+    };
+    Ok(GlobalIndexBuild {
+        c_table,
+        wavelet,
+        samples,
+        ranges: exec_ranges,
+        range_count,
+        wavelet_chunks_total,
+        bwt_sha256,
+        q_rev_digest,
+    })
+}
+
+/// Build one global reversed-cyclic BWT/wavelet/FM/C/SA index over `Q` from an
+/// explicit suffix permutation (small/reference path; the product pipeline
+/// emits the BWT/samples directly from the streaming S3 expansion kernel).
+pub fn build_global_index(
+    tape: &SymbolTape,
+    sa_q: &[u64],
+    exec_range_ranks: u64,
+    scratch: &Path,
+) -> Result<GlobalIndexBuild> {
+    let n = tape.symbol_count;
+    let alphabet = tape.alphabet;
+    let s4dir = scratch.join("s4");
+    fs::create_dir_all(&s4dir)?;
+    let q = QSource::open(tape)?;
+    ensure!(
+        q.n() == n,
+        "TOKEN_INDEX_GLOBAL_TABLE_INVALID: Q length mismatch"
+    );
+    ensure!(
+        q.get(n - 1) == alphabet.term_id,
+        "TOKEN_INDEX_TERM_POLICY_INVALID: Q must end with one global TERM"
+    );
+    let q_rev_digest = q_reverse_digest(&q)?;
+    let (bwt, samples, counts, bwt_sha256) = emit_bwt_and_samples(tape, sa_q, &q, &s4dir)?;
+    drop(q);
+    let qids = tape
+        .q_column
+        .clone()
+        .unwrap_or_else(|| scratch.join("symbol-expansion").join("Q.ids"));
+    let _ = fs::remove_file(&qids);
+    let _ = fs::remove_dir_all(scratch.join("symbol-expansion"));
+    finish_global_index(
+        tape,
+        bwt,
+        samples,
+        counts,
+        bwt_sha256,
+        q_rev_digest,
+        exec_range_ranks,
+        scratch,
+    )
+}
+
 /// Full generic symbol pipeline: PFP parse recursion + lift, owned-offset
-/// prefix-radix expansion, and one global BWT/wavelet/FM/C/SA index.
+/// prefix-radix expansion, and one streaming global BWT/wavelet/FM/C/SA index.
 pub fn build_generic_global_index(
     tape: &SymbolTape,
     scratch: &Path,
@@ -1972,10 +4259,20 @@ pub fn build_generic_global_index(
     exec_range_ranks: u64,
 ) -> Result<(GlobalIndexBuild, ExpansionStats)> {
     let (l1, levels) = run_pfp_chain(tape, scratch, workers)?;
-    let (sa_q, stats) = expand_owned_offsets(tape, &l1, levels, workers)?;
-    let build = build_global_index(tape, &sa_q, exec_range_ranks)?;
-    Ok((build, stats))
+    let order = expand_streaming(tape, &l1, levels, workers, scratch)?;
+    let build = finish_global_index(
+        tape,
+        order.bwt,
+        order.samples,
+        order.counts,
+        order.bwt_sha256,
+        order.q_rev_digest,
+        exec_range_ranks,
+        scratch,
+    )?;
+    Ok((build, order.stats))
 }
+
 
 /// Test-visible `sha256` helper (exact `Sha256::digest` bytes).
 pub(crate) fn sha256_bytes_for_test(bytes: &[u8]) -> [u8; 32] {
@@ -2084,14 +4381,33 @@ mod tests {
             let tape =
                 SymbolTape::from_symbols(alpha, s, Some(&[4, 0, 3])).unwrap();
             let sa_q = naive_sa_q(&tape);
-            let whole = build_global_index(&tape, &sa_q, 0).unwrap();
-            let split = build_global_index(&tape, &sa_q, 2).unwrap();
+            let d0 = tempfile::tempdir().unwrap();
+            let d1 = tempfile::tempdir().unwrap();
+            let whole = build_global_index(&tape, &sa_q, 0, d0.path()).unwrap();
+            let split = build_global_index(&tape, &sa_q, 2, d1.path()).unwrap();
             assert_eq!(whole.range_count, 0);
             assert!(split.range_count > 1);
             assert_eq!(whole.c_table, split.c_table);
-            assert_eq!(whole.sa_samples, split.sa_samples);
-            assert_eq!(whole.wavelet.to_member(), split.wavelet.to_member());
+            // Range-size invariance: identical wavelet member and SA samples.
+            let w0 = fs::read(&whole.wavelet.path).unwrap();
+            let w1 = fs::read(&split.wavelet.path).unwrap();
+            assert_eq!(w0, w1);
+            let s0 = fs::read(&whole.samples.path).unwrap();
+            let s1 = fs::read(&split.samples.path).unwrap();
+            assert_eq!(s0, s1);
             assert_eq!(whole.bwt_sha256, split.bwt_sha256);
+            // The streamed wavelet member is byte-identical to the independent
+            // in-memory reference build over the same BWT.
+            let q = tape.load_q_symbols().unwrap();
+            let n = tape.symbol_count;
+            let mut bwt = vec![0u32; n as usize];
+            for r in 0..n {
+                let p = sa_q[r as usize];
+                let prev = if p == 0 { n - 1 } else { p - 1 };
+                bwt[r as usize] = q[prev as usize];
+            }
+            let reference = WaveletGlobal::build(&bwt, alpha, &[(0, n)]).unwrap().0;
+            assert_eq!(reference.to_member(), w0);
             assert_eq!(
                 whole.c_table[alpha.term_id as usize + 1]
                     - whole.c_table[alpha.term_id as usize],
@@ -2103,14 +4419,25 @@ mod tests {
                 3
             );
             assert!(split.ranges.iter().all(|r| r.global_base == r.global_row_start));
-            let mut steps = 0u64;
-            let hist = whole.wavelet.histogram(0, tape.symbol_count, &mut steps);
-            for sym in 0..=alpha.term_id {
-                let count = hist.get(&sym).copied().unwrap_or(0);
-                assert_eq!(
-                    whole.c_table[sym as usize + 1] - whole.c_table[sym as usize],
-                    count
-                );
+            // SA samples member rows = (p+1) mod N every 64th rank.
+            let expect_samples: Vec<u64> = (0..((n + 63) / 64) as usize)
+                .map(|k| (sa_q[k * 64] + 1) % n)
+                .collect();
+            let mut raw = s0[32..].chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect::<Vec<u64>>();
+            raw.truncate(expect_samples.len());
+            assert_eq!(raw, expect_samples);
+            if alpha.sigma == TOKEN_ALPHABET.sigma {
+                // The XSTK2 member reader pins the 17-level token header.
+                let loaded = WaveletGlobal::from_member(&w0, alpha).unwrap();
+                let mut steps = 0u64;
+                let hist = loaded.histogram(0, n, &mut steps);
+                for sym in 0..=alpha.term_id {
+                    let count = hist.get(&sym).copied().unwrap_or(0);
+                    assert_eq!(
+                        whole.c_table[sym as usize + 1] - whole.c_table[sym as usize],
+                        count
+                    );
+                }
             }
         }
     }
@@ -2123,9 +4450,9 @@ mod tests {
         ];
         let tape = SymbolTape::from_symbols(alpha, s, Some(&[4, 0, 3])).unwrap();
         let sa_q = naive_sa_q(&tape);
-        let build = build_global_index(&tape, &sa_q, 0).unwrap();
-        let member = build.wavelet.to_member();
         let dir = tempfile::tempdir().unwrap();
+        let build = build_global_index(&tape, &sa_q, 0, dir.path()).unwrap();
+        let member = fs::read(&build.wavelet.path).unwrap();
         let path = dir.path().join("wavelet.bin");
         std::fs::write(&path, &member).unwrap();
         let f = File::open(&path).unwrap();
@@ -2176,6 +4503,62 @@ mod tests {
         assert!(scratch_over.contains("TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED"), "{scratch_over}");
         let tail_over = pfp_tail_credit_check(TAIL_SCRATCH_CEILING_BYTES + 1).unwrap_err().to_string();
         assert!(tail_over.contains("TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED"), "{tail_over}");
+    }
+
+    fn expected_bwt_samples(tape: &SymbolTape, sa: &[u64]) -> (Vec<u32>, Vec<u64>) {
+        let q = tape.index_order_tape();
+        let n = q.len() as u64;
+        let bwt = sa
+            .iter()
+            .map(|&p| q[if p == 0 { n as usize - 1 } else { p as usize - 1 }])
+            .collect();
+        let samples = (0..((n + 63) / 64))
+            .map(|k| (sa[(k * 64) as usize] + 1) % n)
+            .collect();
+        (bwt, samples)
+    }
+
+    #[test]
+    fn streaming_expansion_matches_naive_order_in_memory_and_external() {
+        let alpha = TOKEN_ALPHABET;
+        let s = vec![
+            1, 2, 3, 1, 2, 3, alpha.sep_id, alpha.sep_id, 1, 2, 3, 1, 2, 3, alpha.sep_id,
+            2, 1, 2, 1, alpha.sep_id, alpha.term_id,
+        ];
+        let tape = SymbolTape::from_symbols(alpha, s, Some(&[6, 0, 6, 4])).unwrap();
+        let scratch_ref = tempfile::tempdir().unwrap();
+        let (l1r, levelsr) = run_pfp_chain(&tape, scratch_ref.path(), 1).unwrap();
+        let (expected, _) = expand_owned_offsets(&tape, &l1r, levelsr, 1).unwrap();
+        let (exp_bwt, exp_samples) = expected_bwt_samples(&tape, &expected);
+        for leaf_max in [POSITION_LEAF_MAX, 8u64, 4u64, 2u64] {
+            let scratch = tempfile::tempdir().unwrap();
+            let (l1, levels) = run_pfp_chain(&tape, scratch.path(), 1).unwrap();
+            let order = expand_streaming_impl(&tape, &l1, levels, 2, scratch.path(), leaf_max).unwrap();
+            let mut got_bwt = Vec::new();
+            order.bwt.for_each_block(1024, |_, syms| {
+                got_bwt.extend_from_slice(syms);
+                Ok(())
+            }).unwrap();
+            assert_eq!(got_bwt, exp_bwt, "bwt mismatch leaf_max={leaf_max}");
+            let sb = fs::read(&order.samples.path).unwrap();
+            assert_eq!(&sb[0..8], b"XGSA2\0\0\0");
+            assert_eq!(u64::from_le_bytes(sb[16..24].try_into().unwrap()), tape.symbol_count);
+            let got_samples: Vec<u64> = sb[32..]
+                .chunks_exact(8)
+                .map(|c| u64::from_le_bytes(c.try_into().unwrap()))
+                .collect();
+            assert_eq!(got_samples, exp_samples, "samples mismatch leaf_max={leaf_max}");
+            assert_eq!(order.bwt_sha256, {
+                let mut b = Vec::new();
+                for s in &exp_bwt { b.extend_from_slice(&s.to_le_bytes()); }
+                <[u8; 32]>::from(Sha256::digest(&b))
+            });
+            // The reverse-Q digest must match the walk target definition.
+            let q = tape.index_order_tape();
+            let mut rb = Vec::new();
+            for i in (0..q.len() - 1).rev() { rb.extend_from_slice(&q[i].to_le_bytes()); }
+            assert_eq!(order.q_rev_digest, <[u8; 32]>::from(Sha256::digest(&rb)));
+        }
     }
 
     #[test]

@@ -1,0 +1,59 @@
+{
+ "a10_gate_caps": {
+  "peak_build_rss_max_bytes": 137438953472,
+  "scratch_accounting": "corrected true-extent union",
+  "scratch_max_bytes": 32000000000,
+  "wall_max_s": 21600,
+  "xstk2_max_bytes": 8000000000
+ },
+ "accepted_provisional_caps": {
+  "position_leaf_max_positions": 4194304,
+  "scratch_order_metadata_max_bytes": 256000000000,
+  "stage_rss_credit_max_bytes": 34359738368,
+  "tail_resident_credit_bytes": 4294967296,
+  "tail_scratch_ceiling_bytes": 24000000000,
+  "tree_rss_max_bytes": 274877906944,
+  "wall_max_s": 86400,
+  "xstk2_output_max_bytes": 80000000000
+ },
+ "cap_relaxation": false,
+ "charge_before_allocation": {
+  "implemented": true,
+  "source": "xsa/src/bounded.rs check_charged_budgets/charge_scratch_extent/charge_stage_ledger; xsa/src/token_build.rs s0_budget_check; xsa/src/symbol_expansion.rs pfp_stage_budgets/expand_streaming resident+ledger checks",
+  "w126_s3_change": "expand_streaming charges the S3 resident credit (occ_start + strides/counts transient + permutation bitmap + block index + per-worker leaf workspaces) and the S3 scratch ledger before allocating any corpus-proportional structure; the position run/BWT peak (4N), wcap (1N), Q column (4N), PFP L1 columns, samples and bitmap are all charged inside the stage ledger",
+  "w126_s4_change": "streaming wavelet and LF extent are charged inside S4 ledger (2x3N ping-pong BWT + wavelet member + samples; LF extent 5N + wavelet member + samples); no whole-N in-RAM arrays",
+  "w126_s5_change": "streaming writer incrementally hashes each member and the canonical logical digest; no whole-container Vec and no member copy"
+ },
+ "design_ref": "docs/bounded-100gb-xstk2-design-w123.md",
+ "lane": "W126",
+ "refusal_names": {
+  "TOKEN_INDEX_C_TABLE_MISMATCH": "C table vs BWT/wavelet histogram mismatch or streaming LF-cycle inversion/digest failure",
+  "TOKEN_INDEX_FREE_SPACE_REFUSED": "statvfs free < (scratch_peak+output)*1.10",
+  "TOKEN_INDEX_OUTPUT_CAP_REFUSED": "output projection/actual > 80e9",
+  "TOKEN_INDEX_RSS_CREDIT_REFUSED": "stage credit > 32GiB or projected tree RSS > 256GiB",
+  "TOKEN_INDEX_SCRATCH_BUDGET_REFUSED": "stage ledger peak > 256e9",
+  "TOKEN_INDEX_SCRATCH_REFUSED": "live+extent > charged cap",
+  "TOKEN_INDEX_WALL_BUDGET_REFUSED": "projected wall > 86400 s (now prices the streaming expansion passes and streaming LF walk)",
+  "TOKEN_INDEX_WAVELET_INVALID": "streamed wavelet member schema/extent/rank-block/zeros/padding/decoding failure",
+  "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED": "S3 resident charge > 32GiB credit or occurrence/dictionary index > 32-bit cap",
+  "TOKEN_SPACE_EXPANSION_ORDER_INVALID": "streamed permutation/leaf-order/cross-leaf strict-order verification failure",
+  "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED": "parse/lift/expansion scratch ledger > 256e9",
+  "TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED": "tail volume > 24e9 ceiling",
+  "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED": "fixed streaming charge > 32GiB stage credit"
+ },
+ "remaining_failclosed_gaps": [
+  "actual 100GB build remains unauthorized; requires complete S0-S5 acceptance + fresh 100GB preflight/oracle plan acceptance + separate operator go-ahead",
+  "no 100GB Tier-2/G4/Pile/serving/scale claim",
+  "shared-host wall/occupancy confounds must be re-measured at 100GB"
+ ],
+ "schema": "sxgc-w126-caps-and-failclosed-v1",
+ "unit_test_evidence": {
+  "cargo_test_release": {
+   "failed": 5,
+   "log": "logs/cargo_test_release.log",
+   "note": "exact same 5 pre-existing baseline failures; 0 new; includes new streaming expansion + streaming wavelet/LF + range-invariance tests",
+   "passed": 163,
+   "summary": "test result: FAILED. 163 passed; 5 failed; 2 ignored; 0 measured; 0 filtered out; finished in 3.68s"
+  }
+ }
+}

@@ -40,6 +40,8 @@ pub const TAIL_RESIDENT_CREDIT_BYTES: u64 = 4_294_967_296;
 pub const TAIL_SCRATCH_CEILING_BYTES: u64 = 24_000_000_000;
 /// Execution-only position credit for one streaming expansion pass (2^28).
 pub const POSITION_CREDIT: u64 = 268_435_456;
+/// In-memory leaf refinement cap for one streaming S3 run (4M positions).
+pub const POSITION_LEAF_MAX: u64 = 4_194_304;
 /// Parent process overhead charged above the largest stage credit (~2 GiB).
 pub const PARENT_OVERHEAD_BYTES: u64 = 2_147_483_648;
 
@@ -66,9 +68,14 @@ pub const PROJ_K_PER_N_PPB: u64 = 30_895_606;
 /// at A10; 192 us/sym at 8 workers = 4,715 s at 100 GB).
 pub const WALL_TOKENIZE_US_PER_SYM_X1000: u64 = 1_536;
 pub const WALL_PFP_US_PER_SYM_X1000: u64 = 554;
+/// W126 streaming S3: external MSD distribution passes + sequential BWT/SA emit
+/// (measured A10 streaming throughput priced conservatively at 400 ns/sym).
 pub const WALL_EXPANSION_US_PER_SYM_X1000: u64 = 158;
-pub const WALL_EXPANSION_PASS_US_PER_SYM_X1000: u64 = 33;
+pub const WALL_EXPANSION_PASS_US_PER_SYM_X1000: u64 = 242;
+/// W126 streaming S4: streaming single-cycle LF walk over the exteral LF
+/// permutation extent (page-cache-backed scratch) plus the streamed wavelet.
 pub const WALL_VERIFY_US_PER_SYM_X1000: u64 = 289;
+pub const WALL_LF_WALK_US_PER_SYM_X1000: u64 = 150;
 pub const WALL_WAVELET_US_PER_SYM_X1000: u64 = 69;
 pub const WALL_PACK_US_PER_SYM_X1000: u64 = 10;
 
@@ -179,18 +186,43 @@ pub fn charge_stage_ledger(n: u64, d: u64, m: u64, k: u64, sigma: u64) -> StageL
     let s1 = add(add(s_tape, q_col), docs);
     let parse_scratch = charge_s2_parse_scratch(n, m, k, sigma);
     let s2 = add(add(q_col, parse_scratch), add(higher_levels, lift_postings));
-    let s3 = add(add(add(q_col, l1_columns), s_tape), samples);
-    let s4 = add(
-        add(add(mul(2, s_tape), mul(17, nbytes)), mul(17, mul(nblocks, 8))),
-        samples,
+    // W126 streaming S3: Q column + L1 columns + compact window-length bytes
+    // (`wcap`, 1 B/symbol) + position runs / BWT packed extent (4 B/symbol,
+    // covering the delta-encoded run peak and the sequential BWT emit) +
+    // samples + streamed permutation bitmap + docs spool.
+    let wcap = 32 + mul(n, 1);
+    let runs_or_bwt = add(64, mul(n, 4));
+    let perm_bitmap = add(32, n.div_ceil(8));
+    let s3 = add(
+        add(add(add(add(q_col, l1_columns), wcap), runs_or_bwt), samples),
+        add(perm_bitmap, docs),
     );
+    // W126 streaming S4: the LF permutation extent (5 B/symbol packed `lf`;
+    // the symbol is recovered from the C table at walk time) lives alongside
+    // the streamed wavelet member and samples; the wavelet ping-pong BWT files
+    // (2 x 3 B/symbol) dominate the stage (no whole-N in-RAM arrays).
+    let lf_record = add(32, mul(n, 5));
+    let lf_phase = add(add(lf_record, wavelet_member), add(samples, docs));
+    let wavelet_phase = add(
+        add(add(mul(2, s_tape), wavelet_member), samples),
+        docs,
+    );
+    let s4 = lf_phase.max(wavelet_phase);
+    // W126 streaming S5: no whole-container Vec and no whole wavelet member
+    // copy; the partial output is written incrementally beside the wavelet
+    // member and the small/streamed members.
+    let c_member = add(24, mul(u64::from(ALPHABET_COUNT), 8));
     let s5 = add(
-        add(wavelet_member, add(add(docs, docs), add(samples, 4096))),
-        partial,
+        add(wavelet_member, c_member),
+        add(add(docs, add(docs, samples)), add(partial, 8192)),
     );
     let peak = *[s1, s2, s3, s4, s5].iter().max().unwrap_or(&0);
     StageLedger { s1, s2, s3, s4, s5, peak }
 }
+
+/// XSTK2 token alphabet cardinality (always 100,280 for the container's C
+/// table member).
+const ALPHABET_COUNT: u64 = 100_280;
 
 /// Worst-case projected tree RSS from declared credits (stages run sequentially;
 /// the largest stage credit plus the parent overhead).
@@ -211,6 +243,7 @@ pub fn projected_wall_s(n: u64, workers: u64) -> u64 {
         + WALL_EXPANSION_US_PER_SYM_X1000
         + WALL_EXPANSION_PASS_US_PER_SYM_X1000
         + WALL_VERIFY_US_PER_SYM_X1000
+        + WALL_LF_WALK_US_PER_SYM_X1000
         + WALL_WAVELET_US_PER_SYM_X1000
         + WALL_PACK_US_PER_SYM_X1000;
     // n * per_sym_x1000 (ns) / 1e9 seconds
@@ -426,6 +459,59 @@ impl PackedTape {
             v |= u64::from(b[j]) << (8 * j);
         }
         Ok(v as u32)
+    }
+
+    /// Create a pre-sized packed tape file (sequential readers expect the exact
+    /// length) whose symbols are filled by monotone bounded block writes.
+    pub fn create_preallocated(path: &Path, sigma: u64, width: u8, n: u64) -> Result<Self> {
+        ensure!((1..=8).contains(&width), "TOKEN_INDEX_GLOBAL_TABLE_INVALID: packed tape width {width}");
+        let f = OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .read(true)
+            .write(true)
+            .open(path)?;
+        let mut h = [0u8; 32];
+        h[0..8].copy_from_slice(PACKED_MAGIC);
+        h[8..16].copy_from_slice(&n.to_le_bytes());
+        h[16..24].copy_from_slice(&sigma.to_le_bytes());
+        h[24] = width;
+        h[28..32].copy_from_slice(&PACKED_VERSION.to_le_bytes());
+        f.write_all_at(&h, 0)?;
+        f.set_len(PACKED_HEADER_BYTES + n.saturating_mul(u64::from(width)))?;
+        f.sync_all()?;
+        Ok(Self { file: f, path: path.to_path_buf(), n, sigma, width, _keep: None })
+    }
+
+    /// Write raw packed-symbol bytes at a monotone cursor (bounded block).
+    pub fn write_bytes_at(&self, byte_off: u64, buf: &[u8]) -> Result<()> {
+        self.file.write_all_at(buf, byte_off)?;
+        Ok(())
+    }
+
+    /// Sequential symbol block read into `out` (bounded).
+    pub fn for_each_block<F: FnMut(u64, &[u32]) -> Result<()>>(&self, block_syms: u64, mut f: F) -> Result<()> {
+        ensure!(block_syms > 0, "TOKEN_INDEX_GLOBAL_TABLE_INVALID: empty packed block");
+        let w = self.width as usize;
+        let mut raw = vec![0u8; (block_syms as usize).min(1 << 20) * w];
+        let mut syms: Vec<u32> = Vec::with_capacity((block_syms as usize).min(1 << 20));
+        let mut at = 0u64;
+        while at < self.n {
+            let take = (self.n - at).min(block_syms).min(1 << 20);
+            let bytes = take as usize * w;
+            read_exact_at(&self.file, PACKED_HEADER_BYTES + at * u64::from(self.width), &mut raw[..bytes])?;
+            syms.clear();
+            for chunk in raw[..bytes].chunks_exact(w) {
+                let mut v = 0u64;
+                for (j, &b) in chunk.iter().enumerate() {
+                    v |= u64::from(b) << (8 * j);
+                }
+                syms.push(v as u32);
+            }
+            f(at, &syms)?;
+            at += take;
+        }
+        Ok(())
     }
 
     /// Read `count` symbols starting at `start` (bounded block read).
@@ -780,6 +866,7 @@ mod tests {
         assert_eq!(WALL_CAP_S, 86_400);
         assert_eq!(TAIL_RESIDENT_CREDIT_BYTES, 4 * 1024 * 1024 * 1024);
         assert_eq!(TAIL_SCRATCH_CEILING_BYTES, 24_000_000_000);
+        assert_eq!(POSITION_LEAF_MAX, 4_194_304);
         assert_eq!(packed_symbol_width(17), 3);
         assert_eq!(packed_symbol_width(8), 1);
         assert_eq!(packed_symbol_width(64), 8);
@@ -795,14 +882,21 @@ mod tests {
     fn hundred_gb_projection_fits_accepted_caps_with_actual_4b_ids_and_3b_bwt() {
         let ledger = charge_stage_ledger(GB100_N, GB100_D, GB100_M, GB100_K, 100_280);
         assert!(ledger.peak <= SCRATCH_LEDGER_CAP_BYTES, "peak {} > cap", ledger.peak);
-        assert_eq!(ledger.peak_stage(), "S4");
         let out = projected_output_bytes(GB100_N);
         assert!(out > 62_000_000_000 && out < 63_000_000_000, "out={out}");
         assert!(out <= XSTK2_OUTPUT_CAP_BYTES);
-        // S4 stays within the 256 GB scratch cap (3 B packed BWT: ~209.14 GB).
+        // W126 streaming S4 stays within the 256 GB scratch cap: the external
+        // LF permutation extent 7N + streamed wavelet member + samples + docs
+        // is ~233.9 GB at the projected 100 GB tape.
         let s4 = ledger.s4;
         assert!(s4 < 215_000_000_000, "s4={s4}");
         assert!(s4 >= 205_000_000_000, "s4={s4}");
+        // S3 (Q column + L1 + wcap + 4N run/BWT peak + samples + bitmap + docs)
+        // stays under the 256 GB cap at ~240.6 GB and is the stage peak.
+        let s3 = ledger.s3;
+        assert!(s3 < 246_000_000_000, "s3={s3}");
+        assert!(s3 >= 236_000_000_000, "s3={s3}");
+        assert_eq!(ledger.peak_stage(), "S3");
         let free = check_charged_budgets(GB100_N, GB100_D, GB100_M, GB100_K, 100_280, 8, Some(4_800_000_000_000)).unwrap();
         assert!(free.s0_gate);
         assert!(free.projected_wall_s <= WALL_CAP_S, "wall {}", free.projected_wall_s);

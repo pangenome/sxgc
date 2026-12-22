@@ -1,0 +1,2 @@
+[17:58:16] W125 A10 gate start xsa=/home/erikg/worktrees/sxgc/pi-worktree-be46d166-dc0d-48e9-b999-96a828659063-s0-0/xsa/target/release/xsa sha256=1274711873e5c136990539878ce00beb5bc7fe715b81770124ceaed844fbe95c
+[18:35:28] W125 A10 gate PASS logical=9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f container_sha=cf0e8553ae6e18bef78a61a2eb4de5c51baf99c1ef628960f9abcc0884e9f4ee wall=2233.1s

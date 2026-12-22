@@ -1,0 +1,500 @@
+{
+ "a10_10gb_single_direct_mode2_corrected_scratch": {
+  "build_caps": {
+   "no_cap_relaxation": true,
+   "rss_ok": true,
+   "scratch_cap": 32000000000,
+   "scratch_dir_walk_peak_bytes": 25758564434,
+   "scratch_ok": true,
+   "scratch_peak_bytes": 28307848586,
+   "scratch_reported_ledger_peak_bytes": 4446744336,
+   "scratch_unlinked_or_mapped_peak_bytes": 14735878978,
+   "tree_rss_cap_kb": 134217728,
+   "tree_rss_peak_kb": 18707580,
+   "wall_cap_s": 21600,
+   "wall_ok": true,
+   "wall_s": 6382.369,
+   "xstk2_bytes": 6230545696,
+   "xstk2_cap": 8000000000,
+   "xstk2_ok": true
+  },
+  "container_sha256": "cf0e8553ae6e18bef78a61a2eb4de5c51baf99c1ef628960f9abcc0884e9f4ee",
+  "gate": "gates/token_space_xstk2_w125_gate.py",
+  "gate_pass_mechanical": true,
+  "independent_order_certificate": {
+   "limit": "wavelet-decode/LF-cycle certificate calibrated exact to direct-SA oracle on A3/100MB; full all-N direct-SA on A10 not run",
+   "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+   "max_rss_kb": 44753148,
+   "n": 2455979819,
+   "ok": true,
+   "order_certificate": {
+    "max_lcp": 154802,
+    "mode": "full",
+    "pairs_checked": 2455979818,
+    "strictly_ordered": true,
+    "total_lcp_symbols": 162358422735,
+    "wall_s": 14.774838
+   },
+   "sample_order_certificate": {
+    "max_lcp": 26183,
+    "pairs_checked": 38374684,
+    "strictly_ordered": true,
+    "total_lcp_symbols": 134311905,
+    "wall_s": 0.063706
+   },
+   "sequence_matches_accepted_tier1_stream": true,
+   "sequence_sha256": "cf8535cab97c3bab6c6966381e138713220a3e08187591e523b897d99e01f93c",
+   "wall_s": 629.59
+  },
+  "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+  "matches_w122_pin_9b8e8748": true,
+  "no_mutation": {
+   "asset_stat_snapshot_unchanged": true,
+   "frozen_hashes_unchanged": true,
+   "historical_receipts_unchanged": true,
+   "key_asset_hashes_unchanged": true,
+   "tier2_role": "oracle_only_read_only",
+   "tier2_shards_stat_only": true
+  },
+  "oracle_frozen": {
+   "depth_40_checked": 40,
+   "depth_40_exact": true,
+   "frozen_tier2_42_checked": 42,
+   "frozen_tier2_42_exact": true,
+   "oracle_wall_s": 1.82,
+   "tier2_role": "oracle_only_read_only"
+  },
+  "queries": {
+   "direct_sidecar_counters_zero_sidecar_nonzero": true,
+   "direct_vs_tier1_sidecar_spans_equal": true,
+   "exact_probe_patterns": 86,
+   "honest_cost_note": "direct mode-2 --op query re-tokenizes documents on demand; honest measured wall recorded",
+   "max_rss_kb": {
+    "branch": 6737196,
+    "count": 6736200,
+    "next-token": 6737196,
+    "query": 8534748
+   },
+   "oracle_parity": {
+    "branch_bad": 0,
+    "count_bad": 0,
+    "next_token_bad": 0,
+    "query_bad": 0
+   },
+   "over_budget_patterns": 2,
+   "query_jsonl_sha256": {
+    "branch": "8304285224c3d7a0bdb0cd7b702b5c9eeee62ed9c3dc14dae823f1d543af5be9",
+    "count": "95849455f3ea7dc617a5830075f8de0194e72004dcf7a6a75693445439d20760",
+    "next-token": "e2ae1cd25e3f064429b182cc5a0cd9af1a0b436eb706edaafdebacdb3a157285",
+    "query": "90b1b50a946c4c78adc9370b072afc63dec4a2c43210ef8ac10401ece4568876"
+   },
+   "schema_accounting_no_term_sep": true,
+   "wall_s": {
+    "branch": 34.56,
+    "count": 32.7,
+    "next-token": 36.36,
+    "query": 1291.84
+   }
+  },
+  "receipt": "regression/a10_gate/",
+  "refusal_count": 42,
+  "refusals_all_pass": true,
+  "true_extent_scratch_accounting": {
+   "accounting": "corrected_union_of_dir_walk_open_fds_and_mapped_extents",
+   "cap_bytes": 32000000000,
+   "dir_walk_peak_bytes": 25758564434,
+   "note": "union of directory-walk live files, open fds and file-backed mappings in the process group (including unlinked naming.records and any spilled ambiguous.tails); W124 monitor reported 31.78 GB while true extents were ~35.5 GB",
+   "reported_cpp_ledger_peak_bytes": 4446744336,
+   "reported_ledger_lines": [
+    {
+     "tag": "PFP_GATHER",
+     "tail_budget": 4294967296,
+     "tail_bytes": 21299072720,
+     "tail_spill_bytes": 0,
+     "tied_keys": 4439518,
+     "tied_occurrences": 72155105
+    },
+    {
+     "max_residual": 316962,
+     "occurrences": 79406147,
+     "scratch_final": 1242279904,
+     "scratch_over": 0,
+     "scratch_peak": 4446744336,
+     "tag": "PFP_ID_PARSE",
+     "words": 75878820
+    },
+    {
+     "tag": "PFP_GATHER",
+     "tail_budget": 4294967296,
+     "tail_bytes": 16873248,
+     "tail_spill_bytes": 0,
+     "tied_keys": 21927,
+     "tied_occurrences": 58853
+    },
+    {
+     "max_residual": 1612,
+     "occurrences": 2560650,
+     "scratch_final": 40847016,
+     "scratch_over": 0,
+     "scratch_peak": 143396504,
+     "tag": "PFP_ID_PARSE",
+     "words": 2545206
+    },
+    {
+     "tag": "PFP_GATHER",
+     "tail_budget": 4294967296,
+     "tail_bytes": 81280,
+     "tail_spill_bytes": 0,
+     "tied_keys": 134,
+     "tied_occurrences": 284
+    },
+    {
+     "max_residual": 6,
+     "occurrences": 82301,
+     "scratch_final": 1316592,
+     "scratch_over": 0,
+     "scratch_peak": 4608960,
+     "tag": "PFP_ID_PARSE",
+     "words": 82252
+    },
+    {
+     "tag": "PFP_GATHER",
+     "tail_budget": 4294967296,
+     "tail_bytes": 0,
+     "tail_spill_bytes": 0,
+     "tied_keys": 0,
+     "tied_occurrences": 0
+    },
+    {
+     "max_residual": 0,
+     "occurrences": 2761,
+     "scratch_final": 38822,
+     "scratch_over": 0,
+     "scratch_peak": 154720,
+     "tag": "PFP_ID_PARSE",
+     "words": 2761
+    },
+    {
+     "tag": "PFP_GATHER",
+     "tail_budget": 4294967296,
+     "tail_bytes": 0,
+     "tail_spill_bytes": 0,
+     "tied_keys": 0,
+     "tied_occurrences": 0
+    },
+    {
+     "max_residual": 0,
+     "occurrences": 98,
+     "scratch_final": 1246,
+     "scratch_over": 0,
+     "scratch_peak": 5592,
+     "tag": "PFP_ID_PARSE",
+     "words": 98
+    },
+    {
+     "tag": "PFP_GATHER",
+     "tail_budget": 4294967296,
+     "tail_bytes": 0,
+     "tail_spill_bytes": 0,
+     "tied_keys": 0,
+     "tied_occurrences": 0
+    },
+    {
+     "max_residual": 0,
+     "occurrences": 3,
+     "scratch_final": 198,
+     "scratch_over": 0,
+     "scratch_peak": 318,
+     "tag": "PFP_ID_PARSE",
+     "words": 3
+    },
+    {
+     "tag": "PFP_GATHER",
+     "tail_budget": 4294967296,
+     "tail_bytes": 0,
+     "tail_spill_bytes": 0,
+     "tied_keys": 0,
+     "tied_occurrences": 0
+    },
+    {
+     "max_residual": 0,
+     "occurrences": 1,
+     "scratch_final": 178,
+     "scratch_over": 0,
+     "scratch_peak": 218,
+     "tag": "PFP_ID_PARSE",
+     "words": 1
+    },
+    {
+     "tag": "PFP_LIFT",
+     "words": 1
+    },
+    {
+     "tag": "PFP_LIFT",
+     "words": 3
+    },
+    {
+     "tag": "PFP_LIFT",
+     "words": 98
+    },
+    {
+     "tag": "PFP_LIFT",
+     "words": 2761
+    },
+    {
+     "tag": "PFP_LIFT",
+     "words": 82252
+    },
+    {
+     "tag": "PFP_LIFT",
+     "words": 2545206
+    }
+   ],
+   "true_peak_bytes": 28307848586,
+   "true_peak_ok": true,
+   "unlinked_or_mapped_peak_bytes": 14735878978
+  }
+ },
+ "a10_build_wall_breakdown": {
+  "expansion_ms": "1117064.12",
+  "expansion_total_ms": "2695230.07",
+  "index_validation_ms": "32251.74",
+  "note": "tokenize_ms is S1; expansion_total_ms is run_pfp_chain + streaming S3 expansion + streaming S4 wavelet/LF pipeline; expansion_ms is the S3 streaming expansion+emit wall (including parallel per-leaf/cross-leaf strict-order verification); verification_ms is 0.00 because the separate full-order scan is replaced by the streamed verification folded into expansion_ms; pack_ms is streaming S5 incremental member hashing + streamed write; index_validation_ms is streaming open validation",
+  "pack_ms": "13584.91",
+  "peak_rss_kb": "18474972",
+  "tokenize_ms": "3575503.21",
+  "verification_ms": "0.00",
+  "wall_s": "6381.459"
+ },
+ "a10_scratch_peak_explanation": "peak union 28,307,848,586 B at the S4 wavelet ping-pong transition: live dir walk (2x7.37GB BWT ping-pong + 5.87GB wavelet member + 0.31GB samples = 20.94GB) + transient still-open deleted BWT extent (7.37GB) = 28.31GB <= 32GB A10 cap; steady-state union 20.94GB",
+ "a3_exact_gate": {
+  "deterministic_rebuild_byte_identical": true,
+  "gate": "gates/token_space_xstk2_w104.py",
+  "gate_pass_mechanical": true,
+  "independent_full_order_oracle_all_N": {
+   "N": 835804,
+   "oracle_max_rss_kb": 19860,
+   "oracle_wall_s": 0.16,
+   "permutation_all_positions": true,
+   "sha256": "b5cb0f356af098d5c5a9e4b8f3ef8e74dd0d30237cc432da22b4c9bd8743f5c4",
+   "warning": "direct suffix oracle is verification-only; never called by the product builder"
+  },
+  "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+  "matches_accepted_a3_pin_69fb6de6": true,
+  "product_xstk2_container": {
+   "all_policies_valid": true,
+   "direct_sidecar_free_validated_tier1_logical_equal": true,
+   "exec_range_dir_present_at_k262144_k4096_absent_at_k0": true,
+   "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+   "logical_index_sha256_all_range_policies_equal": true,
+   "logical_members": {
+    "2": "7921aeeeaec8a4a3edce3c3cef005b62addd2b011f0e649418d6244c1cab704a",
+    "3": "863a467ccfef447bbe79169683e7b48e73cf186e62c4bf9f176b9b24d5e4eda2",
+    "32": "773ae578ab7788a0398a3b218b0be3b70e49ac31d19cc6440337f889418dfeea",
+    "33": "cd871dfca3dd9c1853bc739711a3d18f911929df68784bd3ccbc576fa4586bda",
+    "34": "3d202f3c9215cca5fd172ecf8084e7c2e83239e2bb2046ee15d6eb6d6a65d342"
+   },
+   "logical_members_equal_independent_oracle_writer": true,
+   "oracle_writer_members": {
+    "2": "7921aeeeaec8a4a3edce3c3cef005b62addd2b011f0e649418d6244c1cab704a",
+    "3": "863a467ccfef447bbe79169683e7b48e73cf186e62c4bf9f176b9b24d5e4eda2",
+    "32": "773ae578ab7788a0398a3b218b0be3b70e49ac31d19cc6440337f889418dfeea",
+    "33": "cd871dfca3dd9c1853bc739711a3d18f911929df68784bd3ccbc576fa4586bda",
+    "34": "3d202f3c9215cca5fd172ecf8084e7c2e83239e2bb2046ee15d6eb6d6a65d342"
+   },
+   "range_policy_members_identical": true,
+   "span_binding_248B_direct_absent_tier1": true
+  },
+  "range_invariance": {
+   "compared_range_sizes": [
+    "whole_corpus_0",
+    "262144",
+    "4096"
+   ],
+   "frozen_tier2_38_mismatches_by_policy": {
+    "k0": 0,
+    "k262144": 0,
+    "k4096": 0
+   },
+   "logical_index_sha256_all_range_policies_equal": true,
+   "range_policy_members_identical": true,
+   "range_policy_normalized_jsonl_identical": {
+    "branch": true,
+    "count": true,
+    "next-token": true,
+    "query": true
+   }
+  },
+  "receipt": "subgates/a3/",
+  "refusal_count": 35,
+  "refusals_all_pass": true
+ },
+ "acceptance_claimed": false,
+ "byte_sxi2_pins": {
+  "100MB": {
+   "bytes": 91598584,
+   "matches_pin_ee8d83b1": true,
+   "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c"
+  },
+  "1GB": {
+   "bytes": 846903896,
+   "matches_pin_5aa10bac": true,
+   "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b"
+  }
+ },
+ "cargo_tests": {
+  "failed": 5,
+  "log": "logs/cargo_test_release.log",
+  "new_failures": 0,
+  "passed": 163,
+  "profile": "release",
+  "same_pre_existing_failures": true,
+  "summary": "test result: FAILED. 163 passed; 5 failed; 2 ignored; 0 measured; 0 filtered out; finished in 3.68s"
+ },
+ "corrected_scratch_accounting": {
+  "a10_cap_bytes": 32000000000,
+  "a10_true_peak_bytes": 28307848586,
+  "a10_true_peak_ok": true,
+  "evidence": "corrected_scratch_accounting.json + logs/a10_build.stderr.log + regression/a10_gate/checks.json",
+  "peak_sample": {
+   "loadavg": [
+    28.53,
+    39.1,
+    34.61
+   ],
+   "main_pss_kb": 142,
+   "main_rss_kb": 1496,
+   "max_proc_rss_kb": 4788704,
+   "out_bytes": 0,
+   "out_partial_bytes": 0,
+   "procs": 2,
+   "scratch_bytes": 28307848586,
+   "scratch_dir_walk_bytes": 13571969608,
+   "scratch_extent_count": 7,
+   "scratch_unlinked_or_mapped_bytes": 14735878978,
+   "t_s": 4855.12,
+   "tree_pss_kb": 4785439,
+   "tree_rss_kb": 4790200
+  }
+ },
+ "gate_pass_mechanical": true,
+ "guard": {
+  "baseline_exception_verification": {
+   "exact_pre_existing_baseline_matches": 370,
+   "new_token_xstk2_module_class_iii": 0,
+   "raw_class_iii": 370,
+   "raw_report_preserved_unchanged": true,
+   "unmatched_new_or_changed_class_iii": 0
+  },
+  "effective_forbidden": 0,
+  "effective_status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION",
+  "note": "guard raw preserved honestly; by_class identical to W120/W121/W122/W124/W125 baseline (i126/ii146/iii370/unregistered0); effective 0 under the existing narrow W104 operator-approved baseline exception; no new waiver; no new env gate/flag/codec chooser/fallback",
+  "raw_by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "raw_forbidden": 370,
+  "raw_report_sha256": "791623b4d3316224c4fcc6e9b57653479148af02cea189268d34a3d4aac87e9f",
+  "raw_scanned_files": 192
+ },
+ "implemented_w126": [
+  "S3 streaming stable MSD distribution expansion (external delta-varint position runs, 9+8 bit symbol digits, 4-byte successor digits for EOF groups, in-memory leaf refinement, global 64-bit bucket/rank bases; no whole-N in-RAM Q/occ_of_pos/order/SA_R; parent run deleted after distribution)",
+  "S3 sequential BWT/SA-sample emit in final rank order + streamed permutation bitmap + streamed strict-order verification (leaf + cross-leaf exact comparator)",
+  "S4 streaming 17-level wavelet member (sequential ping-pong next-level BWT files, bounded buffers, rank-block/zeros/padding validation, exact C-table vs BWT-histogram cross-check)",
+  "S4 streaming single-cycle LF-walk self-check (inverse wavelet-matrix decode to BWT -> in-place packed 5 B LF extent -> single-cycle walk with C-table symbol recovery -> reverse-Q digest check; no whole-N lf/rev/bwt_sha arrays; LF-walk wall priced in the S0/S4 wall model)",
+  "S5 streaming container pack/publish (incremental member SHA-256 and canonical logical digest, docs/token_starts streamed from rows, wavelet member and SA samples streamed from scratch files, no whole-container Vec and no member copy; refusals/atomic publish preserved)",
+  "fixed stage credits <= 32 GiB and accepted caps; S3/S4/S5 charge formulas updated to the true streaming extents; fail-closed refusal names preserved/added"
+ ],
+ "lane": "W126",
+ "no_100gb": {
+  "lane": "W126",
+  "largest_output_bytes": 6230545696,
+  "largest_output_path": "/mnt/nvme2n1/erikg/w126/a10/out/a10.xstk2",
+  "no_100gb_build_or_container": true,
+  "no_100gb_raw_tokenization": true,
+  "no_g4_pile_serving_scale_claim": true,
+  "no_tier2_mutation": true,
+  "note": "the only large token container is the single A10 10GB direct mode-2 build; no 100GB build/container",
+  "schema": "sxgc-w126-no-100gb-output-v1",
+  "tier2_role": "oracle_only"
+ },
+ "no_mutation": {
+  "checks": {
+   "a10": {
+    "asset_stat_snapshot_unchanged": true,
+    "frozen_hashes_unchanged": true,
+    "historical_receipts_unchanged": true,
+    "key_asset_hashes_unchanged": true,
+    "tier2_role": "oracle_only_read_only",
+    "tier2_shards_stat_only": true
+   },
+   "a3": {
+    "frozen_asset_hashes_unchanged": true,
+    "frozen_asset_stat_snapshot_unchanged": true,
+    "paths": [
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+     "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+     "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+     "/home/erikg/worktrees/sxgc/pi-worktree-be46d166-dc0d-48e9-b999-96a828659063-s0-0/gates/receipts/architecture-b/a3_framing_probe_v1.json",
+     "/home/erikg/worktrees/sxgc/pi-worktree-be46d166-dc0d-48e9-b999-96a828659063-s0-0/gates/receipts/architecture-b/a10_depth_sample_v1.json",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.bwt.wavelet.bin",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.sa.samples.bin",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.token_chi.bin",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.bwt.wavelet.bin",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.sa.samples.bin",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.token_chi.bin",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.bwt.wavelet.bin",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.sa.samples.bin",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.token_chi.bin",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.bwt.wavelet.bin",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.sa.samples.bin",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.token_chi.bin",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+     "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map/seps.bin",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_boundary_bits.bin",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_documents.json",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_external_docid_map.json",
+     "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin"
+    ],
+    "snapshot_path_count": 30
+   }
+  },
+  "lane": "W126",
+  "note": "no mutation of Tier1/Tier2/raw/map/tokenizer/container; snapshot_assets + key hashes + frozen hashes + historical receipts",
+  "raw_map_tokenizer_container_tier1_unchanged": true,
+  "schema": "sxgc-w126-no-mutation-v1",
+  "tier2_read_only": true,
+  "tier2_role": "oracle_only_read_only"
+ },
+ "remaining_blockers": [
+  "no actual 100GB build/container; 100GB Tier-2/G4/Pile/serving/scale not claimed",
+  "actual 100GB still requires complete S0-S5 acceptance + a fresh 100GB preflight/oracle plan acceptance + separate operator go-ahead",
+  "A10 build wall is shared-host-load confounded; 100GB wall projection must be re-measured from the streaming implementation"
+ ],
+ "residual_risks": [
+  "page-cache-backed scratch extents (Q.ids, wcap, delta runs, wavelet member, LF extent) are charged in the scratch ledger per the accepted design, not the RSS dial; host page cache must be sized for the stage scratch at 100GB",
+  "streaming LF walk is a random single-cycle walk over the page-cache-backed LF extent; wall priced at 150 ns/symbol in the S0 wall model and measured at A10",
+  "S3 symbol lookups use the page-cache-backed Q.ids mmap and wcap mmap; a 100GB run must be re-measured on the gate host"
+ ],
+ "schema": "sxgc-w126-bounded-kernel-s3-s4-s5-checks-v1",
+ "token_100m_direct": {
+  "caps_ok": true,
+  "corrected_true_scratch_peak_bytes": 279752509,
+  "dir_walk_peak_bytes": 238759846,
+  "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+  "out_bytes": 62395272,
+  "out_sha256": "681bcdc571fcbd84b592ecdc5f3eddba1e50bd8566ab4a25ff3a80490eef238b",
+  "peak_build_tree_rss_bytes": 801697792,
+  "unlinked_or_mapped_peak_bytes": 145621522,
+  "wall_s": 61.923
+ }
+}
