@@ -1,0 +1,457 @@
+{
+ "design_confirmation_validation": {
+  "command": [
+   "python3",
+   "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/path_unification_guard.py",
+   "--check-confirmation",
+   "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/receipts/architecture-b/token-space-index/100gb-gate-preflight-plan-w129/design_confirmation.json"
+  ],
+  "final_valid": true,
+  "rc": 0,
+  "stdout": "TOKEN_SPACE_INDEX_CONFIRMATION_VALID\n",
+  "valid": true
+ },
+ "lane": "W129",
+ "new_gate_code_static_scan": {
+  "clean_gate_code_hits": [],
+  "files": [
+   "gates/token_space_stream_oracle_w123.py",
+   "gates/token_space_xstk2_w127_preflight.py",
+   "gates/token_space_xstk2_w129_preflight.py",
+   "gates/xstk2_global_verify_streaming_w128.cpp"
+  ],
+  "harness_classified_count": 48,
+  "harness_classified_declaration_or_prohibition_hits": [
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1448,
+    "pattern": "per_shard_term",
+    "role": "harness",
+    "text": "\"no_semantic_shards_no_shard_dir_no_per_shard_term\": w122_cont.get(\"no_semantic_shards_no_shard_dir_no_per_shard_term\"),"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1470,
+    "pattern": "per_shard_term",
+    "role": "harness",
+    "text": "and rec[\"w122_product_xstk2_container\"][\"no_semantic_shards_no_shard_dir_no_per_shard_term\"]"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1524,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"shard_dir_virtual_base\": re.compile(r\"\\bshard_dir\\b|MEMBER_ID_SHARD_DIR|\\bXSHD1\\b|\\bvirtual_base\\b|SHARD_MEMBER_BASE|SHARD_MEMBER_STRIDE|ShardDirRow\"),"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1525,
+    "pattern": "per_shard_term",
+    "role": "harness",
+    "text": "\"per_shard_term\": re.compile(r\"\\bterminator_count\\b|\\bper_shard_term\\b|per[-_ ]shard[-_ ]?term|one\\s+TERM\\s+per\\s+(?:document[-_ ]disjoint\\s+)?shard\"),"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1547,
+    "pattern": "semantic_shard_cap",
+    "role": "harness",
+    "text": "\"2^30_semantic_shards\", \"shard_dir\", \"per_shard_term\", \"virtual_base\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1547,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"2^30_semantic_shards\", \"shard_dir\", \"per_shard_term\", \"virtual_base\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1547,
+    "pattern": "per_shard_term",
+    "role": "harness",
+    "text": "\"2^30_semantic_shards\", \"shard_dir\", \"per_shard_term\", \"virtual_base\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1558,
+    "pattern": "semantic_shard_cap",
+    "role": "harness",
+    "text": "or sum(1 for n in (\"2^30_semantic_shards\", \"shard_dir\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1558,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "or sum(1 for n in (\"2^30_semantic_shards\", \"shard_dir\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1559,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"per_shard_term\", \"virtual_base\") if n in line) >= 2"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1559,
+    "pattern": "per_shard_term",
+    "role": "harness",
+    "text": "\"per_shard_term\", \"virtual_base\") if n in line) >= 2"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1667,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"shard_dir\": False,"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1668,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"virtual_base\": False,"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1678,
+    "pattern": "per_shard_term",
+    "role": "harness",
+    "text": "\"per_shard_term\": False,"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1679,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"shard_dir\": False,"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1680,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"virtual_base\": False,"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1778,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"no semantic shards/per-shard TERM/shard_dir/virtual_base/shard aggregation/codec chooser/threshold in the XSTK2 path\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1794,
+    "pattern": "semantic_shard_cap",
+    "role": "harness",
+    "text": "\"2^30_semantic_shards\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1795,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"shard_dir\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1796,
+    "pattern": "per_shard_term",
+    "role": "harness",
+    "text": "\"per_shard_term\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 1797,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"virtual_base\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 2026,
+    "pattern": "semantic_shard_cap",
+    "role": "harness",
+    "text": "\"one global object: global_terminator_count == 1; separator_count == doc_count == 16,119,767 (SEP after every document including empty); global docs/token_starts tables; global 64-bit bases/carry; no "
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 2026,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"one global object: global_terminator_count == 1; separator_count == doc_count == 16,119,767 (SEP after every document including empty); global docs/token_starts tables; global 64-bit bases/carry; no "
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 2281,
+    "pattern": "per_shard_term",
+    "role": "harness",
+    "text": "\"no_semantic_shards_no_shard_dir_no_per_shard_term_no_2_30_boundary\": True,"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w127_preflight.py",
+    "line": 2880,
+    "pattern": "semantic_shard_cap",
+    "role": "harness",
+    "text": "one global TERM, SEP == doc_count, no semantic shards, no 2^30 index boundary, global 64-bit tables, range invariance across 0/1048576/16777216 (+mode3), 42/42 refusals, logical `9b8e8748\u2026`."
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1010,
+    "pattern": "semantic_shard_cap",
+    "role": "harness",
+    "text": "\"no semantic shards/shard_dir/per-shard TERM/virtual_base/shard aggregation/2^30 boundary; historical XSTK1 refused by name\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1010,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"no semantic shards/shard_dir/per-shard TERM/virtual_base/shard aggregation/2^30 boundary; historical XSTK1 refused by name\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1257,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"shard_dir_virtual_base\": re.compile(r\"\\bshard_dir\\b|MEMBER_ID_SHARD_DIR|\\bXSHD1\\b|\\bvirtual_base\\b|SHARD_MEMBER_BASE|SHARD_MEMBER_STRIDE|ShardDirRow\"),"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1258,
+    "pattern": "per_shard_term",
+    "role": "harness",
+    "text": "\"per_shard_term\": re.compile(r\"\\bterminator_count\\b|\\bper_shard_term\\b|per[-_ ]shard[-_ ]?term|one\\s+TERM\\s+per\\s+(?:document[-_ ]disjoint\\s+)?shard\"),"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1287,
+    "pattern": "semantic_shard_cap",
+    "role": "harness",
+    "text": "\"2^30_semantic_shards\", \"shard_dir\", \"per_shard_term\", \"virtual_base\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1287,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"2^30_semantic_shards\", \"shard_dir\", \"per_shard_term\", \"virtual_base\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1287,
+    "pattern": "per_shard_term",
+    "role": "harness",
+    "text": "\"2^30_semantic_shards\", \"shard_dir\", \"per_shard_term\", \"virtual_base\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1297,
+    "pattern": "semantic_shard_cap",
+    "role": "harness",
+    "text": "or sum(1 for n in (\"2^30_semantic_shards\", \"shard_dir\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1297,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "or sum(1 for n in (\"2^30_semantic_shards\", \"shard_dir\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1298,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"per_shard_term\", \"virtual_base\") if n in line) >= 2"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1298,
+    "pattern": "per_shard_term",
+    "role": "harness",
+    "text": "\"per_shard_term\", \"virtual_base\") if n in line) >= 2"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1407,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"shard_dir\": False,"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1408,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"virtual_base\": False,"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1418,
+    "pattern": "per_shard_term",
+    "role": "harness",
+    "text": "\"per_shard_term\": False,"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1419,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"shard_dir\": False,"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1420,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"virtual_base\": False,"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1540,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"no semantic shards/per-shard TERM/shard_dir/virtual_base/shard aggregation/codec chooser/threshold in the XSTK2 path\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1556,
+    "pattern": "semantic_shard_cap",
+    "role": "harness",
+    "text": "\"2^30_semantic_shards\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1557,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"shard_dir\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1558,
+    "pattern": "per_shard_term",
+    "role": "harness",
+    "text": "\"per_shard_term\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1559,
+    "pattern": "shard_dir_virtual_base",
+    "role": "harness",
+    "text": "\"virtual_base\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 1836,
+    "pattern": "semantic_shard_cap",
+    "role": "harness",
+    "text": "2,455,979,819, one global TERM, SEP == doc_count, no semantic shards, no 2^30"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w129_preflight.py",
+    "line": 2137,
+    "pattern": "per_shard_term",
+    "role": "harness",
+    "text": "\"no_semantic_shards_no_shard_dir_no_per_shard_term_no_2_30_boundary\": True,"
+   }
+  ],
+  "note": "the streaming oracle and the W128 verifier are gate code and must be clean (0 hits); W127/W129 harness hits are explicit `false` declarations / prohibition prose for the guard validator, classified separately; no executable sharded ordering logic",
+  "ok": true,
+  "unclassified_forbidden_code_hits": []
+ },
+ "ok": true,
+ "product_source_unchanged": {
+  "base_main": "463d925225f9f67a7ceae1d5a5d08c05456a3fc5",
+  "git_diff_names_vs_base": [],
+  "ok": true
+ },
+ "schema": "sxgc-w129-path-unification-guard-evidence-v1",
+ "whole_product_guard": {
+  "baseline_report_sha256": "5622f85f7befc61610080afd112461743846486e9ca05f2ca20ae67b179b5b31",
+  "command": [
+   "python3",
+   "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/path_unification_guard.py",
+   "--report",
+   "--extra-register",
+   "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/receipts/architecture-b/token-space-index/format-guard-w101/format_rules_register.json",
+   "--extra-register",
+   "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/receipts/architecture-b/token-space-index/product-xstk2-w104/format_rules_register_w104.json",
+   "--json",
+   "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/receipts/architecture-b/token-space-index/100gb-gate-preflight-plan-w129/guard_report_raw.json"
+  ],
+  "effective_forbidden": 0,
+  "effective_status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION",
+  "exact_pre_existing_baseline_matches": 370,
+  "new_token_xstk2_module_class_iii": 0,
+  "no_new_waiver_requested": true,
+  "operator_approval_sha256": "1ea28727cb0e8d0cea9bb9dd5d299288b8d9bb1318154e0c7cd5d440874138a4",
+  "raw_by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "raw_forbidden": 370,
+  "raw_hits_total": 642,
+  "raw_report": "guard_report_raw.json",
+  "raw_report_preserved_unchanged": true,
+  "raw_report_sha256": "791623b4d3316224c4fcc6e9b57653479148af02cea189268d34a3d4aac87e9f",
+  "raw_report_sha256_equals_w126_w127_w128_baseline_791623b4": true,
+  "raw_scanned_files": 192,
+  "raw_unregistered": 0,
+  "rc": 0,
+  "unmatched_new_or_changed_class_iii": 0
+ }
+}

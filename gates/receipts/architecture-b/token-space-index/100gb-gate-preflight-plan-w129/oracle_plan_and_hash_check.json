@@ -1,0 +1,33 @@
+{
+ "calibration_ok": true,
+ "future_100gb_oracle_plan": {
+  "change_rule": "any change to the pattern set/order needs a new pre-registration receipt before the 100GB oracle run",
+  "command_timeout_acceptance_abort": "gate_plan.json:oracle_phase",
+  "must_use_canonical_patterns_sha256": "ad58040ead0fd89ad9bc310e6cfd019aa1f9254217e493aa39e3ce384b127a5c",
+  "must_use_ids_file": "gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_100gb_patterns.ids",
+  "must_use_ids_sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd",
+  "no_100gb_tier2_or_g4": true,
+  "pattern_count": 122,
+  "when": "after the build and verify phases of the future 100GB gate"
+ },
+ "lane": "W129",
+ "ok": true,
+ "oracle_not_run_on_100gb_raw": true,
+ "pre_registration": {
+  "canonical_patterns_sha256": "ad58040ead0fd89ad9bc310e6cfd019aa1f9254217e493aa39e3ce384b127a5c",
+  "canonical_sha_matches_w123_w127_preregistration": true,
+  "count": 122,
+  "depth_max": 16,
+  "depth_min": 1,
+  "expected_canonical_patterns_sha256": "ad58040ead0fd89ad9bc310e6cfd019aa1f9254217e493aa39e3ce384b127a5c",
+  "expected_ids_file_sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd",
+  "ids_file": "gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_100gb_patterns.ids",
+  "ids_file_byte_identical_to_w123_receipt": true,
+  "ids_file_sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd",
+  "ids_sha_matches_w123_w127_preregistration": true,
+  "note": "the pre-registered set is NOT regenerated or copied in W129; the accepted W123/W127 ids file is verified read-only by hash and a future 100GB oracle run MUST use it",
+  "recreated_ids_text_equals_ids_file": true,
+  "w127_receipt_recorded_canonical_sha256": "ad58040ead0fd89ad9bc310e6cfd019aa1f9254217e493aa39e3ce384b127a5c"
+ },
+ "schema": "sxgc-w129-oracle-plan-and-hash-check-v1"
+}

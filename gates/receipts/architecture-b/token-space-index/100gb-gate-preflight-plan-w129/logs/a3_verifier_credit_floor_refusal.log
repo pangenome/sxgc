@@ -1,0 +1,7 @@
+$ /mnt/nvme2n1/erikg/w129-preflight/work/bin/xstk2_global_verify_streaming_w128 verify /mnt/nvme2n1/erikg/w129-preflight/work/a3work/build_k0/a3.xstk2 /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin /mnt/nvme2n1/erikg/w129-preflight/work/a3_tier1_counts.u32 2209 833594 --threads 8 --order none --sample-order none --credit-bytes 268435456 --scratch-dir /mnt/nvme2n1/erikg/w129-preflight/work/scratch_a3_verify
+rc=1 wall_s=0.005
+--- stdout ---
+
+--- stderr ---
+VERIFY FAILED: --credit-bytes must be >= 512 MiB
+

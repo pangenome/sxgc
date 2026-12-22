@@ -1,0 +1,271 @@
+{
+ "abort_rules": {
+  "build_phase_monitor": [
+   "corrected scratch extent union > 256,000,000,000 B",
+   "tree RSS > 274,877,906,944 B (256 GiB)",
+   "output or .partial > 80,000,000,000 B",
+   "elapsed > 86,400 s (outer timeout 86,460 s)",
+   "LF-walk page-fault/load projection implying a wall breach (step page-miss fraction > ~0.33% model / ~0.18% measured-linear)"
+  ],
+  "kill_rules": {
+   "after_breach": "no silent rerun, no cap relaxation, no acceptance claim; record the failure receipt",
+   "method": "kill only the launched process group by its explicit PID: kill -TERM <pid> then kill -KILL <pid>, or os.killpg(<pgid>, SIGKILL) of the launched session",
+   "no_pattern_kills": true,
+   "no_pkill_pgrep_killall": true,
+   "pids_recorded": true,
+   "product_never_signals": "no signals from the product (NO SIGNALS law); only the external monitor may SIGKILL the launched process group",
+   "record_on_breach": [
+    "reason/named refusal",
+    "elapsed",
+    "loadavg",
+    "scratch extent union",
+    "tree RSS/PSS",
+    "output bytes",
+    "exit code/signal"
+   ]
+  },
+  "pre_run": [
+   "any canonical asset hash mismatch (raw de79fe96..., map 65cce205.../daab7cf7.../ae89d3d8..., tokenizer 18e309ad.../61ee5d65.../vocab 865b2fe9..., 100,278 vocab, pinned tokenizers 0.22.2) -> do not start",
+   "oracle pattern-list hash mismatch (canonical ad58040e..., ids d3139b30...) -> do not start",
+   "guard effective0 not reproduced or product source changed vs the accepted base -> do not start",
+   "statvfs avail below the combined planning bound 765,469,959,831 B on the chosen nvme root -> do not start",
+   "a verifier binary built from a different source hash -> do not start"
+  ],
+  "verify_phase_monitor": [
+   "process RSS > 34,359,738,368 B (32 GiB) or tree RSS > 274,877,906,944 B (256 GiB)",
+   "verifier temporary scratch union > 429,496,729,600 B (400 GiB)",
+   "verifier elapsed > 86,400 s (outer timeout 86,460 s)",
+   "W128_VERIFIER_CREDIT_REFUSED or any non-zero exit",
+   "any certificate mismatch against the product container fields"
+  ]
+ },
+ "acceptance_claimed": false,
+ "actual_100gb_build_authorized": false,
+ "authorization_boundary": {
+  "actual_100gb_build_requires": [
+   "acceptance of this updated W129 gate/preflight plan",
+   "a separate recorded operator go-ahead",
+   "canonical asset hashes re-verified on the gate host",
+   "guard effective0 and product source unchanged"
+  ],
+  "no_100gb_build_run_in_w129": true,
+  "no_100gb_container_exists": true,
+  "no_100gb_tier2_g4_pile_serving_scale_claim": true,
+  "no_cap_relaxation": true,
+  "no_product_source_edit": true
+ },
+ "build_phase": {
+  "caps": {
+   "build_wall_max_s": 86400,
+   "peak_build_rss_max_bytes": 274877906944,
+   "scratch_order_metadata_max_bytes": 256000000000,
+   "stage_credit_max_bytes": 34359738368,
+   "xstk2_storage_max_bytes": 80000000000
+  },
+  "exact_command": "/usr/bin/time -v xsa/target/release/xsa token-build\n  --input-mode builtin-tokenizer\n  --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json\n  --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json\n  --corpus /mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt\n  --docs-map /mnt/nvme2n1/erikg/pilemap100\n  -o /mnt/nvme2n1/erikg/xstk2-100gb-gate/out/pile-head100.xstk2\n  -T /mnt/nvme2n1/erikg/xstk2-100gb-gate/scratch-build\n  -j 16 --exec-range-ranks 0",
+  "expected_outputs": [
+   "/mnt/nvme2n1/erikg/xstk2-100gb-gate/out/pile-head100.xstk2 (no .partial left behind)",
+   "build log with the GNU time -v summary (max RSS, wall, CPU, page faults)",
+   "monitor samples (2 s) with tree RSS, corrected scratch extent union, loadavg and output bytes"
+  ],
+  "monitored_invocation": "gates/w119_build_run.py run_build(cmd, out_path=<output>, scratch_dir=<build scratch>, logs_dir=<logs>, tag='100gb_build', caps=w129_100gb_caps(), poll_s=2.0)",
+  "named_refusals_fail_closed": [
+   "TOKEN_INDEX_OUTPUT_CAP_REFUSED",
+   "TOKEN_INDEX_SCRATCH_BUDGET_REFUSED",
+   "TOKEN_INDEX_RSS_CREDIT_REFUSED",
+   "TOKEN_INDEX_WALL_BUDGET_REFUSED",
+   "TOKEN_INDEX_FREE_SPACE_REFUSED",
+   "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED",
+   "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED",
+   "TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED",
+   "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED",
+   "TOKEN_SPACE_EXPANSION_ORDER_INVALID",
+   "TOKEN_INDEX_WAVELET_INVALID",
+   "TOKEN_INDEX_C_TABLE_MISMATCH",
+   "TOKEN_INDEX_SCRATCH_REFUSED",
+   "TOKEN_INDEX_OUTPUT_EXISTS",
+   "TOKEN_INDEX_OUTPUT_PATH_REFUSED",
+   "TOKEN_INDEX_INPUT_MUTATED"
+  ],
+  "outer_timeout_note": "hard SIGKILL to the launched process group after 86,460 s",
+  "outer_timeout_s": 86460,
+  "projections": {
+   "N": 24559852098,
+   "doc_count": 16119767,
+   "required_free_bytes": 333216562906,
+   "scratch_cap_ratio": 0.939915,
+   "scratch_headroom_bytes": 15381740692,
+   "scratch_ledger_peak_bytes": 240618259308,
+   "scratch_peak_stage": "S3",
+   "token_count_projection": 24543732330,
+   "tree_rss_projected_bytes": 36507222016,
+   "wall_s_measured_a10_linear": 63823.8,
+   "wall_s_model_16_workers": 38510,
+   "xstk2_output_bytes": 62305888788
+  },
+  "refusal_contract": "non-zero exit, no published container, empty JSONL stdout, numbers in the message, no silent fallback/rerun/cap relaxation",
+  "threads": 16
+ },
+ "lane": "W129",
+ "loadavg_and_concurrency": {
+  "avoid_concurrent_memory_heavy_host_jobs": true,
+  "recorded": [
+   "/proc/loadavg at start and end of every phase",
+   "every 2 s monitor sample during the build and verify phases (loadavg, tree RSS, scratch union)",
+   "peak load1 observed",
+   "MemAvailable / Dirty / Writeback and df -B1 at phase start and end",
+   "nproc, build -j 16, verifier --threads 32, oracle --workers 96/--chunks 384, cargo jobs",
+   "page faults from the GNU time -v summaries"
+  ],
+  "required_because": "shared 256-CPU host; walls must be reported with the load/occupancy context (W122 A10 build wall varied 5,575-6,336 s; W128 A10 verifier ran at load 15-24)"
+ },
+ "not_authorized_in_this_plan": [
+  "running the 100GB build without this plan's acceptance plus a separate operator go-ahead",
+  "any verifier credit above 24 GiB or any cap relaxation",
+  "a 100GB Tier-2/G4/Pile/serving/scale claim",
+  "any Tier-1/Tier-2/raw/map/tokenizer mutation",
+  "using /tmp for build or verifier scratch"
+ ],
+ "oracle_phase": {
+  "abort_rules": [
+   "any pattern mismatch -> abort the gate, record the record and hashes, no rerun without a new pre-registration",
+   "any token/digest/doc-count mismatch vs the product container -> abort",
+   "normalized query-JSONL or byte-span mismatch vs oracle -> abort"
+  ],
+  "acceptance": [
+   "122-record JSONL in exactly the predeclared order with pattern_id/pattern/status/raw_support/content_support/sep_count/histogram",
+   "122/122 exact vs the product next-token/count/branch answers and the direct query spans (normalized v1 schema/accounting, no TERM/SEP)",
+   "meta token_count / token_id_stream_sha256 / token_counts_sha256 / doc_count equal to the product container manifest fields (this is the independent token-stream equality at 100GB, where no Tier-1 stream exists)",
+   "sha256 of the derived container_token_counts.u32 array equals the oracle's token_counts_sha256 (validates the array the verifier consumed)",
+   "no 100GB Tier-2/G4 exists or is created; the oracle is a query-answer oracle, not the full order certificate"
+  ],
+  "exact_command": "/mnt/nvme2n1/erikg/emend/phase4/tpilot/venv/bin/python gates/token_space_stream_oracle_w123.py\n  --corpus /mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt\n  --docs-map /mnt/nvme2n1/erikg/pilemap100\n  --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json\n  --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json\n  --patterns gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_100gb_patterns.ids\n  --out /mnt/nvme2n1/erikg/xstk2-100gb-gate/out/oracle_100gb.jsonl\n  --meta-out /mnt/nvme2n1/erikg/xstk2-100gb-gate/out/oracle_100gb_meta.json\n  --workers 96 --chunks 384 --hash-raw",
+  "predeclared_patterns": {
+   "canonical_patterns_sha256": "ad58040ead0fd89ad9bc310e6cfd019aa1f9254217e493aa39e3ce384b127a5c",
+   "canonical_sha_matches_w123_w127_preregistration": true,
+   "count": 122,
+   "depth_max": 16,
+   "depth_min": 1,
+   "expected_canonical_patterns_sha256": "ad58040ead0fd89ad9bc310e6cfd019aa1f9254217e493aa39e3ce384b127a5c",
+   "expected_ids_file_sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd",
+   "ids_file": "gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_100gb_patterns.ids",
+   "ids_file_byte_identical_to_w123_receipt": true,
+   "ids_file_sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd",
+   "ids_sha_matches_w123_w127_preregistration": true,
+   "note": "the pre-registered set is NOT regenerated or copied in W129; the accepted W123/W127 ids file is verified read-only by hash and a future 100GB oracle run MUST use it",
+   "recreated_ids_text_equals_ids_file": true,
+   "w127_receipt_recorded_canonical_sha256": "ad58040ead0fd89ad9bc310e6cfd019aa1f9254217e493aa39e3ce384b127a5c"
+  },
+  "projected_resources": {
+   "a10_measured_wall_s": 133.933,
+   "chunks": 384,
+   "memory_formula": "workers*(tokenizer + max_doc_bytes + ids + spellings) + 4*doc_count + patterns*(1+sigma_next), independent of N",
+   "projected_100gb_wall_note": "linear extrapolation from the A10 measured 133.933 s plus raw hashing; projection only",
+   "projected_100gb_wall_s": 1704,
+   "workers": 96
+  },
+  "timeout_s": 14400,
+  "when": "after the build and verify phases; reads only the raw corpus, docs map and bound tokenizer (no Tier-1/Tier-2/index/shard data); never writes a token stream or index"
+ },
+ "order_rule": "build first; the verifier, oracle and query checks run strictly after the build completes and only read the produced XSTK2 (read-only); no verify/oracle phase may start before the build phase exits 0 and the post-build checks pass",
+ "phase_order": [
+  "0. preflight: asset hashes, oracle pre-registration hash, guard effective0, statvfs free-space gates, loadavg/MemAvailable/df recorded",
+  "1. BUILD phase: the exact product build command, monitored by gates/w119_build_run.py with the accepted 100GB caps; build scratch and output on nvme2",
+  "2. post-build validation (read-only on the produced XSTK2) + build-scratch cleanup + statvfs re-check",
+  "3. VERIFY phase: the separate read-only streaming/bounded independent order verifier on the produced XSTK2 (default 24 GiB credit, separate temporary scratch, 400 GiB cap, --skip-tier1-compare with the container-derived counts array)",
+  "4. post-verify validation: certificate fields, credit/scratch/RSS/wall caps, verifier scratch cleanup + statvfs re-check",
+  "5. ORACLE phase: the pre-registered 122-pattern sidecar-free streaming exact oracle on the raw + docs map; exact comparison to the product manifest digests, the product next-token/count/branch answers, the direct query spans and the counts array the verifier consumed",
+  "6. refuse/no-mutation/guard/query-open checks, then the final gate receipt"
+ ],
+ "plan_status": "updated_100gb_gate_preflight_plan_incorporating_w128_verifier_profile",
+ "post_run_validation_checklist": {
+  "build": [
+   "build rc 0; output exists; no .partial; output <= 80,000,000,000 B; output sha256",
+   "corrected scratch extent union peak <= 256,000,000,000 B; tree RSS <= 256 GiB; per-stage credits <= 32 GiB; wall <= 86,400 s; no breach",
+   "one global TERM == 1; SEP == doc_count == 16,119,767 including empty docs; global docs/token_starts; global 64-bit bases/carry",
+   "no semantic shards/shard_dir/per-shard TERM/virtual_base/shard aggregation/2^30 boundary; historical XSTK1 refused by name",
+   "logical identity recorded: logical_index_sha256 + members 2/3/32/33/34 + token_id_stream_sha256 + token_counts_sha256 + token/doc counts",
+   "build scratch removed; statvfs re-checked"
+  ],
+  "gate_wide": [
+   "refusal battery (A3 fixture + header/corruption refusals on copies) all expected codes, non-zero rc, empty stdout",
+   "no mutation: before/after hashes of raw/map/tokenizer/Tier-1/Tier-2/historical receipts unchanged; Tier-2 oracle_only; no 100GB Tier-2/G4",
+   "guard: whole-product raw baseline + effective0 under the narrow W104 exception; no new/unmatched token-module class-iii; product source unchanged; no hidden env gate/flag/codec chooser/fallback",
+   "loadavg/concurrency recorded for every phase; no /tmp scratch; no push/merge; explicit non-authorization statement retained for anything not authorized"
+  ],
+  "oracle_and_query": [
+   "122/122 predeclared patterns exact vs product next-token/count/branch and direct query spans; oracle token/digest/doc counts equal the product container manifest",
+   "sha256 of the derived container_token_counts.u32 equals the oracle token_counts_sha256",
+   "query-open RSS <= 256 GiB and wall recorded; direct --op query re-tokenization cost recorded honestly; no serving claim"
+  ],
+  "verify": [
+   "rc 0; certificate ok with full order certificate + all SA samples + one LF cycle",
+   "streaming.accounted_le_credit true; credit_bytes == 25,769,803,776; scratch peak <= 400 GiB; process RSS <= 32 GiB; tree RSS <= 256 GiB; wall <= 86,400 s",
+   "container fields equal to the post-build fields (docs/token_starts/C/wavelet/BWT/LF/SA samples); reconstruction sequence digest equals the product container sequence digest; container unchanged (read-only sha256 before/after)",
+   "Tier-1 stream comparison was skipped by design (no 100GB Tier-1 stream); the independent token-stream equality is the oracle digest equality",
+   "verifier scratch directory empty after exit; statvfs re-checked"
+  ]
+ },
+ "schema": "sxgc-w129-100gb-gate-plan-v1",
+ "verify_phase": {
+  "acceptance": [
+   "rc 0 and certificate `ok: true` with the full adjacent-rank order certificate (`--order full`), all SA samples (`--sample-order all`) and one LF single cycle",
+   "`streaming.accounted_le_credit` true and `streaming.credit_bytes == 25769803776`",
+   "`streaming.scratch_peak_bytes` <= 429,496,729,600 B (400 GiB) and the external scratch union peak <= 400 GiB",
+   "process peak RSS <= 32 GiB (tree <= 256 GiB), verifier wall <= 86,400 s",
+   "container/docs/C/wavelet/BWT/LF/SA-sample hashes recorded and equal to the post-build product fields; the reconstruction sequence digest equals the product container sequence digest",
+   "`bwt_inversion.sequence_matches_tier1_stream`/`tier1_stream_compare` are NOT relied on at 100GB (Tier-1 comparison skipped by design); the independent token-stream evidence is the oracle digest equality listed in the oracle phase",
+   "no mutation of the container (read-only) or any Tier-1/Tier-2/raw asset"
+  ],
+  "binary_build": "g++ -O3 -std=c++20 -Wno-deprecated-declarations gates/xstk2_global_verify_streaming_w128.cpp -lcrypto -pthread -o <gate-bin>/xstk2_global_verify_streaming_w128",
+  "binary_source": "gates/xstk2_global_verify_streaming_w128.cpp",
+  "binary_source_sha256": "acfc3666ca2a71a77bf5c5b8d423be676c4da2d51fac241e238715a62784ea9b",
+  "caps_and_fail_closed": {
+   "credit_max_bytes": 34359738368,
+   "credit_refusal": "W128_VERIFIER_CREDIT_REFUSED (fail-closed inside Budget::charge; any charge beyond --credit-bytes aborts, no silent growth)",
+   "hard_process_rss_max_bytes": 34359738368,
+   "hard_process_rss_max_gib": 32,
+   "hard_tree_rss_max_bytes": 274877906944,
+   "no_cap_relaxation": true,
+   "no_tmp_scratch": true,
+   "separate_from_product_scratch_cap": true,
+   "temporary_scratch_max_bytes": 429496729600,
+   "temporary_scratch_max_gib": 400,
+   "verifier_wall_max_s": 86400
+  },
+  "credit_bytes": 25769803776,
+  "credit_note": "default --credit-bytes 24 GiB (25,769,803,776 B), inside the <=32 GiB verifier stage-credit intent; no larger credit is authorized and no cap is relaxed",
+  "exact_command": "/usr/bin/time -v <gate-bin>/xstk2_global_verify_streaming_w128 verify\n  /mnt/nvme2n1/erikg/xstk2-100gb-gate/out/pile-head100.xstk2\n  -  # unused with --skip-tier1-compare (no 100GB Tier-1 17-bit stream exists)\n  /mnt/nvme2n1/erikg/xstk2-100gb-gate/out/container_token_counts.u32\n  16119767 24543732330\n  --threads 32 --order full --sample-order all --skip-tier1-compare\n  --credit-bytes 25769803776\n  --scratch-dir /mnt/nvme2n1/erikg/xstk2-100gb-gate/scratch-verify\n  --json-out /mnt/nvme2n1/erikg/xstk2-100gb-gate/out/verifier_100gb.json",
+  "expected_outputs": [
+   "/mnt/nvme2n1/erikg/xstk2-100gb-gate/out/verifier_100gb.json certificate (all deterministic W119/W122/W126/W128 fields + the `streaming` accounting object)",
+   "GNU time -v summary (max RSS, wall, major/minor faults)",
+   "2 s monitor samples (tree RSS, verifier scratch union, loadavg)",
+   "empty verifier scratch directory after exit (extents unlinked by the verifier)"
+  ],
+  "outer_timeout_s": 86460,
+  "projections": {
+   "process_rss_gib": 24.0,
+   "projection_only_no_100gb_run": true,
+   "temporary_scratch_bytes": 392957633568,
+   "temporary_scratch_gib": 365.97,
+   "tree_rss_gib": 26.0,
+   "wall_h": 16.18,
+   "wall_s": 58239.4
+  },
+  "read_only": true,
+  "threads": 32,
+  "tier1_compare_policy": {
+   "counts_input": "the per-doc u32 counts array (4 x 16,119,767 = 64,479,068 B) is derived read-only from the container's own token_counts member into the gate out dir and is validated by the mandatory post-verify oracle equality sha256(derived u32) == oracle_meta.token_counts_sha256; the verifier's docs/token_starts tiling checks then prove the docs and token_starts members are consistent with those counts",
+   "honest_limit": "the 100GB reconstructed S is not byte-compared against an independent 17-bit token stream (none exists under the sidecar-free architecture); the independent token-stream evidence is the streaming oracle's digests, and the verifier's own strict-order/LF/SA-sample certificate is unchanged",
+   "independent_chain": [
+    "oracle (raw + docs map + bound tokenizer only) -> token_id_stream_sha256 and token_counts_sha256",
+    "product container manifest -> token_id_stream_sha256 and token_counts_sha256 must equal the oracle's",
+    "verifier -> bwt_inversion.sequence_sha256 (reconstructed S) must equal the product container sequence digest; one LF single cycle, every SA sample against the LF cycle, all (N-1) adjacent rank pairs strictly ordered"
+   ],
+   "skip_tier1_compare": true,
+   "why": "the product is sidecar-free and no 100GB Tier-1 17-bit stream or Tier-1 counts file exists (and none is authorized); on A3/A10 the verifier compared against the accepted read-only Tier-1 assets, at 100GB the sequence evidence is the product manifest digests vs the independent streaming oracle plus the verifier's own reconstruction hash"
+  },
+  "token_count_parameter_note": "the verify argv TOKENS argument is the token count measured for the produced 100GB container (projection 24,543,732,330); DOCS == 16,119,767 comes from the canonical map",
+  "w129_live_a3_verifier_evidence": "a3_verifier_streaming_live.json: the unchanged W128 verifier reproduced the accepted A3 certificate exactly at the default 24 GiB credit"
+ }
+}

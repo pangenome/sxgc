@@ -1,0 +1,345 @@
+{
+ "commands": [
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/emend/phase4/tpilot/venv/bin/python",
+    "-c",
+    "import json,hashlib,sys,tokenizers;from tokenizers import Tokenizer;t=Tokenizer.from_file(sys.argv[1]);v=t.get_vocab(with_added_tokens=True);print(tokenizers.__version__);print(len(v));print(hashlib.sha256(json.dumps(v,sort_keys=True,separators=(',',':')).encode()).hexdigest())",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json"
+   ],
+   "loadavg_end": "7.57 15.07 16.82",
+   "loadavg_start": "7.57 15.07 16.82",
+   "log": "logs/tokenizer_vocab.log",
+   "rc": 0,
+   "wall_s": 0.353
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/emend/phase4/tpilot/venv/bin/python",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/token_space_stream_oracle_w123.py",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--patterns",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_100gb_patterns.ids",
+    "--out",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/receipts/architecture-b/token-space-index/100gb-gate-preflight-plan-w129/oracle_calibration_a3.jsonl",
+    "--meta-out",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/receipts/architecture-b/token-space-index/100gb-gate-preflight-plan-w129/oracle_calibration_a3_meta.json",
+    "--workers",
+    "8",
+    "--chunks",
+    "16",
+    "--hash-raw"
+   ],
+   "loadavg_end": "8.29 14.97 16.77",
+   "loadavg_start": "8.29 14.97 16.77",
+   "log": "logs/oracle_calibration_a3.log",
+   "rc": 0,
+   "wall_s": 1.155
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/emend/phase4/tpilot/venv/bin/python",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/token_space_stream_oracle_w123.py",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/pf-10gb.txt",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--patterns",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_100gb_patterns.ids",
+    "--out",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/receipts/architecture-b/token-space-index/100gb-gate-preflight-plan-w129/oracle_calibration_a10.jsonl",
+    "--meta-out",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/receipts/architecture-b/token-space-index/100gb-gate-preflight-plan-w129/oracle_calibration_a10_meta.json",
+    "--workers",
+    "96",
+    "--chunks",
+    "384",
+    "--hash-raw"
+   ],
+   "loadavg_end": "60.22 37.95 25.27",
+   "loadavg_start": "7.94 14.67 16.65",
+   "log": "logs/oracle_calibration_a10.log",
+   "rc": 0,
+   "wall_s": 135.298
+  },
+  {
+   "cmd": [
+    "python3",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/token_space_xstk2_w104.py",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/xsa/target/release/xsa",
+    "--work-dir",
+    "/mnt/nvme2n1/erikg/w129-preflight/work/a3work",
+    "--out-dir",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/receipts/architecture-b/token-space-index/100gb-gate-preflight-plan-w129/evidence/a3_gate"
+   ],
+   "loadavg_end": "35.59 34.38 24.60",
+   "loadavg_start": "60.22 37.95 25.27",
+   "log": "logs/a3_gate.log",
+   "rc": 0,
+   "wall_s": 43.033
+  },
+  {
+   "cmd": [
+    "g++",
+    "-O3",
+    "-std=c++20",
+    "-Wno-deprecated-declarations",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/xstk2_global_verify_streaming_w128.cpp",
+    "-lcrypto",
+    "-pthread",
+    "-o",
+    "/mnt/nvme2n1/erikg/w129-preflight/work/bin/xstk2_global_verify_streaming_w128"
+   ],
+   "loadavg_end": "33.22 33.90 24.50",
+   "loadavg_start": "35.59 34.38 24.60",
+   "log": "logs/compile_streaming_verifier_w128.log",
+   "rc": 0,
+   "wall_s": 4.226
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w129-preflight/work/bin/xstk2_global_verify_streaming_w128",
+    "verify",
+    "/mnt/nvme2n1/erikg/w129-preflight/work/a3work/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin",
+    "/mnt/nvme2n1/erikg/w129-preflight/work/a3_tier1_counts.u32",
+    "2209",
+    "833594",
+    "--threads",
+    "8",
+    "--order",
+    "full",
+    "--sample-order",
+    "all",
+    "--scratch-dir",
+    "/mnt/nvme2n1/erikg/w129-preflight/work/scratch_a3_verify",
+    "--json-out",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/receipts/architecture-b/token-space-index/100gb-gate-preflight-plan-w129/a3_verifier_streaming_live.json"
+   ],
+   "loadavg_end": "33.22 33.90 24.50",
+   "loadavg_start": "33.22 33.90 24.50",
+   "log": "logs/a3_streaming_verifier_live.log",
+   "rc": 0,
+   "wall_s": 0.596
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w129-preflight/work/bin/xstk2_global_verify_streaming_w128",
+    "verify",
+    "/mnt/nvme2n1/erikg/w129-preflight/work/a3work/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin",
+    "/mnt/nvme2n1/erikg/w129-preflight/work/a3_tier1_counts.u32",
+    "2209",
+    "833594",
+    "--threads",
+    "8",
+    "--order",
+    "none",
+    "--sample-order",
+    "none",
+    "--credit-bytes",
+    "268435456",
+    "--scratch-dir",
+    "/mnt/nvme2n1/erikg/w129-preflight/work/scratch_a3_verify"
+   ],
+   "loadavg_end": "33.22 33.90 24.50",
+   "loadavg_start": "33.22 33.90 24.50",
+   "log": "logs/a3_verifier_credit_floor_refusal.log",
+   "rc": 1,
+   "wall_s": 0.005
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w129-preflight/work/bin/xstk2_global_verify_streaming_w128",
+    "verify",
+    "/mnt/nvme2n1/erikg/w129-preflight/work/a3work/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin",
+    "/mnt/nvme2n1/erikg/w129-preflight/work/a3_tier1_counts.u32",
+    "2209",
+    "833594",
+    "--threads",
+    "256",
+    "--order",
+    "none",
+    "--sample-order",
+    "none",
+    "--credit-bytes",
+    "536870912",
+    "--scratch-dir",
+    "/mnt/nvme2n1/erikg/w129-preflight/work/scratch_a3_verify"
+   ],
+   "loadavg_end": "33.22 33.90 24.50",
+   "loadavg_start": "33.22 33.90 24.50",
+   "log": "logs/a3_verifier_credit_refused.log",
+   "rc": 1,
+   "wall_s": 0.461
+  },
+  {
+   "cmd": [
+    "python3",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/path_unification_guard.py",
+    "--report",
+    "--extra-register",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/receipts/architecture-b/token-space-index/format-guard-w101/format_rules_register.json",
+    "--extra-register",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/receipts/architecture-b/token-space-index/product-xstk2-w104/format_rules_register_w104.json",
+    "--json",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/receipts/architecture-b/token-space-index/100gb-gate-preflight-plan-w129/guard_report_raw.json"
+   ],
+   "loadavg_end": "30.96 33.42 24.40",
+   "loadavg_start": "33.22 33.90 24.50",
+   "log": "logs/guard_report_raw.log",
+   "rc": 0,
+   "wall_s": 2.715
+  },
+  {
+   "cmd": [
+    "python3",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/path_unification_guard.py",
+    "--check-confirmation",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/receipts/architecture-b/token-space-index/100gb-gate-preflight-plan-w129/design_confirmation.json"
+   ],
+   "loadavg_end": "30.96 33.42 24.40",
+   "loadavg_start": "30.96 33.42 24.40",
+   "log": "logs/guard_check_confirmation_w129.log",
+   "rc": 0,
+   "wall_s": 0.056
+  },
+  {
+   "cmd": [
+    "git",
+    "diff",
+    "--name-only",
+    "463d925225f9f67a7ceae1d5a5d08c05456a3fc5",
+    "--",
+    "xsa"
+   ],
+   "loadavg_end": "30.96 33.42 24.40",
+   "loadavg_start": "30.96 33.42 24.40",
+   "log": "logs/git_diff_xsa.log",
+   "rc": 0,
+   "wall_s": 0.017
+  },
+  {
+   "cmd": [
+    "python3",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/path_unification_guard.py",
+    "--check-confirmation",
+    "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/gates/receipts/architecture-b/token-space-index/100gb-gate-preflight-plan-w129/design_confirmation.json"
+   ],
+   "loadavg_end": "30.96 33.42 24.40",
+   "loadavg_start": "30.96 33.42 24.40",
+   "log": "logs/guard_check_confirmation_w129_final.log",
+   "rc": 0,
+   "wall_s": 0.057
+  }
+ ],
+ "concurrency": {
+  "build_workers_reference": 16,
+  "note": "shared 256-CPU host; all phase walls must be reported with load/occupancy context",
+  "oracle_workers_a10": 96,
+  "oracle_workers_a3": 8,
+  "verifier_threads_reference": 32
+ },
+ "lane": "W129",
+ "loadavg_end": "30.96 33.42 24.40",
+ "loadavg_start": "15.05 19.72 18.36",
+ "meminfo_end": {
+  "Buffers": {
+   "gib": 11.7,
+   "kb": 12267128
+  },
+  "Cached": {
+   "gib": 716.57,
+   "kb": 751374516
+  },
+  "Dirty": {
+   "gib": 0.07,
+   "kb": 72228
+  },
+  "MemAvailable": {
+   "gib": 809.43,
+   "kb": 848745140
+  },
+  "MemFree": {
+   "gib": 209.38,
+   "kb": 219555516
+  },
+  "MemTotal": {
+   "gib": 1007.65,
+   "kb": 1056599340
+  },
+  "SwapFree": {
+   "gib": 0.0,
+   "kb": 56
+  },
+  "SwapTotal": {
+   "gib": 8.0,
+   "kb": 8388604
+  },
+  "Writeback": {
+   "gib": 0.0,
+   "kb": 0
+  }
+ },
+ "meminfo_start": {
+  "Buffers": {
+   "gib": 11.7,
+   "kb": 12266272
+  },
+  "Cached": {
+   "gib": 716.43,
+   "kb": 751232940
+  },
+  "Dirty": {
+   "gib": 0.0,
+   "kb": 1176
+  },
+  "MemAvailable": {
+   "gib": 805.9,
+   "kb": 845046260
+  },
+  "MemFree": {
+   "gib": 205.99,
+   "kb": 216000244
+  },
+  "MemTotal": {
+   "gib": 1007.65,
+   "kb": 1056599340
+  },
+  "SwapFree": {
+   "gib": 0.0,
+   "kb": 56
+  },
+  "SwapTotal": {
+   "gib": 8.0,
+   "kb": 8388604
+  },
+  "Writeback": {
+   "gib": 0.0,
+   "kb": 0
+  }
+ },
+ "no_100gb_run": true,
+ "nproc": 256,
+ "peak_load1_observed": 60.23,
+ "phase_walls_s": {
+  "a3_gate": 43.033,
+  "live_a3_streaming_verifier": 0.596,
+  "oracle_calibration_a10": 135.298,
+  "oracle_calibration_a3": 1.155
+ },
+ "preflight_wall_s": 340.1,
+ "schema": "sxgc-w129-metrics-v1"
+}

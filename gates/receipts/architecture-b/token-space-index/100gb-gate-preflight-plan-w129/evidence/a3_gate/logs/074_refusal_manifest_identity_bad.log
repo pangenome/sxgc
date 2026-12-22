@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w129-preflight/work/a3work/invalid/manifest_identity_bad.xstk2 --patterns /mnt/nvme2n1/erikg/w129-preflight/work/a3work/one.pat --op next-token
+rc=1 wall_s=0.022628
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_IDENTITY_MISMATCH: manifest identity_hashes.tokenizer_sha256 disagrees with header
