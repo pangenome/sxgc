@@ -69,7 +69,9 @@
  ],
  "git_head_at_receipt": "4615901d3011e90bdc4f2627dcfbeb956d0a43ce",
  "git_status_porcelain": "?? gates/receipts/architecture-b/token-space-index/bounded-kernel-completion-w125/",
+ "interim_commit": "4615901d",
  "lane": "W125",
- "note": "isolated worktree, one writer; nvme2 scratch (not /tmp); no 100GB build/container; no push/merge",
+ "lane_commit": "93bde2606bc871e943dd97113981cf820f1d5e58",
+ "note": "isolated worktree, one writer; nvme2 scratch (not /tmp); no 100GB build/container; no push/merge; lane commit 93bde260 records the implementation+receipt+docs; identity/receipt MANIFEST regenerated in the follow-up identity commit",
  "schema": "sxgc-w125-bounded-kernel-completion-identity-v1"
 }
