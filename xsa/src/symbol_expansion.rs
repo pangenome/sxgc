@@ -31,6 +31,20 @@ const PREFIX_CUTOFF: u64 = 64;
 const SORT_LEAF: usize = 32;
 const PFP_SORT_BYTES: u64 = 1 << 30;
 const PFP_SCRATCH_BYTES: u64 = 1 << 32;
+/// Charged per-symbol parse workspace: one decoded u64 lower tape (8 B) plus a
+/// 16 B bounded tail arena. `pfp_parse ids` admits resident ambiguous tails up
+/// to half of `memory - fixed`, so this keeps the A10 tails resident instead of
+/// writing a >20 GB `ambiguous.tails` scratch extent.
+const PFP_DECODE_BYTES_PER_SYMBOL: u64 = 8;
+const PFP_TAIL_ARENA_BYTES_PER_SYMBOL: u64 = 16;
+const PFP_WORKSPACE_BYTES_PER_SYMBOL: u64 =
+    PFP_DECODE_BYTES_PER_SYMBOL + PFP_TAIL_ARENA_BYTES_PER_SYMBOL;
+/// Explicit upper bound for the naming-workspace (RSS) grant.
+const PFP_MAX_NAMING_WORKSPACE_BYTES: u64 = 64 << 30;
+/// Charged per-symbol parse scratch/order-metadata extent (disk ledger, not RSS).
+const PFP_SCRATCH_BYTES_PER_SYMBOL: u64 = 8;
+/// Approved A10 scratch/order-metadata cap.
+const PFP_MAX_SCRATCH_BYTES: u64 = 32_000_000_000;
 const LIFT_SORT_BYTES: u64 = 1 << 31;
 const LIFT_FREE_BYTES: u64 = 1 << 31;
 
@@ -418,6 +432,48 @@ fn ensure_scratch_dir(path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Naming-workspace grant (`memory`) for one `pfp_parse ids` level over `n`
+/// packed lower symbols. `parse.cpp` decodes the lower tape into `n` u64 words
+/// (`8*n` B) and keeps its anonymous radix/tail arena inside the same grant:
+/// `arena = memory - fixed`, resident tails up to `arena/2`. Charge the decoded
+/// extent plus the bounded tail arena (`24*n`), keep the historical 1 GiB floor
+/// for small tapes (A3/100 MB), and fail closed above an explicit 64 GiB cap.
+fn pfp_naming_workspace_bytes(n: u64) -> Result<u64> {
+    let charged = n
+        .checked_mul(PFP_WORKSPACE_BYTES_PER_SYMBOL)
+        .ok_or_else(|| {
+            anyhow!("TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED: naming workspace overflow for n={n}")
+        })?;
+    ensure!(
+        charged <= PFP_MAX_NAMING_WORKSPACE_BYTES,
+        "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED: n={n} needs {charged} B naming workspace (> {} B cap)",
+        PFP_MAX_NAMING_WORKSPACE_BYTES
+    );
+    Ok(charged.max(PFP_SORT_BYTES))
+}
+
+/// Scratch/order-metadata grant (`cap`) for one `pfp_parse ids` level over `n`
+/// packed lower symbols. This is the disk-backed stage ledger, not the RSS
+/// naming grant. Charge `8*n` with the historical 4 GiB floor and refuse above
+/// the approved A10 32 GB scratch/order cap.
+fn pfp_parse_scratch_bytes(n: u64) -> Result<u64> {
+    let charged = n
+        .checked_mul(PFP_SCRATCH_BYTES_PER_SYMBOL)
+        .ok_or_else(|| {
+            anyhow!("TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED: parse scratch overflow for n={n}")
+        })?;
+    ensure!(
+        charged <= PFP_MAX_SCRATCH_BYTES,
+        "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED: n={n} needs {charged} B parse scratch (> {} B cap)",
+        PFP_MAX_SCRATCH_BYTES
+    );
+    Ok(charged.max(PFP_SCRATCH_BYTES))
+}
+
+fn pfp_stage_budgets(n: u64) -> Result<(u64, u64)> {
+    Ok((pfp_naming_workspace_bytes(n)?, pfp_parse_scratch_bytes(n)?))
+}
+
 /// Run the generic recursive PFP parse/lift chain on `Q` and return the P1
 /// `parse.u64`, `typemeta` and lifted `inverse` paths plus level metadata.
 pub fn run_pfp_chain(
@@ -436,6 +492,9 @@ pub fn run_pfp_chain(
         workers >= 1 && workers <= 256,
         "TOKEN_SPACE_EXPANSION_STAGE_FAILED: workers must be 1..=256"
     );
+    // Charge the parse grants before writing Q.ids or allocating any corpus-
+    // proportional temporary, so too-large tapes fail closed here.
+    let (p1_workspace, p1_scratch) = pfp_stage_budgets(n)?;
     let root = scratch.join("symbol-expansion");
     ensure_scratch_dir(&root)?;
     let qids = root.join("Q.ids");
@@ -455,8 +514,8 @@ pub fn run_pfp_chain(
             qids.to_string_lossy().into_owned(),
             l1.to_string_lossy().into_owned(),
             w.clone(),
-            PFP_SORT_BYTES.to_string(),
-            PFP_SCRATCH_BYTES.to_string(),
+            p1_workspace.to_string(),
+            p1_scratch.to_string(),
         ],
         "pfp_parse P1",
     )?;
@@ -480,6 +539,7 @@ pub fn run_pfp_chain(
         let next = root.join(format!("l{}", level + 1));
         ensure_scratch_dir(&next)?;
         let parse_path = levels.last().unwrap().join("parse.u64");
+        let (next_workspace, next_scratch) = pfp_stage_budgets(c.m)?;
         run_tool(
             &parse_bin,
             &[
@@ -487,8 +547,8 @@ pub fn run_pfp_chain(
                 parse_path.to_string_lossy().into_owned(),
                 next.to_string_lossy().into_owned(),
                 w.clone(),
-                PFP_SORT_BYTES.to_string(),
-                PFP_SCRATCH_BYTES.to_string(),
+                next_workspace.to_string(),
+                next_scratch.to_string(),
             ],
             &format!("pfp_parse P{}", level + 1),
         )?;
@@ -1664,6 +1724,45 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn pfp_naming_workspace_is_charged_bounded_and_preserves_small_tape_floor() {
+        // Historical 1 GiB workspace floor preserves A3 (835,804 symbols) and
+        // the 100 MB pin corpus (24,270,243 symbols) exactly.
+        assert_eq!(pfp_naming_workspace_bytes(835_804).unwrap(), PFP_SORT_BYTES);
+        assert_eq!(pfp_naming_workspace_bytes(24_270_243).unwrap(), PFP_SORT_BYTES);
+        assert_eq!(pfp_parse_scratch_bytes(835_804).unwrap(), PFP_SCRATCH_BYTES);
+        assert_eq!(pfp_parse_scratch_bytes(24_270_243).unwrap(), PFP_SCRATCH_BYTES);
+        // A10 10 GB symbol tape.
+        let n = 2_455_979_819u64;
+        let workspace = pfp_naming_workspace_bytes(n).unwrap();
+        assert_eq!(workspace, n * PFP_WORKSPACE_BYTES_PER_SYMBOL);
+        assert_eq!(workspace, 58_943_515_656);
+        assert!(workspace <= PFP_MAX_NAMING_WORKSPACE_BYTES);
+        let decode = n * PFP_DECODE_BYTES_PER_SYMBOL;
+        assert_eq!(decode, 19_647_838_552);
+        let fixed_upper = 64 << 20; // parse.cpp controls for workers <= 256
+        assert!(workspace > decode + fixed_upper + 256 * 40);
+        let tail_budget = (workspace - fixed_upper) / 2;
+        // Observed W119 A10 Q.ids P1 tail volume (21,299,072,720 B) stays resident.
+        assert!(tail_budget >= 21_299_072_720);
+        let scratch = pfp_parse_scratch_bytes(n).unwrap();
+        assert_eq!(scratch, decode);
+        assert!(scratch <= PFP_MAX_SCRATCH_BYTES);
+        assert_eq!(pfp_stage_budgets(n).unwrap(), (workspace, scratch));
+    }
+
+    #[test]
+    fn pfp_naming_workspace_refuses_above_explicit_cap() {
+        let max_n = PFP_MAX_NAMING_WORKSPACE_BYTES / PFP_WORKSPACE_BYTES_PER_SYMBOL;
+        assert!(pfp_naming_workspace_bytes(max_n).is_ok());
+        let over = pfp_naming_workspace_bytes(max_n + 1).unwrap_err().to_string();
+        assert!(over.contains("TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED"));
+        let overflow = pfp_naming_workspace_bytes(u64::MAX).unwrap_err().to_string();
+        assert!(overflow.contains("TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED"));
+        let scratch_over = pfp_parse_scratch_bytes(PFP_MAX_SCRATCH_BYTES).unwrap_err().to_string();
+        assert!(scratch_over.contains("TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED"));
     }
 
     #[test]

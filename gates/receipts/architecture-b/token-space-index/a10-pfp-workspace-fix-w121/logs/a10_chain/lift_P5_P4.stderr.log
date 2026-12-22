@@ -1,0 +1,4 @@
+XSA_SHAPE site=lift choice=resident footprint=22088 grant=2147483648 reason=footprint_fits_grant margin=1509281792 sequential_footprint=27114 inverse_bytes=5586 sink_arrays=21528
+PFP_LIFT_LANES wave=1 requested=16 lanes=16 units=176,176,176,176,176,176,176,176,176,176,176,176,176,176,176,121 slots=2761 ranges=16 wave_units=2761 nonempty_lanes=16 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=16 expand_team=16
+PFP_LIFT_TIME view=0.000 count=0.001 plan=0.000 route=0.009 sort=0.000 expand=0.000 finish=0.000 total=0.010 waves=1 team_sum=16 expand_team_sum=16 expand_lanes_max=16 ranges=16 slots=2761 extent=2761 workers=16
+PFP_LIFT lower=2761 upper=98 words=98 ranges=16 slots=2761 counted=2761 routed=2761 ordered=2761 shared_groups=0 ranks=2761 posting_bytes=44176 array_bound=101333058 lower_resident_bytes=5586 slab_pages=6 slab_pages_needed=6 slab_complete=1 slab_evictions=0 slab_reloads=0

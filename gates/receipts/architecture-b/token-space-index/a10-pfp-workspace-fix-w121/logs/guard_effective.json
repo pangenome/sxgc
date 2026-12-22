@@ -1,0 +1,42 @@
+{
+ "acceptance_scope": "W121 narrow A10 PFP naming-workspace fix evidence only; no A10/100GB/Pile/serving/scale acceptance claim; no new waiver.",
+ "baseline_exception_verification": {
+  "baseline_class_iii_unmatched": 172,
+  "exact_pre_existing_baseline_matches": 370,
+  "new_w104_module_class_iii": 0,
+  "note": "Fresh raw report sha differs from W104 approval raw_report_sha256 because W121 is a new tree; class-iii hit set is exact W101 baseline matches only (370), unregistered 0.",
+  "raw_class_iii": 370,
+  "raw_report_preserved_unchanged": true,
+  "unmatched_new_or_changed_class_iii": 0
+ },
+ "baseline_report": {
+  "class_iii": 560,
+  "path": "gates/receipts/architecture-b/token-space-index/format-guard-w101/guard_report.json",
+  "sha256": "5622f85f7befc61610080afd112461743846486e9ca05f2ca20ae67b179b5b31"
+ },
+ "effective_forbidden": 0,
+ "operator_approval": {
+  "approval_statement": "I authorize it",
+  "approved": true,
+  "path": "gates/receipts/architecture-b/token-space-index/w104_guard_baseline_exception_approval.json",
+  "scope": "narrow_w104_a3_baseline_exception_no_blanket_waiver",
+  "sha256": "1ea28727cb0e8d0cea9bb9dd5d299288b8d9bb1318154e0c7cd5d440874138a4"
+ },
+ "problems": [],
+ "raw_guard_report": {
+  "by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "hits_total": 642,
+  "path": "/tmp/w121-proof/guard_report_raw.json",
+  "raw_forbidden": 370,
+  "scanned_files": 191,
+  "sha256": "61a640abdb8286373bde2af9b661b447375bdf53e2d96c1b59d3b52cbe50bad0",
+  "unregistered": 0
+ },
+ "schema": "sxgc-w121-guard-effective-v1",
+ "status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION"
+}
