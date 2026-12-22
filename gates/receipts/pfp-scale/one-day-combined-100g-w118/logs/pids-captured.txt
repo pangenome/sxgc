@@ -1,0 +1,13 @@
+wrapper_host_shell 589949
+sampler 589911
+pss_sampler 589912
+waiter 589913
+wrapper 589949
+time_taskset 589957
+ 589911  589910 erikg    python3         python3 gates/receipts/pfp-scale/one-day-combined-100g-w118/scripts/sampler.py
+ 589913  589910 erikg    bash            bash gates/receipts/pfp-scale/one-day-combined-100g-w118/scripts/waiter.sh
+ 589949  589910 erikg    bash            bash /mnt/nvme1n1/erikg/w118/100g-default/logs/command.sh
+ 589957  589949 erikg    time            /usr/bin/time -v -o /mnt/nvme1n1/erikg/w118/100g-default/logs/arm-time.txt /tmp/w118-target-default/release/xsa build /mnt/nvme2n1/erikg/pile-head100.txt --docs-map /mnt/nvme2n1/erikg/pilemap100 -T /mnt/nvme1n1/erikg/w118/100g-default/scratch -o /mnt/nvme1n1/erikg/w118/100g-default/out/index
+ 589958  589957 erikg    xsa             /tmp/w118-target-default/release/xsa build /mnt/nvme2n1/erikg/pile-head100.txt --docs-map /mnt/nvme2n1/erikg/pilemap100 -T /mnt/nvme1n1/erikg/w118/100g-default/scratch -o /mnt/nvme1n1/erikg/w118/100g-default/out/index
+ 589963  589958 erikg    pfp_parse       /home/erikg/.cache/xsa/4eff945bc795afeb00963490ad6044cba1277921ff0ac96da80b30506497ea7a/pfp_parse /mnt/nvme2n1/erikg/pile-head100.txt /mnt/nvme1n1/erikg/w118/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/parse-work 32 553257498624 200000000000
+ 590082  589910 erikg    tee             tee /mnt/nvme1n1/erikg/w118/100g-default/logs/pids-captured.txt

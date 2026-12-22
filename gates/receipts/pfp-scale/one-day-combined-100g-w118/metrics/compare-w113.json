@@ -1,0 +1,548 @@
+{
+  "all_differences": [
+    {
+      "path": "geometry.posting_extent",
+      "w113": 162447153728,
+      "w118": 162332327000
+    },
+    {
+      "path": "lift_shape.grant",
+      "w113": "650406663168",
+      "w118": "559825966080"
+    },
+    {
+      "path": "lift_shape.margin",
+      "w113": "448838632448",
+      "w118": "386509222912"
+    },
+    {
+      "path": "vocab_shape.grant",
+      "w113": "649295628288",
+      "w118": "560874866688"
+    },
+    {
+      "path": "vocab_shape.margin",
+      "w113": "40580976768",
+      "w118": "35054679168"
+    },
+    {
+      "path": "route_phases.posting_extent",
+      "w113": "162447153728",
+      "w118": "162332327000"
+    },
+    {
+      "path": "route_phases.posting_peak",
+      "w113": "162447153728",
+      "w118": "162332327000"
+    },
+    {
+      "path": "route_occupancy.refine_decode_chunk_passes",
+      "w113": "2790",
+      "w118": "2341"
+    },
+    {
+      "path": "route_occupancy.refine_decode_chunk_tasks",
+      "w113": "3211566",
+      "w118": "2695123"
+    },
+    {
+      "path": "radix.posting_extent",
+      "w113": "162447153728",
+      "w118": "162332327000"
+    },
+    {
+      "path": "radix.census_bytes",
+      "w113": "625597046982",
+      "w118": "539841283280"
+    },
+    {
+      "path": "radix.root_census_s",
+      "w113": "5.086957",
+      "w118": "5.545459"
+    },
+    {
+      "path": "route_lookahead.extra_decodes",
+      "w113": "475",
+      "w118": "26"
+    },
+    {
+      "path": "route_lookahead.look_bytes",
+      "w113": "<missing>",
+      "w118": "3682304"
+    },
+    {
+      "path": "route_lookahead.stop_hist_unit",
+      "w113": "<missing>",
+      "w118": "3158016"
+    },
+    {
+      "path": "route_lookahead.stop_hist_recon",
+      "w113": "<missing>",
+      "w118": "449"
+    },
+    {
+      "path": "route_lookahead.tag_peak",
+      "w113": "<missing>",
+      "w118": "938793878"
+    },
+    {
+      "path": "route_lookahead.tag_parents",
+      "w113": "<missing>",
+      "w118": "2268"
+    },
+    {
+      "path": "route_lookahead.fallback_parents",
+      "w113": "<missing>",
+      "w118": "47"
+    },
+    {
+      "path": "route_lookahead.tag_windows",
+      "w113": "<missing>",
+      "w118": "939"
+    },
+    {
+      "path": "route_lookahead.fallback_windows",
+      "w113": "<missing>",
+      "w118": "47"
+    },
+    {
+      "path": "route_parallel.windows",
+      "w113": "471",
+      "w118": "986"
+    },
+    {
+      "path": "columns.histogram",
+      "w113": {
+        "bytes": 2048,
+        "path": "/mnt/nvme1n1/erikg/w113/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/histogram",
+        "sha256": "d8bd9ad36d4a847bb71fcf807cd5c094a700dded03eb8618e63325f6f9e264b9"
+      },
+      "w118": {
+        "bytes": 2048,
+        "path": "/mnt/nvme1n1/erikg/w118/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/histogram",
+        "sha256": "d8bd9ad36d4a847bb71fcf807cd5c094a700dded03eb8618e63325f6f9e264b9"
+      }
+    },
+    {
+      "path": "columns.inverse",
+      "w113": {
+        "bytes": 12725338016,
+        "path": "/mnt/nvme1n1/erikg/w113/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/inverse",
+        "sha256": "30ae91c288d26d944b0d95befe70f5d818638292811f99a55a2c85c98196d880"
+      },
+      "w118": {
+        "bytes": 12725338016,
+        "path": "/mnt/nvme1n1/erikg/w118/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/inverse",
+        "sha256": "30ae91c288d26d944b0d95befe70f5d818638292811f99a55a2c85c98196d880"
+      }
+    },
+    {
+      "path": "columns.parse.u64",
+      "w113": {
+        "bytes": 12725338016,
+        "path": "/mnt/nvme1n1/erikg/w113/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/parse.u64",
+        "sha256": "0c8ee022df709f35b46e6c1c5d4e82950c844919b98f4ad20a4c7b6345f79e74"
+      },
+      "w118": {
+        "bytes": 12725338016,
+        "path": "/mnt/nvme1n1/erikg/w118/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/parse.u64",
+        "sha256": "0c8ee022df709f35b46e6c1c5d4e82950c844919b98f4ad20a4c7b6345f79e74"
+      }
+    },
+    {
+      "path": "columns.typemeta",
+      "w113": {
+        "bytes": 18563165389,
+        "path": "/mnt/nvme1n1/erikg/w113/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/typemeta",
+        "sha256": "6858f6286d8b3241bc534ab6dfb84c16603a0b88f0c87b06922d18baf571e5da"
+      },
+      "w118": {
+        "bytes": 18563165389,
+        "path": "/mnt/nvme1n1/erikg/w118/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/typemeta",
+        "sha256": "6858f6286d8b3241bc534ab6dfb84c16603a0b88f0c87b06922d18baf571e5da"
+      }
+    },
+    {
+      "path": "columns.vocab",
+      "w113": {
+        "bytes": 117967420633,
+        "path": "/mnt/nvme1n1/erikg/w113/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/vocab",
+        "sha256": "64bfd881efb63686c22709ac62ec63172de7dd58a7f7aa84fa43c1101706975b"
+      },
+      "w118": {
+        "bytes": 117967420633,
+        "path": "/mnt/nvme1n1/erikg/w118/100g-default/scratch/.xsa-pfp-9664dd677c7f5b31/columns/vocab",
+        "sha256": "64bfd881efb63686c22709ac62ec63172de7dd58a7f7aa84fa43c1101706975b"
+      }
+    }
+  ],
+  "baseline_receipt": "gates/receipts/pfp-scale/one-day-combined-100g-w113",
+  "columns_identical_w113": {
+    "histogram": true,
+    "inverse": true,
+    "parse.u64": true,
+    "typemeta": true,
+    "vocab": true
+  },
+  "deterministic_fields_checked": 372,
+  "expected_changes": {
+    "geometry.posting_extent": {
+      "reason": "W117 per-parent exact fallback + W114 bounded-window Route encode layout changes intermediate posting wire extent/peak; final bands/plan/output byte-identical",
+      "w113": 162447153728,
+      "w118": 162332327000
+    },
+    "radix.census_bytes": {
+      "reason": "W114 removes the 449 second stop decodes from logical-key-byte census (census_posting_bytes 348821989184->268898534472); exact plan/bands/output unchanged",
+      "w113": 625597046982,
+      "w118": 539841283280
+    },
+    "radix.posting_extent": {
+      "reason": "W117 fallback / W114 window subdivision intermediate posting wire extent; final plan/output exact",
+      "w113": 162447153728,
+      "w118": 162332327000
+    },
+    "route_lookahead.extra_decodes": {
+      "reason": "W114 reconstructs 449 stopped-level histograms from the main decode (stop_hist_recon=449); 26 actual extra decodes remain (475=449+26)",
+      "w113": 475,
+      "w118": 26
+    },
+    "route_occupancy.refine_decode_chunk_passes": {
+      "reason": "W114 stop-histogram reconstruction removes exactly 449 second stop decodes (stop_hist_recon=449; 2790-2341=449)",
+      "w113": 2790,
+      "w118": 2341
+    },
+    "route_occupancy.refine_decode_chunk_tasks": {
+      "reason": "W114 stop-histogram reconstruction removes the 449 second-stop decode tasks",
+      "w113": 3211566,
+      "w118": 2695123
+    },
+    "route_parallel.windows": {
+      "reason": "W114 fixed 384 MiB bounded tag-window subdivision; splits=2315/jobs=592640 unchanged",
+      "w113": 471,
+      "w118": 986
+    },
+    "route_phases.posting_extent": {
+      "reason": "W117 fallback / W114 window subdivision intermediate posting wire extent; final plan/output exact",
+      "w113": 162447153728,
+      "w118": 162332327000
+    },
+    "route_phases.posting_peak": {
+      "reason": "W117 fallback / W114 window subdivision intermediate posting wire peak; final plan/output exact",
+      "w113": 162447153728,
+      "w118": 162332327000
+    },
+    "vocab_buckets.source_bytes": {
+      "reason": "vocab source byte accounting is host/IO dependent (k/bytes/sha/spool exact)",
+      "w113": 97384585216,
+      "w118": 97384675328
+    },
+    "vocab_buckets.source_pages": {
+      "reason": "vocab source page accounting is host/IO dependent (k/bytes/sha/spool exact)",
+      "w113": 23775534,
+      "w118": 23775556
+    }
+  },
+  "internal_route_layout_digests": {
+    "changed": {
+      "construction_output_digest": {
+        "w113": "0e3a032404dd88cb",
+        "w118": "3c74a2c215cafb2a"
+      },
+      "directory_digest_final": {
+        "w113": "667bf1b005d9a256",
+        "w118": "308d37389831c485"
+      },
+      "directory_digest_publish": {
+        "w113": "667bf1b005d9a256",
+        "w118": "308d37389831c485"
+      }
+    },
+    "note": "W114 bounded-window tag arena + W117 exact fallback change internal Route scratch Layout offsets (directory page payload/construction output digest) while the final plan, ranges, trailer and output pin are byte-identical",
+    "unexpected_digest_changes": {},
+    "w113": {
+      "construction_input_digest": "d9dca07f85c650b5",
+      "construction_order_digest": "3cf0bac23a46196d",
+      "construction_output_digest": "0e3a032404dd88cb",
+      "directory_digest_final": "667bf1b005d9a256",
+      "directory_digest_publish": "667bf1b005d9a256"
+    },
+    "w118": {
+      "construction_input_digest": "d9dca07f85c650b5",
+      "construction_order_digest": "3cf0bac23a46196d",
+      "construction_output_digest": "3c74a2c215cafb2a",
+      "directory_digest_final": "308d37389831c485",
+      "directory_digest_publish": "308d37389831c485"
+    }
+  },
+  "known_dynamic_or_path_differences": {
+    "columns.histogram": "only scratch path differs; bytes/sha256 identical",
+    "columns.inverse": "only scratch path differs; bytes/sha256 identical",
+    "columns.parse.u64": "only scratch path differs; bytes/sha256 identical",
+    "columns.typemeta": "only scratch path differs; bytes/sha256 identical",
+    "columns.vocab": "only scratch path differs; bytes/sha256 identical",
+    "lift_shape.grant": "host MemAvailable-derived grant",
+    "lift_shape.margin": "host MemAvailable-derived grant margin",
+    "radix.root_census_s": "timing (shared host observation)",
+    "route_lookahead.fallback_parents": "new field added by W114/W115/W117 (not in W113 metrics)",
+    "route_lookahead.fallback_windows": "new field added by W114/W115/W117 (not in W113 metrics)",
+    "route_lookahead.look_bytes": "new field added by W114/W115/W117 (not in W113 metrics)",
+    "route_lookahead.stop_hist_recon": "new field added by W114/W115/W117 (not in W113 metrics)",
+    "route_lookahead.stop_hist_unit": "new field added by W114/W115/W117 (not in W113 metrics)",
+    "route_lookahead.tag_parents": "new field added by W114/W115/W117 (not in W113 metrics)",
+    "route_lookahead.tag_peak": "new field added by W114/W115/W117 (not in W113 metrics)",
+    "route_lookahead.tag_windows": "new field added by W114/W115/W117 (not in W113 metrics)",
+    "vocab_shape.grant": "host MemAvailable-derived grant",
+    "vocab_shape.margin": "host MemAvailable-derived grant margin"
+  },
+  "new_w114_w115_w117_fields": {
+    "fallback_parents": "47",
+    "fallback_windows": "47",
+    "look_bytes": "3682304",
+    "marker_peak_bytes": 707355168,
+    "marker_pool_bytes": 707355168,
+    "stop_hist_unit": "3158016",
+    "tag_parents": "2268",
+    "tag_peak": "938793878",
+    "tag_windows": "939"
+  },
+  "one_day_budget_s": 6606,
+  "timing": {
+    "assemble_s": {
+      "delta": -5.013594627380371,
+      "ratio": 0.9672472294535728,
+      "w109": 115.16602087020874,
+      "w113": 153.07390928268433,
+      "w118": 148.06031465530396,
+      "w92": 361.1386637687683
+    },
+    "avg_cores": {
+      "delta": 14.679220206476089,
+      "ratio": 1.1844549781413956,
+      "w109": 94.07758387549433,
+      "w113": 79.58158871279475,
+      "w118": 94.26080891927084,
+      "w92": 99.90566499005732
+    },
+    "cpu_total_s": {
+      "delta": -38494.30000000005,
+      "ratio": 0.9376744473264701,
+      "w109": 737474.18,
+      "w113": 617632.7100000001,
+      "w118": 579138.41,
+      "w92": 854093.53
+    },
+    "finish_s": {
+      "delta": 0.0,
+      "ratio": 1.0,
+      "w109": 0.006999969482421875,
+      "w113": 0.006000041961669922,
+      "w118": 0.006000041961669922,
+      "w92": 49.8621027469635
+    },
+    "fold_s": {
+      "delta": -14.321365356445312,
+      "ratio": 0.925513100748424,
+      "w109": 193.8051106929779,
+      "w113": 192.26690196990967,
+      "w118": 177.94553661346436,
+      "w92": 286.4118173122406
+    },
+    "group_journal_s": {
+      "delta": 0.0010001659393310547,
+      "ratio": 1.5001192179303768,
+      "w109": 0.0019998550415039062,
+      "w113": 0.0019998550415039062,
+      "w118": 0.003000020980834961,
+      "w92": 47.71494936943054
+    },
+    "hash_s": {
+      "delta": -5.215877294540405,
+      "ratio": 0.9068093521890954,
+      "w109": 51.17600154876709,
+      "w113": 55.9699649810791,
+      "w118": 50.754087686538696,
+      "w92": 52.75194478034973
+    },
+    "helper_run_native_s": {
+      "delta": -1732.4823730000007,
+      "ratio": 0.727065554164569,
+      "w109": 6075.056841,
+      "w113": 6347.6135,
+      "w118": 4615.131127,
+      "w92": 6101.565676
+    },
+    "id_lift_inverse_s": {
+      "delta": -24.65656042098999,
+      "ratio": 0.8775621739713203,
+      "w109": 364.26097869873047,
+      "w113": 201.38025331497192,
+      "w118": 176.72369289398193,
+      "w92": 477.25775146484375
+    },
+    "load_first": {
+      "delta": 45.89,
+      "ratio": 2.086153846153846,
+      "w109": 11.16,
+      "w113": 42.25,
+      "w118": 88.14,
+      "w92": 5.86
+    },
+    "load_last": {
+      "delta": 7.730000000000004,
+      "ratio": 1.0866397668684151,
+      "w109": 20.33,
+      "w113": 89.22,
+      "w118": 96.95,
+      "w92": 17.28
+    },
+    "load_peak": {
+      "delta": 58.26999999999998,
+      "ratio": 1.1920693519678291,
+      "w109": 357.14,
+      "w113": 303.38,
+      "w118": 361.65,
+      "w92": 281.29
+    },
+    "maxrss_kib": {
+      "delta": -9294652,
+      "ratio": 0.9799394395732448,
+      "w109": 464202224,
+      "w113": 463329628,
+      "w118": 454034976,
+      "w92": 470004080
+    },
+    "output_bytes": {
+      "delta": 0,
+      "ratio": 1.0,
+      "w109": 69146841904,
+      "w113": 69146841904,
+      "w118": 69146841904,
+      "w92": 69146841904
+    },
+    "overlap_stream_s": {
+      "delta": -1284.4812230000002,
+      "ratio": 0.7142855322379899,
+      "w109": 3980.340827,
+      "w113": 4495.681416,
+      "w118": 3211.200193,
+      "w92": 4121.631409
+    },
+    "parse_columns_s": {
+      "delta": 168.7035448551178,
+      "ratio": 1.4766481276444092,
+      "w109": 391.57412552833557,
+      "w113": 353.9372863769531,
+      "w118": 522.6408312320709,
+      "w92": 400.1732313632965
+    },
+    "plan_s": {
+      "delta": -11.130486999999999,
+      "ratio": 0.7396121063890428,
+      "w109": 52.171964,
+      "w113": 42.745793,
+      "w118": 31.615306,
+      "w92": 38.885843
+    },
+    "post_helper_tail_s": {
+      "delta": -25.087544202804565,
+      "ratio": 0.9409320061144482,
+      "w109": 384.3187897205353,
+      "w113": 424.72314620018005,
+      "w118": 399.6356019973755,
+      "w92": 814.6274683475494
+    },
+    "post_vocab_finalize_s": {
+      "delta": 4.769416093826294,
+      "ratio": 1.049235275717966,
+      "w109": 105.485098361969,
+      "w113": 96.86989712715149,
+      "w118": 101.63931322097778,
+      "w92": 93.25477504730225
+    },
+    "prep_wall_s": {
+      "delta": 140.56991720199585,
+      "ratio": 1.142181781774903,
+      "w109": 1379.6243693828583,
+      "w113": 988.6633536815643,
+      "w118": 1129.2332708835602,
+      "w92": 1632.8068556785583
+    },
+    "pss_peak_kib": {
+      "delta": -463658367,
+      "ratio": 0.0,
+      "w109": 464351709,
+      "w113": 463658367,
+      "w118": 0,
+      "w92": 470303067
+    },
+    "range_fragment_portion_s": {
+      "delta": -1757.5699172019958,
+      "ratio": 0.7404780640729899,
+      "w109": 6459.375630617142,
+      "w113": 6772.336646318436,
+      "w118": 5014.76672911644,
+      "w92": 6916.193144321442
+    },
+    "route_build_s": {
+      "delta": -394.42235099999994,
+      "ratio": 0.7582456866749119,
+      "w109": 1836.174869,
+      "w113": 1631.500781,
+      "w118": 1237.07843,
+      "w92": 1730.173522
+    },
+    "view_total_s": {
+      "delta": -2.8058090000000107,
+      "ratio": 0.9819761874710995,
+      "w109": 149.975722,
+      "w113": 155.672336,
+      "w118": 152.866527,
+      "w92": 179.378707
+    },
+    "vocab_s": {
+      "delta": -8.246483325958252,
+      "ratio": 0.9754916090195886,
+      "w109": 518.3041667938232,
+      "w113": 336.4759168624878,
+      "w118": 328.22943353652954,
+      "w92": 662.1210978031158
+    },
+    "wall_epoch_s": {
+      "delta": -1617,
+      "ratio": 0.7916505604947816,
+      "w109": 7839,
+      "w113": 7761,
+      "w118": 6144,
+      "w92": 8549
+    },
+    "wall_gnu_s": {
+      "delta": -1617,
+      "ratio": 0.7916237113402061,
+      "w109": 7839,
+      "w113": 7760,
+      "w118": 6143,
+      "w92": 8549
+    },
+    "wires_run_s": {
+      "delta": -1311.5455700000002,
+      "ratio": 0.7160671072648069,
+      "w109": 4123.393415,
+      "w113": 4619.209692,
+      "w118": 3307.664122,
+      "w92": 4271.661995
+    },
+    "work_disk_bytes": {
+      "delta": 67075,
+      "ratio": 1.000000949512281,
+      "w109": 70641529426,
+      "w113": 70641529706,
+      "w118": 70641596781,
+      "w92": 70641525904
+    }
+  },
+  "unexpected_differences": [],
+  "w118_gap_vs_one_day_s": -462,
+  "w118_gap_vs_w113_s": -1617,
+  "w118_vs_one_day_ratio": 0.9300635785649409,
+  "w118_vs_w113_ratio": 0.7916505604947816
+}

@@ -1,0 +1,3 @@
+Filesystem          1B-blocks           Used     Available Use% Mounted on
+/dev/nvme1n1   15360854417408 11993272025088 3367582392320  79% /mnt/nvme1n1
+/dev/nvme2n1   15360854417408 10165166637056 5195687780352  67% /mnt/nvme2n1
