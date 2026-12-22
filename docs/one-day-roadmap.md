@@ -1,3 +1,7 @@
+## MILESTONE: one-day budget met in measured 100 GB gate (W118)
+
+**W118 ordinary-default full 100 GB gate PASSED exact in 6,144 s (1:42:24; GNU 6,143 s)** — **0.9301× the 6,606 s one-day target, 462 s under**, with canonical pin `312958d1f52a479394773f4142dfc74405d3dd5a3d6620b7d706a5b18a27d542`/69,146,841,904 B and `cmp_rc=0` vs W113/W92. All artifacts/plan/ranges/trailer/512 χ/columns/contexts/direct-m1 exact; 372 deterministic fields zero unexpected differences. W114/W117 credits within approved bounds (stop_hist 3,158,016 B; configured 1,017,627,728 B; credit_peak 970,230,768 B; tag_peak 938,793,878 B; 47 exact fallback parents, no refusals). W115 marker pool exactly 707,355,168 B cap, no refusal. Route 1,237.1 s vs W113 1,631.5; Wires+Run 3,307.7 vs 4,619.2; prep 1,129.2. Shared-host load peak 361.65, avg cores94.26. Receipt `gates/receipts/pfp-scale/one-day-combined-100g-w118/`.
+
 # One-day roadmap tracker (live punch list)
 
 **Status date:** 2026-12-21, after W117 Route tag per-parent exact fallback receipt ready (base `main 988632c8`, code same as `bf730027`) — W116 100 GB failure addressed; next combined 100 GB gate pending.
