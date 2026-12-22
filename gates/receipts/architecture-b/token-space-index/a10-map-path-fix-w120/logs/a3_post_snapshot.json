@@ -1,0 +1,52 @@
+{
+ "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin": {
+  "bytes": 3956451,
+  "mtime_ns": 1797106053024448382,
+  "sha256": "a5def32e0f42d7af2ce80563021fb506c62a23f483e61c048fc5febb209ae1b7"
+ },
+ "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2": {
+  "bytes": 3504368,
+  "mtime_ns": 1797105992482457632,
+  "sha256": "253a4e9f0f4287c867a97dbd43d2c0acffd95d94d1aa6bcaaa45474bea808b1b"
+ },
+ "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map/seps.bin": {
+  "bytes": 9164,
+  "mtime_ns": 1797106053030448382,
+  "sha256": "b560dcb1ebc725f56f7b49a5f55f90e9c4cf9d8bcbd7d2409ada8da3dbf667be"
+ },
+ "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json": {
+  "bytes": 6152,
+  "mtime_ns": 1797351369357766063,
+  "sha256": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec"
+ },
+ "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_boundary_bits.bin": {
+  "bytes": 494557,
+  "mtime_ns": 1797351369218766588,
+  "sha256": "a3bf3813d6b2e1e5839600a90bd21c5ef8e50c3410796a4f718019df5a767dfb"
+ },
+ "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_documents.json": {
+  "bytes": 816492,
+  "mtime_ns": 1797351369344766112,
+  "sha256": "81c715137f24f42fce95029b87bdcea5b6d3d8cfb867c54ed188cc5215f3f0f1"
+ },
+ "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_external_docid_map.json": {
+  "bytes": 121830,
+  "mtime_ns": 1797351369317766214,
+  "sha256": "734f7c1d1f3fce07d93b073fd6e8c55a1f5e84c2e922f090c44ce5e00c3185d6"
+ },
+ "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin": {
+  "bytes": 1771388,
+  "mtime_ns": 1797351369219766584,
+  "sha256": "90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672"
+ },
+ "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json": {
+  "bytes": 7137558,
+  "mtime_ns": 1796223072131470197,
+  "sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300"
+ },
+ "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json": {
+  "bytes": 332,
+  "mtime_ns": 1796223072051470448,
+  "sha256": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a"
+ }
+}

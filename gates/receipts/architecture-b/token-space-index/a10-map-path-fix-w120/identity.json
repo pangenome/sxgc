@@ -1,0 +1,26 @@
+{
+ "base_main_commit": "eb6a7f89054a7ee73915d5ba6b7bb20e6f187c10",
+ "branch": "pi-subagents/worker-Lane-W120-narrow-product-bug-fix-A10-Tier-1-manifest-map.path-directory-binding-628993be-2ae41ce-7026-s0-t0",
+ "candidate_binary": {
+  "build_log": "logs/03_cargo_build_binary.log",
+  "bytes": 84520040,
+  "path": "/tmp/w120-target/release/xsa",
+  "sha256": "72abe98c56cfdf511855b32ea1169f59196764c4c8d6b1296244230d68209fa7"
+ },
+ "cargo_target_dir": "/tmp/w120-target",
+ "changed_files": [
+  "xsa/src/token_tokenizer.rs"
+ ],
+ "isolated_worktree": "/home/erikg/worktrees/sxgc/pi-worktree-2ae41ced-78cf-415f-a6ca-dc14a35fda1c-s0-0",
+ "lane": "W120",
+ "scope": "one product bug fix + tests/receipt only; no format/container/CLI changes; no push/merge; no Tier-1/Tier-2/raw/map/container mutation; no A10/100GB full build or gate run",
+ "source_diff": {
+  "path": "identity/source-diff.patch",
+  "sha256": "1a77841035fbb7ae87602eee361489d8d1a362c6fcfaaf46b660a3d5edc8988e"
+ },
+ "source_file": {
+  "path": "xsa/src/token_tokenizer.rs",
+  "sha256_after": "ff1d33d2b52696504ed17d3cc922b43ca54c54603c9128e7690721acca8b1033",
+  "sha256_before": "fa5f9802f5877326330a8c084d82173edc0e0fa0621fd6663edc7caa91f2a94d"
+ }
+}

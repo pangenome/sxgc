@@ -1,0 +1,152 @@
+{
+ "a10_read_only_preflight": {
+  "all_bound_paths_regular_files": true,
+  "all_bound_paths_unique": true,
+  "bound_meta_label_path": "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/meta.bin",
+  "bound_seps_label_path": "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/seps.bin",
+  "manifest_path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+  "manifest_sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534",
+  "map_meta_path": "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/meta.bin",
+  "map_meta_sha256": "ce640f17d91226c8df3638a5771bd0a6234f8f5397ec1bf768e03b5835a252ed",
+  "map_path": "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+  "map_path_directory_not_bound": true,
+  "map_seps_path": "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/seps.bin",
+  "map_seps_sha256": "c3401ef96a89c134e53acc723bdd91aaac20c8b5394670592e2566ebbf8e2e58",
+  "method": "Rust unit test on actual accepted A10 manifest path shape (bounded read-only seps/meta hash); no A10 10GB token-build or gate run; no output published",
+  "read_only_snapshot_before_after_identical": true,
+  "snapshots": [
+   "logs/a10_pre_snapshot.json",
+   "logs/a10_post_snapshot.json"
+  ]
+ },
+ "base_main_commit": "eb6a7f89054a7ee73915d5ba6b7bb20e6f187c10",
+ "bounded_product_a3_validated_build": {
+  "command": "env -i PATH=/usr/bin:/bin HOME=/home/erikg /tmp/w120-target/release/xsa token-build --input-mode builtin-tokenizer --tokenizer .../275m/tokenizer.json --tokenizer-config .../275m/tokenizer_config.json --corpus .../c3/archive/a3.bin --docs-map .../c3/archive/docs_map --validate-against-tier1 .../tokenizer_sidecar_a3/manifest.json -o /tmp/w120-a3/a3_validated.xstk2 -T /tmp/w120-a3/scratch -j 4 --exec-range-ranks 0",
+  "docs": 2209,
+  "input_mode": "builtin_tokenizer_local_direct_validated_against_tier1",
+  "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+  "mode_a_validation_embedded": "present; all 10 input_hashes unchanged; seps bound to c3/archive/docs_map/seps.bin sha256 b560dcb1ebc725f56f7b49a5f55f90e9c4cf9d8bcbd7d2409ada8da3dbf667be; stream/bits/counts hashes exact",
+  "out_bytes": 2991440,
+  "out_sha256": "7364eb6c802b41a73f258d61e8013b0dfdd7c4d278da97218308a37d20d92f0e",
+  "rc": 0,
+  "read_only_snapshot_before_after_identical": true,
+  "snapshots": [
+   "logs/a3_pre_snapshot.json",
+   "logs/a3_post_snapshot.json"
+  ],
+  "stderr_log": "logs/04_a3_validated_build.stderr.log",
+  "symbols": 835804,
+  "tokens": 833594
+ },
+ "bug": {
+  "description": "collect_bound_input_paths() pushed /map/path and /map/seps/path under the single 'seps' label. The accepted A10 Tier-1 manifest has map.path=/mnt/nvme2n1/erikg/emend/real/qa/pilemap10 (directory) and map.seps.path=/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/seps.bin (file). validate_against_tier1 then called sha256_file() on the directory and refused: 'bound input seps: /mnt/nvme2n1/erikg/emend/real/qa/pilemap10 is not a regular file'.",
+  "location": "xsa/src/token_tokenizer.rs collect_bound_input_paths()",
+  "w119_evidence": {
+   "blocker_source": "W119 worker worktree gates/token_space_xstk2_w119.py checks.mode3_validated_build_blocker and /tmp/w119-a10/run1/builds/k16777216_validated_mode3/build_record.json",
+   "command_shape": "xsa token-build --input-mode builtin-tokenizer --tokenizer ... --tokenizer-config ... --corpus /mnt/nvme2n1/erikg/pf-10gb.txt --docs-map /mnt/nvme2n1/erikg/emend/real/qa/pilemap10 --validate-against-tier1 .../tokenizer_sidecar_a10/manifest.json -o ... -T ... -j 16 --exec-range-ranks 16777216",
+   "exact_error": "xsa: error: token-build: bound input seps: /mnt/nvme2n1/erikg/emend/real/qa/pilemap10 is not a regular file",
+   "output_published": false,
+   "w119_files_modified_by_w120": false
+  }
+ },
+ "fix": {
+  "a10_selection": "/map/seps/path (A10 map.seps object exists; map.path is the docs-map directory)",
+  "a3_selection": "/map/path (A3 has no /map/seps object; flat map.path is the XSEP file)",
+  "fail_closed": "missing/unresolvable seps pointer, missing file, or directory selected as bound input errors before sha256_file; no silent skip",
+  "no_format_or_cli_change": true,
+  "no_hash_weakening": true,
+  "no_workaround": true,
+  "summary": "collect_bound_input_paths() now returns Result and fail-closed checks every bound path canonicalizes and is a regular file; selects the XSEP seps path by manifest shape: A3 flat map.path (file), A10 nested map.seps.path (file), and explicitly refuses a missing selected seps pointer. The A10 map.path directory is not bound as a file input. Canonical-path dedupe and first-label retention are preserved."
+ },
+ "guard_effective_baseline": {
+  "approval": "gates/receipts/architecture-b/token-space-index/w104_guard_baseline_exception_approval.json",
+  "baseline_exception_verification": {
+   "exact_pre_existing_baseline_matches": 370,
+   "new_token_xstk2_module_class_iii": 0,
+   "note": "4 token_tokenizer class-iii hits are the pre-existing W78B test env reads, exact W101 baseline matches; W120 added no env read or guard-pattern hit.",
+   "raw_class_iii": 370,
+   "token_tokenizer_class_iii_count": 4,
+   "unmatched_new_or_changed_class_iii": 0
+  },
+  "effective_report": {
+   "effective_forbidden": 0,
+   "path": "logs/guard_effective.json",
+   "status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION"
+  },
+  "no_new_waiver": true,
+  "raw_report": {
+   "by_class": {
+    "i": 126,
+    "ii": 146,
+    "iii": 370,
+    "unregistered": 0
+   },
+   "hits_total": 642,
+   "path": "logs/guard_report_raw.json",
+   "scanned_files": 191,
+   "sha256": "61a640abdb8286373bde2af9b661b447375bdf53e2d96c1b59d3b52cbe50bad0",
+   "unregistered": 0
+  }
+ },
+ "lane": "W120",
+ "no_mutation": {
+  "accepted_tier1_a10_manifest_seps_meta_unchanged": true,
+  "accepted_tier1_a3_assets_unchanged": true,
+  "historical_receipts_unchanged": true,
+  "no_tier2_mutation": true,
+  "raw_map_container_unchanged": true
+ },
+ "schema": "sxgc-w120-a10-map-path-fix-checks-v1",
+ "status": "PASS_LOCAL_BUG_FIX_AND_TESTS; W119_MODE3_CAVEAT_REMAINS_UNTIL_RERUN_AFTER_MERGE",
+ "tests": {
+  "a10_preflight_result": {
+   "failed": 0,
+   "log": "logs/05_a10_preflight_test.log",
+   "note": "Reads actual accepted A10 manifest and hashes only seps.bin (6,627,212 B) + meta.bin (54,624,880 B) read-only to prove exact map.seps/map.meta binding; does not read 10GB raw, 5.2GB token stream, 1.25GB bits, or 7.78GB container.",
+   "passed": 1
+  },
+  "a3_token_parity_result": {
+   "all_input_hashes_unchanged": true,
+   "boundary_bitvector_sha256_recomputed": "a3bf3813d6b2e1e5839600a90bd21c5ef8e50c3410796a4f718019df5a767dfb",
+   "doc_count": 2209,
+   "seps_bound_path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map/seps.bin",
+   "sequence_sha256": "7424bb34830a3cfe5b20ccc41692ebe9927d0b69b5f5da5d50c01e40b07abd54",
+   "token_count": 833594,
+   "token_counts_sha256_recomputed": "96af9eec4f83d3172164e00392888939921813e4eb4008f6a413a5ac149447ff",
+   "token_id_stream_sha256_recomputed": "90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672",
+   "unit_test": "token_tokenizer::tests::a3_tier1_mode_a_validation_exact_if_assets_present PASS"
+  },
+  "added_or_extended": [
+   "xsa/src/token_tokenizer.rs::tests::manifest_bound_input_paths_bind_a3_flat_seps_and_a10_nested_seps_read_only",
+   "xsa/src/token_tokenizer.rs::tests::manifest_bound_input_paths_fail_closed_on_missing_or_directory_inputs",
+   "xsa/src/token_tokenizer.rs::tests::a10_manifest_bound_input_paths_preflight_if_assets_present",
+   "xsa/src/token_tokenizer.rs::tests::a3_tier1_mode_a_validation_exact_if_assets_present (extended A3 flat map.path/seps and regular-file/unique-input assertions)"
+  ],
+  "full_cargo_test_result": {
+   "failed": 5,
+   "ignored": 2,
+   "known_preexisting_failures": [
+    "build_pfp::forward::tests::forward_dense_starts_giant_and_end",
+    "chain::tests::finish_as_gb_parses_and_defaults",
+    "chain::tests::skip_fit_check_is_the_flag_and_allow_infeasible_is_a_silent_alias",
+    "chain::tests::wit_ram_over_the_memory_cap_is_refused",
+    "qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2"
+   ],
+   "log": "logs/07_cargo_test_full.log",
+   "no_new_failures": true,
+   "passed": 148
+  },
+  "targeted_token_tokenizer_result": {
+   "failed": 0,
+   "ignored": 0,
+   "log": "logs/02_cargo_test_token_tokenizer.log",
+   "passed": 10
+  }
+ },
+ "w119_mode3_caveat": {
+  "detail": "W119's bounded A10 10GB gate recorded mode-3 (`--validate-against-tier1` read-only A10 Tier-1 validation build) as blocked by this product bug. W120 fixes the product bug under test and bounded A3/A10 preflight only; W120 did not rerun W119's A10 10GB build, did not edit any W119 receipt/script, and does not claim A10 gate acceptance. After W120 merges, W119 mode3 should be rerun/recorded separately if required.",
+  "no_a10_or_100gb_gate_run": true,
+  "no_accepted_a10_receipt_mutation": true,
+  "status": "REMAINS_OPEN_FOR_W119_UNTIL_RERUN_ON_MERGED_W120"
+ }
+}
