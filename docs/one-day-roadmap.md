@@ -186,3 +186,6 @@ Operator approved the recommendation: (1) Route stop divergence histograms up to
 
 
 - **W117 merged (`5c567e7f`, 2026-12-21):** Route tag-array per-parent exact fallback within existing ~1GiB credit (no increase/2GiB); forced reduced-credit 1GB build all11parents/2windows fallback exact; 100MB/1GB/10GB pins/artifacts exact; W116 1.804B-posting parent falls back instead of tag_credit refusal; merged-main pins exact 100MB20.77s,1GB85.15s. W118 fresh combined100GB gate active to certify fallback+W115 marker.
+
+
+- **W120 merged:** fixed A10 Tier-1 manifest `map.path` directory binding in `token_tokenizer.rs` (`collect_bound_input_paths` uses nested `map.seps.path` for A10, flat `map.path` for A3; fail-closed regular-file checks). A3 full mode-(a) parity exact, A10 manifest preflight exact; cargo 148 pass/5 pre-existing failures/0 new; guard raw370 effective0 unchanged. W119's mode-3 validated-build blocker remains recorded on W119's pre-fix base; after W119 completes, rerun bounded A10 mode-3 validated build on merged W120 as a follow-up. No A10/100GB gate claim from W120.
