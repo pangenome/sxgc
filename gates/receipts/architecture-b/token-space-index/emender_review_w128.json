@@ -1,0 +1,65 @@
+{
+  "created_utc": "2026-12-22T20:43:50Z",
+  "schema": "sxgc-token-space-index-emender-review-w128-v1",
+  "status": "w128_streaming_bounded_verifier_accepted; w127_verifier_memory_blocker_resolved; no_100gb_build_authorization; w129_updated_100gb_gate_preflight_lane_authorized",
+  "decision": "ACCEPT streaming/bounded independent order verifier and resolve W127 verifier-memory blocker (verifier scope only; no 100GB build authorization). Require updated 100GB gate/preflight plan incorporating verifier profile before any actual 100GB build.",
+  "base_main": "a909e90d",
+  "merged_commit": "bce22bff",
+  "w128_worker_commits": ["892e5d8d", "97448293"],
+  "receipt": "gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/",
+  "receipt_sha256": {
+    "README.md": "f295bd090700e8bc0192b959aac047e87456b22616d152a5588a7d4904837ca4",
+    "checks.json": "b035bb26e20075a5c1d5e40cd48bc98f134c7518a114b65cc3c9cfef2ceb6f26",
+    "MANIFEST.sha256": "04663a43ba30a943d5b1c1e69de4f7ca61e44cc874be04d251ceff8e20b91292"
+  },
+  "confirmed": {
+    "no_whole_n_ram_arrays": true,
+    "charged_credit_default_gib": 24,
+    "credit_stage_intent_le_gib": 32,
+    "credit_refusal": "W128_VERIFIER_CREDIT_REFUSED",
+    "a3_exact_certificate_equals_w119": true,
+    "a3_direct_sa_sha256": "b5cb0f35",
+    "a10_certificate_exact_equals_w122_w126": true,
+    "a10_sequence_sha256": "cf8535ca",
+    "a10_adjacent_pairs": 2455979818,
+    "a10_sa_samples": 38374685,
+    "a10_lf_cycle": true,
+    "a10_default24g": {"peak_rss_gib": 23.79, "wall_s": 2049},
+    "a10_credit8g": {"peak_rss_gib": 7.86, "wall_s": 2677, "identical_certificate": true},
+    "projected_100gb_verifier": {
+      "process_rss_gib": 24,
+      "tree_rss_gib": 26,
+      "temporary_postbuild_scratch_gib": 365.97,
+      "wall_h": 16.18
+    },
+    "a10_oracle_tier2": "42/42 + depth40/40 + query parity",
+    "guard_effective_zero": true,
+    "no_mutation": true,
+    "no_product_edits": true,
+    "no_100gb_run": true
+  },
+  "verifier_profile_caps": {
+    "credit_bytes": 25769803776,
+    "hard_process_rss_max_gib": 32,
+    "hard_tree_rss_max_gib": 256,
+    "verifier_wall_max_s": 86400,
+    "temporary_verifier_scratch_max_gib": 400,
+    "temporary_scratch_location": "nvme2/nvme1 (separate post-build validation scratch, not counted against product build 256GB scratch cap)",
+    "free_space_check_and_cleanup": true,
+    "no_tmp": true,
+    "no_cap_relaxation": true,
+    "wall_scratch_recheck_required_in_updated_preflight": true
+  },
+  "approved_followup_lane": {
+    "name": "W129 updated 100GB gate/preflight plan incorporating verifier profile (NO actual 100GB build/container/raw tokenization)",
+    "tasks": [
+      "produce updated 100GB gate/preflight plan with exact build and separate verify commands/caps/abort rules",
+      "disk/wall/scratch check including 365.97GiB temporary verifier scratch <=400GiB on nvme2/nvme1 and free-space check/cleanup",
+      "122-pattern oracle run plan/hash",
+      "one-global/range/refusal/no-mutation/guard verification",
+      "separate build/verify order",
+      "explicit no-100GB-build non-authorization"
+    ],
+    "100gb_status": "actual 100GB build still requires updated preflight acceptance + separate operator go-ahead; no 100GB Tier2/G4/Pile/serving/scale"
+  }
+}
