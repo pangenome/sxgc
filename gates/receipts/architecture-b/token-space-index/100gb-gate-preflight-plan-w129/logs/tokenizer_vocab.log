@@ -1,0 +1,9 @@
+$ /mnt/nvme2n1/erikg/emend/phase4/tpilot/venv/bin/python -c import json,hashlib,sys,tokenizers;from tokenizers import Tokenizer;t=Tokenizer.from_file(sys.argv[1]);v=t.get_vocab(with_added_tokens=True);print(tokenizers.__version__);print(len(v));print(hashlib.sha256(json.dumps(v,sort_keys=True,separators=(',',':')).encode()).hexdigest()) /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json
+rc=0 wall_s=0.353
+--- stdout ---
+0.22.2
+100278
+865b2fe998843435177058318fe61ebac2db3ab2fe15324ebb5c01a6dec9fe85
+
+--- stderr ---
+

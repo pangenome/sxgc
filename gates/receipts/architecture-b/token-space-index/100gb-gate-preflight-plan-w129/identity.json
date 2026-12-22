@@ -1,0 +1,83 @@
+{
+ "base_main": "463d925225f9f67a7ceae1d5a5d08c05456a3fc5",
+ "branch_head_at_run": "463d925225f9f67a7ceae1d5a5d08c05456a3fc5",
+ "doc": "docs/100gb-gate-preflight-plan-w129.md",
+ "emender_review_w127_sha256": "1d9cc6ccfe195d922401d99a641f1e419ed7beec01a0d4d9ddddbd3a8144d104",
+ "emender_review_w128_sha256": "466622f8bb2bcab6d105e01fbbedc4c02e56fc06cb0f7de07b6ad43d3bfdeeca",
+ "harness": "gates/token_space_xstk2_w129_preflight.py",
+ "harness_sha256": "a873ed0e121c018e9a55be9368841e3fc318ff5b4a5c1de047f6db86ccbde97d",
+ "host": {
+  "loadavg_end": "30.96 33.42 24.40",
+  "loadavg_start": "15.05 19.72 18.36",
+  "meminfo": {
+   "Buffers": {
+    "gib": 11.7,
+    "kb": 12267128
+   },
+   "Cached": {
+    "gib": 716.57,
+    "kb": 751374516
+   },
+   "Dirty": {
+    "gib": 0.07,
+    "kb": 72228
+   },
+   "MemAvailable": {
+    "gib": 809.43,
+    "kb": 848745140
+   },
+   "MemFree": {
+    "gib": 209.38,
+    "kb": 219555516
+   },
+   "MemTotal": {
+    "gib": 1007.65,
+    "kb": 1056599340
+   },
+   "SwapFree": {
+    "gib": 0.0,
+    "kb": 56
+   },
+   "SwapTotal": {
+    "gib": 8.0,
+    "kb": 8388604
+   },
+   "Writeback": {
+    "gib": 0.0,
+    "kb": 0
+   }
+  },
+  "nproc": 256
+ },
+ "lane": "W129",
+ "no_push_or_merge": true,
+ "one_writer": true,
+ "plan_commands": {
+  "build": "/usr/bin/time -v xsa/target/release/xsa token-build\n  --input-mode builtin-tokenizer\n  --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json\n  --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json\n  --corpus /mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt\n  --docs-map /mnt/nvme2n1/erikg/pilemap100\n  -o /mnt/nvme2n1/erikg/xstk2-100gb-gate/out/pile-head100.xstk2\n  -T /mnt/nvme2n1/erikg/xstk2-100gb-gate/scratch-build\n  -j 16 --exec-range-ranks 0",
+  "oracle": "/mnt/nvme2n1/erikg/emend/phase4/tpilot/venv/bin/python gates/token_space_stream_oracle_w123.py\n  --corpus /mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt\n  --docs-map /mnt/nvme2n1/erikg/pilemap100\n  --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json\n  --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json\n  --patterns gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_100gb_patterns.ids\n  --out /mnt/nvme2n1/erikg/xstk2-100gb-gate/out/oracle_100gb.jsonl\n  --meta-out /mnt/nvme2n1/erikg/xstk2-100gb-gate/out/oracle_100gb_meta.json\n  --workers 96 --chunks 384 --hash-raw",
+  "verify": "/usr/bin/time -v <gate-bin>/xstk2_global_verify_streaming_w128 verify\n  /mnt/nvme2n1/erikg/xstk2-100gb-gate/out/pile-head100.xstk2\n  -  # unused with --skip-tier1-compare (no 100GB Tier-1 17-bit stream exists)\n  /mnt/nvme2n1/erikg/xstk2-100gb-gate/out/container_token_counts.u32\n  16119767 24543732330\n  --threads 32 --order full --sample-order all --skip-tier1-compare\n  --credit-bytes 25769803776\n  --scratch-dir /mnt/nvme2n1/erikg/xstk2-100gb-gate/scratch-verify\n  --json-out /mnt/nvme2n1/erikg/xstk2-100gb-gate/out/verifier_100gb.json"
+ },
+ "product_source_edit": false,
+ "schema": "sxgc-w129-identity-v1",
+ "scope_statement": "updated 100GB gate/preflight plan incorporating the accepted W128 verifier profile; NO actual 100GB build/container/raw tokenization, NO 100GB verifier run, NO 100GB oracle run",
+ "verifier_source_sha256": "acfc3666ca2a71a77bf5c5b8d423be676c4da2d51fac241e238715a62784ea9b",
+ "worktree": "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0",
+ "xsa_binary": {
+  "build_command": [
+   "cargo",
+   "build",
+   "--release",
+   "--locked",
+   "--offline",
+   "--manifest-path",
+   "xsa/Cargo.toml"
+  ],
+  "built_from_base": "463d925225f9f67a7ceae1d5a5d08c05456a3fc5",
+  "bytes": 84761784,
+  "exists": true,
+  "note": "release binary built in this worktree from the unchanged base source; `git diff <base> -- xsa` empty",
+  "path": "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0/xsa/target/release/xsa",
+  "sha256": "aaba8b239664249166812bd53567b4d9d1c702e5865c57c3bd97431e45b77be6"
+ },
+ "xsa_binary_sha256": "aaba8b239664249166812bd53567b4d9d1c702e5865c57c3bd97431e45b77be6"
+}

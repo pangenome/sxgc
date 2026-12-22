@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w129-preflight/work/a3work/bin/xstk2_container_lab make-invalid /mnt/nvme2n1/erikg/w129-preflight/work/a3work/build_k262144/a3.xstk2 /mnt/nvme2n1/erikg/w129-preflight/work/a3work/invalid/range_dir_bad.xstk2 range_dir_bad
+rc=0 wall_s=0.018459
+--- stdout ---
+MADE_INVALID kind=range_dir_bad expect=TOKEN_INDEX_RANGE_DIR_INVALID

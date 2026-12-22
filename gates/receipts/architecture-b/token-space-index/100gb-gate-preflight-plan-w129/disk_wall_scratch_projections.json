@@ -1,0 +1,326 @@
+{
+ "build_projection": {
+  "cap_ratio": 0.939915,
+  "docs": 16119767,
+  "headroom_bytes": 15381740692,
+  "k": 758791513,
+  "lf_extent_bytes": 122799260522,
+  "m": 794073386,
+  "measured_a10_linear_wall_s": 63823.8,
+  "n": 24559852098,
+  "output_cap_ratio": 0.7788,
+  "output_projection_bytes": 62305888788,
+  "peak": 240618259308,
+  "peak_stage": "S3",
+  "required_free_bytes": 333216562906,
+  "s1": 172176881086,
+  "s2": 206014382346,
+  "s3": 240618259308,
+  "s4": 209400407197,
+  "s5": 124605910093,
+  "tree_rss_projected_bytes": 36507222016,
+  "wall_16_workers_s": 38510,
+  "wall_8_workers_s": 40868
+ },
+ "captured_utc": "2026-12-22T21:04:25Z",
+ "cleanup": {
+  "build_scratch_removed_before_verify": true,
+  "free_space_rechecked_after_cleanup": true,
+  "free_space_rechecked_before_verify": true,
+  "order": [
+   "1. after the build exits 0 and the output size/sha256 and post-build invariants are recorded: remove the build scratch directory (rm -rf <build_scratch>; explicit path, never a pattern)",
+   "2. before starting the verify phase: statvfs re-check on the verify scratch filesystem (verifier_phase_total_gate), then start from a fresh empty verifier scratch directory",
+   "3. after the verify phase: the verifier unlinks its own temporary extents on exit; assert the verifier scratch directory is empty (or remove the recorded explicit path), then re-run statvfs and record",
+   "4. keep the produced XSTK2 container until the oracle/query/refusal checks are complete; record its sha256/size; removal is an operator decision",
+   "5. never delete or touch Tier-1/Tier-2/raw/map/tokenizer assets; no /tmp scratch created or removed"
+  ],
+  "recorded_after_cleanup": [
+   "statvfs",
+   "df -B1",
+   "directory listing of the gate root",
+   "loadavg"
+  ],
+  "verifier_scratch_unlinked_on_exit": true
+ },
+ "formulas": {
+  "combined_cap_upper_bound": {
+   "enforced_by": "planning bound if every cap were hit simultaneously",
+   "formula": "ceil((build_scratch_cap + output_cap + verifier_scratch_cap) * 1.10)",
+   "inputs": {
+    "build_scratch_cap_bytes": 256000000000,
+    "output_cap_bytes": 80000000000,
+    "verifier_scratch_cap_bytes": 429496729600
+   },
+   "required_free_bytes": 842046402560
+  },
+  "combined_gate_planning_bound": {
+   "enforced_by": "W129 gate harness pre-run statvfs check before the build starts (worst case: both phases' extents on one filesystem)",
+   "formula": "ceil((build_scratch_peak + xstk2_output + verifier_scratch_projection) * 1.10)",
+   "inputs": {
+    "build_scratch_peak_bytes": 240618259308,
+    "verifier_scratch_projection_bytes": 392957633568,
+    "xstk2_output_bytes": 62305888788
+   },
+   "required_free_bytes": 765469959831
+  },
+  "product_s0_build_gate": {
+   "enforced_by": "product S0 gate TOKEN_INDEX_FREE_SPACE_REFUSED (xsa/src/bounded.rs; unchanged)",
+   "equals_w127_required_free_bytes": true,
+   "formula": "ceil((build_scratch_peak + xstk2_output) * 1.10)",
+   "inputs": {
+    "build_scratch_peak_bytes": 240618259308,
+    "xstk2_output_bytes": 62305888788
+   },
+   "required_free_bytes": 333216562906
+  },
+  "verifier_phase_total_gate": {
+   "enforced_by": "W129 gate harness pre-verify statvfs check (the verified container stays on disk)",
+   "formula": "ceil((xstk2_output_retained + verifier_scratch_projection) * 1.10)",
+   "inputs": {
+    "verifier_scratch_projection_bytes": 392957633568,
+    "xstk2_output_bytes": 62305888788
+   },
+   "required_free_bytes": 500789874592
+  },
+  "verifier_scratch_only_gate": {
+   "enforced_by": "W129 gate harness pre-verify statvfs check (fail-closed, gate code only)",
+   "formula": "ceil(verifier_scratch_projection * 1.10)",
+   "inputs": {
+    "verifier_scratch_projection_bytes": 392957633568
+   },
+   "required_free_bytes": 432253396925
+  }
+ },
+ "lane": "W129",
+ "meminfo": {
+  "Buffers": {
+   "gib": 11.7,
+   "kb": 12266736
+  },
+  "Cached": {
+   "gib": 716.44,
+   "kb": 751243708
+  },
+  "Dirty": {
+   "gib": 0.0,
+   "kb": 180
+  },
+  "MemAvailable": {
+   "gib": 809.88,
+   "kb": 849218684
+  },
+  "MemFree": {
+   "gib": 209.96,
+   "kb": 220161060
+  },
+  "MemTotal": {
+   "gib": 1007.65,
+   "kb": 1056599340
+  },
+  "SwapFree": {
+   "gib": 0.0,
+   "kb": 56
+  },
+  "SwapTotal": {
+   "gib": 8.0,
+   "kb": 8388604
+  },
+  "Writeback": {
+   "gib": 0.0,
+   "kb": 0
+  }
+ },
+ "ok": true,
+ "placement": {
+  "/mnt/nvme1n1": {
+   "avail_bytes": 3062231900160,
+   "clears_combined_cap_upper_bound": true,
+   "clears_combined_planning_bound": true,
+   "exists": true,
+   "headroom_vs_combined_cap_upper_bound_bytes": 2220185497600,
+   "headroom_vs_combined_planning_bound_bytes": 2296761940329,
+   "headroom_vs_combined_planning_bound_gib": 2139.03,
+   "total_bytes": 15360854417408,
+   "use_pct": 80.06
+  },
+  "/mnt/nvme2n1": {
+   "avail_bytes": 5104659054592,
+   "clears_combined_cap_upper_bound": true,
+   "clears_combined_planning_bound": true,
+   "exists": true,
+   "headroom_vs_combined_cap_upper_bound_bytes": 4262612652032,
+   "headroom_vs_combined_planning_bound_bytes": 4339189094761,
+   "headroom_vs_combined_planning_bound_gib": 4041.18,
+   "total_bytes": 15360854417408,
+   "use_pct": 66.77
+  },
+  "/tmp": {
+   "avail_bytes": 1059204882432,
+   "exists": true,
+   "permitted_for_100gb_build_or_verifier_scratch": false,
+   "reason": "root filesystem at 93% utilisation; neither product build scratch, output nor verifier temporary scratch may use /tmp",
+   "use_pct": 93.05
+  },
+  "alternate": {
+   "build_scratch": "/mnt/nvme1n1/erikg/xstk2-100gb-gate/scratch-build",
+   "verifier_scratch": "/mnt/nvme1n1/erikg/xstk2-100gb-gate/scratch-verify",
+   "xstk2_output": "/mnt/nvme1n1/erikg/xstk2-100gb-gate/out"
+  },
+  "no_tmp_scratch": true,
+  "note": "build scratch, output and the verifier temporary scratch stay on one nvme filesystem (nvme2 primary 4.7 TiB free / nvme1 alternate 2.8 TiB free); /tmp is never used",
+  "ok": true,
+  "preferred": {
+   "build_scratch": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/scratch-build",
+   "verifier_scratch": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/scratch-verify",
+   "verify_scratch_is_fresh_empty_dir_at_verify_start": true,
+   "xstk2_output": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/out"
+  }
+ },
+ "schema": "sxgc-w129-disk-wall-scratch-projections-v1",
+ "statvfs": {
+  "/": {
+   "avail_bytes": 1059204882432,
+   "exists": true,
+   "f_bavail": 258594942,
+   "f_bfree": 446121764,
+   "f_blocks": 3720613818,
+   "f_bsize": 4096,
+   "f_favail": 412040723,
+   "f_ffree": 412040723,
+   "f_files": 468807680,
+   "f_frsize": 4096,
+   "free_bytes": 1827314745344,
+   "path": "/",
+   "total_bytes": 15239634198528,
+   "use_pct": 93.05
+  },
+  "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0": {
+   "avail_bytes": 1059204882432,
+   "exists": true,
+   "f_bavail": 258594942,
+   "f_bfree": 446121764,
+   "f_blocks": 3720613818,
+   "f_bsize": 4096,
+   "f_favail": 412040723,
+   "f_ffree": 412040723,
+   "f_files": 468807680,
+   "f_frsize": 4096,
+   "free_bytes": 1827314745344,
+   "path": "/home/erikg/worktrees/sxgc/pi-worktree-29dbe707-ad38-4205-a238-6abd64fe4698-s0-0",
+   "total_bytes": 15239634198528,
+   "use_pct": 93.05
+  },
+  "/mnt/nvme1n1": {
+   "avail_bytes": 3062231900160,
+   "exists": true,
+   "f_bavail": 747615210,
+   "f_bfree": 747615210,
+   "f_blocks": 3750208598,
+   "f_bsize": 4096,
+   "f_favail": 1496776918,
+   "f_ffree": 1496776918,
+   "f_files": 1500292096,
+   "f_frsize": 4096,
+   "free_bytes": 3062231900160,
+   "path": "/mnt/nvme1n1",
+   "total_bytes": 15360854417408,
+   "use_pct": 80.06
+  },
+  "/mnt/nvme2n1": {
+   "avail_bytes": 5104659054592,
+   "exists": true,
+   "f_bavail": 1246254652,
+   "f_bfree": 1246254652,
+   "f_blocks": 3750208598,
+   "f_bsize": 4096,
+   "f_favail": 1490534471,
+   "f_ffree": 1490534471,
+   "f_files": 1500292096,
+   "f_frsize": 4096,
+   "free_bytes": 5104659054592,
+   "path": "/mnt/nvme2n1",
+   "total_bytes": 15360854417408,
+   "use_pct": 66.77
+  },
+  "/tmp": {
+   "avail_bytes": 1059204882432,
+   "exists": true,
+   "f_bavail": 258594942,
+   "f_bfree": 446121764,
+   "f_blocks": 3720613818,
+   "f_bsize": 4096,
+   "f_favail": 412040723,
+   "f_ffree": 412040723,
+   "f_files": 468807680,
+   "f_frsize": 4096,
+   "free_bytes": 1827314745344,
+   "path": "/tmp",
+   "total_bytes": 15239634198528,
+   "use_pct": 93.05
+  }
+ },
+ "verifier_projection": {
+  "N": 24559852098,
+  "credit_bytes": 25769803776,
+  "geometry": {
+   "bitmap_bytes": 3069981513,
+   "bucket_entry_bytes": 8,
+   "lf_blocks_4k": 29980289,
+   "lf_cache_hit_ratio": 0.1817,
+   "lf_cache_slots": 5447596,
+   "lf_width_bytes": 5,
+   "packed64": true,
+   "pos_width_bytes": 5,
+   "positions_array_bytes": 167772160,
+   "q_blocks_4k": 17988173,
+   "q_cache_hit_ratio": 0.0107,
+   "q_slots_per_thread_32t": 192647,
+   "q_symbol_bytes": 3,
+   "rank_buckets": 732,
+   "rows_per_bucket": 33554432
+  },
+  "process_rss_gib": 24.0,
+  "projection_only_no_100gb_run": true,
+  "temporary_scratch_bytes": 392957633568,
+  "temporary_scratch_components": {
+   "lf": 122799260490,
+   "q": 73679556294,
+   "rank_buckets": 196478816784
+  },
+  "temporary_scratch_gib": 365.97,
+  "tree_rss_gib": 26.0,
+  "wall_h": 16.18,
+  "wall_s": 58239.4
+ },
+ "wall": {
+  "build_phase": {
+   "cap_ratio_conservative": 0.7387,
+   "conservative_s": 63823.8,
+   "headroom_s_conservative": 22576.2,
+   "measured_a10_linear_s": 63823.8,
+   "s0_model_16_workers_s": 38510,
+   "s0_model_8_workers_s": 40868
+  },
+  "end_to_end": {
+   "measured_linear_plus_verify_h": 33.91,
+   "measured_linear_plus_verify_s": 122063.2,
+   "model_16w_plus_verify_h": 26.87,
+   "model_16w_plus_verify_s": 96749.4,
+   "note": "each phase has its own 86,400 s cap; the end-to-end gate is ~27-34 h and no combined 24 h one-day claim is made",
+   "one_day_claim": false
+  },
+  "per_phase_caps": {
+   "build_phase_wall_max_s": 86400,
+   "independent_caps": true,
+   "verify_phase_wall_max_s": 86400
+  },
+  "projection_only": true,
+  "verify_phase": {
+   "cap_ratio": 0.6741,
+   "dominant": "single-threaded bounded-RSS LF cycle walk (measured LF 4 KiB pread miss cost 2,014 ns/miss from the W128 8 GiB credit run)",
+   "headroom_s": 28160.6,
+   "projected_h": 16.18,
+   "projected_s": 58239.4
+  }
+ }
+}

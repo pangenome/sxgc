@@ -1,0 +1,175 @@
+{
+ "accepted_w127": {
+  "credit_cap_bytes": 34359738368,
+  "output_projection_bytes": 62305888788,
+  "peak": 240618259308,
+  "peak_stage": "S3",
+  "required_free_bytes": 333216562906,
+  "rss_cap_bytes": 274877906944,
+  "s3": 240618259308,
+  "scratch_cap_bytes": 256000000000,
+  "wall_cap_s": 86400,
+  "xstk2_cap_bytes": 80000000000
+ },
+ "accepted_w127_ledger_sha256": "2fa11a9fbe72f4318e62c77e67ed08a3710162d6a37cf69e796b27f483b8eb4f",
+ "cap_checks": {
+  "scratch_le_256gb": true,
+  "stage_credit_le_32gib": true,
+  "tree_rss_le_256gib": true,
+  "wall_le_86400s": true,
+  "xstk2_le_80gb": true
+ },
+ "caps": {
+  "free_space_formula": "ceil((scratch_peak + output) * 1.10)",
+  "position_leaf_max_positions": 4194304,
+  "scratch_order_metadata_max_bytes": 256000000000,
+  "stage_rss_credit_max_bytes": 34359738368,
+  "tail_resident_credit_bytes": 4294967296,
+  "tail_scratch_ceiling_bytes": 24000000000,
+  "tree_rss_max_bytes": 274877906944,
+  "wall_max_s": 86400,
+  "xstk2_output_max_bytes": 80000000000
+ },
+ "caps_unchanged_vs_w127_accepted": true,
+ "lane": "W129",
+ "lf_walk_io_page_cache_risk": {
+  "cold_first_touch_all_pages_s": 17988.2,
+  "io_and_page_cache_model": [
+   "The LF extent (122.80 GB projected; 12.28 GB measured at A10) is an external page-cache-backed scratch file (MAP_SHARED/mmap read after an in-place packed conversion and an explicit sequential warm-read pass).",
+   "It is charged in the S4 scratch ledger (lf_phase = 184.84 GB; S4 peak = max(lf_phase, wavelet_phase) = 209.40 GB) and NOT in the 16 GiB S4 RSS credit.",
+   "The single-cycle LF walk is the only random-access pass at 100GB; it reads 5 B/row from the page-cache-backed extent (N=24,559,852,098 steps).",
+   "If the extent is page-cache resident (this host at preflight: MemTotal 1007.65 GiB, MemAvailable 809.88 GiB, Cached 716.44 GiB; LF 122.8 GB = 11.3% of MemTotal), the 150 ns/symbol model gives 3,684 s.",
+   "If the extent is evicted / not resident, each 4 KiB page miss costs ~0.6 ms per MACHINE_LAW: cold first-touch of all 29,980,289 pages = 17,988 s; if 1% of the 24.56B steps miss = 147,359 s (above the 86,400 s cap); worst case every step misses = 14,735,911 s (infeasible).",
+   "For the wall cap to hold under the model wall (40,868 s), the LF step miss fraction must stay <= ~0.33%; under the measured linear A10 wall (63,824 s) <= ~0.18%. The gate must keep the extent warm, record MemAvailable and page faults, avoid concurrent memory-heavy shared-host jobs, and abort by explicit PID on wall breach.",
+   "Sequential scratch reads/writes use 64 MiB blocks (STREAM_BLOCK_BYTES); the S3/S4 streaming passes, wavelet build and container pack are sequential; no mlock is used (no uncharged pinned memory)."
+  ],
+  "lf_extent_bytes_100gb": 122799260522,
+  "lf_extent_bytes_a10_measured": 12279899127,
+  "lf_extent_formula": "32 + 5*N bytes (packed 5 B/row LF permutation extent, page-cache-backed scratch charged in S4 ledger, not RSS)",
+  "lf_extent_pages_4k": 29980289,
+  "lf_walk_model_constant_ns_per_symbol_x1000": 150,
+  "lf_walk_warm_model_s_100gb": 3684,
+  "machine_law_random_page_miss_cost_s_per_4k_page": 0.0006,
+  "max_miss_fraction_for_wall_cap_measured_linear": 0.001782,
+  "max_miss_fraction_for_wall_cap_model_wall": 0.00334,
+  "one_percent_step_miss_s": 147359.1,
+  "page_cache_context": {
+   "host_cached_gib": 716.44,
+   "host_memavailable_gib": 809.88,
+   "host_memtotal_gib": 1007.65,
+   "lf_extent_fraction_of_memtotal": 0.1135
+  },
+  "stage_scratch_ledger_extents": {
+   "q_ids_4b_column_bytes": 98239408456,
+   "s1_s_tape_bytes": 73679556326,
+   "s3_perm_bitmap_bytes": 3069981545,
+   "s3_runs_or_bwt_peak_bytes": 98239408456,
+   "s3_wcap_bytes": 24559852130,
+   "s4_lf_extent_bytes": 122799260522,
+   "s4_wavelet_member_bytes": 58713396721,
+   "s5_partial_output_bytes": 62305888788
+  },
+  "worst_case_every_step_miss_s": 14735911.3
+ },
+ "ok": true,
+ "recomputed": {
+  "cap_ratio": 0.939915,
+  "docs": 16119767,
+  "headroom_bytes": 15381740692,
+  "k": 758791513,
+  "lf_extent_bytes": 122799260522,
+  "m": 794073386,
+  "measured_a10_linear_wall_s": 63823.8,
+  "n": 24559852098,
+  "output_cap_ratio": 0.7788,
+  "output_projection_bytes": 62305888788,
+  "peak": 240618259308,
+  "peak_stage": "S3",
+  "required_free_bytes": 333216562906,
+  "s1": 172176881086,
+  "s2": 206014382346,
+  "s3": 240618259308,
+  "s4": 209400407197,
+  "s5": 124605910093,
+  "tree_rss_projected_bytes": 36507222016,
+  "wall_16_workers_s": 38510,
+  "wall_8_workers_s": 40868
+ },
+ "schema": "sxgc-w129-product-build-ledger-recheck-v1",
+ "source_constant_checks": {
+  "OUTPUT_BYTES_PER_SYMBOL_DEN": {
+   "expected": 10000,
+   "ok": true,
+   "source": 10000
+  },
+  "OUTPUT_BYTES_PER_SYMBOL_NUM": {
+   "expected": 25369,
+   "ok": true,
+   "source": 25369
+  },
+  "POSITION_LEAF_MAX": {
+   "expected": 4194304,
+   "ok": true,
+   "source": 4194304
+  },
+  "SCRATCH_LEDGER_CAP_BYTES": {
+   "expected": 256000000000,
+   "ok": true,
+   "source": 256000000000
+  },
+  "STAGE_RSS_CREDIT_BYTES": {
+   "expected": 34359738368,
+   "ok": true,
+   "source": 34359738368
+  },
+  "TAIL_RESIDENT_CREDIT_BYTES": {
+   "expected": 4294967296,
+   "ok": true,
+   "source": 4294967296
+  },
+  "TAIL_SCRATCH_CEILING_BYTES": {
+   "expected": 24000000000,
+   "ok": true,
+   "source": 24000000000
+  },
+  "TREE_RSS_CAP_BYTES": {
+   "expected": 274877906944,
+   "ok": true,
+   "source": 274877906944
+  },
+  "WALL_CAP_S": {
+   "expected": 86400,
+   "ok": true,
+   "source": 86400
+  },
+  "XSTK2_OUTPUT_CAP_BYTES": {
+   "expected": 80000000000,
+   "ok": true,
+   "source": 80000000000
+  }
+ },
+ "source_constants_file": "xsa/src/bounded.rs",
+ "source_constants_ok": true,
+ "source_constants_sha256": "75e0356ed5b4d79b30e4ef192ad8f75a3effe089c1435f2ae5d99ca0f2acc248",
+ "verifier_blocker_resolved": {
+  "no_cap_relaxation": true,
+  "resolved_by": "accepted W128 streaming/bounded verifier profile (24 GiB charged credit, tree RSS ~26 GiB <= 256 GiB cap)",
+  "w127_blocker": {
+   "a10_n": 2455979819,
+   "cap_bytes": 274877906944,
+   "linear_100gb_projection_bytes": 458273241413,
+   "note": "the W119/W122/W126 independent XSTK2 order/sequence verifier is linear-RSS (whole-N sequence/permutation/LF arrays); at 100GB its linear projection 458,273,241,413 B (~458.3 GB) exceeds the 256 GiB cap, so the future 100GB gate needs a streaming/bounded verifier adaptation or an explicit operator-approved verifier memory allowance; recorded as an explicit residual risk/requirement",
+   "over_cap": true,
+   "w126_a10_verifier_max_rss_bytes": 45827223552,
+   "w126_a10_verifier_max_rss_kb": 44753148
+  },
+  "w128_bounded_verifier_projection_gib": 24.0
+ },
+ "w127_ledger_reproduced_exactly": {
+  "output_projection_bytes": true,
+  "peak": true,
+  "peak_stage": true,
+  "required_free_bytes": true,
+  "s3": true
+ }
+}

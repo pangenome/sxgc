@@ -1,0 +1,223 @@
+{
+ "checks": {
+  "a10_measured_calibration_basis_readonly": {
+   "a10_credit8g": {
+    "credit_bytes": 8589934592,
+    "identical_certificate_to_default_credit": true,
+    "peak_rss_gib": 7.86,
+    "peak_rss_kb": 8244624,
+    "peak_rss_le_credit": true,
+    "wall_s": 2677.295273
+   },
+   "a10_default_credit24g": {
+    "accounted_peak_bytes": 25621829064,
+    "certificate_equals_accepted_w122_w126": true,
+    "credit_bytes": 25769803776,
+    "peak_rss_gib": 23.79,
+    "peak_rss_kb": 24950268,
+    "peak_rss_le_credit": true,
+    "scratch_peak_bytes": 36839697285,
+    "wall_s": 2049.0126
+   },
+   "a3": {
+    "credit_bytes": 25769803776,
+    "peak_rss_kb": 44528,
+    "sequence_sha256": "7424bb34830a3cfe5b20ccc41692ebe9927d0b69b5f5da5d50c01e40b07abd54",
+    "total_wall_s": 0.407025
+   },
+   "note": "read-only verification of the accepted W128 receipt; the 34-minute A10 streaming-verifier run is not repeated in W129",
+   "ok": true,
+   "w119_linear_a10_max_rss_bytes": 45827223552,
+   "w119_linear_a10_max_rss_kb": 44753148
+  },
+  "accepted_verifier_profile_caps_match": {
+   "ok": true,
+   "review_profile_caps": {
+    "credit_bytes": 25769803776,
+    "free_space_check_and_cleanup": true,
+    "hard_process_rss_max_gib": 32,
+    "hard_tree_rss_max_gib": 256,
+    "no_cap_relaxation": true,
+    "no_tmp": true,
+    "temporary_scratch_location": "nvme2/nvme1 (separate post-build validation scratch, not counted against product build 256GB scratch cap)",
+    "temporary_verifier_scratch_max_gib": 400,
+    "verifier_wall_max_s": 86400,
+    "wall_scratch_recheck_required_in_updated_preflight": true
+   },
+   "w129_profile_caps": {
+    "credit_bytes": 25769803776,
+    "hard_process_rss_max_gib": 32,
+    "hard_tree_rss_max_gib": 256,
+    "temporary_verifier_scratch_max_gib": 400,
+    "verifier_wall_max_s": 86400
+   }
+  },
+  "projection_process_rss_le_32gib_credit": {
+   "credit_bytes": 25769803776,
+   "hard_process_rss_max_gib": 32,
+   "note": "process RSS bounded by charged credit (no data mmap); threads share the same process",
+   "ok": true,
+   "projected_process_rss_gib": 24.0
+  },
+  "projection_scratch_le_400gib_on_nvme2_nvme1": {
+   "cap_bytes": 429496729600,
+   "cap_gib": 400,
+   "components_bytes": {
+    "lf": 122799260490,
+    "q": 73679556294,
+    "rank_buckets": 196478816784
+   },
+   "components_sum_equals_peak": true,
+   "headroom_bytes": 36539096032,
+   "location_note": "verifier scratch is temporary post-build gate scratch on nvme2, separate from the product build's 256 GB scratch cap; nvme2 free 5.1 TB clears it",
+   "ok": true,
+   "peak_decode_bytes": 147359112588,
+   "projected_peak_walk_bytes": 392957633568,
+   "projected_peak_walk_gib": 365.97,
+   "ratio_of_cap": 0.9149,
+   "separate_from_product_build_scratch_cap": true
+  },
+  "projection_tree_rss_le_256gib": {
+   "hard_tree_rss_max_gib": 256,
+   "ok": true,
+   "per_process_24gib_plus_2gib_parent": true,
+   "projected_tree_rss_gib": 26.0
+  },
+  "projection_verifier_wall_le_86400s": {
+   "cap_ratio": 0.6741,
+   "cap_s": 86400,
+   "headroom_s": 28160.6,
+   "lf_walk_share": 0.8397,
+   "lf_walk_total_s": 48900.9,
+   "note": "projection is dominated by the single-threaded bounded-RSS LF cycle walk (random 4KiB block-cache preads over the external LF extent); no 100GB verifier run was performed",
+   "ok": true,
+   "order_full_plus_sample_s": 7521.6,
+   "projected_total_h": 16.18,
+   "projected_total_s": 58239.4,
+   "projection_only_no_100gb_run": true,
+   "stage_sum_equals_total": true
+  },
+  "source_default_credit_and_refusal": {
+   "credit_refusal_name": "W128_VERIFIER_CREDIT_REFUSED",
+   "credit_refusal_occurrences": 4,
+   "expected_default_credit_bytes": 25769803776,
+   "has_credit_bytes_flag": true,
+   "has_credit_floor_512mib": true,
+   "no_data_file_mmap": false,
+   "note": "container/scratch data are read with pread through bounded block caches; the only mmap is the anonymous block-cache allocation, so process RSS is bounded by the charged credit",
+   "ok": true,
+   "parsed_default_credit_bytes": 25769803776,
+   "source": "gates/xstk2_global_verify_streaming_w128.cpp",
+   "source_sha256": "acfc3666ca2a71a77bf5c5b8d423be676c4da2d51fac241e238715a62784ea9b"
+  },
+  "w127_verifier_memory_blocker_resolved_without_cap_relaxation": {
+   "bounded_verifier_projected_process_rss_bytes": 25769803776.0,
+   "bounded_verifier_projected_tree_rss_bytes": 27917287424.0,
+   "credit_policy": {
+    "bounded_le_stage_credit_intent": true,
+    "default_credit_bytes": 25769803776,
+    "default_credit_gib": 24,
+    "fail_closed_refusal": "W128_VERIFIER_CREDIT_REFUSED (Budget::charge)",
+    "no_implicit_cap_relaxation": true,
+    "projected_tree_rss_le_256gib": true,
+    "stage_credit_intent_bytes": 34359738368,
+    "stage_credit_intent_gib": 32,
+    "tree_cap_bytes": 274877906944,
+    "tree_cap_gib": 256
+   },
+   "no_cap_relaxation": true,
+   "ok": true,
+   "tree_cap_bytes": 274877906944,
+   "w127_linear_verifier_100gb_projection_bytes": 458273241413
+  },
+  "w128_accepted_receipt_hashes_unchanged": {
+   "files": {
+    "MANIFEST.sha256": {
+     "expected": "04663a43ba30a943d5b1c1e69de4f7ca61e44cc874be04d251ceff8e20b91292",
+     "ok": true,
+     "sha256": "04663a43ba30a943d5b1c1e69de4f7ca61e44cc874be04d251ceff8e20b91292"
+    },
+    "README.md": {
+     "expected": "f295bd090700e8bc0192b959aac047e87456b22616d152a5588a7d4904837ca4",
+     "ok": true,
+     "sha256": "f295bd090700e8bc0192b959aac047e87456b22616d152a5588a7d4904837ca4"
+    },
+    "checks.json": {
+     "expected": "b035bb26e20075a5c1d5e40cd48bc98f134c7518a114b65cc3c9cfef2ceb6f26",
+     "ok": true,
+     "sha256": "b035bb26e20075a5c1d5e40cd48bc98f134c7518a114b65cc3c9cfef2ceb6f26"
+    }
+   },
+   "ok": true
+  }
+ },
+ "emender_review_w128_sha256": "466622f8bb2bcab6d105e01fbbedc4c02e56fc06cb0f7de07b6ad43d3bfdeeca",
+ "emender_review_w128_status": "w128_streaming_bounded_verifier_accepted; w127_verifier_memory_blocker_resolved; no_100gb_build_authorization; w129_updated_100gb_gate_preflight_lane_authorized",
+ "emender_review_w128_verifier_scope_only_no_100gb_authorization": true,
+ "lane": "W129",
+ "ok": true,
+ "problems": [],
+ "profile_caps": {
+  "credit_bytes": 25769803776,
+  "hard_process_rss_max_gib": 32,
+  "hard_tree_rss_max_gib": 256,
+  "temporary_verifier_scratch_max_gib": 400,
+  "verifier_wall_max_s": 86400
+ },
+ "profile_caps_extended": {
+  "credit_bytes_default": 25769803776,
+  "credit_gib_default": 24,
+  "credit_refusal": "W128_VERIFIER_CREDIT_REFUSED",
+  "hard_process_rss_max_bytes": 34359738368,
+  "hard_process_rss_max_gib": 32,
+  "hard_tree_rss_max_bytes": 274877906944,
+  "hard_tree_rss_max_gib": 256,
+  "no_cap_relaxation": true,
+  "separate_from_product_scratch_cap": true,
+  "temporary_scratch_location": "nvme2 (/mnt/nvme2n1) primary, nvme1 (/mnt/nvme1n1) alternate; never /tmp",
+  "temporary_scratch_max_bytes": 429496729600,
+  "temporary_scratch_max_gib": 400,
+  "verifier_wall_max_s": 86400
+ },
+ "projection_100gb_from_accepted_ledger": {
+  "N": 24559852098,
+  "credit_bytes": 25769803776,
+  "geometry": {
+   "bitmap_bytes": 3069981513,
+   "bucket_entry_bytes": 8,
+   "lf_blocks_4k": 29980289,
+   "lf_cache_hit_ratio": 0.1817,
+   "lf_cache_slots": 5447596,
+   "lf_width_bytes": 5,
+   "packed64": true,
+   "pos_width_bytes": 5,
+   "positions_array_bytes": 167772160,
+   "q_blocks_4k": 17988173,
+   "q_cache_hit_ratio": 0.0107,
+   "q_slots_per_thread_32t": 192647,
+   "q_symbol_bytes": 3,
+   "rank_buckets": 732,
+   "rows_per_bucket": 33554432
+  },
+  "process_rss_gib": 24.0,
+  "projection_only_no_100gb_run": true,
+  "temporary_scratch_bytes": 392957633568,
+  "temporary_scratch_components": {
+   "lf": 122799260490,
+   "q": 73679556294,
+   "rank_buckets": 196478816784
+  },
+  "temporary_scratch_gib": 365.97,
+  "tree_rss_gib": 26.0,
+  "wall_h": 16.18,
+  "wall_s": 58239.4
+ },
+ "schema": "sxgc-w129-verifier-profile-recheck-v1",
+ "verified_utc": "2026-12-22T21:06:50Z",
+ "verifier_source": "gates/xstk2_global_verify_streaming_w128.cpp",
+ "verifier_source_sha256": "acfc3666ca2a71a77bf5c5b8d423be676c4da2d51fac241e238715a62784ea9b",
+ "w128_receipt": "gates/receipts/architecture-b/token-space-index/bounded-verifier-w128",
+ "w128_receipt_checks_sha256": "b035bb26e20075a5c1d5e40cd48bc98f134c7518a114b65cc3c9cfef2ceb6f26",
+ "w128_receipt_ledger_sha256": "7e6ebf2dd7fdf637c40fd8fe2b2ad72cfc29791c962ddc6a51fc005da6887a6d",
+ "w128_receipt_manifest_sha256": "04663a43ba30a943d5b1c1e69de4f7ca61e44cc874be04d251ceff8e20b91292"
+}

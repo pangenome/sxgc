@@ -1,0 +1,46 @@
+{
+ "expected_counts": {
+  "doc_count": 16119767,
+  "global_terminator_count": 1,
+  "parse_l1_basis": "product S0 constants PROJ_M_PER_N_PPB/PROJ_K_PER_N_PPB and A10 measured m/N, k/N ratios",
+  "parse_l1_k_projection_a10_ratio": 758789866,
+  "parse_l1_k_projection_product_s0": 758791513,
+  "parse_l1_m_projection_a10_ratio": 794063213,
+  "parse_l1_m_projection_product_s0": 794073386,
+  "separator_count": 16119767,
+  "symbol_count_formula": "token_count + doc_count + 1 (one global TERM)",
+  "symbol_count_projection": 24559852098,
+  "token_count_projection": 24543732330,
+  "token_count_projection_basis": "A10 measured 0.2454373233 tokens/byte x 100e9 bytes; projection only (no 100GB tokenization run)",
+  "token_count_projection_range": {
+   "high_a10_density": 24543732330,
+   "low_100mb_density": 24253686000,
+   "range_note": "100MB density 24,253,686 tokens/100e6 B vs A10 density 2,454,373,233/10e9 B"
+  }
+ },
+ "inputs": {
+  "a10_measured": {
+   "N": 2455979819,
+   "docs": 1606585,
+   "k": 75878820,
+   "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+   "m": 79406147,
+   "out_bytes": 6230545696,
+   "tokens": 2454373233
+  },
+  "a10_token_density_tokens_per_byte": 0.2454373233,
+  "doc_count": 16119767,
+  "doc_count_source": "pilemap100 MANIFEST/seps/meta exact (verified read-only)",
+  "max_doc_bytes_measured_map": 47678952,
+  "raw_bytes": 100000000000
+ },
+ "output_projection": {
+  "bytes_per_symbol_a10_measured": 2.536887985723306,
+  "cap_bytes": 80000000000,
+  "cap_ratio_product_formula": 0.7788,
+  "headroom_bytes_product_formula": 17694111212,
+  "projection_note": "product S0 projected_output_bytes(N)=ceil(N*25369/10000) is the charged value; A10 measured ratio is a cross-check",
+  "xstk2_projection_bytes_a10_measured_ratio": 62305593719,
+  "xstk2_projection_bytes_product_formula": 62305888788
+ }
+}

@@ -1,0 +1,9 @@
+$ /mnt/nvme2n1/erikg/w129-preflight/work/bin/xstk2_global_verify_streaming_w128 verify /mnt/nvme2n1/erikg/w129-preflight/work/a3work/build_k0/a3.xstk2 /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin /mnt/nvme2n1/erikg/w129-preflight/work/a3_tier1_counts.u32 2209 833594 --threads 256 --order none --sample-order none --credit-bytes 536870912 --scratch-dir /mnt/nvme2n1/erikg/w129-preflight/work/scratch_a3_verify
+rc=1 wall_s=0.461
+--- stdout ---
+
+--- stderr ---
+[verify-w128] n=835804 docs=2209 tokens=833594 policy=1 input_mode=2 credit=536870912 threads=256 scratch=/mnt/nvme2n1/erikg/w129-preflight/work/scratch_a3_verify
+[verify-w128] wavelet invariants ok: levels=17 rank_blocks=27761 wall=0.00236769s
+VERIFY FAILED: W128_VERIFIER_CREDIT_REFUSED what=decode_workspaces need=612372480 cur=802248 limit=536870912
+
