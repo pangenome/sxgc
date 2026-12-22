@@ -1,0 +1,74 @@
+{
+ "alphabet_params": {
+  "content_max": "byte 255; token 100277",
+  "digit_bits": "byte 9; token 17",
+  "end_code": "byte unused byte value; token TERM/END sentinel",
+  "orientation": "byte forward_linear; token global_reversed_complete_corpus_cyclic_bwt",
+  "sep_id": "byte none (m15/XSEP/XPM1); token 100278",
+  "sep_term_policy": "byte_m15_xsep_xpm1_unused_end | token_SEP_after_every_document_including_empty_one_global_TERM_at_complete_corpus_end",
+  "sigma": "byte <=256; token 100280",
+  "term_id": "byte reserved unused byte END code; token 100279"
+ },
+ "alternate_algorithms": [],
+ "artifact_query_adapters": [
+  {
+   "artifact": "SXI2 v10 byte container",
+   "contains_ordering_algorithm": false,
+   "id": "EX-A10-A11-A13-A15-BYTE-SXI2",
+   "pin": "unchanged (100MB ee8d83b1... / 1GB 5aa10bac...)",
+   "role": "byte artifact/query adapter unchanged; mutually refused with XSTK2",
+   "thresholds": []
+  },
+  {
+   "artifact": "XSTK2 v2 global token container product implementation",
+   "contains_ordering_algorithm": false,
+   "id": "EX-W104-PRODUCT-TOKEN-XSTK2",
+   "pin": "product-xstk2-w104 receipt",
+   "role": "thin token artifact/query adapter for one global order; historical XSTK1 refused by name; exact v1 schema; optional 248B span_binding",
+   "thresholds": []
+  }
+ ],
+ "engine_path": "SymbolTape{alphabet word width/range, uniform SEP/TERM document policy} -> generic PFP parse recursion/lift -> shared owned-offset MSD radix prefix refinement -> one global BWT/wavelet/FM/C/SA/docs index -> thin SXI2/XSTK2 artifact adapters; no codec chooser, no fallback, no direct suffix oracle in builder",
+ "guard": {
+  "forbidden": 0,
+  "registered": 82,
+  "residual_hits_evidence": "guard_report_raw.json + guard_effective.json",
+  "scope": "new token/XSTK2 modules; product source unchanged in W119",
+  "status": "new_xstk2_modules_clean_with_declared_refusal_adapters_whole_product_raw_preserved_effective0_under_w104_approval",
+  "unregistered": 0,
+  "whole_product_guard": {
+   "effective_forbidden": 0,
+   "effective_status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION",
+   "raw_by_class": {
+    "i": 126,
+    "ii": 146,
+    "iii": 370,
+    "unregistered": 0
+   },
+   "raw_forbidden": 370,
+   "raw_report_sha256": "046221a01591726db3f54b0156cc5e7d3890de1811cefed0ea8d78e7aba17f95"
+  }
+ },
+ "product_baseline_guard": {
+  "forbidden": 560,
+  "scanned_files": 191,
+  "status": "unchanged_W101_baseline_pending_product_implementation_no_product_edits_in_W103"
+ },
+ "proof_output_invariance": [
+  "range-size invariance: logical_index_sha256 + logical members + normalized next-token/count/branch/query JSONL + byte spans equal across range policies",
+  "exact full-order suffix order vs independent direct-SA oracle all N=835804 and independent oracle XSTK2 writer member parity",
+  "exact 38/38 A3 frozen Tier-2 read-only positive control and independent direct-scan query oracle (occurrence multiset exact)",
+  "accepted A3 Tier-1 read-only span equality direct vs sidecar",
+  "no semantic shards/per-shard TERM/shard_dir/virtual_base/shard aggregation/codec chooser/threshold in product XSTK2 path"
+ ],
+ "thresholds": [
+  {
+   "classification": "ii",
+   "condition": "optional build-time execution range/resource credit (--exec-range-ranks)",
+   "id": "EX-W101-EXECUTION-RANGE-RESOURCE-UNIT",
+   "output_invariant": true,
+   "proof": "logical_index_sha256, logical members and normalized query JSONL equal across 0/262144/4096",
+   "where": "XSTK2 build-time execution_range_policy; never a format field/index boundary/query boundary/algorithm selector"
+  }
+ ]
+}
