@@ -1,0 +1,88 @@
+{
+  "created_utc": "2026-12-22T08:19:11Z",
+  "schema": "sxgc-token-space-index-emender-review-w122-v1",
+  "status": "w122_a10_10gb_global_gate_accepted_bounded; 100gb_not_authorized",
+  "decision": "ACCEPT as bounded A10 global gate (10GB only).",
+  "base_main": "c734a484841011076f7de6d1d1e97bbe1c9e7fd1",
+  "merged_commit": "053429d4",
+  "w122_worker_commit": "1a9dfe02",
+  "receipt": "gates/receipts/architecture-b/token-space-index/a10-global-xstk2-gate-w122/",
+  "receipt_sha256": {
+    "README.md": "562efbdae4c19b5427104cdfc85074db3e723baaf6269ad1bb0b0ad372e1c25e",
+    "checks.json": "e83cb34a2329691a0b393dddcd14afc4052def256ae1e8e3914a348690f98628",
+    "metrics.json": "b1e2061a16fe0d8eafbaf353c8be1222590cf13ec5cd1db034baeac821c40deb",
+    "caps.json": "45462c77b797cbd0d2ae262c0f59f1d11884fa2dc119b7563c728e16c5faae45",
+    "identity.json": "6e8c721ef1587fa0bd09b5d3a37f2f627fb871529496e6fe9d78146eee1c1415"
+  },
+  "accepted_evidence": {
+    "builds": {
+      "count": 4,
+      "scope": "full 10GB token-builds",
+      "all_rc_zero": true,
+      "within_approved_caps": true,
+      "output_bytes": 6230559080,
+      "output_cap_bytes": 8000000000,
+      "scratch_bytes": 12691004620,
+      "scratch_cap_bytes": 32000000000,
+      "peak_rss_gib_range": [76.2, 82.3],
+      "peak_rss_cap_gib": 128,
+      "wall_s_range": [5575, 6336],
+      "wall_cap_s": 21600
+    },
+    "logical_index_sha256": "9b8e8748",
+    "logical_sha_equal_range_policies": ["0", "1048576", "16777216", "mode3"],
+    "global_structure": {
+      "one_global_terminator": true,
+      "separator_count_equals_doc_count": true,
+      "symbol_count": 2455979819,
+      "no_shards_2pow30": true
+    },
+    "mode3_exact_vs_accepted_a10_tier1": true,
+    "tier2_readonly_oracle": "42/42",
+    "depth_sample": "40/40",
+    "direct_scan_probes": "88",
+    "direct_vs_tier1_spans_equal": true,
+    "refusals": "42/42",
+    "no_mutation": true,
+    "guard": {
+      "raw_forbidden": 370,
+      "effective_forbidden": 0,
+      "exception": "existing narrow W104 operator-approved baseline exception"
+    },
+    "independent_verifier": {
+      "accepted_as_bounded_a10_order_verification": true,
+      "full_wavelet_lf_cycle_all_samples_all_adjacent_pairs": true,
+      "calibrated_a3_100mb_direct_sa": true,
+      "stated_limit": "full direct A10 all-N SA was not run"
+    },
+    "honest_cost_note": {
+      "direct_mode2_query": "21.2-21.3 min per 86-pattern invocation",
+      "no_serving_claim": true
+    },
+    "w119_truncated_tokenizer_sha_note": "harmless; canonical actual hash 18e309ad... matches manifest/file; no approval file edited"
+  },
+  "scope_limits": [
+    "A10 10GB accepted only",
+    "no product/source edit",
+    "no 100GB/Pile/serving/scale/G4 claim",
+    "Tier1/Tier2 read-only unchanged"
+  ],
+  "next_step_100gb": {
+    "status": "NOT launched/authorized to run yet",
+    "require": [
+      "bounded-memory/streaming design+preflight (W97 option1/direct mode2)",
+      "can meet provisional caps: XSTK2 <= 80GB, scratch/order <= 256GB, peak RSS <= 256GiB, wall <= 24h",
+      "sidecar-free independent streaming exact global oracle pre-registered/calibrated vs A3/A10 frozen oracles with predeclared pattern set/hash",
+      "one global TERM/SEP/no shards",
+      "Tier2 oracle_only/no mutation",
+      "no 100GB Tier2/G4",
+      "separate operator go-ahead required before actual 100GB build"
+    ],
+    "provisional_caps": {
+      "xstk2_max_bytes": 80000000000,
+      "scratch_order_metadata_max_bytes": 256000000000,
+      "peak_rss_max_gib": 256,
+      "wall_max_s": 86400
+    }
+  }
+}
