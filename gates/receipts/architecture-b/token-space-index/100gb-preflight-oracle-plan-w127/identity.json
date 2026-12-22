@@ -265,9 +265,12 @@
   "nproc": 256
  },
  "lane": "W127",
+ "lane_commit": "ebf25eee29680ea14e7a421c0366594f0be829c1",
+ "lane_commit_subject": "W127: fresh 100GB preflight and oracle-plan acceptance (no 100GB build)",
  "no_100gb_build_run": true,
  "no_100gb_container_created": true,
  "no_mutation": true,
+ "note": "isolated worktree, one writer; nvme2/nvme1 scratch (never /tmp for 100GB data scratch); no 100GB build/container; no push/merge; lane commit ebf25eee records the preflight harness+receipt+docs; identity/receipt MANIFEST regenerated in this follow-up lane-commit record commit",
  "oracle_script": {
   "path": "gates/token_space_stream_oracle_w123.py",
   "sha256": "aca68bf08e82db8457a5485244736ad0b1234bccabeb4a82b0480e8387eab0a7"
