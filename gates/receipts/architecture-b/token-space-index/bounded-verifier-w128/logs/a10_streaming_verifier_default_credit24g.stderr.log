@@ -1,0 +1,33 @@
+[verify-w128] n=2455979819 docs=1606585 tokens=2454373233 policy=2 input_mode=2 credit=25769803776 threads=32 scratch=/mnt/nvme2n1/erikg/w128/scratch_a10
+[verify-w128] wavelet invariants ok: levels=17 rank_blocks=81546212 wall=0.49226s
+[verify-w128] wavelet decode -> BWT wall=15.5058s rss_kb=19020 scratch_live=7367939457
+[verify-w128] LF built wall=105.162s rss_kb=19724 scratch_live=9823919276
+[verify-w128] LF cache slots=2398418 bytes=9843107520 (cache_block=4096)
+[verify-w128] LF traversal S/pos/samples wall=846.878s sample_checked=38374685 seq_sha256=cf8535cab97c3bab6c6966381e138713220a3e08187591e523b897d99e01f93c lf_cache_hits=2453581401 lf_cache_misses=2398418 buckets=74 entry_bytes=8 rss_kb=47596 scratch_peak=36839697285
+[verify-w128] S == Tier1 stream+SEP+TERM checked=2455979818 wall=60.5127s
+[verify-w128] Q per-thread caches: threads=32 total_alloc=25478420480 slots/thread=194006 q_blocks=1798814 rss_kb=96108
+[verify-w128] sample-order pairs=38374684 bad=0 total_lcp=134311905 max_lcp=26183 wall=11.4402s
+[verify-w128] full-adjacent pairs=2455979818 bad=0 total_lcp=162358422735 max_lcp=154802 wall=667.331s
+	Command being timed: "./bin/xstk2_global_verify_streaming_w128 verify /mnt/nvme2n1/erikg/w126/a10/out/a10.xstk2 /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_ids_17bit.bin /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_counts.u32 1606585 2454373233 --threads 32 --order full --sample-order all --scratch-dir /mnt/nvme2n1/erikg/w128/scratch_a10 --json-out /mnt/nvme2n1/erikg/w128/a10_stream_default.json"
+	User time (seconds): 5674.82
+	System time (seconds): 13486.26
+	Percent of CPU this job got: 935%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 34:09.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 24950268
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 131344591
+	Voluntary context switches: 31195
+	Involuntary context switches: 28945
+	Swaps: 0
+	File system inputs: 144
+	File system outputs: 115124664
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

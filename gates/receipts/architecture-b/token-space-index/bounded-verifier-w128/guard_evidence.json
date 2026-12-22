@@ -1,0 +1,140 @@
+{
+ "design_confirmation_validation": {
+  "command": [
+   "python3",
+   "/home/erikg/worktrees/sxgc/pi-worktree-6bee6ff4-3800-439c-a8e2-c4a9b8233e5e-s0-0/gates/path_unification_guard.py",
+   "--check-confirmation",
+   "gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/design_confirmation.json"
+  ],
+  "rc": 0,
+  "stdout": "TOKEN_SPACE_INDEX_CONFIRMATION_VALID\n",
+  "valid": true
+ },
+ "lane": "W128",
+ "new_w128_code_static_scan": {
+  "classified_declaration_or_prohibition_hits": 10,
+  "files": [
+   "gates/xstk2_global_verify_streaming_w128.cpp",
+   "gates/token_space_xstk2_w128_bounded_verifier.py"
+  ],
+  "hits": [
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w128_bounded_verifier.py",
+    "line": 490,
+    "pattern": "shard_dir_virtual_base",
+    "text": "\"shard_dir_virtual_base\": re.compile(r\"\\bshard_dir\\b|MEMBER_ID_SHARD_DIR|\\bXSHD1\\b|\\bvirtual_base\\b|SHARD_MEMBER_BASE|SHARD_MEMBER_STRIDE|ShardDirRow\"),"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w128_bounded_verifier.py",
+    "line": 491,
+    "pattern": "per_shard_term",
+    "text": "\"per_shard_term\": re.compile(r\"\\bterminator_count\\b|\\bper_shard_term\\b|per[-_ ]shard[-_ ]?term|one\\s+TERM\\s+per\\s+(?:document[-_ ]disjoint\\s+)?shard\"),"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w128_bounded_verifier.py",
+    "line": 505,
+    "pattern": "semantic_shard_cap",
+    "text": "or stripped in {\"2^30_semantic_shards\", \"shard_dir\", \"per_shard_term\", \"virtual_base\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w128_bounded_verifier.py",
+    "line": 505,
+    "pattern": "shard_dir_virtual_base",
+    "text": "or stripped in {\"2^30_semantic_shards\", \"shard_dir\", \"per_shard_term\", \"virtual_base\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w128_bounded_verifier.py",
+    "line": 505,
+    "pattern": "per_shard_term",
+    "text": "or stripped in {\"2^30_semantic_shards\", \"shard_dir\", \"per_shard_term\", \"virtual_base\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w128_bounded_verifier.py",
+    "line": 515,
+    "pattern": "semantic_shard_cap",
+    "text": "or sum(1 for n in (\"2^30_semantic_shards\", \"shard_dir\", \"per_shard_term\", \"virtual_base\")"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w128_bounded_verifier.py",
+    "line": 515,
+    "pattern": "shard_dir_virtual_base",
+    "text": "or sum(1 for n in (\"2^30_semantic_shards\", \"shard_dir\", \"per_shard_term\", \"virtual_base\")"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w128_bounded_verifier.py",
+    "line": 515,
+    "pattern": "per_shard_term",
+    "text": "or sum(1 for n in (\"2^30_semantic_shards\", \"shard_dir\", \"per_shard_term\", \"virtual_base\")"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w128_bounded_verifier.py",
+    "line": 886,
+    "pattern": "shard_dir_virtual_base",
+    "text": "\"no_shard_dir\": \"shard_dir\" not in a10_parsed[\"manifest\"],"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w128_bounded_verifier.py",
+    "line": 972,
+    "pattern": "shard_aggregation",
+    "text": "if \"shards_queried\" in stderr_text or \"per_shard\" in stderr_text:"
+   }
+  ],
+  "hits_count": 10,
+  "note": "new gate files only (streaming verifier C++ and this harness); hits are prohibition prose / explicit false declarations / refusal-leak checks, no executable sharded ordering logic",
+  "ok": true,
+  "unclassified_forbidden_code_hits": []
+ },
+ "ok": true,
+ "product_source_unchanged": {
+  "base_main": "a909e90d2e1dd64aa9779744336e0c91d6950fc6",
+  "git_diff_names_vs_base": [],
+  "ok": true
+ },
+ "schema": "sxgc-w128-path-unification-guard-evidence-v1",
+ "whole_product_guard": {
+  "baseline_report_sha256": "5622f85f7befc61610080afd112461743846486e9ca05f2ca20ae67b179b5b31",
+  "command": [
+   "python3",
+   "/home/erikg/worktrees/sxgc/pi-worktree-6bee6ff4-3800-439c-a8e2-c4a9b8233e5e-s0-0/gates/path_unification_guard.py",
+   "--report",
+   "--extra-register",
+   "/home/erikg/worktrees/sxgc/pi-worktree-6bee6ff4-3800-439c-a8e2-c4a9b8233e5e-s0-0/gates/receipts/architecture-b/token-space-index/format-guard-w101/format_rules_register.json",
+   "--extra-register",
+   "/home/erikg/worktrees/sxgc/pi-worktree-6bee6ff4-3800-439c-a8e2-c4a9b8233e5e-s0-0/gates/receipts/architecture-b/token-space-index/product-xstk2-w104/format_rules_register_w104.json",
+   "--json",
+   "gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/guard_report_raw.json"
+  ],
+  "effective_forbidden": 0,
+  "effective_status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION",
+  "exact_pre_existing_baseline_matches": 370,
+  "new_token_xstk2_module_class_iii": 0,
+  "no_new_waiver_requested": true,
+  "operator_approval_sha256": "1ea28727cb0e8d0cea9bb9dd5d299288b8d9bb1318154e0c7cd5d440874138a4",
+  "raw_by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "raw_forbidden": 370,
+  "raw_hits_total": 642,
+  "raw_report": "guard_report_raw.json",
+  "raw_report_preserved_unchanged": true,
+  "raw_report_sha256": "791623b4d3316224c4fcc6e9b57653479148af02cea189268d34a3d4aac87e9f",
+  "raw_report_sha256_equals_w126_baseline_791623b4": true,
+  "raw_scanned_files": 192,
+  "raw_unregistered": 0,
+  "rc": 0,
+  "unmatched_new_or_changed_class_iii": 0
+ }
+}

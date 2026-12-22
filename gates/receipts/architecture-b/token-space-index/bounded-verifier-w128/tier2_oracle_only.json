@@ -1,0 +1,9 @@
+{
+ "frozen_tier2_a10_readonly_parity": "42/42 + depth 40/40 (this run)",
+ "frozen_tier2_a3_readonly_parity": "38/38 all range policies (fresh A3 gate this run)",
+ "no_100gb_tier2_g4": true,
+ "tier2_mutation": false,
+ "tier2_read_only": true,
+ "tier2_role": "oracle_only",
+ "tier2_used_by_product_builder": false
+}

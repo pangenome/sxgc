@@ -1,0 +1,7 @@
+{
+ "no_100gb_build_launched": true,
+ "no_100gb_container_created": true,
+ "no_100gb_output_ge_1gib_in_lane_dirs": [],
+ "no_100gb_raw_tokenization": true,
+ "note": "the only A10 container used is the pre-existing read-only W126 container; all streaming-verifier scratch extents were temporary and unlinked; no 100GB build/container/raw-tokenization command was invoked"
+}

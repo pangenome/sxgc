@@ -1,0 +1,8 @@
+[verify] n=835804 docs=2209 tokens=833594 policy=1 input_mode=2
+[verify] wavelet invariants ok: levels=17 rank_blocks=27761 wall=0.00260221s
+[verify] wavelet decode -> BWT wall=0.0654128s rss_kb=12520
+[verify] LF built wall=0.0301668s rss_kb=18616
+[verify] LF traversal S/pos/samples wall=0.0469873s sample_checked=13060 seq_sha256=7424bb34830a3cfe5b20ccc41692ebe9927d0b69b5f5da5d50c01e40b07abd54
+[verify] S == Tier1 stream+SEP+TERM checked=835803 wall=0.00127875s
+[verify] sample-order pairs=13059 bad=0 total_lcp=8200 max_lcp=18 wall=0.000626098s
+[verify] full-adjacent pairs=835803 bad=0 total_lcp=17741186 max_lcp=1291 wall=0.00746941s

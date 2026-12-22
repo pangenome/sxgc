@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w128/run/a3_gate_work/bin/xstk2_container_lab make-invalid /mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2 /mnt/nvme2n1/erikg/w128/run/a3_gate_work/invalid/member_sha_bad.xstk2 member_sha_bad
+rc=0 wall_s=0.005438
+--- stdout ---
+MADE_INVALID kind=member_sha_bad expect=TOKEN_INDEX_MEMBER_SHA_MISMATCH

@@ -1,0 +1,63 @@
+{
+ "a10_readonly_oracle": {
+  "depth_40_exact": true,
+  "frozen_tier2_42_exact": true,
+  "product_query_parity": {
+   "branch_bad": 0,
+   "count_bad": 0,
+   "next_token_bad": 0,
+   "query_bad": 0
+  },
+  "product_query_wall_s": {
+   "branch": 33.903,
+   "count": 35.292,
+   "next-token": 32.812,
+   "query_sidecar": 47.465
+  }
+ },
+ "a10_verifier_credit8g": {
+  "credit_bytes": 8589934592,
+  "elapsed_wall_time_v": "44:37.30",
+  "peak_rss_kb": 8244624,
+  "percent_cpu_time_v": "902",
+  "wall_s": 2677.295273
+ },
+ "a10_verifier_default": {
+  "credit_bytes": 25769803776,
+  "elapsed_wall_time_v": "34:09.02",
+  "peak_rss_kb": 24950268,
+  "percent_cpu_time_v": "935",
+  "wall_s": 2049.0126
+ },
+ "a3_gate_wall_s": 43.355,
+ "a3_verifier": {
+  "credit_bytes": 25769803776,
+  "peak_rss_kb": 44528,
+  "wall_s": 0.407025
+ },
+ "commands_count": 14,
+ "guard": {
+  "effective_forbidden": 0,
+  "effective_status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION",
+  "raw_report_sha256": "791623b4d3316224c4fcc6e9b57653479148af02cea189268d34a3d4aac87e9f"
+ },
+ "host": {
+  "no_tmp_scratch": true,
+  "nproc": 256,
+  "scratch_root": "/mnt/nvme2n1"
+ },
+ "lane": "W128",
+ "loadavg_end": [
+  9.36,
+  11.97,
+  16.47
+ ],
+ "loadavg_start": [
+  7.58,
+  13.36,
+  17.98
+ ],
+ "no_100gb_build_or_container": true,
+ "schema": "sxgc-w128-bounded-verifier-metrics-v1",
+ "wall_s_total": 228.81
+}
