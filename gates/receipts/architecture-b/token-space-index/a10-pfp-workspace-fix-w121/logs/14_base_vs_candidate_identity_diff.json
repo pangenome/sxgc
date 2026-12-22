@@ -1,0 +1,173 @@
+{
+ "100m_k0": {
+  "base_bytes": 62395272,
+  "base_sha256": "2cd75a1c3ceeff235b65faa052c16ff373d64dfaf5e394900e3fe261157cc4eb",
+  "candidate_bytes": 62395272,
+  "candidate_sha256": "45be1b21853ba34667ad77ca454420c0e46d8ffdf64a31ddb3b7d75e58849900",
+  "diff_byte_count": 276,
+  "diff_explanation": "All differences are the embedded compiled_artifact_bytes/compiled_artifact_sha256, tokenizer implementation_sha256 derived from them, dependent manifest/header hashes and footer checksum. Logical index digest and output size are exact.",
+  "diff_range_count": 17,
+  "diff_ranges": [
+   [
+    516,
+    547
+   ],
+   [
+    2240,
+    2243
+   ],
+   [
+    2274,
+    2275
+   ],
+   [
+    2277,
+    2308
+   ],
+   [
+    2311,
+    2336
+   ],
+   [
+    2658,
+    2676
+   ],
+   [
+    2678,
+    2698
+   ],
+   [
+    2700,
+    2700
+   ],
+   [
+    2702,
+    2706
+   ],
+   [
+    2710,
+    2721
+   ],
+   [
+    6525,
+    6543
+   ],
+   [
+    6545,
+    6565
+   ],
+   [
+    6567,
+    6567
+   ],
+   [
+    6569,
+    6573
+   ],
+   [
+    6577,
+    6588
+   ],
+   [
+    62394736,
+    62394767
+   ],
+   [
+    62395232,
+    62395263
+   ]
+  ],
+  "sizes_equal": true
+ },
+ "100m_k0_logical": {
+  "base": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+  "candidate": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+  "equal": true
+ },
+ "a3_k0": {
+  "base_bytes": 2983904,
+  "base_sha256": "17455cc103ef916921aec325048a2562d132a68b92855f94b07d35c196885372",
+  "candidate_bytes": 2983904,
+  "candidate_sha256": "c4ce6795b59deb2be79ac819b7258633ebb4d7eb1fb54eece163f9b9d4d12545",
+  "diff_byte_count": 276,
+  "diff_explanation": "All differences are the embedded compiled_artifact_bytes/compiled_artifact_sha256, tokenizer implementation_sha256 derived from them, dependent manifest/header hashes and footer checksum. Logical index digest and output size are exact.",
+  "diff_range_count": 17,
+  "diff_ranges": [
+   [
+    516,
+    547
+   ],
+   [
+    2197,
+    2200
+   ],
+   [
+    2231,
+    2232
+   ],
+   [
+    2234,
+    2265
+   ],
+   [
+    2268,
+    2293
+   ],
+   [
+    2615,
+    2633
+   ],
+   [
+    2635,
+    2655
+   ],
+   [
+    2657,
+    2657
+   ],
+   [
+    2659,
+    2663
+   ],
+   [
+    2667,
+    2678
+   ],
+   [
+    6469,
+    6487
+   ],
+   [
+    6489,
+    6509
+   ],
+   [
+    6511,
+    6511
+   ],
+   [
+    6513,
+    6517
+   ],
+   [
+    6521,
+    6532
+   ],
+   [
+    2983368,
+    2983399
+   ],
+   [
+    2983864,
+    2983895
+   ]
+  ],
+  "sizes_equal": true
+ },
+ "a3_k0_logical": {
+  "base": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+  "candidate": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+  "equal": true
+ },
+ "schema": "sxgc-w121-base-vs-candidate-output-diff-v1"
+}

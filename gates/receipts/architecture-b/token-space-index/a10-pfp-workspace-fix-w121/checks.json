@@ -1,0 +1,358 @@
+{
+ "a10_persisted_qids_pfp_proof": {
+  "chain_p2_to_l7_and_lifts": {
+   "all_rc_zero": true,
+   "census": {
+    "l1": [
+     2455979819,
+     79406147,
+     75878820,
+     2393229742,
+     100279
+    ],
+    "l2": [
+     79406147,
+     2560650,
+     2545206,
+     79061732,
+     75878819
+    ],
+    "l3": [
+     2560650,
+     82301,
+     82252,
+     2559885,
+     2545205
+    ],
+    "l4": [
+     82301,
+     2761,
+     2761,
+     82301,
+     82251
+    ],
+    "l5": [
+     2761,
+     98,
+     98,
+     2761,
+     2760
+    ],
+    "l6": [
+     98,
+     3,
+     3,
+     98,
+     97
+    ],
+    "l7": [
+     3,
+     1,
+     1,
+     3,
+     2
+    ]
+   },
+   "l1_inverse_sha256": "22a5992c3d95e393c8622d6d80fc8cb8ab867c12539d42d50c03e9c6fed5a824",
+   "log": "logs/a10_chain_proof.json",
+   "p2...l7_note": "P2 n=79,406,147 -> workspace 1,905,747,528 B; P3+ floor 1 GiB; P2..P7 parse and P7->P6..P2->P1 lifts all rc=0 with unchanged lift grants (2 GiB/2 GiB), total chain wall ~34.0 s",
+   "stage_wall_s": {
+    "pfp_lift P2->P1": 13.584,
+    "pfp_lift P3->P2": 0.143,
+    "pfp_lift P4->P3": 0.017,
+    "pfp_lift P5->P4": 0.013,
+    "pfp_lift P6->P5": 0.012,
+    "pfp_lift P7->P6": 0.013,
+    "pfp_parse P1": 19.451,
+    "pfp_parse P2": 0.686,
+    "pfp_parse P3": 0.026,
+    "pfp_parse P4": 0.006,
+    "pfp_parse P5": 0.006,
+    "pfp_parse P6": 0.005,
+    "pfp_parse P7": 0.005
+   }
+  },
+  "note": "No full A10 10GB token-build (would re-run ~65 min tokenization) and no A10 container produced in W121. Proof starts from W119 persisted exact Q.ids read-only and runs unchanged bundled pfp_parse/pfp_lift source with the derived grants.",
+  "p1_candidate_budget_exact": {
+   "l1_files": {
+    "census": {
+     "bytes": 40,
+     "sha256": "fd59c8eec3f9a648de4789cf3733bab6f360bf7cf0894b3dd284530c05acc764"
+    },
+    "inverse": {
+     "bytes": 317624652,
+     "sha256": "22a5992c3d95e393c8622d6d80fc8cb8ab867c12539d42d50c03e9c6fed5a824"
+    },
+    "parse.u64": {
+     "bytes": 317624652,
+     "sha256": "c453464fadf4d21bcae3f863ced0cd6f833479aab5ac62b5d1eec159f9ca76c8"
+    },
+    "typemeta": {
+     "bytes": 607030624,
+     "sha256": "5a0e95ba2150040ee830988418714727a3f1567f92fbe27afdb01c78a8ab0e3e"
+    }
+   },
+   "log": "logs/13_a10_p1_candidate_budget.stderr.log",
+   "max_rss_gib": 41.598,
+   "max_rss_kb": 43619868,
+   "occurrences": 79406147,
+   "owned_offsets": 2393229742,
+   "rc": 0,
+   "scratch_cap_bytes": 19647838552,
+   "scratch_final_bytes": 1242279904,
+   "scratch_over": 0,
+   "scratch_peak_bytes": 4446744336,
+   "tail_budget": 29469896900,
+   "tail_bytes": 21299072720,
+   "tail_spill_bytes": 0,
+   "wall_s": 23.03,
+   "words": 75878820,
+   "workers": 16,
+   "workspace_bytes": 58943515656
+  },
+  "qids": {
+   "bytes": 9823919340,
+   "path": "/tmp/w119-a10/run1/scratch/k1048576_direct_mode2/symbol-expansion/Q.ids",
+   "read_only": true,
+   "sha256": "a66408a2c257f92030b95360464cfd5fa3f91c16d2e71ac39b38ac3aa3f9ba6e"
+  },
+  "scratch_and_rss_bounds": {
+   "a10_build_rss_cap_bytes": 137438953472,
+   "a10_scratch_order_cap_bytes": 32000000000,
+   "conservative_total_qids_plus_p1_parse_peak_bytes": 14270663676,
+   "external_chain_scratch_monitor_peak_bytes": 12691014224,
+   "p1_child_max_rss_bytes": 44666744832,
+   "p1_parse_scratch_peak_bytes": 4446744336,
+   "persisted_qids_bytes": 9823919340,
+   "rss_within_cap_with_ample_margin": true,
+   "tree_rss_note": "W121 measured only the pfp_parse child (max RSS 41.60 GiB) on persisted W119 Q.ids; no full token-build/tree measurement. Parent xsa during P1 holds symbol tape + Q (~19.65 GB) plus child, an estimated ~61 GiB tree peak, well below 128 GiB, but W122 must measure the full build tree RSS honestly.",
+   "within_32gb_cap": true
+  },
+  "workspace_invariance": {
+   "candidate_mode_workspace_bytes": 58943515656,
+   "census_sha256_identical_all": true,
+   "note": "Changing the naming-workspace grant changes only tail residency/scratch, never P1 naming output",
+   "parse_u64_sha256_identical_all": true,
+   "resident_mode_workspace_bytes": 52000000000,
+   "spill_mode_workspace_bytes": 19916274008,
+   "typemeta_sha256_identical_all": true
+  }
+ },
+ "a3_100mb_exact_identity": {
+  "100m_k0": {
+   "base": {
+    "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+    "out_bytes": 62395272,
+    "out_sha256": "2cd75a1c3ceeff235b65faa052c16ff373d64dfaf5e394900e3fe261157cc4eb"
+   },
+   "candidate": {
+    "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+    "out_bytes": 62395272,
+    "out_sha256": "45be1b21853ba34667ad77ca454420c0e46d8ffdf64a31ddb3b7d75e58849900"
+   },
+   "diff_byte_count": 276,
+   "diff_explanation": "All differences are the embedded compiled_artifact_bytes/compiled_artifact_sha256, tokenizer implementation_sha256 derived from them, dependent manifest/header hashes and footer checksum. Logical index digest and output size are exact.",
+   "diff_range_count": 17,
+   "logical_index_sha256_equal": true,
+   "matches_w104_w119_100mb_logical_pin": true,
+   "output_size_equal": true
+  },
+  "a3_k0": {
+   "base": {
+    "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+    "out_bytes": 2983904,
+    "out_sha256": "17455cc103ef916921aec325048a2562d132a68b92855f94b07d35c196885372"
+   },
+   "candidate": {
+    "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+    "out_bytes": 2983904,
+    "out_sha256": "c4ce6795b59deb2be79ac819b7258633ebb4d7eb1fb54eece163f9b9d4d12545"
+   },
+   "deterministic_rebuild_same_binary_identical": true,
+   "deterministic_rebuild_sha256": "c4ce6795b59deb2be79ac819b7258633ebb4d7eb1fb54eece163f9b9d4d12545",
+   "diff_byte_count": 276,
+   "diff_explanation": "All differences are the embedded compiled_artifact_bytes/compiled_artifact_sha256, tokenizer implementation_sha256 derived from them, dependent manifest/header hashes and footer checksum. Logical index digest and output size are exact.",
+   "diff_range_count": 17,
+   "logical_index_sha256_equal": true,
+   "output_size_equal": true
+  },
+  "a3_validated_tier1_candidate": {
+   "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+   "mode": "builtin_tokenizer_local_direct_validated_against_tier1",
+   "note": "W120 map.path binding fix remains effective; token_tokenizer A3 mode-a exact and A10 manifest preflight tests pass",
+   "out_bytes": 2991432,
+   "out_sha256": "0e1d1d6a7528a20083fd344cdd38ebaa8cb1a34abd3765da334db84ae55d8231",
+   "rc": 0
+  },
+  "diff_file": "logs/14_base_vs_candidate_identity_diff.json"
+ },
+ "acceptance_claimed": false,
+ "base_main_commit": "a6bde5bb451ab148f66a135faba3d81c4ea33ebe",
+ "blocker_and_semantics": {
+  "actual_parse_semantics": {
+   "a10_arithmetic": {
+    "decoded_u64_bytes": 19647838552,
+    "measured_19_9gb_workspace_only": {
+     "conclusion": "Passing parse.cpp:386 alone is insufficient for A10: an n*8-only grant admits only arena/2~10GB tails, spills 21.3GB to ambiguous.tails, and pushes total scratch (Q.ids+parse) to ~34.9GB > approved 32GB cap. The charged grant therefore includes a bounded tail arena so A10 tails stay resident.",
+     "exceeds_32gb_scratch_order_cap": true,
+     "parse_scratch_peak_bytes": 25110567880,
+     "scratch_cap_bytes": 32000000000,
+     "tail_budget_bytes": 9956276076,
+     "tail_spill_bytes": 21299072720,
+     "total_with_persisted_qids_bytes": 34934485220,
+     "workspace_bytes": 19916274008
+    },
+    "observed_p1_occurrences": 79406147,
+    "observed_p1_tail_bytes": 21299072720,
+    "observed_p1_words": 75878820,
+    "old_naming_workspace_bytes": 1073741824,
+    "old_scratch_cap_bytes": 4294967296,
+    "ratio_needed_vs_old_workspace": 18.298,
+    "w119_persisted_qids_symbols": 2455979819
+   },
+   "arg4_SORT_BYTES_is_memory_naming_workspace": "parse(path,dir,workers,memory,cap); check(memory>fixed+workers*sizeof(Occ)); ids-level bytes=n*8; check(bytes<=memory-fixed) at line 386; arena=memory-fixed; tail_budget=arena/2; resident tails if volume<=tail_budget else ambiguous.tails spill. This was hardcoded PFP_SORT_BYTES = 1<<30 (1 GiB) in symbol_expansion.rs.",
+   "arg5_SCRATCH_BYTES_is_cap_disk_scratch": "Scratch{cap} tracks disk/scratch metadata (occ.ends, parse.u64 initial/final, naming.records, ambiguous.tails, typemeta); cap is a live gauge with a naming-floor refusal; it is not RSS. This was hardcoded PFP_SCRATCH_BYTES = 1<<32 (4 GiB).",
+   "parse_cpp_location": "xsa/runtime/pfp/parse.cpp:364-386, 479, 483"
+  },
+  "w119_blocker_recorded": {
+   "observed_error": "xsa: error: token-build: TOKEN_SPACE_EXPANSION_STAGE_FAILED: pfp_parse P1 exited exit status: 1: pfp: packed lower decode exceeds naming workspace",
+   "w119_description": "recorded as hardcoded 4 GiB naming workspace (PFP_SCRATCH_BYTES = 1<<32)",
+   "w119_evidence": [
+    "gates/token_space_xstk2_w119.py checks.pfp_naming_workspace_blocker",
+    "/tmp/w119-a10/run1/builds/k1048576_direct_mode2/build_record.json"
+   ]
+  }
+ },
+ "fix": {
+  "fail_closed_before_allocation": true,
+  "naming_workspace_grant": {
+   "100mb_24270243_value": 1073741824,
+   "a10_2455979819_value": 58943515656,
+   "a10_tail_budget_after_fixed_bytes": 29469896900,
+   "a10_tail_bytes_observed": 21299072720,
+   "a10_tail_spill_observed": 0,
+   "a10_value_gib": 54.897,
+   "a3_835804_value": 1073741824,
+   "constants": {
+    "PFP_DECODE_BYTES_PER_SYMBOL": 8,
+    "PFP_MAX_NAMING_WORKSPACE_BYTES": 68719476736,
+    "PFP_SORT_BYTES_floor": 1073741824,
+    "PFP_TAIL_ARENA_BYTES_PER_SYMBOL": 16,
+    "PFP_WORKSPACE_BYTES_PER_SYMBOL": 24
+   },
+   "formula": "max(1 GiB, n * 24) where 24 = 8 B decoded u64 lower tape + 16 B bounded tail arena",
+   "max_n_at_cap": 2863311530,
+   "refusal": "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED on checked_mul overflow or charged > 64 GiB; evaluated before Q.ids write / corpus-proportional temporary allocation"
+  },
+  "no_format_container_cli_change": true,
+  "no_hidden_flag_env_chooser": true,
+  "parse_scratch_cap_grant": {
+   "100mb_value": 4294967296,
+   "a10_value": 19647838552,
+   "a3_value": 4294967296,
+   "constants": {
+    "PFP_MAX_SCRATCH_BYTES": 32000000000,
+    "PFP_SCRATCH_BYTES_PER_SYMBOL": 8,
+    "PFP_SCRATCH_BYTES_floor": 4294967296
+   },
+   "formula": "max(4 GiB, n * 8), bounded by approved 32,000,000,000 B A10 scratch/order cap",
+   "note": "disk scratch/order ledger grant, not RSS"
+  },
+  "recursive_levels": "P1 charged on Q symbol count n; P2..Pk charged on each upper census m (packed lower symbol count), so every parse level is derived and bounded",
+  "source": "xsa/src/symbol_expansion.rs",
+  "w120_map_path_fix_untouched": true
+ },
+ "guard": {
+  "effective": {
+   "effective_forbidden": 0,
+   "new_token_xstk2_module_class_iii": 0,
+   "path": "logs/guard_effective.json",
+   "sha256": "0e0cbee71a6c0dbb7a5008a3678aad04e7158386682966fef2ff75cbc50cc410",
+   "status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION",
+   "unmatched_new_or_changed_class_iii": 0
+  },
+  "no_new_waiver": true,
+  "raw_report": {
+   "by_class": {
+    "i": 126,
+    "ii": 146,
+    "iii": 370,
+    "unregistered": 0
+   },
+   "hits_total": 642,
+   "path": "logs/guard_report_raw.json",
+   "scanned_files": 191,
+   "sha256": "61a640abdb8286373bde2af9b661b447375bdf53e2d96c1b59d3b52cbe50bad0",
+   "unregistered": 0
+  },
+  "raw_report_identical_to_w120_baseline_scan": true
+ },
+ "lane": "W121",
+ "no_mutation": {
+  "assets_pre_post_snapshot_identical": true,
+  "historical_receipts_unchanged": true,
+  "no_a10_container_produced": true,
+  "snapshot_paths": [
+   "a10_meta",
+   "a10_raw",
+   "a10_seps",
+   "a10_tier1_manifest",
+   "a10_tier2_manifest",
+   "a10_tier2_oracle",
+   "a3_raw",
+   "a3_seps",
+   "a3_tier1_manifest",
+   "a3_tier2_manifest",
+   "tokenizer",
+   "tokenizer_config"
+  ],
+  "snapshots": [
+   "logs/assets_pre_snapshot.json",
+   "logs/assets_post_snapshot.json"
+  ],
+  "tier1_tier2_raw_map_container_unchanged": true,
+  "w119_qids_read_only": true
+ },
+ "remaining_a10_gate_steps": [
+  "Merge W121 (no push/merge in lane) and build a fresh candidate binary from merged main.",
+  "W122 reruns the bounded A10 10GB W119 gate on the approved A10 assets: full 10GB token-build (tokenization ~65 min) with P1 workspace 58,943,515,656 B and scratch cap 19,647,838,552 B, then P2..lift and owned-offset expansion/global index/wavelet/pack.",
+  "W122 records final caps: peak RSS <=128 GiB, total scratch/order <=32 GB, wall <=6 h, XSTK2 storage <=8 GB, honest query RSS/latency; no acceptance until W122 completes.",
+  "W122 reruns W119 mode3 --validate-against-tier1 read-only A10 Tier-1 validation using merged W120 map.path fix plus W121 workspace fix.",
+  "W122 runs W119 predeclared probes/oracle/direct-vs-sidecar/range-invariance/refusal/query parity on the produced A10 container."
+ ],
+ "schema": "sxgc-w121-a10-pfp-workspace-fix-checks-v1",
+ "status": "PASS_LOCAL_A10_NAMING_WORKSPACE_FIX_TESTS_AND_PERSISTED_A10_PFP_CHAIN; NO_A10_ACCEPTANCE_CLAIM; W122_GATE_RERUN_REQUIRED",
+ "tests": {
+  "added_or_updated": [
+   "xsa/src/symbol_expansion.rs::tests::pfp_naming_workspace_is_charged_bounded_and_preserves_small_tape_floor",
+   "xsa/src/symbol_expansion.rs::tests::pfp_naming_workspace_refuses_above_explicit_cap"
+  ],
+  "full_cargo_test": {
+   "failed": 5,
+   "ignored": 2,
+   "known_preexisting_failures": [
+    "build_pfp::forward::tests::forward_dense_starts_giant_and_end",
+    "chain::tests::finish_as_gb_parses_and_defaults",
+    "chain::tests::skip_fit_check_is_the_flag_and_allow_infeasible_is_a_silent_alias",
+    "chain::tests::wit_ram_over_the_memory_cap_is_refused",
+    "qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2"
+   ],
+   "log": "logs/03_cargo_test_full.log",
+   "no_new_failures": true,
+   "passed": 150
+  },
+  "symbol_expansion_targeted": {
+   "failed": 0,
+   "ignored": 0,
+   "log": "logs/02_cargo_test_symbol_expansion.log",
+   "passed": 5
+  },
+  "token_tokenizer_targeted": {
+   "failed": 0,
+   "ignored": 0,
+   "log": "logs/04_cargo_test_token_tokenizer.log",
+   "note": "includes A3 mode-a exact validation, A10 manifest binding preflight, and map.path fail-closed tests",
+   "passed": 10
+  }
+ }
+}

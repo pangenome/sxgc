@@ -1,0 +1,246 @@
+{
+ "census": {
+  "l1": [
+   2455979819,
+   79406147,
+   75878820,
+   2393229742,
+   100279
+  ],
+  "l2": [
+   79406147,
+   2560650,
+   2545206,
+   79061732,
+   75878819
+  ],
+  "l3": [
+   2560650,
+   82301,
+   82252,
+   2559885,
+   2545205
+  ],
+  "l4": [
+   82301,
+   2761,
+   2761,
+   82301,
+   82251
+  ],
+  "l5": [
+   2761,
+   98,
+   98,
+   2761,
+   2760
+  ],
+  "l6": [
+   98,
+   3,
+   3,
+   98,
+   97
+  ],
+  "l7": [
+   3,
+   1,
+   1,
+   3,
+   2
+  ]
+ },
+ "l1_files": {
+  "census": {
+   "bytes": 40,
+   "sha256": "fd59c8eec3f9a648de4789cf3733bab6f360bf7cf0894b3dd284530c05acc764"
+  },
+  "inverse": {
+   "bytes": 317624652,
+   "sha256": "22a5992c3d95e393c8622d6d80fc8cb8ab867c12539d42d50c03e9c6fed5a824"
+  },
+  "parse.u64": {
+   "bytes": 317624652,
+   "sha256": "c453464fadf4d21bcae3f863ced0cd6f833479aab5ac62b5d1eec159f9ca76c8"
+  },
+  "typemeta": {
+   "bytes": 607030624,
+   "sha256": "5a0e95ba2150040ee830988418714727a3f1567f92fbe27afdb01c78a8ab0e3e"
+  }
+ },
+ "qids": {
+  "bytes": 9823919340,
+  "path": "/tmp/w119-a10/run1/scratch/k1048576_direct_mode2/symbol-expansion/Q.ids",
+  "sha256": "a66408a2c257f92030b95360464cfd5fa3f91c16d2e71ac39b38ac3aa3f9ba6e"
+ },
+ "schema": "sxgc-w121-a10-pfp-chain-proof-v1",
+ "scratch_peak_within_cap": true,
+ "scratch_total_limit_bytes": 32000000000,
+ "stages": [
+  {
+   "n": 2455979819,
+   "rc": 0,
+   "scratch_cap_bytes": 19647838552,
+   "stage": "pfp_parse P1",
+   "stderr": [
+    "PFP_GATHER pages_touched=4796683 page_faults_maj=143288 text_accesses=4796683 corpus_sweeps=3 tied_keys=4439518 tied_occurrences=72155105 tail_bytes=21299072720 tail_budget=29469896900 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=72155105 gathered_bytes=19647211864 bytes_read_at_start=0 bytes_read_at_end=348160 bytes_written=5053784064 corpus_bytes=19647838552 amplification=0.000",
+    "PFP_ID_PARSE symbols=2455979819 count_passes=1 trigger_scans=1 occurrences=79406147 words=75878820 owned_offsets=2393229742 naming=msd_radix record_bytes=3176245880 target_records=620361 max_residual=316962 external_merge_passes=0 scan_s=2.897642 root_s=1.919570 radix_s=2.048936 gather_s=2.504183 name_s=3.892708 scratch_peak=4446744336 scratch_final=1242279904 scratch_over=0 workers=16 root_workers=8"
+   ],
+   "wall_s": 19.451,
+   "workspace_bytes": 58943515656
+  },
+  {
+   "n": 79406147,
+   "rc": 0,
+   "scratch_cap_bytes": 4294967296,
+   "stage": "pfp_parse P2",
+   "stderr": [
+    "PFP_GATHER pages_touched=19310 page_faults_maj=137 text_accesses=19310 corpus_sweeps=3 tied_keys=21927 tied_occurrences=58853 tail_bytes=16873248 tail_budget=951012836 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=58853 gathered_bytes=79093760 bytes_read_at_start=0 bytes_read_at_end=4096 bytes_written=163770368 corpus_bytes=635249176 amplification=0.000",
+    "PFP_ID_PARSE symbols=79406147 count_passes=1 trigger_scans=1 occurrences=2560650 words=2545206 owned_offsets=79061732 naming=msd_radix record_bytes=102426000 target_records=20006 max_residual=1612 external_merge_passes=0 scan_s=0.081848 root_s=0.053501 radix_s=0.063468 gather_s=0.013274 name_s=0.026067 scratch_peak=143396504 scratch_final=40847016 scratch_over=0 workers=16 root_workers=8"
+   ],
+   "wall_s": 0.686,
+   "workspace_bytes": 1905747528
+  },
+  {
+   "n": 2560650,
+   "rc": 0,
+   "scratch_cap_bytes": 4294967296,
+   "stage": "pfp_parse P3",
+   "stderr": [
+    "PFP_GATHER pages_touched=173 page_faults_maj=37 text_accesses=173 corpus_sweeps=3 tied_keys=134 tied_occurrences=284 tail_bytes=81280 tail_budget=535009984 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=284 gathered_bytes=708608 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=5271552 corpus_bytes=20485200 amplification=0.000",
+    "PFP_ID_PARSE symbols=2560650 count_passes=1 trigger_scans=1 occurrences=82301 words=82252 owned_offsets=2559885 naming=msd_radix record_bytes=3292040 target_records=643 max_residual=6 external_merge_passes=0 scan_s=0.003298 root_s=0.001894 radix_s=0.001898 gather_s=0.004295 name_s=0.001887 scratch_peak=4608960 scratch_final=1316592 scratch_over=0 workers=16 root_workers=8"
+   ],
+   "wall_s": 0.026,
+   "workspace_bytes": 1073741824
+  },
+  {
+   "n": 82301,
+   "rc": 0,
+   "scratch_cap_bytes": 4294967296,
+   "stage": "pfp_parse P4",
+   "stderr": [
+    "PFP_GATHER pages_touched=0 page_faults_maj=5 text_accesses=0 corpus_sweeps=2 tied_keys=0 tied_occurrences=0 tail_bytes=0 tail_budget=535009984 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=0 gathered_bytes=0 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=180224 corpus_bytes=658408 amplification=0.000",
+    "PFP_ID_PARSE symbols=82301 count_passes=1 trigger_scans=1 occurrences=2761 words=2761 owned_offsets=82301 naming=msd_radix record_bytes=110440 target_records=24 max_residual=0 external_merge_passes=0 scan_s=0.000511 root_s=0.000232 radix_s=0.000482 gather_s=0.000195 name_s=0.000907 scratch_peak=154720 scratch_final=38822 scratch_over=0 workers=16 root_workers=8"
+   ],
+   "wall_s": 0.006,
+   "workspace_bytes": 1073741824
+  },
+  {
+   "n": 2761,
+   "rc": 0,
+   "scratch_cap_bytes": 4294967296,
+   "stage": "pfp_parse P5",
+   "stderr": [
+    "PFP_GATHER pages_touched=0 page_faults_maj=0 text_accesses=0 corpus_sweeps=2 tied_keys=0 tied_occurrences=0 tail_bytes=0 tail_budget=535009984 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=0 gathered_bytes=0 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=16384 corpus_bytes=22088 amplification=0.000",
+    "PFP_ID_PARSE symbols=2761 count_passes=1 trigger_scans=1 occurrences=98 words=98 owned_offsets=2761 naming=msd_radix record_bytes=3920 target_records=24 max_residual=0 external_merge_passes=0 scan_s=0.000157 root_s=0.000108 radix_s=0.000420 gather_s=0.000049 name_s=0.001223 scratch_peak=5592 scratch_final=1246 scratch_over=0 workers=16 root_workers=8"
+   ],
+   "wall_s": 0.006,
+   "workspace_bytes": 1073741824
+  },
+  {
+   "n": 98,
+   "rc": 0,
+   "scratch_cap_bytes": 4294967296,
+   "stage": "pfp_parse P6",
+   "stderr": [
+    "PFP_GATHER pages_touched=0 page_faults_maj=0 text_accesses=0 corpus_sweeps=2 tied_keys=0 tied_occurrences=0 tail_bytes=0 tail_budget=535009984 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=0 gathered_bytes=0 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=16384 corpus_bytes=784 amplification=0.000",
+    "PFP_ID_PARSE symbols=98 count_passes=1 trigger_scans=1 occurrences=3 words=3 owned_offsets=98 naming=msd_radix record_bytes=120 target_records=24 max_residual=0 external_merge_passes=0 scan_s=0.000154 root_s=0.000109 radix_s=0.000394 gather_s=0.000040 name_s=0.000259 scratch_peak=318 scratch_final=198 scratch_over=0 workers=16 root_workers=8"
+   ],
+   "wall_s": 0.005,
+   "workspace_bytes": 1073741824
+  },
+  {
+   "n": 3,
+   "rc": 0,
+   "scratch_cap_bytes": 4294967296,
+   "stage": "pfp_parse P7",
+   "stderr": [
+    "PFP_GATHER pages_touched=0 page_faults_maj=0 text_accesses=0 corpus_sweeps=2 tied_keys=0 tied_occurrences=0 tail_bytes=0 tail_budget=535009984 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=0 gathered_bytes=0 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=16384 corpus_bytes=24 amplification=0.000",
+    "PFP_ID_PARSE symbols=3 count_passes=1 trigger_scans=1 occurrences=1 words=1 owned_offsets=3 naming=msd_radix record_bytes=40 target_records=24 max_residual=0 external_merge_passes=0 scan_s=0.000141 root_s=0.000106 radix_s=0.000424 gather_s=0.000042 name_s=0.000072 scratch_peak=218 scratch_final=178 scratch_over=0 workers=16 root_workers=8"
+   ],
+   "wall_s": 0.005,
+   "workspace_bytes": 1073741824
+  },
+  {
+   "free_bytes": 2147483648,
+   "rc": 0,
+   "sort_bytes": 2147483648,
+   "stage": "pfp_lift P7->P6",
+   "stderr": [
+    "XSA_SHAPE site=lift choice=resident footprint=24 grant=2147483648 reason=footprint_fits_grant margin=1498820608 sequential_footprint=133 inverse_bytes=67 sink_arrays=66",
+    "PFP_LIFT_LANES wave=1 requested=16 lanes=3 units=1,1,1 slots=3 ranges=3 wave_units=3 nonempty_lanes=3 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=3 expand_team=3",
+    "PFP_LIFT_TIME view=0.000 count=0.001 plan=0.000 route=0.009 sort=0.000 expand=0.000 finish=0.000 total=0.010 waves=1 team_sum=3 expand_team_sum=3 expand_lanes_max=3 ranges=3 slots=3 extent=3 workers=16",
+    "PFP_LIFT lower=3 upper=1 words=1 ranges=3 slots=3 counted=3 routed=3 ordered=3 shared_groups=0 ranks=3 posting_bytes=48 array_bound=67704883 lower_resident_bytes=67 slab_pages=1 slab_pages_needed=1 slab_complete=1 slab_evictions=0 slab_reloads=0"
+   ],
+   "wall_s": 0.013
+  },
+  {
+   "free_bytes": 2147483648,
+   "rc": 0,
+   "sort_bytes": 2147483648,
+   "stage": "pfp_lift P6->P5",
+   "stderr": [
+    "XSA_SHAPE site=lift choice=resident footprint=784 grant=2147483648 reason=footprint_fits_grant margin=1501372416 sequential_footprint=1778 inverse_bytes=162 sink_arrays=1616",
+    "PFP_LIFT_LANES wave=1 requested=16 lanes=16 units=3,4,3,4,7,7,7,7,7,7,7,7,7,7,7,7 slots=98 ranges=14 wave_units=98 nonempty_lanes=16 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=14 expand_team=14",
+    "PFP_LIFT_TIME view=0.000 count=0.001 plan=0.000 route=0.009 sort=0.000 expand=0.000 finish=0.000 total=0.010 waves=1 team_sum=16 expand_team_sum=14 expand_lanes_max=14 ranges=14 slots=98 extent=98 workers=16",
+    "PFP_LIFT lower=98 upper=3 words=3 ranges=14 slots=98 counted=98 routed=98 ordered=98 shared_groups=0 ranks=98 posting_bytes=1568 array_bound=75892330 lower_resident_bytes=162 slab_pages=1 slab_pages_needed=1 slab_complete=1 slab_evictions=0 slab_reloads=0"
+   ],
+   "wall_s": 0.012
+  },
+  {
+   "free_bytes": 2147483648,
+   "rc": 0,
+   "sort_bytes": 2147483648,
+   "stage": "pfp_lift P5->P4",
+   "stderr": [
+    "XSA_SHAPE site=lift choice=resident footprint=22088 grant=2147483648 reason=footprint_fits_grant margin=1509281792 sequential_footprint=27114 inverse_bytes=5586 sink_arrays=21528",
+    "PFP_LIFT_LANES wave=1 requested=16 lanes=16 units=176,176,176,176,176,176,176,176,176,176,176,176,176,176,176,121 slots=2761 ranges=16 wave_units=2761 nonempty_lanes=16 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=16 expand_team=16",
+    "PFP_LIFT_TIME view=0.000 count=0.001 plan=0.000 route=0.009 sort=0.000 expand=0.000 finish=0.000 total=0.010 waves=1 team_sum=16 expand_team_sum=16 expand_lanes_max=16 ranges=16 slots=2761 extent=2761 workers=16",
+    "PFP_LIFT lower=2761 upper=98 words=98 ranges=16 slots=2761 counted=2761 routed=2761 ordered=2761 shared_groups=0 ranks=2761 posting_bytes=44176 array_bound=101333058 lower_resident_bytes=5586 slab_pages=6 slab_pages_needed=6 slab_complete=1 slab_evictions=0 slab_reloads=0"
+   ],
+   "wall_s": 0.013
+  },
+  {
+   "free_bytes": 2147483648,
+   "rc": 0,
+   "sort_bytes": 2147483648,
+   "stage": "pfp_lift P4->P3",
+   "stderr": [
+    "XSA_SHAPE site=lift choice=resident footprint=658408 grant=2147483648 reason=footprint_fits_grant margin=1509314560 sequential_footprint=820812 inverse_bytes=329268 sink_arrays=491544",
+    "PFP_LIFT_LANES wave=1 requested=16 lanes=16 units=5380,5382,5378,5377,5378,5381,5379,5378,5377,5378,5379,5377,5383,5379,5380,1615 slots=82301 ranges=16 wave_units=82301 nonempty_lanes=16 lane_wall_max=0.001 lane_wall_mean=0.000 sort_wall=0.001 expand_wall=0.000 expand_lanes=16 expand_team=16",
+    "PFP_LIFT_TIME view=0.000 count=0.001 plan=0.000 route=0.010 sort=0.001 expand=0.000 finish=0.000 total=0.014 waves=1 team_sum=16 expand_team_sum=16 expand_lanes_max=16 ranges=16 slots=82301 extent=82301 workers=16",
+    "PFP_LIFT lower=82301 upper=2761 words=2761 ranges=16 slots=82301 counted=82301 routed=82301 ordered=82301 shared_groups=0 ranks=82301 posting_bytes=1316816 array_bound=104308340 lower_resident_bytes=329268 slab_pages=161 slab_pages_needed=161 slab_complete=1 slab_evictions=0 slab_reloads=0"
+   ],
+   "wall_s": 0.017
+  },
+  {
+   "free_bytes": 2147483648,
+   "rc": 0,
+   "sort_bytes": 2147483648,
+   "stage": "pfp_lift P3->P2",
+   "stderr": [
+    "XSA_SHAPE site=lift choice=resident footprint=20485200 grant=2147483648 reason=footprint_fits_grant margin=1510305792 sequential_footprint=18860672 inverse_bytes=10242664 sink_arrays=8618008",
+    "PFP_LIFT_LANES wave=1 requested=16 lanes=16 units=164817,165269,165248,164568,164681,164676,164609,164705,164791,164714,164721,164840,164594,164688,164811,88153 slots=2559885 ranges=16 wave_units=2559885 nonempty_lanes=16 lane_wall_max=0.019 lane_wall_mean=0.017 sort_wall=0.030 expand_wall=0.011 expand_lanes=16 expand_team=16",
+    "PFP_LIFT_TIME view=0.004 count=0.015 plan=0.000 route=0.046 sort=0.030 expand=0.011 finish=0.011 total=0.117 waves=1 team_sum=16 expand_team_sum=16 expand_lanes_max=16 ranges=16 slots=2559885 extent=2559885 workers=16",
+    "PFP_LIFT lower=2560650 upper=82301 words=82252 ranges=16 slots=2559885 counted=2559885 routed=2559885 ordered=2559885 shared_groups=602 ranks=2560650 posting_bytes=40958160 array_bound=196731640 lower_resident_bytes=10242664 slab_pages=5002 slab_pages_needed=5002 slab_complete=1 slab_evictions=0 slab_reloads=0"
+   ],
+   "wall_s": 0.143
+  },
+  {
+   "free_bytes": 2147483648,
+   "rc": 0,
+   "sort_bytes": 2147483648,
+   "stage": "pfp_lift P2->P1",
+   "stderr": [
+    "XSA_SHAPE site=lift choice=buckets footprint=635249176 grant=2147483648 reason=footprint_exceeds_grant margin=1541107712 sequential_footprint=331027372 inverse_bytes=317624652 sink_arrays=13402720",
+    "PFP_LIFT_LANES wave=1 requested=16 lanes=16 units=1367001,1367002,2702728,2532427,2520399,2591679,2724385,2696129,2682170,2703273,2721424,2721515,2500420,2709722,2720333,2704959 slots=41253230 ranges=15 wave_units=39965566 nonempty_lanes=16 lane_wall_max=0.409 lane_wall_mean=0.364 sort_wall=0.416 expand_wall=5.037 expand_lanes=1 expand_team=1",
+    "PFP_LIFT_LANES wave=2 requested=16 lanes=16 units=2726523,2538535,1364094,1364094,2714127,2722047,2710356,2715962,2724807,2721928,2719208,2713921,2718526,2721249,2712298,1208491 slots=41253230 ranges=15 wave_units=39096166 nonempty_lanes=16 lane_wall_max=0.383 lane_wall_mean=0.340 sort_wall=0.384 expand_wall=4.947 expand_lanes=1 expand_team=1",
+    "PFP_LIFT_BUCKETS buckets=76 block_slots=1048576 batch_slots=8192 placement_bytes=317624588 buffer_bytes=13369952 packed_bytes=32768",
+    "PFP_LIFT_TIME view=0.220 count=0.415 plan=0.000 route=1.075 sort=0.800 expand=9.984 finish=0.569 total=13.062 waves=2 team_sum=32 expand_team_sum=2 expand_lanes_max=1 ranges=30 slots=41253230 extent=79061732 workers=16",
+    "PFP_LIFT lower=79406147 upper=2560650 words=2545206 ranges=30 slots=41253230 counted=79061732 routed=79061732 ordered=79061732 shared_groups=95034 ranks=79406147 posting_bytes=1264987712 array_bound=2147483644 lower_resident_bytes=317624652 slab_pages=0 slab_pages_needed=155091 slab_complete=0 slab_evictions=0 slab_reloads=0"
+   ],
+   "wall_s": 13.584
+  }
+ ],
+ "total_scratch_peak_bytes": 12691014224
+}

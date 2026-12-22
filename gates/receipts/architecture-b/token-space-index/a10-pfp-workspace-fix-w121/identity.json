@@ -1,0 +1,51 @@
+{
+ "a10_qids_read_only": {
+  "bytes": 9823919340,
+  "path": "/tmp/w119-a10/run1/scratch/k1048576_direct_mode2/symbol-expansion/Q.ids",
+  "provenance": "W119 persisted PFP lower tape; read-only use; not modified",
+  "sha256": "a66408a2c257f92030b95360464cfd5fa3f91c16d2e71ac39b38ac3aa3f9ba6e"
+ },
+ "base_binary": {
+  "bytes": 84519504,
+  "path": "/tmp/w121-xsa-base",
+  "sha256": "ab7ef684987e575bfe69e848398c7ea75f87b10d3dbae372ba936d1fdf61f07f"
+ },
+ "base_main_commit": "a6bde5bb451ab148f66a135faba3d81c4ea33ebe",
+ "base_main_subject": "docs: record W120 A10 manifest fix merge and W119 mode3 follow-up",
+ "branch": "pi-subagents/worker-Lane-W121-narrow-product-fix-A10-token-PFP-naming-workspace-base-main-a6bde5bb-i-8b411e39-c096cf5-9aaa-s0-t0",
+ "candidate_binary": {
+  "build_log": "logs/01_cargo_build_binary.log",
+  "bytes": 84518752,
+  "path": "/tmp/w121-xsa-candidate",
+  "sha256": "a06e2c597061cf79880c52f26146a813daa0b15c963927e62129ffd97653c9a4"
+ },
+ "cargo_target_dir": "/tmp/w121-target",
+ "changed_files": [
+  "xsa/src/symbol_expansion.rs"
+ ],
+ "isolated_worktree": "/home/erikg/worktrees/sxgc/pi-worktree-c096cf59-fc15-4a1f-bac8-e823ff411e62-s0-0",
+ "lane": "W121",
+ "proof_tools": {
+  "pfp_lift": {
+   "path": "/tmp/w121-bin/pfp_lift",
+   "sha256": "bb8840e48a50770021918b164a3ab3c5233ded616ec4d6adc6375b82f286cccc",
+   "source": "compiled from unchanged xsa/runtime/pfp/lift.cpp at base tree"
+  },
+  "pfp_parse": {
+   "path": "/tmp/w121-bin/pfp_parse",
+   "sha256": "77827c23b309cdc98bfe44432af969ad00d16355979b4ec2a5c04ebf1f7fc29e",
+   "source": "compiled from unchanged xsa/runtime/pfp/parse.cpp at base tree"
+  }
+ },
+ "scope": "narrow A10 token PFP naming-workspace fix + tests/receipt only; no format/container/CLI change; no hidden flag/env/chooser; no push/merge; no Tier1/Tier2/raw/map/container mutation; no 100GB token run; W120 map.path fix untouched",
+ "source_diff": {
+  "bytes": 7594,
+  "path": "identity/source-diff.patch",
+  "sha256": "74787bf66dd76d0452f69caa2f35945ff0c3a0acf46e619a4572e433661629b7"
+ },
+ "source_file": {
+  "path": "xsa/src/symbol_expansion.rs",
+  "sha256_after": "d9032f7a1a4b70ec9d0e08230bbbbfe01e7c68ed8521b5abbd76588852464ca1",
+  "sha256_before": "7baea043f490c2814c9d0d630be1eddf9825ce3c69e04856b37c7922b9c39968"
+ }
+}
