@@ -1,0 +1,467 @@
+{
+ "a3_gate": {
+  "accepted_a3_tier1_span_equality_direct_vs_sidecar": true,
+  "all_policies_valid": true,
+  "checks_file": "evidence/a3_gate/checks.json",
+  "checks_sha256": "b34ca32eb75d858e576524f31001f75c1af9a2fdae630ff35694301f30017cba",
+  "command": [
+   "python3",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/token_space_xstk2_w104.py",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/xsa/target/release/xsa",
+   "--work-dir",
+   "/mnt/nvme2n1/erikg/w127-preflight/a3work",
+   "--out-dir",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/evidence/a3_gate"
+  ],
+  "compared_range_sizes": [
+   "whole_corpus_0",
+   "262144",
+   "4096"
+  ],
+  "deterministic_rebuild": {
+   "byte_identical": true,
+   "k0_sha256_first": "8a8a3127e9b0cefb86b1445adb181c86b636b9819580b056e8f07a1f2ac9b46c",
+   "k0_sha256_rebuild": "8a8a3127e9b0cefb86b1445adb181c86b636b9819580b056e8f07a1f2ac9b46c",
+   "rebuild_wall_s": 2.66
+  },
+  "direct_sidecar_counter_contract": true,
+  "direct_sidecar_free_validated_tier1_logical_equal": true,
+  "exec_range_dir_present_at_k262144_k4096_absent_at_k0": true,
+  "frozen_tier2_38_exact_all_policies": true,
+  "frozen_tier2_38_mismatches_by_policy": {
+   "k0": 0,
+   "k262144": 0,
+   "k4096": 0
+  },
+  "gate_pass_mechanical": true,
+  "guard": {
+   "build_pfp_target_census_threshold_removed": true,
+   "modified_file_residual_class_iii_count": 88,
+   "new_xstk2_module_class_iii_count": 0,
+   "new_xstk2_module_registered_refusal_adapters": 82,
+   "new_xstk2_module_unregistered": 0,
+   "product_wide_tape_size_threshold_residual_hits": [
+    {
+     "classification": "ii",
+     "env_name": null,
+     "file": "xsa/src/build_pfp.rs",
+     "line": 4410,
+     "pattern": "tape_size_threshold",
+     "register_id": "EX-T3-VOCAB-BUCKETS",
+     "text": "let bucket_vocab = !typed && (a.bucket_vocab || (n >= (8u64 << 30) && bucket_fits));"
+    },
+    {
+     "classification": "ii",
+     "env_name": null,
+     "file": "xsa/src/build_pfp.rs",
+     "line": 4416,
+     "pattern": "tape_size_threshold",
+     "register_id": "EX-T3-VOCAB-BUCKETS",
+     "text": "} else if !a.bucket_vocab && n >= (8u64 << 30) {"
+    },
+    {
+     "classification": "ii",
+     "env_name": null,
+     "file": "xsa/src/scratchgov.rs",
+     "line": 333,
+     "pattern": "tape_size_threshold",
+     "register_id": "EX-T3-VOCAB-BUCKETS",
+     "text": "std::cmp::max(8u64 << 30, knob_arm / 20)"
+    },
+    {
+     "classification": "iii",
+     "env_name": null,
+     "file": "xsa/runtime/bit6/sxi_format.hpp",
+     "line": 26,
+     "pattern": "tape_size_threshold",
+     "register_id": "EX-F3-ALPHABET-BRANCH",
+     "text": "while(n>=16){"
+    }
+   ],
+   "receipt_claims_accepted": false,
+   "whole_product_blocker": true,
+   "whole_product_by_class": {
+    "i": 126,
+    "ii": 146,
+    "iii": 370,
+    "unregistered": 0
+   },
+   "whole_product_forbidden_count": 370
+  },
+  "independent_direct_scan_oracle_exact_all_ops": {
+   "branch": true,
+   "count": true,
+   "next-token": true,
+   "query": true
+  },
+  "independent_full_order_oracle_all_N": {
+   "N": 835804,
+   "oracle_max_rss_kb": 19860,
+   "oracle_wall_s": 0.16,
+   "permutation_all_positions": true,
+   "sha256": "b5cb0f356af098d5c5a9e4b8f3ef8e74dd0d30237cc432da22b4c9bd8743f5c4",
+   "warning": "direct suffix oracle is verification-only; never called by the product builder"
+  },
+  "loadavg_end": "33.16 36.73 24.16",
+  "loadavg_start": "59.07 41.00 24.84",
+  "log": "logs/a3_gate.log",
+  "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+  "logical_index_sha256_all_range_policies_equal": true,
+  "logical_members": {
+   "2": "7921aeeeaec8a4a3edce3c3cef005b62addd2b011f0e649418d6244c1cab704a",
+   "3": "863a467ccfef447bbe79169683e7b48e73cf186e62c4bf9f176b9b24d5e4eda2",
+   "32": "773ae578ab7788a0398a3b218b0be3b70e49ac31d19cc6440337f889418dfeea",
+   "33": "cd871dfca3dd9c1853bc739711a3d18f911929df68784bd3ccbc576fa4586bda",
+   "34": "3d202f3c9215cca5fd172ecf8084e7c2e83239e2bb2046ee15d6eb6d6a65d342"
+  },
+  "logical_members_equal_independent_oracle_writer": true,
+  "no_mutation": {
+   "frozen_asset_hashes_unchanged": true,
+   "frozen_asset_stat_snapshot_unchanged": true,
+   "paths": [
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+    "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/a3_framing_probe_v1.json",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/a10_depth_sample_v1.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map/seps.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_boundary_bits.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_documents.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_external_docid_map.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin"
+   ],
+   "snapshot_path_count": 30
+  },
+  "ok": true,
+  "out_dir": "evidence/a3_gate",
+  "range_policy_members_identical": true,
+  "range_policy_normalized_jsonl_identical": {
+   "branch": true,
+   "count": true,
+   "next-token": true,
+   "query": true
+  },
+  "rc": 0,
+  "refusal_count": 35,
+  "refusals_all_pass": true,
+  "schema_accounting_sep_no_term_checked_records": 456,
+  "span_binding_248B_direct_absent_tier1": true,
+  "wall_s": 43.986,
+  "whole_product_guard_blocker_raw": true,
+  "whole_product_guard_by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "whole_product_guard_note": "the W104 A3 gate reports the pre-exception raw forbidden count (370) as a blocker field; W126/W127 guard evidence verifies effective_forbidden=0 under the existing narrow W104 operator-approved baseline exception"
+ },
+ "all_ok": true,
+ "asset_problems": [],
+ "assets_verified_ok": true,
+ "authorization": {
+  "acceptance_claimed": false,
+  "no_100gb_acceptance_or_readiness_to_run_claim": true,
+  "preflight_oracle_plan_evidence_complete": true,
+  "separate_operator_go_ahead_required": true,
+  "token_100gb_build_run": false,
+  "token_100gb_container_created": false
+ },
+ "base_main": "e9539ce74ec060de430c4dcfad4dd581488963cc",
+ "cap_compliance": {
+  "free_space_ok": true,
+  "measured_a10_linear_wall_s": 63823.8,
+  "placement": {
+   "/mnt/nvme1n1": {
+    "avail_bytes": 3062240288768,
+    "clears_required_free": true,
+    "exists": true,
+    "required_free_bytes": 333216562906,
+    "total_bytes": 15360854417408,
+    "use_pct": 80.06
+   },
+   "/mnt/nvme2n1": {
+    "avail_bytes": 5113568587776,
+    "clears_required_free": true,
+    "exists": true,
+    "required_free_bytes": 333216562906,
+    "total_bytes": 15360854417408,
+    "use_pct": 66.71
+   },
+   "/tmp": {
+    "avail_bytes": 1065686892544,
+    "exists": true,
+    "permitted_for_100gb_scratch": false,
+    "reason": "root filesystem 93% used; no /tmp scratch authorized",
+    "use_pct": 93.01
+   },
+   "alternate_root": "/mnt/nvme1n1/erikg/w127-100gb",
+   "formula": "required_free_bytes = ceil((scratch_peak + output) * 1.10)",
+   "ok": true,
+   "preferred_output_root": "/mnt/nvme2n1/erikg/w127-100gb/out",
+   "preferred_scratch_root": "/mnt/nvme2n1/erikg/w127-100gb/scratch"
+  },
+  "required_free_bytes": 333216562906,
+  "rss_cap_bytes": 274877906944,
+  "rss_ok": true,
+  "scratch_cap_bytes": 256000000000,
+  "scratch_cap_ratio": 0.939915,
+  "scratch_headroom_bytes": 15381740692,
+  "scratch_ok": true,
+  "scratch_peak_bytes": 240618259308,
+  "scratch_peak_stage": "S3",
+  "source_constants_ok": true,
+  "tree_rss_projected_bytes": 36507222016,
+  "wall_cap_s": 86400,
+  "wall_model_s_8_workers": 40868,
+  "wall_ok": true,
+  "xstk2_ok": true
+ },
+ "fail_closed_ok": true,
+ "guard": {
+  "design_confirmation_valid": true,
+  "effective_forbidden": 0,
+  "effective_status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION",
+  "exact_pre_existing_baseline_matches": 370,
+  "new_token_xstk2_module_class_iii": 0,
+  "product_source_unchanged": true,
+  "raw_by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "raw_forbidden": 370,
+  "raw_report_sha256": "791623b4d3316224c4fcc6e9b57653479148af02cea189268d34a3d4aac87e9f",
+  "raw_report_sha256_equals_w126_baseline_791623b4": true,
+  "raw_unregistered": 0,
+  "static_scan_ok": true,
+  "unmatched_new_or_changed_class_iii": 0
+ },
+ "guard_ok": true,
+ "independent_order_verifier_risk": {
+  "a10_n": 2455979819,
+  "cap_bytes": 274877906944,
+  "linear_100gb_projection_bytes": 458273241413,
+  "note": "the W119/W122/W126 independent XSTK2 order/sequence verifier is linear-RSS (whole-N sequence/permutation/LF arrays); at 100GB its linear projection 458,273,241,413 B (~458.3 GB) exceeds the 256 GiB cap, so the future 100GB gate needs a streaming/bounded verifier adaptation or an explicit operator-approved verifier memory allowance; recorded as an explicit residual risk/requirement",
+  "over_cap": true,
+  "w126_a10_verifier_max_rss_bytes": 45827223552,
+  "w126_a10_verifier_max_rss_kb": 44753148
+ },
+ "lane": "W127",
+ "lf_walk_io_page_cache_risk_ok": true,
+ "no_100gb_build_run": true,
+ "no_100gb_container_produced": true,
+ "no_mutation": true,
+ "one_global": {
+  "accepted_a10_global_64bit": true,
+  "accepted_a10_no_shards_no_2_30": true,
+  "accepted_a10_one_global_term_sep": true,
+  "fresh_a3_no_mutation": {
+   "frozen_asset_hashes_unchanged": true,
+   "frozen_asset_stat_snapshot_unchanged": true,
+   "paths": [
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+    "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/a3_framing_probe_v1.json",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/a10_depth_sample_v1.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map/seps.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_boundary_bits.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_documents.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_external_docid_map.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin"
+   ],
+   "snapshot_path_count": 30
+  },
+  "fresh_a3_one_global": true,
+  "fresh_a3_refusals_all_pass": true
+ },
+ "one_global_ok": true,
+ "oracle_calibration": {
+  "a10": {
+   "child_max_rss_kb": 1829340,
+   "loadavg_end": "63.42 41.54 24.93",
+   "loadavg_start": "10.60 20.78 16.54",
+   "ok": true,
+   "parent_max_rss_kb": 1162644,
+   "pattern_parity": {
+    "fields_checked": [
+     "status",
+     "raw_support",
+     "content_support",
+     "sep_count",
+     "histogram"
+    ],
+    "first_mismatches": [],
+    "mismatches": 0,
+    "ok": true,
+    "patterns_compared": 122
+   },
+   "token_count": 2454373233,
+   "token_counts_sha256": "5c8c4f4bdeca008d8d971cd42b8a52e1dd9d0e8659216a5d9031ad775a90d9b1",
+   "token_id_stream_sha256": "81c17b4a8c1496aec14594abc952ba60babe85ec8a5e322837f4852b3d0b9ffb",
+   "wall_s": 133.933
+  },
+  "a3": {
+   "child_max_rss_kb": 124708,
+   "loadavg_end": "11.61 21.32 16.66",
+   "loadavg_start": "11.61 21.32 16.66",
+   "ok": true,
+   "parent_max_rss_kb": 626688,
+   "pattern_parity": {
+    "fields_checked": [
+     "status",
+     "raw_support",
+     "content_support",
+     "sep_count",
+     "histogram"
+    ],
+    "first_mismatches": [],
+    "mismatches": 0,
+    "ok": true,
+    "patterns_compared": 122
+   },
+   "token_count": 833594,
+   "token_counts_sha256": "96af9eec4f83d3172164e00392888939921813e4eb4008f6a413a5ac149447ff",
+   "token_id_stream_sha256": "90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672",
+   "wall_s": 1.146
+  }
+ },
+ "oracle_calibration_ok": true,
+ "oracle_not_run_on_100gb_raw": true,
+ "predeclared_ids_file_sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd",
+ "predeclared_matches_w123_preregistration": true,
+ "predeclared_patterns_count": 122,
+ "predeclared_patterns_sha256": "ad58040ead0fd89ad9bc310e6cfd019aa1f9254217e493aa39e3ce384b127a5c",
+ "projections": {
+  "doc_count": 16119767,
+  "symbol_count_projection": 24559852098,
+  "token_count_projection": 24543732330,
+  "xstk2_cap_bytes": 80000000000,
+  "xstk2_cap_ratio": 0.7788,
+  "xstk2_projection_bytes": 62305888788
+ },
+ "range_invariance_ok": true,
+ "schema": "sxgc-w127-checks-v1",
+ "unit_tests": {
+  "baseline_failures": [
+   "build_pfp::forward::tests::forward_dense_starts_giant_and_end",
+   "chain::tests::finish_as_gb_parses_and_defaults",
+   "chain::tests::skip_fit_check_is_the_flag_and_allow_infeasible_is_a_silent_alias",
+   "chain::tests::wit_ram_over_the_memory_cap_is_refused",
+   "qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2"
+  ],
+  "bounded_command": [
+   "cargo",
+   "test",
+   "--release",
+   "--locked",
+   "--offline",
+   "--manifest-path",
+   "xsa/Cargo.toml",
+   "bounded::tests",
+   "--",
+   "--nocapture"
+  ],
+  "bounded_failed": 0,
+  "bounded_log": "logs/cargo_test_bounded.log",
+  "bounded_ok": true,
+  "bounded_passed": 10,
+  "bounded_rc": 0,
+  "bounded_wall_s": 0.166,
+  "failed": 5,
+  "failed_names": [
+   "build_pfp::forward::tests::forward_dense_starts_giant_and_end",
+   "chain::tests::finish_as_gb_parses_and_defaults",
+   "chain::tests::skip_fit_check_is_the_flag_and_allow_infeasible_is_a_silent_alias",
+   "chain::tests::wit_ram_over_the_memory_cap_is_refused",
+   "qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2"
+  ],
+  "full_command": [
+   "cargo",
+   "test",
+   "--release",
+   "--locked",
+   "--offline",
+   "--manifest-path",
+   "xsa/Cargo.toml"
+  ],
+  "full_log": "logs/cargo_test_release.log",
+  "full_rc": 101,
+  "full_wall_s": 3.637,
+  "ignored": 2,
+  "new_failures": 0,
+  "ok": true,
+  "passed": 163,
+  "same_pre_existing_failures": true
+ },
+ "w126_a10_reference": {
+  "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+  "ok": true,
+  "refusal_count": 42,
+  "refusals_all_pass": true
+ },
+ "xsa_binary": {
+  "build": {
+   "command": [
+    "cargo",
+    "build",
+    "--release",
+    "--locked",
+    "--offline",
+    "--manifest-path",
+    "xsa/Cargo.toml"
+   ],
+   "loadavg_end": "63.42 41.54 24.93",
+   "loadavg_start": "63.42 41.54 24.93",
+   "ok": true,
+   "rc": 0,
+   "wall_s": 0.171
+  },
+  "bytes": 84761704,
+  "exists": true,
+  "path": "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/xsa/target/release/xsa",
+  "sha256": "f4e7b03cb0c14b4dc1d5966e70655f6cf24694238b9d6c7257f769c10307993f"
+ }
+}

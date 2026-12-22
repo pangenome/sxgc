@@ -1,0 +1,5 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w127-preflight/a3work/build_k0/a3.xstk2 --patterns /mnt/nvme2n1/erikg/w127-preflight/a3work/exact_budget.pat --op query --exact-budget 1
+rc=1 wall_s=0.518822
+--- stderr ---
+TOKEN_VIEW_OPEN source=token_index token_index=/mnt/nvme2n1/erikg/w127-preflight/a3work/build_k0/a3.xstk2 format=xstk2 header_version=2 header_bytes=560 logical_index_sha256=69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca docs=2209 tokens=833594 symbols=835804 separator_count=2209 global_terminator_count=1 execution_range_count=0 tier1_manifest_sha256=none tokenizer_sha256=unknown vocab_size=100278 sidecar_validation_ms=0.0 index_open_validation_ms=21.8 startup_ms=483.0 direct_binding=true span_source=direct_tokenizer
+xsa: error: token-view: token-view: pattern_id 0: token-view: EXACT_BUDGET_EXCEEDED support=2213 exact_budget=1 (raise --exact-budget; exact token-index query never silently samples)

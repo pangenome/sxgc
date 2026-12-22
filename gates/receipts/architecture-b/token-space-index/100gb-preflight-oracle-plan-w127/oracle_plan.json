@@ -1,0 +1,149 @@
+{
+ "calibration_commands": {
+  "a10": [
+   "/mnt/nvme2n1/erikg/emend/phase4/tpilot/venv/bin/python",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/token_space_stream_oracle_w123.py",
+   "--corpus",
+   "/mnt/nvme2n1/erikg/pf-10gb.txt",
+   "--docs-map",
+   "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+   "--tokenizer",
+   "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+   "--tokenizer-config",
+   "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+   "--patterns",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_100gb_patterns.ids",
+   "--out",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a10.jsonl",
+   "--meta-out",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a10_meta.json",
+   "--workers",
+   "96",
+   "--chunks",
+   "384",
+   "--hash-raw"
+  ],
+  "a3": [
+   "/mnt/nvme2n1/erikg/emend/phase4/tpilot/venv/bin/python",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/token_space_stream_oracle_w123.py",
+   "--corpus",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+   "--docs-map",
+   "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map",
+   "--tokenizer",
+   "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+   "--tokenizer-config",
+   "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+   "--patterns",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_100gb_patterns.ids",
+   "--out",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a3.jsonl",
+   "--meta-out",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a3_meta.json",
+   "--workers",
+   "8",
+   "--chunks",
+   "16",
+   "--hash-raw"
+  ]
+ },
+ "future_100gb_oracle_command": {
+  "authorization": "NOT RUN in W127; requires this oracle-plan acceptance + separate operator go-ahead before any actual 100GB oracle/build run",
+  "command": [
+   "/mnt/nvme2n1/erikg/emend/phase4/tpilot/venv/bin/python",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/token_space_stream_oracle_w123.py",
+   "--corpus",
+   "/mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt",
+   "--docs-map",
+   "/mnt/nvme2n1/erikg/pilemap100",
+   "--tokenizer",
+   "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+   "--tokenizer-config",
+   "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+   "--patterns",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_100gb_patterns.ids",
+   "--out",
+   "<100gb_gate_dir>/oracle_100gb.jsonl",
+   "--meta-out",
+   "<100gb_gate_dir>/oracle_100gb_meta.json",
+   "--workers",
+   "<recorded workers e.g. 96>",
+   "--chunks",
+   "<recorded chunks e.g. 384>",
+   "--hash-raw"
+  ],
+  "expected_outputs": {
+   "cross_checks": [
+    "compare all 122 records to the product container --op next-token/count/branch answers (normalized v1 schema/accounting, no TERM/SEP); record exact normalized JSONL hashes",
+    "compare direct-mode query spans where available; no 100GB Tier-2/G4 oracle exists or is authorized",
+    "compare token_id_stream_sha256, token_counts_sha256, token_count and doc_count with the accepted independent A3/A10 calibration definitions and the product's identity hashes"
+   ],
+   "expected_answer_values_at_100gb": "NOT pre-computable (no 100GB Tier-2/G4 exists); the 122-pattern answer set is produced by this independent streaming oracle at gate time and must match the product query answers exactly; only the pattern set/hash is pre-registered",
+   "jsonl": "122 records in the exact predeclared pattern order; fields pattern_id, pattern, status, raw_support, content_support, sep_count, histogram (string-keyed next-symbol counts)",
+   "meta": "token_count (~24,543,732,330 projection), token_id_stream_sha256, token_counts_sha256, docs_map doc_count 16,119,767, docs_processed 16,119,767, framing_bytes_checked 16,119,766, tiling_docs_checked 16,119,767, raw_sha256 de79fe96..., vocab_sha256 865b2fe9..., child/parent max RSS and wall",
+   "projected_rss": "bounded by workers*(tokenizer + 47.7 MB max_doc + ids + spellings) + 4*16,119,767 + 122*100,281 counters; independent of N; A10 measured parent 1.10 GB / child 1.83 GB at 96 workers",
+   "projected_wall_s": 1703
+  }
+ },
+ "lane": "W127",
+ "limits": [
+  "the streaming oracle is a query-answer oracle (122 predeclared patterns + exact token stream/count digests); it does not replace the independent global-order certificate",
+  "a full 100GB all-N direct suffix-array oracle is infeasible under the provisional caps",
+  "the existing W119/W126 independent XSTK2 order/sequence verifier is linear-RSS and exceeds the 256 GiB cap when projected to 100GB; the future gate needs a bounded/streaming order verifier adaptation or an explicit operator-approved verifier memory allowance"
+ ],
+ "not_run_on_100gb_raw": true,
+ "oracle_script": {
+  "does_not_read": [
+   "no A100 Tier-1 sidecar",
+   "no Tier-2 shard data in the read path",
+   "no XSTK1/XSTK2 index",
+   "no PFP"
+  ],
+  "independent_of_product": true,
+  "path": "gates/token_space_stream_oracle_w123.py",
+  "reads": [
+   "canonical raw corpus",
+   "docs map seps.bin/meta.bin/MANIFEST.json",
+   "bound tokenizer/config via pinned tokenizers 0.22.2"
+  ],
+  "sha256": "aca68bf08e82db8457a5485244736ad0b1234bccabeb4a82b0480e8387eab0a7",
+  "sidecar_free": true,
+  "writes_no_persistent_token_stream_or_index": true
+ },
+ "pre_registered": true,
+ "predeclared_pattern_set": {
+  "canonical_patterns_sha256": "ad58040ead0fd89ad9bc310e6cfd019aa1f9254217e493aa39e3ce384b127a5c",
+  "count": 122,
+  "ids_file": "predeclared_100gb_patterns.ids",
+  "ids_file_sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd",
+  "matches_w123_preregistration": true,
+  "provenance": {
+   "a10_depth_sample_40": 40,
+   "a3_depth_and_sep": 18,
+   "a3_frozen_expected": 20,
+   "depth_max": 16,
+   "depth_min": 1,
+   "frozen_a10_tier2_42": 42,
+   "union_count": 122,
+   "w119_predeclared_a10_probes": 88
+  },
+  "rule": "the future 100GB oracle run MUST use exactly this pattern order and ids file hash; any change requires a new pre-registration receipt before the run"
+ },
+ "schema": "sxgc-w127-100gb-oracle-plan-v1",
+ "semantics": {
+  "bounded_cost": "workers*(tokenizer + max_doc_bytes + ids + spellings) + 4*doc_count + patterns*(1+sigma_next); independent of N; no spool",
+  "exact_checks": [
+   "XSEP v1 seps.bin + optional XPM1 v1 meta.bin header/shape/tiling",
+   "framing bytes 0x1e for non-last documents; boundaries never inferred from content",
+   "token ids 0..=100277; exact per-token byte tiling; valid UTF-8",
+   "exact u32 token_counts_sha256 and 17-bit LSB-first token_id_stream_sha256"
+  ],
+  "occurrences": "never cross SEP; next_symbol is content or SEP at document end; TERM never appears in histogram/pattern",
+  "sep_id": 100278,
+  "support_invariants": "support == content_support + sep_count == sum(histogram); status in {OFF_CORPUS, FORCED, FORK}",
+  "term_id": 100279,
+  "virtual_sequence": "S = tokens(doc_0) SEP ... tokens(doc_{D-1}) SEP TERM",
+  "vocab_size": 100278
+ },
+ "status": "pre_registered_and_calibrated_a3_a10_readonly; 100gb_oracle_run_not_authorized"
+}

@@ -1,0 +1,305 @@
+{
+ "acceptance_claimed": false,
+ "authorization_boundary": {
+  "a100_tier1_dependency": false,
+  "bounded_small_calibration_runs_only": true,
+  "g4_pile_scale_claim": false,
+  "no_100gb_build_launched": true,
+  "no_100gb_container_created": true,
+  "no_100gb_tier2_g4": true,
+  "one_writer_isolated_worktree": true,
+  "product_source_default_flag_edit": false,
+  "push_or_merge": false,
+  "separate_operator_go_ahead_required": true,
+  "serving_claim": false,
+  "tier1_tier2_raw_map_tokenizer_container_mutation": false,
+  "tier2_role": "oracle_only_read_only",
+  "token_100gb_build_authorized": false,
+  "token_100gb_run": false
+ },
+ "base_main": "e9539ce74ec060de430c4dcfad4dd581488963cc",
+ "commands": [
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/emend/phase4/tpilot/venv/bin/python",
+    "-c",
+    "import json,hashlib,sys,tokenizers;from tokenizers import Tokenizer;t=Tokenizer.from_file(sys.argv[1]);v=t.get_vocab(with_added_tokens=True);print(tokenizers.__version__);print(len(v));print(hashlib.sha256(json.dumps(v,sort_keys=True,separators=(',',':')).encode()).hexdigest())",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json"
+   ],
+   "loadavg_end": "12.45 21.81 16.77",
+   "loadavg_start": "12.45 21.81 16.77",
+   "log": "logs/tokenizer_vocab.log",
+   "rc": 0,
+   "wall_s": 0.349
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/emend/phase4/tpilot/venv/bin/python",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/token_space_stream_oracle_w123.py",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--patterns",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_100gb_patterns.ids",
+    "--out",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a3.jsonl",
+    "--meta-out",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a3_meta.json",
+    "--workers",
+    "8",
+    "--chunks",
+    "16",
+    "--hash-raw"
+   ],
+   "loadavg_end": "11.61 21.32 16.66",
+   "loadavg_start": "11.61 21.32 16.66",
+   "log": "logs/oracle_calibration_a3.log",
+   "rc": 0,
+   "wall_s": 1.146
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/emend/phase4/tpilot/venv/bin/python",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/token_space_stream_oracle_w123.py",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/pf-10gb.txt",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--patterns",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_100gb_patterns.ids",
+    "--out",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a10.jsonl",
+    "--meta-out",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a10_meta.json",
+    "--workers",
+    "96",
+    "--chunks",
+    "384",
+    "--hash-raw"
+   ],
+   "loadavg_end": "63.42 41.54 24.93",
+   "loadavg_start": "10.60 20.78 16.54",
+   "log": "logs/oracle_calibration_a10.log",
+   "rc": 0,
+   "wall_s": 133.933
+  },
+  {
+   "cmd": [
+    "cargo",
+    "build",
+    "--release",
+    "--locked",
+    "--offline",
+    "--manifest-path",
+    "xsa/Cargo.toml"
+   ],
+   "loadavg_end": "63.42 41.54 24.93",
+   "loadavg_start": "63.42 41.54 24.93",
+   "log": "logs/cargo_build_release.log",
+   "rc": 0,
+   "wall_s": 0.171
+  },
+  {
+   "cmd": [
+    "cargo",
+    "test",
+    "--release",
+    "--locked",
+    "--offline",
+    "--manifest-path",
+    "xsa/Cargo.toml"
+   ],
+   "loadavg_end": "59.07 41.00 24.84",
+   "loadavg_start": "59.07 41.00 24.84",
+   "log": "logs/cargo_test_release.log",
+   "rc": 101,
+   "wall_s": 3.637
+  },
+  {
+   "cmd": [
+    "cargo",
+    "test",
+    "--release",
+    "--locked",
+    "--offline",
+    "--manifest-path",
+    "xsa/Cargo.toml",
+    "bounded::tests",
+    "--",
+    "--nocapture"
+   ],
+   "loadavg_end": "59.07 41.00 24.84",
+   "loadavg_start": "59.07 41.00 24.84",
+   "log": "logs/cargo_test_bounded.log",
+   "rc": 0,
+   "wall_s": 0.166
+  },
+  {
+   "cmd": [
+    "python3",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/token_space_xstk2_w104.py",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/xsa/target/release/xsa",
+    "--work-dir",
+    "/mnt/nvme2n1/erikg/w127-preflight/a3work",
+    "--out-dir",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/evidence/a3_gate"
+   ],
+   "loadavg_end": "33.16 36.73 24.16",
+   "loadavg_start": "59.07 41.00 24.84",
+   "log": "logs/a3_gate.log",
+   "rc": 0,
+   "wall_s": 43.986
+  },
+  {
+   "cmd": [
+    "python3",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/path_unification_guard.py",
+    "--report",
+    "--extra-register",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/format-guard-w101/format_rules_register.json",
+    "--extra-register",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/product-xstk2-w104/format_rules_register_w104.json",
+    "--json",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/guard_report_raw.json"
+   ],
+   "loadavg_end": "30.90 36.20 24.06",
+   "loadavg_start": "33.16 36.73 24.16",
+   "log": "logs/guard_report_raw.log",
+   "rc": 0,
+   "wall_s": 2.671
+  },
+  {
+   "cmd": [
+    "python3",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/path_unification_guard.py",
+    "--check-confirmation",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/design_confirmation.json"
+   ],
+   "loadavg_end": "30.90 36.20 24.06",
+   "loadavg_start": "30.90 36.20 24.06",
+   "log": "logs/guard_check_confirmation_w127.log",
+   "rc": 0,
+   "wall_s": 0.061
+  },
+  {
+   "cmd": [
+    "git",
+    "diff",
+    "--name-only",
+    "e9539ce74ec060de430c4dcfad4dd581488963cc",
+    "--",
+    "xsa"
+   ],
+   "loadavg_end": "30.90 36.20 24.06",
+   "loadavg_start": "30.90 36.20 24.06",
+   "log": "logs/git_diff_xsa.log",
+   "rc": 0,
+   "wall_s": 0.017
+  },
+  {
+   "cmd": [
+    "python3",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/path_unification_guard.py",
+    "--check-confirmation",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/design_confirmation.json"
+   ],
+   "loadavg_end": "30.90 36.20 24.06",
+   "loadavg_start": "30.90 36.20 24.06",
+   "log": "logs/guard_check_confirmation_w127_final.log",
+   "rc": 0,
+   "wall_s": 0.059
+  },
+  {
+   "cmd": [
+    "git",
+    "rev-parse",
+    "HEAD"
+   ],
+   "loadavg_end": "30.90 36.20 24.06",
+   "loadavg_start": "30.90 36.20 24.06",
+   "log": null,
+   "rc": 0,
+   "wall_s": 0.003
+  },
+  {
+   "cmd": [
+    "git",
+    "status",
+    "--short"
+   ],
+   "loadavg_end": "30.90 36.20 24.06",
+   "loadavg_start": "30.90 36.20 24.06",
+   "log": null,
+   "rc": 0,
+   "wall_s": 0.074
+  }
+ ],
+ "created_utc": "2026-12-22T19:02:37Z",
+ "explicit_statement": "The 100GB token build is NOT authorized and NOT launched in W127. This receipt is a fresh 100GB preflight/oracle-plan acceptance evidence package only; a separate operator go-ahead is required before any actual 100GB build. No 100GB XSTK2 container exists; no 100GB Tier-2/G4; no G4/Pile/serving/scale claim.",
+ "harness": {
+  "path": "gates/token_space_xstk2_w127_preflight.py",
+  "sha256": "c2ef2f4774e4626bec16bb9ae5bedd79fbbfaf9e2a7e18eb4fdceffbb10e43da"
+ },
+ "host": {
+  "concurrency": {
+   "a3_gate_threads": 8,
+   "build_threads_recommended_for_100gb": 16,
+   "cargo_test_jobs": "cargo default",
+   "oracle_a10_workers": 96,
+   "oracle_a3_workers": 8
+  },
+  "loadavg_end": "30.90 36.20 24.06",
+  "loadavg_peak_load1_observed": 63.42,
+  "loadavg_start": "18.34 26.31 16.94",
+  "meminfo_available_gib": 809.76,
+  "meminfo_total_gib": 1007.65,
+  "nproc": 256
+ },
+ "lane": "W127",
+ "no_100gb_build_run": true,
+ "no_100gb_container_created": true,
+ "no_mutation": true,
+ "oracle_script": {
+  "path": "gates/token_space_stream_oracle_w123.py",
+  "sha256": "aca68bf08e82db8457a5485244736ad0b1234bccabeb4a82b0480e8387eab0a7"
+ },
+ "schema": "sxgc-w127-100gb-preflight-oracle-plan-identity-v1",
+ "scope": "fresh 100GB preflight/oracle-plan acceptance evidence; NO 100GB build/container; NO operator go-ahead claimed",
+ "wall_s": 356.84,
+ "worktree_head_before_commit": "e9539ce74ec060de430c4dcfad4dd581488963cc",
+ "worktree_status_before_commit": [
+  "?? gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/",
+  "?? gates/token_space_xstk2_w127_preflight.py"
+ ],
+ "xsa_binary": {
+  "build": {
+   "command": [
+    "cargo",
+    "build",
+    "--release",
+    "--locked",
+    "--offline",
+    "--manifest-path",
+    "xsa/Cargo.toml"
+   ],
+   "loadavg_end": "63.42 41.54 24.93",
+   "loadavg_start": "63.42 41.54 24.93",
+   "ok": true,
+   "rc": 0,
+   "wall_s": 0.171
+  },
+  "bytes": 84761704,
+  "exists": true,
+  "path": "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/xsa/target/release/xsa",
+  "sha256": "f4e7b03cb0c14b4dc1d5966e70655f6cf24694238b9d6c7257f769c10307993f"
+ }
+}

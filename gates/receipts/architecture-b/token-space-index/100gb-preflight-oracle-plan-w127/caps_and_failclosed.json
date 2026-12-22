@@ -1,0 +1,322 @@
+{
+ "accepted_caps": {
+  "free_space_formula": "ceil((scratch_peak + output) * 1.10)",
+  "position_leaf_max_positions": 4194304,
+  "scratch_order_metadata_max_bytes": 256000000000,
+  "stage_rss_credit_max_bytes": 34359738368,
+  "tail_resident_credit_bytes": 4294967296,
+  "tail_scratch_ceiling_bytes": 24000000000,
+  "tree_rss_max_bytes": 274877906944,
+  "wall_max_s": 86400,
+  "xstk2_output_max_bytes": 80000000000
+ },
+ "cap_relaxation": false,
+ "charge_before_allocation": {
+  "checks": "pre-tokenize, post-tokenize and post-PFP charged checks; stage resident credit checks before allocation",
+  "implemented": true,
+  "source": "xsa/src/bounded.rs check_charged_budgets/charge_scratch_extent/charge_stage_ledger; xsa/src/token_build.rs s0_budget_check; xsa/src/symbol_expansion.rs pfp_stage_budgets/expand_streaming/finish_global_index"
+ },
+ "fail_closed_refusals": {
+  "TOKEN_INDEX_C_TABLE_MISMATCH": "C table vs BWT/wavelet histogram mismatch or streaming LF-cycle inversion/digest failure",
+  "TOKEN_INDEX_INPUT_MUTATED": "pre/post input hash no-mutation check failed",
+  "TOKEN_INDEX_OUTPUT_CAP_REFUSED": "output projection/actual > 80,000,000,000 B",
+  "TOKEN_INDEX_OUTPUT_EXISTS / TOKEN_INDEX_OUTPUT_PATH_REFUSED": "output exists / invalid output path",
+  "TOKEN_INDEX_SCRATCH_REFUSED": "live+extent > charged cap",
+  "TOKEN_INDEX_WAVELET_INVALID": "streamed wavelet schema/extent/rank-block/zeros/padding/decoding failure",
+  "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED": "S3 resident charge > 32 GiB credit or symbol count > packed 5 B LF row limit",
+  "TOKEN_SPACE_EXPANSION_ORDER_INVALID": "streamed permutation/leaf/cross-leaf strict-order verification failure",
+  "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED": "parse/lift/expansion/S3/S4 scratch ledger > 256,000,000,000 B",
+  "TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED": "single-group ambiguous tail volume > 24,000,000,000 B ceiling",
+  "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED": "fixed streaming workspace charge > 32 GiB stage credit"
+ },
+ "free_disk_threshold": {
+  "formula": "ceil((scratch_peak + output) * 1.10)",
+  "no_tmp_scratch": true,
+  "nvme1_avail_bytes": 3062240288768,
+  "nvme2_avail_bytes": 5113568587776,
+  "placement_ok": true,
+  "required_free_bytes": 333216562906
+ },
+ "independent_order_verifier_risk": {
+  "a10_n": 2455979819,
+  "cap_bytes": 274877906944,
+  "linear_100gb_projection_bytes": 458273241413,
+  "note": "the W119/W122/W126 independent XSTK2 order/sequence verifier is linear-RSS (whole-N sequence/permutation/LF arrays); at 100GB its linear projection 458,273,241,413 B (~458.3 GB) exceeds the 256 GiB cap, so the future 100GB gate needs a streaming/bounded verifier adaptation or an explicit operator-approved verifier memory allowance; recorded as an explicit residual risk/requirement",
+  "over_cap": true,
+  "w126_a10_verifier_max_rss_bytes": 45827223552,
+  "w126_a10_verifier_max_rss_kb": 44753148
+ },
+ "lane": "W127",
+ "lf_walk_io_page_cache_risk": {
+  "cold_first_touch_all_pages_s": 17988.2,
+  "io_and_page_cache_model": [
+   "The LF extent (122.80 GB projected; 12.28 GB measured at A10) is an external page-cache-backed scratch file (MAP_SHARED/mmap read after an in-place packed conversion and an explicit sequential warm-read pass).",
+   "It is charged in the S4 scratch ledger (lf_phase = 184.84 GB; S4 peak = max(lf_phase, wavelet_phase) = 209.40 GB) and NOT in the 16 GiB S4 RSS credit.",
+   "The single-cycle LF walk is the only random-access pass at 100GB; it reads 5 B/row from the page-cache-backed extent (N=24,559,852,098 steps).",
+   "If the extent is page-cache resident (this host at preflight: MemTotal 1007.65 GiB, MemAvailable 809.01 GiB, Cached 810.46 GiB; LF 122.8 GB = 11.3% of MemTotal), the 150 ns/symbol model gives 3,684 s.",
+   "If the extent is evicted / not resident, each 4 KiB page miss costs ~0.6 ms per MACHINE_LAW: cold first-touch of all 29,980,289 pages = 17,988 s; if 1% of the 24.56B steps miss = 147,359 s (above the 86,400 s cap); worst case every step misses = 14,735,911 s (infeasible).",
+   "For the wall cap to hold under the model wall (40,868 s), the LF step miss fraction must stay <= ~0.33%; under the measured linear A10 wall (63,824 s) <= ~0.18%. The gate must keep the extent warm, record MemAvailable and page faults, avoid concurrent memory-heavy shared-host jobs, and abort by explicit PID on wall breach.",
+   "Sequential scratch reads/writes use 64 MiB blocks (STREAM_BLOCK_BYTES); the S3/S4 streaming passes, wavelet build and container pack are sequential; no mlock is used (no uncharged pinned memory)."
+  ],
+  "lf_extent_bytes_100gb": 122799260522,
+  "lf_extent_bytes_a10_measured": 12279899127,
+  "lf_extent_formula": "32 + 5*N bytes (packed 5 B/row LF permutation extent, page-cache-backed scratch charged in S4 ledger, not RSS)",
+  "lf_extent_pages_4k": 29980289,
+  "lf_walk_model_constant_ns_per_symbol_x1000": 150,
+  "lf_walk_warm_model_s_100gb": 3684,
+  "machine_law_random_page_miss_cost_s_per_4k_page": 0.0006,
+  "max_miss_fraction_for_wall_cap_measured_linear": 0.001782,
+  "max_miss_fraction_for_wall_cap_model_wall": 0.00334,
+  "one_percent_step_miss_s": 147359.1,
+  "page_cache_context": {
+   "host_cached_gib": 810.46,
+   "host_memavailable_gib": 809.01,
+   "host_memtotal_gib": 1007.65,
+   "lf_extent_fraction_of_memtotal": 0.1135
+  },
+  "stage_scratch_ledger_extents": {
+   "q_ids_4b_column_bytes": 98239408456,
+   "s1_s_tape_bytes": 73679556326,
+   "s3_perm_bitmap_bytes": 3069981545,
+   "s3_runs_or_bwt_peak_bytes": 98239408456,
+   "s3_wcap_bytes": 24559852130,
+   "s4_lf_extent_bytes": 122799260522,
+   "s4_wavelet_member_bytes": 58713396721,
+   "s5_partial_output_bytes": 62305888788
+  },
+  "worst_case_every_step_miss_s": 14735911.3
+ },
+ "ok": true,
+ "projected_100gb": {
+  "N": 24559852098,
+  "docs": 16119767,
+  "k_product_s0": 758791513,
+  "m_product_s0": 794073386,
+  "measured_a10_linear_wall_s": 63823.8,
+  "output_projection_bytes": 62305888788,
+  "projected_wall_s_8_workers": 40868,
+  "required_free_bytes": 333216562906,
+  "scratch_cap_ratio": 0.939915,
+  "scratch_headroom_bytes": 15381740692,
+  "scratch_ledger_peak_bytes": 240618259308,
+  "scratch_peak_stage": "S3",
+  "tree_rss_projected_bytes": 36507222016
+ },
+ "refusal_evidence": {
+  "a3_gate_refusal_count": 35,
+  "a3_gate_refusals_all_pass": true,
+  "w126_a10_refusal_count": 42,
+  "w126_a10_refusals_all_pass": true
+ },
+ "remaining_failclosed_gaps": [
+  "actual 100GB build remains unauthorized; requires acceptance of this preflight/oracle plan + separate operator go-ahead",
+  "100GB unmeasured; all counts/memory/scratch/wall are projections from the canonical map + A10 calibration",
+  "S3 charged scratch 240.62 GB leaves 15.38 GB headroom vs the 256 GB cap",
+  "LF random single-cycle walk over the page-cache-backed 122.8 GB extent: >~0.33% step page-miss fraction breaches the wall cap",
+  "existing independent order verifier is linear-RSS (~458.3 GB projected) > 256 GiB cap; needs streaming adaptation or explicit operator allowance",
+  "no 100GB Tier-2/G4/Pile/serving/scale claim",
+  "shared-host wall/occupancy confounds must be re-measured at 100GB"
+ ],
+ "s0_s3_s4_s5_ledger_formulas": {
+  "s0_check_charged_budgets_order": [
+   "TOKEN_INDEX_OUTPUT_CAP_REFUSED if projected_output_bytes(N) > 80,000,000,000",
+   "TOKEN_INDEX_SCRATCH_BUDGET_REFUSED if charge_stage_ledger peak > 256,000,000,000",
+   "TOKEN_INDEX_RSS_CREDIT_REFUSED if any stage credit > 32 GiB or projected_tree_rss_bytes > 256 GiB",
+   "TOKEN_INDEX_WALL_BUDGET_REFUSED if projected_wall_s(N, workers) > 86,400",
+   "TOKEN_INDEX_FREE_SPACE_REFUSED if statvfs free < (scratch_peak+output)*1.10"
+  ],
+  "s0_s1_s2_s3_s4_s5_formulas": {
+   "s1": "s_tape(32+3N) + q_col(64+4N) + docs(32+16D)",
+   "s2": "q_col + charge_s2_parse_scratch(n,m,k) + higher_levels(1.5*l1) + lift_postings(16m)",
+   "s2_parse_scratch": "occ_ends(8(m+1)) + naming(40m) + parse_transient(64+8m) + typemeta(64+k*(colw(m)+colw(n))) + tail_scratch_ceiling(24,000,000,000)",
+   "s3": "q_col + l1_columns + wcap(32+N) + runs_or_bwt(64+4N) + samples(8*ceil(N/64)) + perm_bitmap(32+ceil(N/8)) + docs",
+   "s3_l1_columns": "parse_col(64+m*colw(k-1)) + typemeta(64+k*(colw(m)+colw(n))) + inverse(64+m*colw(m))",
+   "s4": "max(lf_phase, wavelet_phase); lf_phase = lf_record(32+5N) + wavelet_member(168+17*(ceil(N/8)+8*ceil(N/512))) + samples + docs; wavelet_phase = 2*s_tape + wavelet_member + samples + docs",
+   "s5": "wavelet_member + c_member(24+8*100280) + docs + docs + samples + partial_output(ceil(N*25369/10000)) + 8192"
+  },
+  "stage_refusal_names": {
+   "TOKEN_INDEX_C_TABLE_MISMATCH": "C table vs BWT/wavelet histogram mismatch or streaming LF-cycle inversion/digest failure",
+   "TOKEN_INDEX_INPUT_MUTATED": "pre/post input hash no-mutation check failed",
+   "TOKEN_INDEX_OUTPUT_CAP_REFUSED": "output projection/actual > 80,000,000,000 B",
+   "TOKEN_INDEX_OUTPUT_EXISTS / TOKEN_INDEX_OUTPUT_PATH_REFUSED": "output exists / invalid output path",
+   "TOKEN_INDEX_SCRATCH_REFUSED": "live+extent > charged cap",
+   "TOKEN_INDEX_WAVELET_INVALID": "streamed wavelet schema/extent/rank-block/zeros/padding/decoding failure",
+   "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED": "S3 resident charge > 32 GiB credit or symbol count > packed 5 B LF row limit",
+   "TOKEN_SPACE_EXPANSION_ORDER_INVALID": "streamed permutation/leaf/cross-leaf strict-order verification failure",
+   "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED": "parse/lift/expansion/S3/S4 scratch ledger > 256,000,000,000 B",
+   "TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED": "single-group ambiguous tail volume > 24,000,000,000 B ceiling",
+   "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED": "fixed streaming workspace charge > 32 GiB stage credit"
+  }
+ },
+ "schema": "sxgc-w127-caps-and-failclosed-v1",
+ "source_constant_checks": {
+  "OUTPUT_BYTES_PER_SYMBOL_DEN": {
+   "expected": 10000,
+   "ok": true,
+   "source": 10000
+  },
+  "OUTPUT_BYTES_PER_SYMBOL_NUM": {
+   "expected": 25369,
+   "ok": true,
+   "source": 25369
+  },
+  "POSITION_LEAF_MAX": {
+   "expected": 4194304,
+   "ok": true,
+   "source": 4194304
+  },
+  "SCRATCH_LEDGER_CAP_BYTES": {
+   "expected": 256000000000,
+   "ok": true,
+   "source": 256000000000
+  },
+  "STAGE_RSS_CREDIT_BYTES": {
+   "expected": 34359738368,
+   "ok": true,
+   "source": 34359738368
+  },
+  "TAIL_RESIDENT_CREDIT_BYTES": {
+   "expected": 4294967296,
+   "ok": true,
+   "source": 4294967296
+  },
+  "TAIL_SCRATCH_CEILING_BYTES": {
+   "expected": 24000000000,
+   "ok": true,
+   "source": 24000000000
+  },
+  "TREE_RSS_CAP_BYTES": {
+   "expected": 274877906944,
+   "ok": true,
+   "source": 274877906944
+  },
+  "WALL_CAP_S": {
+   "expected": 86400,
+   "ok": true,
+   "source": 86400
+  },
+  "XSTK2_OUTPUT_CAP_BYTES": {
+   "expected": 80000000000,
+   "ok": true,
+   "source": 80000000000
+  }
+ },
+ "source_constants": {
+  "constants": {
+   "OUTPUT_BYTES_PER_SYMBOL_DEN": 10000,
+   "OUTPUT_BYTES_PER_SYMBOL_NUM": 25369,
+   "PARENT_OVERHEAD_BYTES": 2147483648,
+   "POSITION_CREDIT": 268435456,
+   "POSITION_LEAF_MAX": 4194304,
+   "PROJ_K_PER_N_PPB": 30895606,
+   "PROJ_M_PER_N_PPB": 32332173,
+   "QUERY_RSS_CREDIT": 68719476736,
+   "S1_RSS_CREDIT": 17179869184,
+   "S2_RSS_CREDIT": 34359738368,
+   "S3_RSS_CREDIT": 34359738368,
+   "S4_RSS_CREDIT": 17179869184,
+   "S5_RSS_CREDIT": 8589934592,
+   "SCRATCH_LEDGER_CAP_BYTES": 256000000000,
+   "STAGE_RSS_CREDIT_BYTES": 34359738368,
+   "STREAM_BLOCK_BYTES": 67108864,
+   "TAIL_RESIDENT_CREDIT_BYTES": 4294967296,
+   "TAIL_SCRATCH_CEILING_BYTES": 24000000000,
+   "TREE_RSS_CAP_BYTES": 274877906944,
+   "WALL_CAP_S": 86400,
+   "WALL_EXPANSION_PASS_US_PER_SYM_X1000": 242,
+   "WALL_EXPANSION_US_PER_SYM_X1000": 158,
+   "WALL_LF_WALK_US_PER_SYM_X1000": 150,
+   "WALL_PACK_US_PER_SYM_X1000": 10,
+   "WALL_PFP_US_PER_SYM_X1000": 554,
+   "WALL_TOKENIZE_US_PER_SYM_X1000": 1536,
+   "WALL_VERIFY_US_PER_SYM_X1000": 289,
+   "WALL_WAVELET_US_PER_SYM_X1000": 69,
+   "XSTK2_OUTPUT_CAP_BYTES": 80000000000
+  },
+  "expressions": {
+   "OUTPUT_BYTES_PER_SYMBOL_DEN": "10_000",
+   "OUTPUT_BYTES_PER_SYMBOL_NUM": "25_369",
+   "PARENT_OVERHEAD_BYTES": "2_147_483_648",
+   "POSITION_CREDIT": "268_435_456",
+   "POSITION_LEAF_MAX": "4_194_304",
+   "PROJ_K_PER_N_PPB": "30_895_606",
+   "PROJ_M_PER_N_PPB": "32_332_173",
+   "QUERY_RSS_CREDIT": "68_719_476_736",
+   "S1_RSS_CREDIT": "17_179_869_184",
+   "S2_RSS_CREDIT": "34_359_738_368",
+   "S3_RSS_CREDIT": "34_359_738_368",
+   "S4_RSS_CREDIT": "17_179_869_184",
+   "S5_RSS_CREDIT": "8_589_934_592",
+   "SCRATCH_LEDGER_CAP_BYTES": "256_000_000_000",
+   "STAGE_RSS_CREDIT_BYTES": "34_359_738_368",
+   "STREAM_BLOCK_BYTES": "64 << 20",
+   "TAIL_RESIDENT_CREDIT_BYTES": "4_294_967_296",
+   "TAIL_SCRATCH_CEILING_BYTES": "24_000_000_000",
+   "TREE_RSS_CAP_BYTES": "274_877_906_944",
+   "WALL_CAP_S": "86_400",
+   "WALL_EXPANSION_PASS_US_PER_SYM_X1000": "242",
+   "WALL_EXPANSION_US_PER_SYM_X1000": "158",
+   "WALL_LF_WALK_US_PER_SYM_X1000": "150",
+   "WALL_PACK_US_PER_SYM_X1000": "10",
+   "WALL_PFP_US_PER_SYM_X1000": "554",
+   "WALL_TOKENIZE_US_PER_SYM_X1000": "1_536",
+   "WALL_VERIFY_US_PER_SYM_X1000": "289",
+   "WALL_WAVELET_US_PER_SYM_X1000": "69",
+   "XSTK2_OUTPUT_CAP_BYTES": "80_000_000_000"
+  },
+  "source_file": "xsa/src/bounded.rs",
+  "source_sha256": "75e0356ed5b4d79b30e4ef192ad8f75a3effe089c1435f2ae5d99ca0f2acc248"
+ },
+ "unit_test_evidence": {
+  "baseline_failures": [
+   "build_pfp::forward::tests::forward_dense_starts_giant_and_end",
+   "chain::tests::finish_as_gb_parses_and_defaults",
+   "chain::tests::skip_fit_check_is_the_flag_and_allow_infeasible_is_a_silent_alias",
+   "chain::tests::wit_ram_over_the_memory_cap_is_refused",
+   "qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2"
+  ],
+  "bounded_command": [
+   "cargo",
+   "test",
+   "--release",
+   "--locked",
+   "--offline",
+   "--manifest-path",
+   "xsa/Cargo.toml",
+   "bounded::tests",
+   "--",
+   "--nocapture"
+  ],
+  "bounded_failed": 0,
+  "bounded_log": "logs/cargo_test_bounded.log",
+  "bounded_ok": true,
+  "bounded_passed": 10,
+  "bounded_rc": 0,
+  "bounded_wall_s": 0.166,
+  "failed": 5,
+  "failed_names": [
+   "build_pfp::forward::tests::forward_dense_starts_giant_and_end",
+   "chain::tests::finish_as_gb_parses_and_defaults",
+   "chain::tests::skip_fit_check_is_the_flag_and_allow_infeasible_is_a_silent_alias",
+   "chain::tests::wit_ram_over_the_memory_cap_is_refused",
+   "qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2"
+  ],
+  "full_command": [
+   "cargo",
+   "test",
+   "--release",
+   "--locked",
+   "--offline",
+   "--manifest-path",
+   "xsa/Cargo.toml"
+  ],
+  "full_log": "logs/cargo_test_release.log",
+  "full_rc": 101,
+  "full_wall_s": 3.637,
+  "ignored": 2,
+  "new_failures": 0,
+  "ok": true,
+  "passed": 163,
+  "same_pre_existing_failures": true
+ }
+}

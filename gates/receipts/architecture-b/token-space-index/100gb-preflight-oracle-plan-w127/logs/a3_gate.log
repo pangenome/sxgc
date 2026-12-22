@@ -1,0 +1,14 @@
+$ python3 /home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/token_space_xstk2_w104.py /home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/xsa/target/release/xsa --work-dir /mnt/nvme2n1/erikg/w127-preflight/a3work --out-dir /home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/evidence/a3_gate
+rc=0 wall_s=43.986
+--- stdout ---
+[19:01:50] xsa=/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/xsa/target/release/xsa sha256=f4e7b03cb0c14b4dc1d5966e70655f6cf24694238b9d6c7257f769c10307993f
+[19:02:05] build k0 ok bytes=2983904 wall=2.58 rss_kb=131072
+[19:02:07] build k262144 ok bytes=2984696 wall=2.79 rss_kb=133120
+[19:02:10] build k4096 ok bytes=3002392 wall=2.56 rss_kb=133120
+[19:02:15] build direct_validated ok bytes=2991520 wall=2.76
+[19:02:16] build tier1 ok bytes=2981072 wall=1.04
+[19:02:33] W104 A3 product gate mechanical PASS with guard blocker; whole-product guard forbidden=370 new XSTK2 module class-iii=0 registered refusal adapters=82
+[19:02:33] gate wall=43.80s; receipt=/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/evidence/a3_gate
+
+--- stderr ---
+

@@ -1,0 +1,59 @@
+$ /usr/bin/time -v /home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/xsa/target/release/xsa token-build --input-mode builtin-tokenizer --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json --corpus /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin --docs-map /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map -o /mnt/nvme2n1/erikg/w127-preflight/a3work/build_k4096/a3.xstk2 -T /mnt/nvme2n1/erikg/w127-preflight/a3work/build_k4096/scratch -j 8 --exec-range-ranks 4096
+rc=0 wall_s=2.563835
+--- stdout ---
+xsa token-build: wrote /mnt/nvme2n1/erikg/w127-preflight/a3work/build_k4096/a3.xstk2 (3002392 B, XSTK2 v2, 2209 docs, 833594 tokens, 835804 symbols, logical_index_sha256 69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca)
+--- stderr ---
+TOKEN_BUILD_BUDGET phase=pre_tokenize_direct_projection s0_gate=true n=973270 docs=2209 proj_m=31467 proj_k=30069 output_projection_bytes=2469089 scratch_peak_bytes=24006799029 peak_stage=S2 rss_credit_bytes=34359738368 projected_tree_rss_bytes=36507222016 projected_wall_s=2 free_required_bytes=26410194930 free_bytes=5113661612032 caps_ok=true
+TOKEN_BUILD_OPEN source=builtin_tokenizer_local_direct format=xstk2_v2 raw=/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin raw_sha256=a5def32e0f42d7af2ce80563021fb506c62a23f483e61c048fc5febb209ae1b7 docs_map=/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map seps_sha256=b560dcb1ebc725f56f7b49a5f55f90e9c4cf9d8bcbd7d2409ada8da3dbf667be meta_sha256=none policy=xsep_v1_flags1_last_partial_tail tokenizer_sha256=18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300 config_sha256=61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a vocab_sha256=865b2fe998843435177058318fe61ebac2db3ab2fe15324ebb5c01a6dec9fe85 docs=2209 tokens=833594 tokenize_ms=1134.59
+TOKEN_BUILD_BUDGET phase=post_tokenize_actual s0_gate=true n=835804 docs=2209 proj_m=27023 proj_k=25822 output_projection_bytes=2120352 scratch_peak_bytes=24005838828 peak_stage=S2 rss_credit_bytes=34359738368 projected_tree_rss_bytes=36507222016 projected_wall_s=2 free_required_bytes=26408755098 free_bytes=5113655685120 caps_ok=true
+TOKEN_BUILD_PLAN format=xstk2_v2 docs=2209 tokens=833594 symbol_count=835804 global_terminator_count=1 exec_range_ranks=4096 expansion=generic_pfp_prefix_radix
+PFP_GATHER pages_touched=0 page_faults_maj=23 text_accesses=0 corpus_sweeps=2 tied_keys=2261 tied_occurrences=8289 tail_bytes=2512560 tail_budget=4294967296 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=8289 gathered_bytes=2512560 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=1679360 corpus_bytes=6686432 amplification=0.000
+PFP_ID_PARSE symbols=835804 count_passes=1 trigger_scans=1 occurrences=27013 words=26000 owned_offsets=801052 naming=msd_radix record_bytes=1080520 target_records=423 max_residual=147 external_merge_passes=0 scan_s=0.003897 root_s=0.000756 radix_s=0.001845 gather_s=0.002250 name_s=0.001175 scratch_peak=1512832 scratch_final=372272 scratch_over=0 workers=8 root_workers=8
+PFP_GATHER pages_touched=0 page_faults_maj=5 text_accesses=0 corpus_sweeps=2 tied_keys=5 tied_occurrences=16 tail_bytes=2856 tail_budget=4294967296 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=16 gathered_bytes=2856 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=65536 corpus_bytes=216104 amplification=0.000
+PFP_ID_PARSE symbols=27013 count_passes=1 trigger_scans=1 occurrences=835 words=833 owned_offsets=27011 naming=msd_radix record_bytes=33400 target_records=24 max_residual=6 external_merge_passes=0 scan_s=0.000706 root_s=0.000437 radix_s=0.000035 gather_s=0.000100 name_s=0.000804 scratch_peak=46864 scratch_final=10180 scratch_over=0 workers=8 root_workers=8
+PFP_GATHER pages_touched=0 page_faults_maj=2 text_accesses=0 corpus_sweeps=2 tied_keys=0 tied_occurrences=0 tail_bytes=0 tail_budget=4294967296 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=0 gathered_bytes=0 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=20480 corpus_bytes=6680 amplification=0.000
+PFP_ID_PARSE symbols=835 count_passes=1 trigger_scans=1 occurrences=34 words=34 owned_offsets=835 naming=msd_radix record_bytes=1360 target_records=24 max_residual=0 external_merge_passes=0 scan_s=0.000258 root_s=0.000576 radix_s=0.000014 gather_s=0.000065 name_s=0.000848 scratch_peak=2008 scratch_final=542 scratch_over=0 workers=8 root_workers=8
+PFP_GATHER pages_touched=0 page_faults_maj=2 text_accesses=0 corpus_sweeps=2 tied_keys=0 tied_occurrences=0 tail_bytes=0 tail_budget=4294967296 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=0 gathered_bytes=0 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=20480 corpus_bytes=272 amplification=0.000
+PFP_ID_PARSE symbols=34 count_passes=1 trigger_scans=1 occurrences=2 words=2 owned_offsets=34 naming=msd_radix record_bytes=80 target_records=24 max_residual=0 external_merge_passes=0 scan_s=0.000229 root_s=0.000523 radix_s=0.000016 gather_s=0.000038 name_s=0.000138 scratch_peak=268 scratch_final=188 scratch_over=0 workers=8 root_workers=8
+PFP_GATHER pages_touched=0 page_faults_maj=2 text_accesses=0 corpus_sweeps=2 tied_keys=0 tied_occurrences=0 tail_bytes=0 tail_budget=4294967296 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=0 gathered_bytes=0 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=20480 corpus_bytes=16 amplification=0.000
+PFP_ID_PARSE symbols=2 count_passes=1 trigger_scans=1 occurrences=1 words=1 owned_offsets=2 naming=msd_radix record_bytes=40 target_records=24 max_residual=0 external_merge_passes=0 scan_s=0.000252 root_s=0.000608 radix_s=0.000019 gather_s=0.000064 name_s=0.000077 scratch_peak=218 scratch_final=178 scratch_over=0 workers=8 root_workers=8
+XSA_SHAPE site=lift choice=resident footprint=16 grant=2147483648 reason=footprint_fits_grant margin=1498738688 sequential_footprint=108 inverse_bytes=66 sink_arrays=42
+PFP_LIFT_LANES wave=1 requested=8 lanes=2 units=1,1 slots=2 ranges=2 wave_units=2 nonempty_lanes=2 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=2 expand_team=2
+PFP_LIFT_TIME view=0.000 count=0.000 plan=0.000 route=0.012 sort=0.000 expand=0.000 finish=0.000 total=0.013 waves=1 team_sum=2 expand_team_sum=2 expand_lanes_max=2 ranges=2 slots=2 extent=2 workers=8
+PFP_LIFT lower=2 upper=1 words=1 ranges=2 slots=2 counted=2 routed=2 ordered=2 shared_groups=0 ranks=2 posting_bytes=32 array_bound=67441386 lower_resident_bytes=66 slab_pages=1 slab_pages_needed=1 slab_complete=1 slab_evictions=0 slab_reloads=0
+XSA_SHAPE site=lift choice=resident footprint=272 grant=2147483648 reason=footprint_fits_grant margin=1500012544 sequential_footprint=914 inverse_bytes=98 sink_arrays=816
+PFP_LIFT_LANES wave=1 requested=8 lanes=8 units=2,3,5,5,5,5,5,4 slots=34 ranges=7 wave_units=34 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=7 expand_team=7
+PFP_LIFT_TIME view=0.000 count=0.000 plan=0.000 route=0.011 sort=0.000 expand=0.000 finish=0.000 total=0.011 waves=1 team_sum=8 expand_team_sum=7 expand_lanes_max=7 ranges=7 slots=34 extent=34 workers=8
+PFP_LIFT lower=34 upper=2 words=2 ranges=7 slots=34 counted=34 routed=34 ordered=34 shared_groups=0 ranks=34 posting_bytes=544 array_bound=71522818 lower_resident_bytes=98 slab_pages=1 slab_pages_needed=1 slab_complete=1 slab_evictions=0 slab_reloads=0
+XSA_SHAPE site=lift choice=resident footprint=6680 grant=2147483648 reason=footprint_fits_grant margin=1509208064 sequential_footprint=8150 inverse_bytes=1734 sink_arrays=6416
+PFP_LIFT_LANES wave=1 requested=8 lanes=8 units=106,106,106,106,106,106,106,93 slots=835 ranges=8 wave_units=835 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.000 expand_wall=0.000 expand_lanes=8 expand_team=8
+PFP_LIFT_TIME view=0.000 count=0.001 plan=0.000 route=0.011 sort=0.000 expand=0.000 finish=0.000 total=0.012 waves=1 team_sum=8 expand_team_sum=8 expand_lanes_max=8 ranges=8 slots=835 extent=835 workers=8
+PFP_LIFT lower=835 upper=34 words=34 ranges=8 slots=835 counted=835 routed=835 ordered=835 shared_groups=0 ranks=835 posting_bytes=13360 array_bound=101034630 lower_resident_bytes=1734 slab_pages=2 slab_pages_needed=2 slab_complete=1 slab_evictions=0 slab_reloads=0
+XSA_SHAPE site=lift choice=resident footprint=216104 grant=2147483648 reason=footprint_fits_grant margin=1509216256 sequential_footprint=258922 inverse_bytes=54090 sink_arrays=204832
+PFP_LIFT_LANES wave=1 requested=8 lanes=8 units=3416,3400,3412,3380,3435,3381,3386,3201 slots=27011 ranges=8 wave_units=27011 nonempty_lanes=8 lane_wall_max=0.000 lane_wall_mean=0.000 sort_wall=0.001 expand_wall=0.000 expand_lanes=8 expand_team=8
+PFP_LIFT_TIME view=0.000 count=0.001 plan=0.000 route=0.012 sort=0.001 expand=0.000 finish=0.000 total=0.014 waves=1 team_sum=8 expand_team_sum=8 expand_lanes_max=8 ranges=8 slots=27011 extent=27011 workers=8
+PFP_LIFT lower=27013 upper=835 words=833 ranges=8 slots=27011 counted=27011 routed=27011 ordered=27011 shared_groups=0 ranks=27013 posting_bytes=432176 array_bound=101956506 lower_resident_bytes=54090 slab_pages=53 slab_pages_needed=53 slab_complete=1 slab_evictions=0 slab_reloads=0
+TOKEN_BUILD_STATS out=/mnt/nvme2n1/erikg/w127-preflight/a3work/build_k4096/a3.xstk2 out_bytes=3002392 out_sha256=bd4ee607c6621ce004d347c2328e36d5008b5a3134a0ed34d524d5cf1331078d logical_index_sha256=69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca wall_s=2.523 peak_rss_kb=133120 rss_start_kb=6160 rss_end_kb=109716 threads=8 docs=2209 tokens=833594 symbol_count=835804 global_terminator_count=1 separator_count=2209 execution_range_count=205 exec_range_ranks=4096 pfp_levels=5 expansion_total_ms=885.64 expansion_ms=265.77 verification_ms=0.00 pack_ms=7.07 index_validation_ms=17.62 tokenize_ms=1134.59 tier1_open_ms=0.0 loadavg=47.07,39.38,24.65 input_mode=builtin_tokenizer_local_direct_sidecar_free policy=xsep_v1_flags1_last_partial_tail direct_suffix_oracle_in_builder=false
+	Command being timed: "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/xsa/target/release/xsa token-build --input-mode builtin-tokenizer --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json --corpus /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin --docs-map /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map -o /mnt/nvme2n1/erikg/w127-preflight/a3work/build_k4096/a3.xstk2 -T /mnt/nvme2n1/erikg/w127-preflight/a3work/build_k4096/scratch -j 8 --exec-range-ranks 4096"
+	User time (seconds): 5.01
+	System time (seconds): 1.09
+	Percent of CPU this job got: 238%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.56
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 133120
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 34
+	Minor (reclaiming a frame) page faults: 103704
+	Voluntary context switches: 2566
+	Involuntary context switches: 8013
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 202968
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

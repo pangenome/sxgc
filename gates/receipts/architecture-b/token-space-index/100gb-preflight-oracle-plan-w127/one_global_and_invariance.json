@@ -1,0 +1,541 @@
+{
+ "fresh_a3_gate": {
+  "accepted_a3_tier1_span_equality_direct_vs_sidecar": true,
+  "all_policies_valid": true,
+  "checks_file": "evidence/a3_gate/checks.json",
+  "checks_sha256": "b34ca32eb75d858e576524f31001f75c1af9a2fdae630ff35694301f30017cba",
+  "command": [
+   "python3",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/token_space_xstk2_w104.py",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/xsa/target/release/xsa",
+   "--work-dir",
+   "/mnt/nvme2n1/erikg/w127-preflight/a3work",
+   "--out-dir",
+   "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/evidence/a3_gate"
+  ],
+  "compared_range_sizes": [
+   "whole_corpus_0",
+   "262144",
+   "4096"
+  ],
+  "deterministic_rebuild": {
+   "byte_identical": true,
+   "k0_sha256_first": "8a8a3127e9b0cefb86b1445adb181c86b636b9819580b056e8f07a1f2ac9b46c",
+   "k0_sha256_rebuild": "8a8a3127e9b0cefb86b1445adb181c86b636b9819580b056e8f07a1f2ac9b46c",
+   "rebuild_wall_s": 2.66
+  },
+  "direct_sidecar_counter_contract": true,
+  "direct_sidecar_free_validated_tier1_logical_equal": true,
+  "exec_range_dir_present_at_k262144_k4096_absent_at_k0": true,
+  "frozen_tier2_38_exact_all_policies": true,
+  "frozen_tier2_38_mismatches_by_policy": {
+   "k0": 0,
+   "k262144": 0,
+   "k4096": 0
+  },
+  "gate_pass_mechanical": true,
+  "guard": {
+   "build_pfp_target_census_threshold_removed": true,
+   "modified_file_residual_class_iii_count": 88,
+   "new_xstk2_module_class_iii_count": 0,
+   "new_xstk2_module_registered_refusal_adapters": 82,
+   "new_xstk2_module_unregistered": 0,
+   "product_wide_tape_size_threshold_residual_hits": [
+    {
+     "classification": "ii",
+     "env_name": null,
+     "file": "xsa/src/build_pfp.rs",
+     "line": 4410,
+     "pattern": "tape_size_threshold",
+     "register_id": "EX-T3-VOCAB-BUCKETS",
+     "text": "let bucket_vocab = !typed && (a.bucket_vocab || (n >= (8u64 << 30) && bucket_fits));"
+    },
+    {
+     "classification": "ii",
+     "env_name": null,
+     "file": "xsa/src/build_pfp.rs",
+     "line": 4416,
+     "pattern": "tape_size_threshold",
+     "register_id": "EX-T3-VOCAB-BUCKETS",
+     "text": "} else if !a.bucket_vocab && n >= (8u64 << 30) {"
+    },
+    {
+     "classification": "ii",
+     "env_name": null,
+     "file": "xsa/src/scratchgov.rs",
+     "line": 333,
+     "pattern": "tape_size_threshold",
+     "register_id": "EX-T3-VOCAB-BUCKETS",
+     "text": "std::cmp::max(8u64 << 30, knob_arm / 20)"
+    },
+    {
+     "classification": "iii",
+     "env_name": null,
+     "file": "xsa/runtime/bit6/sxi_format.hpp",
+     "line": 26,
+     "pattern": "tape_size_threshold",
+     "register_id": "EX-F3-ALPHABET-BRANCH",
+     "text": "while(n>=16){"
+    }
+   ],
+   "receipt_claims_accepted": false,
+   "whole_product_blocker": true,
+   "whole_product_by_class": {
+    "i": 126,
+    "ii": 146,
+    "iii": 370,
+    "unregistered": 0
+   },
+   "whole_product_forbidden_count": 370
+  },
+  "independent_direct_scan_oracle_exact_all_ops": {
+   "branch": true,
+   "count": true,
+   "next-token": true,
+   "query": true
+  },
+  "independent_full_order_oracle_all_N": {
+   "N": 835804,
+   "oracle_max_rss_kb": 19860,
+   "oracle_wall_s": 0.16,
+   "permutation_all_positions": true,
+   "sha256": "b5cb0f356af098d5c5a9e4b8f3ef8e74dd0d30237cc432da22b4c9bd8743f5c4",
+   "warning": "direct suffix oracle is verification-only; never called by the product builder"
+  },
+  "loadavg_end": "33.16 36.73 24.16",
+  "loadavg_start": "59.07 41.00 24.84",
+  "log": "logs/a3_gate.log",
+  "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+  "logical_index_sha256_all_range_policies_equal": true,
+  "logical_members": {
+   "2": "7921aeeeaec8a4a3edce3c3cef005b62addd2b011f0e649418d6244c1cab704a",
+   "3": "863a467ccfef447bbe79169683e7b48e73cf186e62c4bf9f176b9b24d5e4eda2",
+   "32": "773ae578ab7788a0398a3b218b0be3b70e49ac31d19cc6440337f889418dfeea",
+   "33": "cd871dfca3dd9c1853bc739711a3d18f911929df68784bd3ccbc576fa4586bda",
+   "34": "3d202f3c9215cca5fd172ecf8084e7c2e83239e2bb2046ee15d6eb6d6a65d342"
+  },
+  "logical_members_equal_independent_oracle_writer": true,
+  "no_mutation": {
+   "frozen_asset_hashes_unchanged": true,
+   "frozen_asset_stat_snapshot_unchanged": true,
+   "paths": [
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+    "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/a3_framing_probe_v1.json",
+    "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0/gates/receipts/architecture-b/a10_depth_sample_v1.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map/seps.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_boundary_bits.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_documents.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_external_docid_map.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin"
+   ],
+   "snapshot_path_count": 30
+  },
+  "ok": true,
+  "out_dir": "evidence/a3_gate",
+  "range_policy_members_identical": true,
+  "range_policy_normalized_jsonl_identical": {
+   "branch": true,
+   "count": true,
+   "next-token": true,
+   "query": true
+  },
+  "rc": 0,
+  "refusal_count": 35,
+  "refusals_all_pass": true,
+  "schema_accounting_sep_no_term_checked_records": 456,
+  "span_binding_248B_direct_absent_tier1": true,
+  "wall_s": 43.986,
+  "whole_product_guard_blocker_raw": true,
+  "whole_product_guard_by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "whole_product_guard_note": "the W104 A3 gate reports the pre-exception raw forbidden count (370) as a blocker field; W126/W127 guard evidence verifies effective_forbidden=0 under the existing narrow W104 operator-approved baseline exception"
+ },
+ "lane": "W127",
+ "ok": true,
+ "product_contract": {
+  "SEP_equals_doc_count_including_empty": true,
+  "global_64bit_bases_and_carry": true,
+  "historical_XSTK1_refused_by_name": true,
+  "no_semantic_shards_no_shard_dir_no_per_shard_term_no_2_30_boundary": true,
+  "one_global_TERM": true,
+  "range_invariance_required_exact": true,
+  "refusals_expected_codes_nonzero_rc_empty_stdout": true
+ },
+ "range_invariance_evidence": {
+  "100gb_note": "100GB range invariance is a future gate requirement; W127 verifies the invariance mechanism on fresh A3 and the accepted A10 reference only",
+  "100gb_range_invariance": null,
+  "accepted_a10_w122_reference": {
+   "byte_spans_identical": {
+    "k1048576_direct_mode2": true,
+    "k16777216_direct_mode2": true,
+    "k16777216_validated_mode3": true
+   },
+   "compared_range_sizes": [
+    0,
+    1048576,
+    16777216,
+    "16777216_mode3"
+   ],
+   "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+   "logical_members_identical": true,
+   "nested_range_boundaries": true,
+   "query_jsonl_normalized_identical": {
+    "branch": {
+     "k1048576_direct_mode2": true,
+     "k16777216_direct_mode2": true,
+     "k16777216_validated_mode3": true
+    },
+    "count": {
+     "k1048576_direct_mode2": true,
+     "k16777216_direct_mode2": true,
+     "k16777216_validated_mode3": true
+    },
+    "next-token": {
+     "k1048576_direct_mode2": true,
+     "k16777216_direct_mode2": true,
+     "k16777216_validated_mode3": true
+    },
+    "query": {
+     "k1048576_direct_mode2": true,
+     "k16777216_direct_mode2": true,
+     "k16777216_validated_mode3": true
+    }
+   }
+  },
+  "fresh_a3": {
+   "compared_range_sizes": [
+    "whole_corpus_0",
+    "262144",
+    "4096"
+   ],
+   "logical_index_sha256_all_range_policies_equal": true,
+   "logical_members_equal_independent_oracle_writer": true,
+   "range_policy_members_identical": true,
+   "range_policy_normalized_jsonl_identical": {
+    "branch": true,
+    "count": true,
+    "next-token": true,
+    "query": true
+   }
+  }
+ },
+ "schema": "sxgc-w127-one-global-range-refusal-evidence-v1",
+ "w122_w126_a10_reference": {
+  "a10_N": 2455979819,
+  "a10_build_caps": {
+   "no_cap_relaxation": true,
+   "rss_ok": true,
+   "scratch_cap": 32000000000,
+   "scratch_dir_walk_peak_bytes": 25758564434,
+   "scratch_ok": true,
+   "scratch_peak_bytes": 28307848586,
+   "scratch_reported_ledger_peak_bytes": 4446744336,
+   "scratch_unlinked_or_mapped_peak_bytes": 14735878978,
+   "tree_rss_cap_kb": 134217728,
+   "tree_rss_peak_kb": 18707580,
+   "wall_cap_s": 21600,
+   "wall_ok": true,
+   "wall_s": 6382.369,
+   "xstk2_bytes": 6230545696,
+   "xstk2_cap": 8000000000,
+   "xstk2_ok": true
+  },
+  "a10_corrected_scratch": {
+   "accounting": "corrected_union_of_dir_walk_open_fds_and_mapped_extents",
+   "cap_bytes": 32000000000,
+   "dir_walk_peak_bytes": 25758564434,
+   "note": "union of directory-walk live files, open fds and file-backed mappings in the process group (including unlinked naming.records and any spilled ambiguous.tails); W124 monitor reported 31.78 GB while true extents were ~35.5 GB",
+   "reported_cpp_ledger_peak_bytes": 4446744336,
+   "reported_ledger_lines": [
+    {
+     "tag": "PFP_GATHER",
+     "tail_budget": 4294967296,
+     "tail_bytes": 21299072720,
+     "tail_spill_bytes": 0,
+     "tied_keys": 4439518,
+     "tied_occurrences": 72155105
+    },
+    {
+     "max_residual": 316962,
+     "occurrences": 79406147,
+     "scratch_final": 1242279904,
+     "scratch_over": 0,
+     "scratch_peak": 4446744336,
+     "tag": "PFP_ID_PARSE",
+     "words": 75878820
+    },
+    {
+     "tag": "PFP_GATHER",
+     "tail_budget": 4294967296,
+     "tail_bytes": 16873248,
+     "tail_spill_bytes": 0,
+     "tied_keys": 21927,
+     "tied_occurrences": 58853
+    },
+    {
+     "max_residual": 1612,
+     "occurrences": 2560650,
+     "scratch_final": 40847016,
+     "scratch_over": 0,
+     "scratch_peak": 143396504,
+     "tag": "PFP_ID_PARSE",
+     "words": 2545206
+    },
+    {
+     "tag": "PFP_GATHER",
+     "tail_budget": 4294967296,
+     "tail_bytes": 81280,
+     "tail_spill_bytes": 0,
+     "tied_keys": 134,
+     "tied_occurrences": 284
+    },
+    {
+     "max_residual": 6,
+     "occurrences": 82301,
+     "scratch_final": 1316592,
+     "scratch_over": 0,
+     "scratch_peak": 4608960,
+     "tag": "PFP_ID_PARSE",
+     "words": 82252
+    },
+    {
+     "tag": "PFP_GATHER",
+     "tail_budget": 4294967296,
+     "tail_bytes": 0,
+     "tail_spill_bytes": 0,
+     "tied_keys": 0,
+     "tied_occurrences": 0
+    },
+    {
+     "max_residual": 0,
+     "occurrences": 2761,
+     "scratch_final": 38822,
+     "scratch_over": 0,
+     "scratch_peak": 154720,
+     "tag": "PFP_ID_PARSE",
+     "words": 2761
+    },
+    {
+     "tag": "PFP_GATHER",
+     "tail_budget": 4294967296,
+     "tail_bytes": 0,
+     "tail_spill_bytes": 0,
+     "tied_keys": 0,
+     "tied_occurrences": 0
+    },
+    {
+     "max_residual": 0,
+     "occurrences": 98,
+     "scratch_final": 1246,
+     "scratch_over": 0,
+     "scratch_peak": 5592,
+     "tag": "PFP_ID_PARSE",
+     "words": 98
+    },
+    {
+     "tag": "PFP_GATHER",
+     "tail_budget": 4294967296,
+     "tail_bytes": 0,
+     "tail_spill_bytes": 0,
+     "tied_keys": 0,
+     "tied_occurrences": 0
+    },
+    {
+     "max_residual": 0,
+     "occurrences": 3,
+     "scratch_final": 198,
+     "scratch_over": 0,
+     "scratch_peak": 318,
+     "tag": "PFP_ID_PARSE",
+     "words": 3
+    },
+    {
+     "tag": "PFP_GATHER",
+     "tail_budget": 4294967296,
+     "tail_bytes": 0,
+     "tail_spill_bytes": 0,
+     "tied_keys": 0,
+     "tied_occurrences": 0
+    },
+    {
+     "max_residual": 0,
+     "occurrences": 1,
+     "scratch_final": 178,
+     "scratch_over": 0,
+     "scratch_peak": 218,
+     "tag": "PFP_ID_PARSE",
+     "words": 1
+    },
+    {
+     "tag": "PFP_LIFT",
+     "words": 1
+    },
+    {
+     "tag": "PFP_LIFT",
+     "words": 3
+    },
+    {
+     "tag": "PFP_LIFT",
+     "words": 98
+    },
+    {
+     "tag": "PFP_LIFT",
+     "words": 2761
+    },
+    {
+     "tag": "PFP_LIFT",
+     "words": 82252
+    },
+    {
+     "tag": "PFP_LIFT",
+     "words": 2545206
+    }
+   ],
+   "true_peak_bytes": 28307848586,
+   "true_peak_ok": true,
+   "unlinked_or_mapped_peak_bytes": 14735878978
+  },
+  "a10_docs": 1606585,
+  "a10_global_64bit_tables": true,
+  "a10_global_terminator_count": 1,
+  "a10_independent_order_certificate_limit": "wavelet-decode/LF-cycle certificate calibrated exact to direct-SA oracle on A3/100MB; full all-N direct-SA on A10 not run",
+  "a10_independent_order_certificate_ok": true,
+  "a10_independent_order_certificate_wall_s": 629.59,
+  "a10_logical_index_matches_w122_pin": true,
+  "a10_logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+  "a10_no_mutation": {
+   "asset_stat_snapshot_unchanged": true,
+   "frozen_hashes_unchanged": true,
+   "historical_receipts_unchanged": true,
+   "key_asset_hashes_unchanged": true,
+   "tier2_role": "oracle_only_read_only",
+   "tier2_shards_stat_only": true
+  },
+  "a10_no_shards_no_2_30": true,
+  "a10_one_global_term_sep_every_doc": true,
+  "a10_refusal_count": 42,
+  "a10_refusals_all_pass": true,
+  "a10_separator_count_equals_doc_count": true,
+  "a10_tokens": 2454373233,
+  "lane": "W127",
+  "note": "read-only verification of accepted W122/W126 A10 evidence; no A10 build is rerun in W127",
+  "ok": true,
+  "schema": "sxgc-w127-w126-a10-reference-v1",
+  "w122_checks_sha256": "e83cb34a2329691a0b393dddcd14afc4052def256ae1e8e3914a348690f98628",
+  "w122_product_xstk2_container": {
+   "forbidden_manifest_keys_absent": [
+    "shard_count",
+    "shard_dir",
+    "virtual_base",
+    "shard_plan",
+    "terminator_count",
+    "per_shard_term"
+   ],
+   "global_one_terminator": true,
+   "logical_index_sha256_all_policies_equal": true,
+   "logical_members_equal_all_policies": true,
+   "no_semantic_shards_no_shard_dir_no_per_shard_term": true,
+   "separator_count_equals_doc_count": true
+  },
+  "w122_range_invariance": {
+   "byte_spans_identical": {
+    "k1048576_direct_mode2": true,
+    "k16777216_direct_mode2": true,
+    "k16777216_validated_mode3": true
+   },
+   "compared_range_sizes": [
+    0,
+    1048576,
+    16777216,
+    "16777216_mode3"
+   ],
+   "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+   "logical_members_identical": true,
+   "nested_range_boundaries": true,
+   "query_jsonl_normalized_identical": {
+    "branch": {
+     "k1048576_direct_mode2": true,
+     "k16777216_direct_mode2": true,
+     "k16777216_validated_mode3": true
+    },
+    "count": {
+     "k1048576_direct_mode2": true,
+     "k16777216_direct_mode2": true,
+     "k16777216_validated_mode3": true
+    },
+    "next-token": {
+     "k1048576_direct_mode2": true,
+     "k16777216_direct_mode2": true,
+     "k16777216_validated_mode3": true
+    },
+    "query": {
+     "k1048576_direct_mode2": true,
+     "k16777216_direct_mode2": true,
+     "k16777216_validated_mode3": true
+    }
+   }
+  },
+  "w122_review_sha256": "5f522ddd96c231134726e11fa68eca9e264c0a54546ee2694ce1be4e84d153c9",
+  "w122_scope": null,
+  "w126_a10_gate_checks_sha256": "5c577d2975990316b1ae96b7fb893e3adcc50dcbd95a3aa45e6e4a4640ac8e8f",
+  "w126_cargo_tests": {
+   "failed": 5,
+   "log": "logs/cargo_test_release.log",
+   "new_failures": 0,
+   "passed": 163,
+   "profile": "release",
+   "same_pre_existing_failures": true,
+   "summary": "test result: FAILED. 163 passed; 5 failed; 2 ignored; 0 measured; 0 filtered out; finished in 3.68s"
+  },
+  "w126_checks_sha256": "9e75e01eb9198f81248d82e69f08278504387b5a8cbf16a7bd364f3e7027ff47",
+  "w126_guard": {
+   "baseline_exception_verification": {
+    "exact_pre_existing_baseline_matches": 370,
+    "new_token_xstk2_module_class_iii": 0,
+    "raw_class_iii": 370,
+    "raw_report_preserved_unchanged": true,
+    "unmatched_new_or_changed_class_iii": 0
+   },
+   "effective_forbidden": 0,
+   "effective_status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION",
+   "note": "guard raw preserved honestly; by_class identical to W120/W121/W122/W124/W125 baseline (i126/ii146/iii370/unregistered0); effective 0 under the existing narrow W104 operator-approved baseline exception; no new waiver; no new env gate/flag/codec chooser/fallback",
+   "raw_by_class": {
+    "i": 126,
+    "ii": 146,
+    "iii": 370,
+    "unregistered": 0
+   },
+   "raw_forbidden": 370,
+   "raw_report_sha256": "791623b4d3316224c4fcc6e9b57653479148af02cea189268d34a3d4aac87e9f",
+   "raw_scanned_files": 192
+  },
+  "w126_receipt_review_status": "w126_full_bounded_kernel_s0_s5_a3_a10_capped_validation_accepted; not_100gb_readiness_authorization; w127_preflight_oracle_plan_lane_authorized",
+  "w126_review_sha256": "f49b933713a9f367d0905071a774812d005900e21b77765cacac7c087f17d8f5"
+ }
+}

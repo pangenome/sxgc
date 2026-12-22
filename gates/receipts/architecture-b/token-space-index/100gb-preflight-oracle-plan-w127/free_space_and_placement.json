@@ -1,0 +1,161 @@
+{
+ "captured_utc": "2026-12-22T18:56:41Z",
+ "lane": "W127",
+ "meminfo": {
+  "Buffers": {
+   "gib": 10.25,
+   "kb": 10752388
+  },
+  "Cached": {
+   "gib": 810.46,
+   "kb": 849823808
+  },
+  "Dirty": {
+   "gib": 0.0,
+   "kb": 132
+  },
+  "MemAvailable": {
+   "gib": 809.01,
+   "kb": 848307688
+  },
+  "MemFree": {
+   "gib": 116.81,
+   "kb": 122483420
+  },
+  "MemTotal": {
+   "gib": 1007.65,
+   "kb": 1056599340
+  },
+  "SwapFree": {
+   "gib": 0.0,
+   "kb": 52
+  },
+  "SwapTotal": {
+   "gib": 8.0,
+   "kb": 8388604
+  },
+  "Writeback": {
+   "gib": 0.0,
+   "kb": 0
+  }
+ },
+ "no_tmp_scratch": true,
+ "ok": true,
+ "output_projection_bytes": 62305888788,
+ "placement": {
+  "/mnt/nvme1n1": {
+   "avail_bytes": 3062240288768,
+   "clears_required_free": true,
+   "exists": true,
+   "required_free_bytes": 333216562906,
+   "total_bytes": 15360854417408,
+   "use_pct": 80.06
+  },
+  "/mnt/nvme2n1": {
+   "avail_bytes": 5113568587776,
+   "clears_required_free": true,
+   "exists": true,
+   "required_free_bytes": 333216562906,
+   "total_bytes": 15360854417408,
+   "use_pct": 66.71
+  },
+  "/tmp": {
+   "avail_bytes": 1065686892544,
+   "exists": true,
+   "permitted_for_100gb_scratch": false,
+   "reason": "root filesystem 93% used; no /tmp scratch authorized",
+   "use_pct": 93.01
+  },
+  "alternate_root": "/mnt/nvme1n1/erikg/w127-100gb",
+  "formula": "required_free_bytes = ceil((scratch_peak + output) * 1.10)",
+  "ok": true,
+  "preferred_output_root": "/mnt/nvme2n1/erikg/w127-100gb/out",
+  "preferred_scratch_root": "/mnt/nvme2n1/erikg/w127-100gb/scratch"
+ },
+ "required_free_bytes": 333216562906,
+ "required_free_bytes_formula": "required_free_bytes = ceil((scratch_peak + output) * 1.10)",
+ "schema": "sxgc-w127-free-space-and-placement-v1",
+ "scratch_peak_bytes": 240618259308,
+ "statvfs": {
+  "/": {
+   "avail_bytes": 1065686892544,
+   "exists": true,
+   "f_bavail": 260177464,
+   "f_bfree": 447704286,
+   "f_blocks": 3720613818,
+   "f_bsize": 4096,
+   "f_favail": 412159782,
+   "f_ffree": 412159782,
+   "f_files": 468807680,
+   "f_frsize": 4096,
+   "free_bytes": 1833796755456,
+   "path": "/",
+   "total_bytes": 15239634198528,
+   "use_pct": 93.01
+  },
+  "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0": {
+   "avail_bytes": 1065686892544,
+   "exists": true,
+   "f_bavail": 260177464,
+   "f_bfree": 447704286,
+   "f_blocks": 3720613818,
+   "f_bsize": 4096,
+   "f_favail": 412159782,
+   "f_ffree": 412159782,
+   "f_files": 468807680,
+   "f_frsize": 4096,
+   "free_bytes": 1833796755456,
+   "path": "/home/erikg/worktrees/sxgc/pi-worktree-76d328db-4532-4251-8b75-3a26c96a7f9d-s0-0",
+   "total_bytes": 15239634198528,
+   "use_pct": 93.01
+  },
+  "/mnt/nvme1n1": {
+   "avail_bytes": 3062240288768,
+   "exists": true,
+   "f_bavail": 747617258,
+   "f_bfree": 747617258,
+   "f_blocks": 3750208598,
+   "f_bsize": 4096,
+   "f_favail": 1496776918,
+   "f_ffree": 1496776918,
+   "f_files": 1500292096,
+   "f_frsize": 4096,
+   "free_bytes": 3062240288768,
+   "path": "/mnt/nvme1n1",
+   "total_bytes": 15360854417408,
+   "use_pct": 80.06
+  },
+  "/mnt/nvme2n1": {
+   "avail_bytes": 5113568587776,
+   "exists": true,
+   "f_bavail": 1248429831,
+   "f_bfree": 1248429831,
+   "f_blocks": 3750208598,
+   "f_bsize": 4096,
+   "f_favail": 1490536177,
+   "f_ffree": 1490536177,
+   "f_files": 1500292096,
+   "f_frsize": 4096,
+   "free_bytes": 5113568587776,
+   "path": "/mnt/nvme2n1",
+   "total_bytes": 15360854417408,
+   "use_pct": 66.71
+  },
+  "/tmp": {
+   "avail_bytes": 1065686892544,
+   "exists": true,
+   "f_bavail": 260177464,
+   "f_bfree": 447704286,
+   "f_blocks": 3720613818,
+   "f_bsize": 4096,
+   "f_favail": 412159782,
+   "f_ffree": 412159782,
+   "f_files": 468807680,
+   "f_frsize": 4096,
+   "free_bytes": 1833796755456,
+   "path": "/tmp",
+   "total_bytes": 15239634198528,
+   "use_pct": 93.01
+  }
+ }
+}
