@@ -1,0 +1,79 @@
+{
+  "created_utc": "2026-12-22T08:59:01Z",
+  "schema": "sxgc-token-space-index-emender-review-w123-v1",
+  "status": "w123_design_preflight_accepted_prerequisite; w124_bounded_kernels_authorized; 100gb_build_not_authorized",
+  "decision": "ACCEPT design/preflight as satisfying the pre-build prerequisite; no 100GB build authorization yet. APPROVE opening/launching a separate bounded-kernel implementation lane (NO actual 100GB build/container yet).",
+  "base_main": "0b61319c",
+  "merged_commit": "a1de0ec3",
+  "w123_worker_commit": "27a725b0",
+  "design": "docs/bounded-100gb-xstk2-design-w123.md",
+  "design_sha256": "2c807214c7b585707bf7aff2eae6828705e8f69617276fcf7796982008978a8b",
+  "receipt": "gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/",
+  "receipt_sha256": {
+    "README.md": "6fd0fb47ef0a4fae03375b6c75e27c33c5602d5bf46718a0de2e1ab195c99ebf",
+    "checks.json": "27adee51123b9acd1c12de6f2afd981b4f97cbacd03a019ed71ce1000d7f0cb3",
+    "memory_ledger.json": "4a81b3a0a3663d07b025956938395969f9b438f31ce61469a98a7dd5fdb6645a",
+    "projections.json": "78173fbb02e6dced9704b636e333e224c54cffa6c4f431077478ce6bde5b4151",
+    "predeclared_100gb_patterns.ids": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd",
+    "predeclared_patterns.json": "cf56529caa9fe8f54fb96fb95ba5cd0b2025739fca5c984b699790f214f5f5ba"
+  },
+  "predeclared_patterns_canonical_sha256": "ad58040ead0fd89ad9bc310e6cfd019aa1f9254217e493aa39e3ce384b127a5c",
+  "confirmed": {
+    "canonical_raw": "/mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt",
+    "canonical_raw_bytes": 100000000000,
+    "canonical_raw_sha256": "de79fe96",
+    "raw_path_correction_accepted": true,
+    "pilemap100_doc_count": 16119767,
+    "pilemap100_partial_tail": true,
+    "tokenizer_hashes": ["18e309ad", "61ee5d65", "865b2fe9"],
+    "vocab_size": 100278,
+    "design_projections_within_provisional_caps": true,
+    "projections": {
+      "xstk2_bytes": 62310000000,
+      "scratch_peak_bytes": 209100000000,
+      "stage_rss_credit_gib": 32,
+      "projected_tree_rss_gib_max": 96,
+      "wall_s": 32368,
+      "query_open_rss_bytes": 62560000000
+    },
+    "current_engine_unable_to_meet_caps_documented": true,
+    "current_engine_fail_closed": true,
+    "oracle_calibration": "122/122 exact on A3 and A10 frozen oracles/Tier1 streams",
+    "tier2_read_only_oracle_only": true,
+    "no_mutation": true,
+    "no_product_source_edits": true,
+    "guard_raw_preserved_effective_zero": true,
+    "no_100gb_output": true
+  },
+  "scope_limits": [
+    "design/preflight accepted as pre-build prerequisite only",
+    "actual 100GB build/container NOT authorized",
+    "100GB oracle not run; all-N direct SA infeasible documented",
+    "no G4/Pile/serving/scale claim"
+  ],
+  "next_authorization": {
+    "lane": "W124 bounded-kernel implementation (authorized; no actual 100GB build/container)",
+    "implement": [
+      "S0-S5 fixed-credit streaming",
+      "charged-budget-before-allocation",
+      "fail-closed thresholds"
+    ],
+    "preserve": [
+      "one global SymbolTape",
+      "one global TERM/SEP/no shards",
+      "exact v1 schema/accounting",
+      "range invariance",
+      "XSTK1/SXI2 refusals",
+      "byte SXI2 pins unchanged"
+    ],
+    "required_regression_gates": [
+      "A3",
+      "A10",
+      "100MB/1GB byte pins",
+      "A10 10GB single direct-mode2 rebuild matching W122 logical digest/query answers under caps",
+      "use nvme2/nvme1 scratch not /tmp",
+      "guard effective0 preserved"
+    ],
+    "after_regressions": "100GB preflight/oracle plan accepted + separate operator go-ahead required before actual 100GB build; no G4/Pile/serving/scale claim"
+  }
+}
