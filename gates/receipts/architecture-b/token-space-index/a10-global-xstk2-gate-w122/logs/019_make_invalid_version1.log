@@ -1,0 +1,4 @@
+$ /tmp/w122-a10/run1/bin/xstk2_container_lab make-invalid /tmp/w122-a10/run1/calib/a3/k0/a3.xstk2 /tmp/w122-a10/run1/invalid/version1.xstk2 version1
+rc=0 wall_s=0.009144
+--- stdout ---
+MADE_INVALID kind=version1 expect=TOKEN_INDEX_SHARDED_XSTK1_REFUSED

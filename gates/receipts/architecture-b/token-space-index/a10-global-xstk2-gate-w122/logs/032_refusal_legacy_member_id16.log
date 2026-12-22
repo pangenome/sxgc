@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-204f833d-4f86-4996-bc80-51bc20d4ed91-s0-0/xsa/target/release/xsa token-view --token-index /tmp/w122-a10/run1/invalid/legacy_member_id16.xstk2 --patterns /tmp/w122-a10/run1/one.pat --op next-token
+rc=1 wall_s=0.005555
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN: legacy sharded member id range 16..31 refused

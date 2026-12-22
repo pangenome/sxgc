@@ -1,0 +1,4 @@
+$ /tmp/w122-a10/run1/bin/xstk2_container_lab make-invalid /tmp/w122-a10/run1/calib/a3/k0/a3.xstk2 /tmp/w122-a10/run1/invalid/unknown_member6.xstk2 unknown_member6
+rc=0 wall_s=0.018638
+--- stdout ---
+MADE_INVALID kind=unknown_member6 expect=TOKEN_INDEX_UNSUPPORTED_MEMBER

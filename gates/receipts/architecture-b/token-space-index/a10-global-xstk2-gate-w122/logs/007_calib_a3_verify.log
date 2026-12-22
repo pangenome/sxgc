@@ -1,0 +1,36 @@
+$ /usr/bin/time -v /tmp/w122-a10/run1/bin/xstk2_global_verify_w119 verify /tmp/w122-a10/run1/calib/a3/k0/a3.xstk2 /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin /tmp/w122-a10/run1/calib_a3_counts.u32 2209 833594 --threads 16 --order full --sample-order all --dump-q /tmp/w122-a10/run1/calib/a3/Q.u32 --dump-sa /tmp/w122-a10/run1/calib/a3/sa_from_verify.u32 --json-out /tmp/w122-a10/run1/calib/a3/verify_k0.json
+rc=0 wall_s=0.229314
+--- stdout ---
+{"ok": true,"n": 835804,"doc_count": 2209,"token_count": 833594,"policy_id": 1,"input_mode_id": 2,"logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca","docs_tables": {"docs_match": true, "token_starts_match": true, "token_counts_sha256": "96af9eec4f83d3172164e00392888939921813e4eb4008f6a413a5ac149447ff"},"c_table": {"sigma": 100280, "content": 833594, "sep": 2209, "term": 1, "bwt_counts_match": true},"wavelet": {"levels": 17, "nbytes": 104476, "nblocks": 1633, "rank_blocks_checked": 27761, "zeros": [792771,755978,695693,645561,614769,593453,548682,529993,413904,500085,481813,474725,437172,401469,417120,400049,379325], "ones": [43033,79826,140111,190243,221035,242351,287122,305811,421900,335719,353991,361079,398632,434335,418684,435755,456479], "padding_ok": true},"bwt_inversion": {"sequence_sha256": "7424bb34830a3cfe5b20ccc41692ebe9927d0b69b5f5da5d50c01e40b07abd54", "sequence_matches_tier1_stream": true, "mismatches": 0, "symbols_checked": 835803},"lf": {"single_cycle": true, "steps": 835804},"sa_samples": {"count": 13060, "checked_against_lf_cycle": 13060, "all_consistent": true},"sample_order_certificate": {"pairs_checked": 13059, "strictly_ordered": true, "total_lcp_symbols": 8200, "max_lcp": 18, "wall_s": 0.000898},"order_certificate": {"mode": "full", "pairs_checked": 835803, "strictly_ordered": true, "total_lcp_symbols": 17741186, "max_lcp": 1291, "wall_s": 0.002992},"timings_s": {"docs_tables": 0.000058, "wavelet_check": 0.002723, "wavelet_decode": 0.118690, "lf_build": 0.042591, "lf_traversal": 0.036600, "tier1_stream_compare": 0.001174, "q_build": 0.007233, "total": 0.220975},"threads": 16,"peak_rss_kb": 37140}
+--- stderr ---
+[verify] n=835804 docs=2209 tokens=833594 policy=1 input_mode=2
+[verify] wavelet invariants ok: levels=17 rank_blocks=27761 wall=0.00272319s
+[verify] wavelet decode -> BWT wall=0.11869s rss_kb=12528
+[verify] LF built wall=0.0425911s rss_kb=18616
+[verify] LF traversal S/pos/samples wall=0.0365998s sample_checked=13060 seq_sha256=7424bb34830a3cfe5b20ccc41692ebe9927d0b69b5f5da5d50c01e40b07abd54
+[verify] S == Tier1 stream+SEP+TERM checked=835803 wall=0.0011737s
+[verify] sample-order pairs=13059 bad=0 total_lcp=8200 max_lcp=18 wall=0.000898371s
+[verify] full-adjacent pairs=835803 bad=0 total_lcp=17741186 max_lcp=1291 wall=0.00299202s
+	Command being timed: "/tmp/w122-a10/run1/bin/xstk2_global_verify_w119 verify /tmp/w122-a10/run1/calib/a3/k0/a3.xstk2 /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin /tmp/w122-a10/run1/calib_a3_counts.u32 2209 833594 --threads 16 --order full --sample-order all --dump-q /tmp/w122-a10/run1/calib/a3/Q.u32 --dump-sa /tmp/w122-a10/run1/calib/a3/sa_from_verify.u32 --json-out /tmp/w122-a10/run1/calib/a3/verify_k0.json"
+	User time (seconds): 0.14
+	System time (seconds): 0.21
+	Percent of CPU this job got: 160%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.22
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 37140
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 18669
+	Voluntary context switches: 309
+	Involuntary context switches: 16
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 13080
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

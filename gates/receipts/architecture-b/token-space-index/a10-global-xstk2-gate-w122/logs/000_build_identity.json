@@ -1,0 +1,134 @@
+{
+ "base_main_commit": "c734a484841011076f7de6d1d1e97bbe1c9e7fd1",
+ "base_main_short": "c734a484",
+ "binary_bytes": 84518720,
+ "binary_path": "/home/erikg/worktrees/sxgc/pi-worktree-204f833d-4f86-4996-bc80-51bc20d4ed91-s0-0/xsa/target/release/xsa",
+ "binary_sha256": "c45636ddaa990197c431c773a1d4ad833675d28deeab8808d1d76a453fad21d4",
+ "build_command": "cargo build --release --locked --offline --manifest-path Cargo.toml -p xsa (cwd xsa/)",
+ "build_max_rss_kb": 3979736,
+ "build_wall_s": 308.69,
+ "bundle": {
+  "bundle_id": "e752e06e2ba0a3be11733bc5aeff267dc10992518ac3d14e832d6baca687a5a6",
+  "cache_dir": "/home/erikg/.cache/xsa/e752e06e2ba0a3be11733bc5aeff267dc10992518ac3d14e832d6baca687a5a6",
+  "manifest_features": {
+   "consumers": {
+    "derived_from": "launcher_source:build_pfp.rs",
+    "marker": "PFP_CHILD_USAGE",
+    "value": "present"
+   },
+   "naming": {
+    "derived_from": "stage_bytes:pfp_parse",
+    "marker": "naming=msd_radix",
+    "value": "msd_radix"
+   },
+   "plans": {
+    "derived_from": "launcher_source:plan.rs",
+    "marker": "XSA_PLAN v=",
+    "value": "present"
+   },
+   "resume": {
+    "derived_from": "launcher_source:build_pfp.rs",
+    "marker": "RESUME_ADOPT stage=",
+    "value": "present"
+   },
+   "rows": {
+    "derived_from": "stage_bytes:pfp_rows",
+    "marker": "PFP_ROWS_FLOOR",
+    "value": "file_backed"
+   },
+   "session": {
+    "derived_from": "stage_bytes:libsession_phrase.a",
+    "marker": "SESSION_CLOSE",
+    "value": "present"
+   },
+   "shards": {
+    "derived_from": "launcher_source:build_pfp.rs",
+    "marker": "SHARD_PROCESSES shards=",
+    "value": "present"
+   },
+   "typed_naming": {
+    "derived_from": "stage_bytes:typed_tape",
+    "marker": "usage: typed_tape",
+    "value": "present"
+   },
+   "vocab": {
+    "derived_from": "stage_bytes:pfp_parse",
+    "marker": "PFP_VOCAB",
+    "value": "present"
+   }
+  },
+  "manifest_files": {
+   "check_pieces": "60337f79ac5c42c478e0ff34421da08655560b045d6e30563c5ef39500004068",
+   "chunk_frontend": "389c74c8741c3106cfa46acc11c29e7bc456233aa7037be69c21e1c45f99b31c",
+   "cross_lcp_merge": "98dcb8b37d527e1050602f8aa228af08811401bdf6c182b101ec74b604a36697",
+   "licenses/libsais/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+   "licenses/libsais/PROVENANCE.md": "358bcd825785c7dfcf697219f57960efd72b930ac7cf99c5a82bcaf72c3d9229",
+   "licenses/native/agc/3rd_party/isa-l/LICENSE": "bc8fd4a3d031e65e05e9c9e2add2c3f336ce527fa85c1e31031c808b58216217",
+   "licenses/native/agc/3rd_party/libdeflate/COPYING": "5d246dd2537307b80fed9ba5fdddf5d0fe7a8f023393a071182b9daed56b40fe",
+   "licenses/native/agc/3rd_party/mimalloc/LICENSE": "19c99805e7a44a34b297a75d1edea9985e300066dfc024d5c99d4236d4573b5d",
+   "licenses/native/agc/3rd_party/pybind11/LICENSE": "83965b843b98f670d3a85bd041ed4b372c8ec50d7b4a5995a83ac697ba675dcb",
+   "licenses/native/agc/3rd_party/raduls-inplace/LICENSE.txt": "8116e572e44a918ea5f1b589024fbc673ccddde7a53b3bf95b4eafab0fdcd41e",
+   "licenses/native/agc/3rd_party/zlib-ng/LICENSE.md": "6c9f0d975b41afaa34d22f55bb8986ce69e5cb7ad327cb2b28820cd425edf5ee",
+   "licenses/native/agc/3rd_party/zstd/COPYING": "f9c375a1be4a41f7b70301dd83c91cb89e41567478859b77eef375a52d782505",
+   "licenses/native/agc/3rd_party/zstd/LICENSE": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8",
+   "licenses/native/agc/3rd_party/zstd/build/LICENSE": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "licenses/native/agc/LICENSE": "de55c38968dd0a506e52432d334ccb631769ccbe33a4a99e28d1b70b13502927",
+   "licenses/native/cli11/LICENSE": "51c69badd1cd4ffb036fb2a2efc4d7db8dd8c89905526e7193d57912968efae1",
+   "licenses/native/divsufsort/COPYING": "a025003cb0d491d21288f797e07fe21ee1ddde50bb48d2a63a76b03307e94437",
+   "licenses/native/gsacak/LICENSE": "dcfd6a877afa37b145b70435c1232ff204df664bf21d828fd4c9e647705ee475",
+   "licenses/native/hayai/LICENSE.md": "46b0835cee7841d40bb31e9692ba8344120f22d9e91b5a8623a34af369ddbc39",
+   "licenses/native/hayai/vendor/gtest/LICENSE": "9702de7e4117a8e2b20dafab11ffda58c198aede066406496bef670d40a22138",
+   "licenses/native/htslib/LICENSE": "62a9257fa98697f92cf0fee949d59c8afa150b61be210b1f34f5a1bdc6aeb6dd",
+   "licenses/native/htslib/htscodecs/LICENSE.md": "d17f1bae81abcca5928c2ee0adbc7d4429cc5ad8649d195e011a69f1c3b6b2ad",
+   "licenses/native/kseq/LICENSE": "506c5701a91dbd753aaab8f34639ec98e038685dbb40d943f63465e291e739d8",
+   "licenses/native/mio/LICENSE": "1a0fe0714e5fc17741dd880bddf445c4b3c579868df1f198f652129a9fa7c3cc",
+   "licenses/native/mio/third_party/LICENSE.md": "c5084b225f2dfd735e9783a0be2807a8411bbede8092a4595db271e3dc795d60",
+   "licenses/native/pfp/LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+   "licenses/native/pfp_ds/LICENSE": "72511e7703593e5fb6fe0cbb2b79ce7c96abb9c2bec48804db71071e3c0cda50",
+   "licenses/native/rlestring/LICENSE": "84517ab06c1f1a0034037ad9933218a373098d145ec9661e4a5e678e537b72bf",
+   "licenses/native/rpfbwt/LICENSE": "84517ab06c1f1a0034037ad9933218a373098d145ec9661e4a5e678e537b72bf",
+   "licenses/native/sdsl/COPYING": "338cebcddab29871c42749d885cf3ab05259fb3c984bf0d621304ce4aba357c6",
+   "licenses/native/sdsl/external/d3/LICENSE": "cfbbc38bc63359f41eef41f92314754d6652fd1a17d016de344926d5de34b7d5",
+   "licenses/native/sdsl/external/googletest/googlemock/LICENSE": "9702de7e4117a8e2b20dafab11ffda58c198aede066406496bef670d40a22138",
+   "licenses/native/sdsl/external/googletest/googlemock/scripts/generator/LICENSE": "5e0df8c845c742e76f2f64d2d9ce1b7e74a2422fddbc577ae6a56319083de0bf",
+   "licenses/native/sdsl/external/googletest/googletest/LICENSE": "9702de7e4117a8e2b20dafab11ffda58c198aede066406496bef670d40a22138",
+   "licenses/native/sdsl/external/libdivsufsort/LICENSE": "29f948fde0da0929ee6ed6bf82a96114b992d54a5d906c77a42473df520da764",
+   "licenses/native/spdlog/LICENSE": "a7241a379cb98d37788f82c2fc2e484c3ae85dae881fd3406f0637644850926f",
+   "licenses/native/teratools/LICENSE": "8d0edcc16e43e407009e7e000dec49778d8016b35b40e64cdfc6e3d4c2bb56e4",
+   "licenses/native/zstr/LICENSE": "f2b4ae40b0311262960b46f697497994fe35706110ac04f04b3768d9ea7df460",
+   "licenses/ropebwt3/LICENSE.txt": "5932fab3813ce8b5f4e852f062f7d429deafca08f27fe9fa91b0e62947d4e785",
+   "licenses/ropebwt3/PROVENANCE.md": "f18d3ece6b797efd769ec86f41a258eb989f3600094d3383ca5eabd791707782",
+   "pfp_lift": "bb8840e48a50770021918b164a3ab3c5233ded616ec4d6adc6375b82f286cccc",
+   "pfp_parse": "77827c23b309cdc98bfe44432af969ad00d16355979b4ec2a5c04ebf1f7fc29e",
+   "pfp_rows": "329b0cdf95ec922d0b0368b82e6b4c7c3367fdc9280877e26dd2b92910cf2c92",
+   "range_fragment": "dc52f08ddff5df754ed97da94116295d20bd19d769daaa74d4c7613f151b49e9",
+   "range_native": "be4851e124e0a9c3a0f0782205a677778ebbe64a49cf1e8a6711ef66c4df72cc",
+   "scatter_sort": "d1f0c60102b7be07632bd91814fe70372efbf67f25e5196784191f05d535094d",
+   "stream_rank": "27c1717e668373047e40ced74deef9a2c432978b72bb849ff56ba6480d940e60",
+   "typed_tape": "1a1f7d2017d55f0bc09e52add49ded28b989f965ea046712ddc55f9d766ed524",
+   "xsa_finish": "799b7a2bbb27583e74fbf608c0cf7a6a324938add139fa16119c4e02d0e03878"
+  },
+  "manifest_git": {
+   "dirty": false,
+   "sha": "c734a484841011076f7de6d1d1e97bbe1c9e7fd1"
+  },
+  "manifest_package": {
+   "name": "xsa",
+   "version": "0.1.0"
+  },
+  "manifest_sha256": "e752e06e2ba0a3be11733bc5aeff267dc10992518ac3d14e832d6baca687a5a6",
+  "manifest_source_sha256": "d1a8f3b1a20cdfbc2bcdb678c1a60588426f4153f85333fb678ceb3386282498",
+  "pfp_lift_sha256": "bb8840e48a50770021918b164a3ab3c5233ded616ec4d6adc6375b82f286cccc",
+  "pfp_parse_sha256": "77827c23b309cdc98bfe44432af969ad00d16355979b4ec2a5c04ebf1f7fc29e"
+ },
+ "created_utc": "2026-12-22T04:27:59Z",
+ "git_dirty_at_build": false,
+ "git_head_at_build": "c734a484841011076f7de6d1d1e97bbe1c9e7fd1",
+ "git_status_porcelain_at_build": "",
+ "git_tree_at_build": "29294b70df407954e76e104e0d1a2e333c0a0ee8",
+ "schema": "sxgc-w122-build-identity-v1",
+ "transcripts": {
+  "cargo_build_out": "/tmp/w122-build/cargo_build.out",
+  "cargo_build_time": "/tmp/w122-build/cargo_build.time"
+ }
+}

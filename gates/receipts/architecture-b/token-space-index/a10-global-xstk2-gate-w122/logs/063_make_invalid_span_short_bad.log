@@ -1,0 +1,4 @@
+$ /tmp/w122-a10/run1/bin/xstk2_container_lab make-invalid /tmp/w122-a10/run1/calib/a3/k0/a3.xstk2 /tmp/w122-a10/run1/invalid/span_short_bad.xstk2 span_short_bad
+rc=0 wall_s=0.020676
+--- stdout ---
+MADE_INVALID kind=span_short_bad expect=TOKEN_INDEX_UNSUPPORTED_MEMBER

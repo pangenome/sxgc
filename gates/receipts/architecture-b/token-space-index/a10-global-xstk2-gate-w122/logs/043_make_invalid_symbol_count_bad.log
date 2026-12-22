@@ -1,0 +1,4 @@
+$ /tmp/w122-a10/run1/bin/xstk2_container_lab make-invalid /tmp/w122-a10/run1/calib/a3/k0/a3.xstk2 /tmp/w122-a10/run1/invalid/symbol_count_bad.xstk2 symbol_count_bad
+rc=0 wall_s=0.019441
+--- stdout ---
+MADE_INVALID kind=symbol_count_bad expect=TOKEN_INDEX_GLOBAL_TABLE_INVALID
