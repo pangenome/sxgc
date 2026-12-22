@@ -147,7 +147,7 @@ def event_lines(run):
                   if s.startswith("PFP_RADIX_EXTEND ") or s.startswith("PFP_RADIX_NOTE "))
 
 
-def compare_parity(base, other, label):
+def compare_parity(base, other, label, tag_fields=True):
     assert other["rc"] == 0, (label, other["rc"], other["stderr"][-4000:])
     assert other["plan"] is not None, (label, "plan missing")
     assert other["plan"] == base["plan"], f"{label}: plan bytes differ"
@@ -155,7 +155,13 @@ def compare_parity(base, other, label):
     assert logical_phases(other) == logical_phases(base), (label, "route phase counters differ")
     assert plan_fields(other) == plan_fields(base), (label, "plan fields differ")
     assert parallel_equiv(other) == parallel_equiv(base), (label, "parallel fields differ")
-    assert lookahead_fields(other) == lookahead_fields(base), (label, "lookahead fields differ")
+    if tag_fields:
+        assert lookahead_fields(other) == lookahead_fields(base), (label, "lookahead fields differ")
+    else:
+        drop = ("tag_peak", "tag_parents", "fallback_parents", "tag_windows", "fallback_windows")
+        lb = {k: v for k, v in lookahead_fields(base).items() if k not in drop}
+        lo = {k: v for k, v in lookahead_fields(other).items() if k not in drop}
+        assert lo == lb, (label, "logical lookahead fields differ")
     assert event_lines(other) == event_lines(base), (label, "event lines differ")
 
 
@@ -301,11 +307,13 @@ def main():
         ("pool-16", {PAR_ENV: "1", POOL_ENV: "16", LOOK_ENV: "128", GATE_ENV: "1"}, None, None),
         ("credit-64m", {PAR_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GATE_ENV: "1",
                          CREDIT_ENV: "67108864"}, None, None),
+        ("fallback-credit-4m", {PAR_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GATE_ENV: "1",
+                                CREDIT_ENV: str(4 << 20)}, None, None),
         ("extent-1g", {PAR_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GATE_ENV: "1",
                        EXTENT_ENV: str(1 << 30)}, None, None),
     ):
         run = plan_arm(xsa, a, root / label, env_extra)
-        compare_parity(flat_look, run, label)
+        compare_parity(flat_look, run, label, tag_fields=(label != "fallback-credit-4m"))
         assert_parallel_active(run, label, True)
         c2, p2, f2, s2, rf2 = assert_construction_active(run, label, pages=pages, frontier=frontier)
         assert c2["output_digest"] == base_cons_digest, (label, "construction output digest changed")
@@ -316,6 +324,12 @@ def main():
         if label == "credit-64m":
             par = line(run["stages"], "PFP_ROUTE_PARALLEL")
             assert int(par["credit_peak"]) <= 67108864, (label, par)
+        if label == "fallback-credit-4m":
+            par = line(run["stages"], "PFP_ROUTE_PARALLEL")
+            assert int(par["credit_peak"]) <= 4 << 20, (label, par)
+            la = line(run["stages"], "PFP_ROUTE_LOOKAHEAD")
+            assert int(la["fallback_parents"]) > 0 and int(la["fallback_windows"]) > 0, (label, la)
+            assert int(la["tag_peak"]) == 0, (label, la)
         if label == "extent-1g":
             par = line(run["stages"], "PFP_ROUTE_PARALLEL")
             assert int(par["extent_reserve_peak"]) <= 1 << 30, (label, par)
@@ -360,9 +374,6 @@ def main():
         ("refuse-stop-hist-credit", {PAR_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GATE_ENV: "1",
                                       CREDIT_ENV: "300000"},
          "PFP_ROUTE_REFINE_REFUSED kind=stop_hist_credit"),
-        ("refuse-tag-credit", {PAR_ENV: "1", POOL_ENV: "8", LOOK_ENV: "128", GATE_ENV: "1",
-                                CREDIT_ENV: "1048576"},
-         "PFP_ROUTE_REFINE_REFUSED kind=tag_credit"),
         ("refuse-lookahead", {LOOK_ENV: "257"},
          "PFP_ROUTE_REFINE_REFUSED kind=lookahead"),
         ("refuse-extent-credit", {LOOK_ENV: "128", EXTENT_ENV: "1024"},

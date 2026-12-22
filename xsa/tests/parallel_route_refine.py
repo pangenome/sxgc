@@ -236,12 +236,30 @@ def main():
     results["arms"]["extent-budget"] = {"plan_sha": run["plan_sha"], "parallel": pd}
     results["checks"].append({"check": "extent-budget", "ok": True})
 
+    # Reduced-credit exact fallback arm: credit holds look+stop, the window
+    # fixed growth reserve and encoder but not the 2 B/posting tag arena, so
+    # all parents take the unchanged exact pre-W114 encode path with exact
+    # plan/radix parity and charged fallback counters.
+    fallback_credit = 4 << 20
+    run = plan_arm(xsa, a, root / "fallback-credit",
+                   {POOL_ENV: "8", CREDIT_ENV: str(fallback_credit)},
+                   a.credit_grant)
+    compare_parity(serial, run, "fallback-credit")
+    pd = assert_parallel_active(run, "fallback-credit")
+    assert int(pd["credit_peak"]) <= fallback_credit, ("credit_peak exceeds configured", pd)
+    assert int(pd["credit_configured"]) == fallback_credit, ("credit_configured", pd)
+    la = maybe_line(run["stages"], "PFP_ROUTE_LOOKAHEAD")
+    assert int(la["fallback_parents"]) > 0 and int(la["fallback_windows"]) > 0, la
+    assert int(la["tag_peak"]) == 0, la
+    results["arms"]["fallback-credit"] = {"plan_sha": run["plan_sha"], "parallel": pd,
+                                          "lookahead": la}
+    results["checks"].append({"check": "fallback-credit", "ok": True})
+
     # Refusal arms: explicit budget/pool refusals with no silent overflow.
     for label, env_extra, token in (
         ("refuse-parallel-disable", {PARALLEL_ENV: "0"}, "kind=gate"),
         ("refuse-credit", {CREDIT_ENV: "1024"}, "kind=lookahead_credit"),
         ("refuse-stop-hist-credit", {CREDIT_ENV: "300000"}, "kind=stop_hist_credit"),
-        ("refuse-tag-credit", {CREDIT_ENV: "1048576"}, "kind=tag_credit"),
         ("refuse-pool", {POOL_ENV: "0"}, "kind=pool"),
         ("refuse-credit-invalid", {CREDIT_ENV: "abc"}, "kind=credit"),
         ("refuse-extent-credit", {EXTENT_CREDIT_ENV: "1024"}, "kind=extent_credit"),

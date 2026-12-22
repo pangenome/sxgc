@@ -282,6 +282,23 @@ def main():
                                   "parallel": p, "work": work_report(run)}
         results["checks"].append({"check": f"plan-{label}", "ok": True})
 
+    # Reduced-credit exact fallback arm: credit holds look+stop, the window
+    # fixed growth reserve and encoder but not the 2 B/posting tag arena, so
+    # every parent must take the unchanged exact pre-W114 encode path with
+    # exact plan parity and charged counters (no silent allocation).
+    fallback_credit = 4 << 20
+    run = plan_arm(xsa, a, root / "fallback-credit",
+                   {POOL_ENV: "8", LOOK_ENV: "128", CREDIT_ENV: str(fallback_credit)},
+                   a.credit_grant)
+    assert_same_plan(serial, run, "fallback-credit")
+    d, p = assert_lookahead_active(run, "fallback-credit")
+    assert int(p["credit_peak"]) <= fallback_credit, p
+    assert int(d["fallback_parents"]) > 0 and int(d["fallback_windows"]) > 0, d
+    assert int(d["tag_peak"]) == 0, d
+    results["plan"]["fallback-credit"] = {"plan_sha": run["plan_sha"], "lookahead": d,
+                                           "parallel": p, "work": work_report(run)}
+    results["checks"].append({"check": "fallback-credit", "ok": True})
+
     # Explicit refusals over the declared hard caps and credits.
     for label, envx, token in (
         ("refuse-parallel-disable", {PARALLEL_ENV: "0"}, "kind=gate"),
@@ -298,8 +315,6 @@ def main():
          "kind=lookahead_credit required="),
         ("refuse-stop-hist-credit", {POOL_ENV: "8", LOOK_ENV: "128", CREDIT_ENV: "300000"},
          "kind=stop_hist_credit required="),
-        ("refuse-tag-credit", {POOL_ENV: "8", LOOK_ENV: "128", CREDIT_ENV: "1048576"},
-         "kind=tag_credit required="),
         ("refuse-extent", {LOOK_ENV: "64", EXTENT_ENV: "1024"},
          "kind=extent_credit required="),
     ):

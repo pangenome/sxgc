@@ -1,0 +1,3 @@
+pattern=full/range.*/chi files_base=142 files_cand=142 identical=1 agg_base=1bc7328320612801 agg_cand=1bc7328320612801
+pattern=full/range.*/tail files_base=142 files_cand=142 identical=1 agg_base=8410e43a815a0d6d agg_cand=8410e43a815a0d6d
+pattern=fragments/frag.* files_base=142 files_cand=142 identical=1 agg_base=1088ac30ec6a72c8 agg_cand=1088ac30ec6a72c8

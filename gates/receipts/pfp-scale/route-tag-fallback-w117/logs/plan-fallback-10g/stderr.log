@@ -1,0 +1,238 @@
+PFP_VIEW_SCRATCH scratch_bytes=7437094933 peak_bytes=7437094933 ordinal_bytes=1272657952 starts_bytes=1590822445 position_bytes=1590822440 psi_bytes=1272657952 heads_bytes=39770568 stride_bytes=0 aligned_bytes=1590822440 rmq_bytes=79541136 input_parse_bytes=1272658016 input_vocab_bytes=12880853680
+PFP_VIEW_PHASES vocab_open_s=0.000812 columns_open_s=0.000253 census_s=0.134136 scatter_s=4.987007 aligned_open_s=0.000357 plcp_s=6.137804 rmq_s=0.219617 total_s=11.480010 scratch_bytes=7437094933 scratch_peak_bytes=7437094933 rchar=2545338918 wchar=299 syscr=77868 syscw=3 read_bytes=0 write_bytes=7436820480 minflt=797168 majflt=1414827 inblock=0 oublock=14525040 maxrss_kib=22980168 pss_anon_kib=133924 pss_file_kib=23146783 rss_kib=23285136 vm_hwm_kib=23285136
+RANGE_NATIVE_PLAN_CAPACITY workers=256 descriptors=9129290112 grant=1073741824 slots=22105725 requested_target=100000000 capacity_target=16579293 target=16579293 action=clamp
+PFP_WIDE_LANE_POLICY version=1 mode=one_thread_per_lane lane_threads=1 pool_lanes=256 shared_structures=charged_once_across_pool construction_credit=adaptive_root_team parallel_route_pool=team_unless_explicit_cap default_activation=ACTIVE
+PFP_POSTING_NOTE wire=12088868152 posting_cap=1073741824 over=11015126328
+PFP_FD_LIMIT soft_before=1048576 soft_after=1048576 hard=1048576 live_fds=10 want=65536
+PFP_PAYLOAD path=plan.txt.postings fresh_name=0 extent=12088868152
+PFP_ROWS_FLOOR phase=route anonymous_bytes=8138960 view_controls=28176 stripes=14336 bands=18912 layouts=8069120 histogram=0 extent_map=0 encoder_decode=8416 grant=1073741824
+PFP_ROUTE_CONSTRUCTION_POLICY version=1 wide_lane=1 root_bands=394 team=256 wave_mode=1 max_children=513 frontier_source=adaptive frontier_frames=2858 page_source=adaptive cache_pages=6 page_bytes=1314816 window_credit_bytes=7888896 work_required_bytes=47896800 frontier_root_mult=4 frontier_child_mult=2 frontier_team_mult=1 page_credit_cap_bytes=8388608
+PFP_ROUTE_TAG_FALLBACK parent=0 postings=30095644 tag_bytes=60191288 used=0 budget=0 window=1 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60047312 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=0 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=1 postings=194626305 tag_bytes=389252610 used=0 budget=0 window=1 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60047376 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=64 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=2 postings=125625968 tag_bytes=251251936 used=0 budget=0 window=2 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=3 postings=42610911 tag_bytes=85221822 used=0 budget=0 window=2 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60047440 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=128 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=4 postings=55308324 tag_bytes=110616648 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=5 postings=38483139 tag_bytes=76966278 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=6 postings=28957472 tag_bytes=57914944 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=7 postings=44008589 tag_bytes=88017178 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=8 postings=16763588 tag_bytes=33527176 used=0 budget=0 window=5 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60047504 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=192 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=9 postings=38113150 tag_bytes=76226300 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=10 postings=71832493 tag_bytes=143664986 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=11 postings=25284104 tag_bytes=50568208 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=12 postings=38093034 tag_bytes=76186068 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=13 postings=21662987 tag_bytes=43325974 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=14 postings=73434817 tag_bytes=146869634 used=0 budget=0 window=3 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=15 postings=45989424 tag_bytes=91978848 used=0 budget=0 window=3 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=16 postings=31072996 tag_bytes=62145992 used=0 budget=0 window=3 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60047568 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=256 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=17 postings=69938098 tag_bytes=139876196 used=0 budget=0 window=1 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60047632 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=320 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=18 postings=158543435 tag_bytes=317086870 used=0 budget=0 window=1 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=19 postings=56497135 tag_bytes=112994270 used=0 budget=0 window=4 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=20 postings=75877661 tag_bytes=151755322 used=0 budget=0 window=4 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=21 postings=33352459 tag_bytes=66704918 used=0 budget=0 window=4 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=22 postings=17390198 tag_bytes=34780396 used=0 budget=0 window=4 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=23 postings=46819045 tag_bytes=93638090 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=24 postings=35888648 tag_bytes=71777296 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=25 postings=23287863 tag_bytes=46575726 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=26 postings=16833857 tag_bytes=33667714 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=27 postings=54262708 tag_bytes=108525416 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=28 postings=88959102 tag_bytes=177918204 used=0 budget=0 window=3 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=29 postings=51786090 tag_bytes=103572180 used=0 budget=0 window=3 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=30 postings=41919668 tag_bytes=83839336 used=0 budget=0 window=3 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60047888 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=576 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=31 postings=78145114 tag_bytes=156290228 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=32 postings=23764308 tag_bytes=47528616 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=33 postings=26016892 tag_bytes=52033784 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=34 postings=29775105 tag_bytes=59550210 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=35 postings=24283300 tag_bytes=48566600 used=0 budget=0 window=5 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60048016 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=704 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=36 postings=36280759 tag_bytes=72561518 used=0 budget=0 window=3 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=37 postings=24438779 tag_bytes=48877558 used=0 budget=0 window=3 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=38 postings=103973694 tag_bytes=207947388 used=0 budget=0 window=3 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60048272 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=960 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=39 postings=40415883 tag_bytes=80831766 used=0 budget=0 window=2 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=40 postings=24949875 tag_bytes=49899750 used=0 budget=0 window=2 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60048464 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=1152 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=41 postings=212471462 tag_bytes=424942924 used=0 budget=0 window=1 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60048592 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=1280 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=42 postings=32665718 tag_bytes=65331436 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=43 postings=24677132 tag_bytes=49354264 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=44 postings=56270119 tag_bytes=112540238 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=45 postings=16941511 tag_bytes=33883022 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=46 postings=29269797 tag_bytes=58539594 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=47 postings=17512515 tag_bytes=35025030 used=0 budget=0 window=6 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60048656 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=1344 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=48 postings=70913411 tag_bytes=141826822 used=0 budget=0 window=2 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=49 postings=98849355 tag_bytes=197698710 used=0 budget=0 window=2 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60048848 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=1536 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=50 postings=64459305 tag_bytes=128918610 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=51 postings=27367287 tag_bytes=54734574 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=52 postings=43224287 tag_bytes=86448574 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=53 postings=22597086 tag_bytes=45194172 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=54 postings=36084740 tag_bytes=72169480 used=0 budget=0 window=5 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60048912 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=1600 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=55 postings=20759707 tag_bytes=41519414 used=0 budget=0 window=3 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=56 postings=27615862 tag_bytes=55231724 used=0 budget=0 window=3 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=57 postings=42710197 tag_bytes=85420394 used=0 budget=0 window=3 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60049104 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=1792 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=58 postings=120066894 tag_bytes=240133788 used=0 budget=0 window=3 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=59 postings=30839233 tag_bytes=61678466 used=0 budget=0 window=3 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=60 postings=20422294 tag_bytes=40844588 used=0 budget=0 window=3 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60049296 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=1984 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=61 postings=33659217 tag_bytes=67318434 used=0 budget=0 window=4 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=62 postings=17460257 tag_bytes=34920514 used=0 budget=0 window=4 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=63 postings=18398186 tag_bytes=36796372 used=0 budget=0 window=4 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=64 postings=21496094 tag_bytes=42992188 used=0 budget=0 window=4 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60049488 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=2176 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=65 postings=119270932 tag_bytes=238541864 used=0 budget=0 window=2 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=66 postings=39412549 tag_bytes=78825098 used=0 budget=0 window=2 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60049616 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=2304 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=67 postings=50903580 tag_bytes=101807160 used=0 budget=0 window=4 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=68 postings=50349382 tag_bytes=100698764 used=0 budget=0 window=4 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=69 postings=36403229 tag_bytes=72806458 used=0 budget=0 window=4 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=70 postings=27831334 tag_bytes=55662668 used=0 budget=0 window=4 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60049680 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=2368 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=71 postings=44563611 tag_bytes=89127222 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=72 postings=30923175 tag_bytes=61846350 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=73 postings=30027784 tag_bytes=60055568 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=74 postings=19777388 tag_bytes=39554776 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=75 postings=19623022 tag_bytes=39246044 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=76 postings=17443717 tag_bytes=34887434 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=77 postings=27105266 tag_bytes=54210532 used=0 budget=0 window=7 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60049872 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=2560 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=78 postings=39259354 tag_bytes=78518708 used=0 budget=0 window=4 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=79 postings=96266538 tag_bytes=192533076 used=0 budget=0 window=4 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=80 postings=17303419 tag_bytes=34606838 used=0 budget=0 window=4 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=81 postings=19455011 tag_bytes=38910022 used=0 budget=0 window=4 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60050320 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=3008 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=82 postings=60463512 tag_bytes=120927024 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=83 postings=34813536 tag_bytes=69627072 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=84 postings=49725387 tag_bytes=99450774 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=85 postings=19582066 tag_bytes=39164132 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=86 postings=24550198 tag_bytes=49100396 used=0 budget=0 window=5 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60050576 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=3264 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=87 postings=53459402 tag_bytes=106918804 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=88 postings=48956426 tag_bytes=97912852 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=89 postings=40742887 tag_bytes=81485774 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=90 postings=18454058 tag_bytes=36908116 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=91 postings=27217648 tag_bytes=54435296 used=0 budget=0 window=5 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60050768 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=3456 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=92 postings=85321820 tag_bytes=170643640 used=0 budget=0 window=3 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=93 postings=62392713 tag_bytes=124785426 used=0 budget=0 window=3 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=94 postings=21229950 tag_bytes=42459900 used=0 budget=0 window=3 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60050960 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=3648 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=95 postings=42614701 tag_bytes=85229402 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=96 postings=16655192 tag_bytes=33310384 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=97 postings=23520194 tag_bytes=47040388 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=98 postings=16910092 tag_bytes=33820184 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=99 postings=21520312 tag_bytes=43040624 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=100 postings=62939679 tag_bytes=125879358 used=0 budget=0 window=6 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60051088 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=3776 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=101 postings=35475068 tag_bytes=70950136 used=0 budget=0 window=4 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=102 postings=90936964 tag_bytes=181873928 used=0 budget=0 window=4 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=103 postings=35500602 tag_bytes=71001204 used=0 budget=0 window=4 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=104 postings=37330129 tag_bytes=74660258 used=0 budget=0 window=4 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60051408 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=4096 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=105 postings=18138899 tag_bytes=36277798 used=0 budget=0 window=3 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=106 postings=18258113 tag_bytes=36516226 used=0 budget=0 window=3 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=107 postings=131260809 tag_bytes=262521618 used=0 budget=0 window=3 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60051600 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=4288 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=108 postings=46287732 tag_bytes=92575464 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=109 postings=28702343 tag_bytes=57404686 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=110 postings=17104120 tag_bytes=34208240 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=111 postings=19442654 tag_bytes=38885308 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=112 postings=51147087 tag_bytes=102294174 used=0 budget=0 window=5 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60051728 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=4416 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=113 postings=101086564 tag_bytes=202173128 used=0 budget=0 window=3 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=114 postings=29886558 tag_bytes=59773116 used=0 budget=0 window=3 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=115 postings=63647008 tag_bytes=127294016 used=0 budget=0 window=3 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60051984 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=4672 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=116 postings=135798735 tag_bytes=271597470 used=0 budget=0 window=1 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60052112 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=4800 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=117 postings=66350127 tag_bytes=132700254 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=118 postings=50105389 tag_bytes=100210778 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=119 postings=22898276 tag_bytes=45796552 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=120 postings=16996411 tag_bytes=33992822 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=121 postings=18626918 tag_bytes=37253836 used=0 budget=0 window=5 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60052176 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=4864 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=122 postings=26765045 tag_bytes=53530090 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=123 postings=21821939 tag_bytes=43643878 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=124 postings=20214003 tag_bytes=40428006 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=125 postings=39840856 tag_bytes=79681712 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=126 postings=17494201 tag_bytes=34988402 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=127 postings=56170145 tag_bytes=112340290 used=0 budget=0 window=6 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60052432 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=5120 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=0 postings=21214471 tag_bytes=42428942 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=1 postings=51733391 tag_bytes=103466782 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=2 postings=32362551 tag_bytes=64725102 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=3 postings=21315119 tag_bytes=42630238 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=4 postings=25151457 tag_bytes=50302914 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=5 postings=21994744 tag_bytes=43989488 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=6 postings=24778940 tag_bytes=49557880 used=0 budget=0 window=7 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60052560 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=5248 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=7 postings=31958936 tag_bytes=63917872 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=8 postings=47732546 tag_bytes=95465092 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=9 postings=36426200 tag_bytes=72852400 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=10 postings=23534097 tag_bytes=47068194 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=11 postings=27190254 tag_bytes=54380508 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=12 postings=19256658 tag_bytes=38513316 used=0 budget=0 window=6 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60053008 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=5696 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=13 postings=55842137 tag_bytes=111684274 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=14 postings=17288668 tag_bytes=34577336 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=15 postings=17684001 tag_bytes=35368002 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=16 postings=21005056 tag_bytes=42010112 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=17 postings=26635241 tag_bytes=53270482 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=18 postings=27515346 tag_bytes=55030692 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=19 postings=22784317 tag_bytes=45568634 used=0 budget=0 window=7 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60053584 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=6272 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=20 postings=19929156 tag_bytes=39858312 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=21 postings=41945489 tag_bytes=83890978 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=22 postings=54338434 tag_bytes=108676868 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=23 postings=24817820 tag_bytes=49635640 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=24 postings=17450595 tag_bytes=34901190 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=25 postings=25092874 tag_bytes=50185748 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=26 postings=17490892 tag_bytes=34981784 used=0 budget=0 window=7 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60054096 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=6784 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=27 postings=39306039 tag_bytes=78612078 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=28 postings=34008203 tag_bytes=68016406 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=29 postings=36667004 tag_bytes=73334008 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=30 postings=29535018 tag_bytes=59070036 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=31 postings=21456352 tag_bytes=42912704 used=0 budget=0 window=6 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=32 postings=23409082 tag_bytes=46818164 used=0 budget=0 window=6 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60054800 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=7488 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=33 postings=19710569 tag_bytes=39421138 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=34 postings=17239493 tag_bytes=34478986 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=35 postings=32040808 tag_bytes=64081616 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=36 postings=19485257 tag_bytes=38970514 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=37 postings=19413524 tag_bytes=38827048 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=38 postings=27732229 tag_bytes=55464458 used=0 budget=0 window=7 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=39 postings=17673983 tag_bytes=35347966 used=0 budget=0 window=7 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60055504 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=8192 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_TAG_FALLBACK parent=0 postings=24383276 tag_bytes=48766552 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=1 postings=34170202 tag_bytes=68340404 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=2 postings=17349401 tag_bytes=34698802 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=3 postings=19690273 tag_bytes=39380546 used=0 budget=0 window=5 action=exact
+PFP_ROUTE_TAG_FALLBACK parent=4 postings=27708455 tag_bytes=55416910 used=0 budget=0 window=5 action=exact
+PFP_ROWS_FLOOR phase=route anonymous_bytes=60055952 view_controls=28176 stripes=14336 bands=0 layouts=0 histogram=4210688 extent_map=8640 encoder_decode=8416 grant=1073741824 construction_window=7888896 construction_working=47896800
+PFP_ROUTE_LOOKAHEAD mode=first_divergence L=128 generations=3 bin_cap=513 parents=153 passes=153 stops=23 open_windows=0 gen_fallbacks=0 digit_fallbacks=130 extra_decodes=2 max_children=171 look_bytes=3682304 stop_hist_unit=3158016 stop_hist_recon=21 tag_peak=0 tag_parents=0 fallback_parents=173 tag_windows=0 fallback_windows=43
+PFP_ROUTE_PARALLEL mode=lookahead team=256 pool=256 credit_budget_min=16777216 credit_configured=16777216 credit_peak=16657728 waves=3 max_wave=128 window=8 windows=43 max_window=7 extent_reserve_peak=318792488 extent_credit=0 splits=173 jobs=44288 log_events=0 fallback=0
+PFP_POSTING_NOTE peak=13895078016 posting_cap=1073741824
+PFP_RADIX w=87 buckets=50277 ranges=993 max_bucket=16573608 depth_passes=86 grant=1073741824 dictionary=234472723 census_bytes=37127363629 census_s=16.245465 refined_offsets=7081818604 census_posting_bytes=9148306872 posting_extent=13895078016 posting_peak=13895078016 source=dictionary_typemeta root_offsets=9129290112 root_census_s=0.800877 census_unit=logical_key_bytes max_depth_used=87 multiword_buckets=0 target=16579293
+PFP_RADIX_PHASES root_census_s=0.800877 root_plan_s=0.379467 root_encode_s=15.159045 refine_s=35.191516 refine_decode_s=15.444588 refine_encode_s=18.728513 refine_space_s=0.086192 refine_parents=173 refine_steps=900 refine_splits=173 refine_unary=0 refine_keep=0 refine_write_offsets=7081818604 root_buckets=31355 final_bands=993 max_depth=87 refined_offsets=7081818604 root_offsets=9129290112 census_bytes=37127363629 posting_read_bytes=9148306872 posting_extent=13895078016 posting_peak=13895078016 rchar=14532847986 wchar=60520567 syscr=3170087 syscw=329 read_bytes=0 write_bytes=29255168000 minflt=8179453 majflt=4033937 inblock=0 oublock=57139000 maxrss_kib=26334736 pss_anon_kib=194856 pss_file_kib=23222431 rss_kib=23421716 vm_hwm_kib=26334736
+PFP_ROUTE_OCCUPANCY team=256 root_encode_lanes=256 root_encode_enc_type=512 root_encode_cpu_s=2595.007743 root_encode_wall_s=15.159045 root_encode_avg_cores=171.19 root_counted_lane_min=24997274 root_counted_lane_max=41882147 root_routed_lane_min=24997274 root_routed_lane_max=41882147 refine_decode_cpu_s=3288.805889 refine_decode_wall_s=15.444588 refine_decode_avg_cores=212.94 refine_encode_cpu_s=2751.398259 refine_encode_wall_s=18.728513 refine_encode_avg_cores=146.91 refine_witness_s=0.368316 refine_witness_cpu_s=52.605803 refine_encode_batches=99 refine_encode_threads_min=256 refine_waves_min=5 refine_waves_singletons=0 refine_encode_direct=0 refine_decode_chunk_passes=175 refine_decode_chunk_tasks=201079 refine_encode_stage_batches=99 refine_encode_stage_out_peak=0 root_encode_map=1 refine_encode_map_batches=99 refine_encode_map_out_peak=318792488
+PFP_ROUTE_CONSTRUCTION phase=final version=1 magic=XRCONS01 mode=wave bands_in=394 bands_out=993 team=256 page_bands=64 pages_in=7 pages_frontier=45 pages_out=16 page_bytes=1314816 payload_bytes=1313792 file_extent_bytes=89411584 touched_bytes=34189312 cache_pages=6 credit_bytes=7888896 window_credit_bytes=7888896 work_credit_bytes=47896800 work_required_bytes=47896800 frontier_reserved=2858 frontier_peak=129 wave_peak=129 lookups=7756 page_hits=7656 page_loads=81 evictions=94 page_read_bytes=106500096 page_write_bytes=60481536 pages_written=46 max_cached_pages=6 cached_peak_bytes=7888896 pinned_peak_bytes=0 fd_used=1 fd_peak=1 input_digest=6470f68dbb55f91a output_digest=0d98f300e04ac7e4 order_digest=d196aebcd4ad7d4e bounded_floor_bytes=56889296 lexical_order=1
+PFP_ROUTE_DIRECTORY phase=publish version=1 magic=XRPAGED1 bands=993 team=256 page_bands=64 pages=16 page_bytes=1314816 file_bytes=21041152 flat_band_bytes=47664 flat_layout_bytes=20336640 flat_metadata_bytes=20384304 cache_pages=8 credit_bytes=10518528 plan_cache_jobs=4096 fd_used=1 fd_peak=2 digest=eef16dd5406bdccb lexical_order=1 publish_s=0.125303 released_bytes=20384304
+PFP_ROWS_FLOOR phase=emit anonymous_bytes=9038671 view_controls=28176 stripes=14336 bands=0 layouts=0 planner=2359296 pipes=73976 radix=524288 marks_window=8 margin=8388608 minimum_slots=48 tile_controls=120 grant=1073741824 bounded_capacity=1 directory_window_bytes=10518528 shared_plan_cache_bytes=294912 shared_plan_tail_bytes=72 wide_lane=1 wide_lane_threads=1 wide_lane_pool=256 shared_once_bytes=13215320 shared_lane_bytes=51623
+RANGE_NATIVE_LANE_BUDGET phase=prepare slots=22104849 arena_bytes=1061032752 marks_window_bytes=2806992 fixed_bytes=649887 margin_bytes=8388608 tile_bytes=863580 total_bytes=1073741819 grant=1073741824 key_group_marker_bytes=2763107 key_group_marker_margin_slack=5625501 key_group_marker_slots=22104849 team=256 wide_lane=1 wide_lane_threads=1 wide_lane_pool=256 shared_once_bytes=13215320 shared_lane_bytes=51623
+RANGE_NATIVE_CAPACITY slots=22104849 slot_bytes=24 arena_bytes=1061032752 marks_window_bytes=2806992 margin_bytes=8388608 budget_bytes=1073741819 posting_ram=0 posting_extent=13895078016 grant=1073741824 workers=256 key_group_marker_bytes=2763107 key_group_marker_slots=22104849
+RANGE_NATIVE_PLAN_REFINE jobs=993 scans=0 exact=0 decodes=9129290112 seconds=0.066321 local_passes=1 target=16579293 slots=22104849
+RANGE_NATIVE_SHARED_PLAN mode=immutable source=fit_only_bands jobs=993 resident_bytes=0 plan_cache_jobs=4096 plan_cache_credit=294912 plan_tail_credit=72 plan_tail_bytes=0 slots=22104849 scans=0 exact=0 decodes=9129290112 publishes=1 publish_s=0.000002
+RANGE_FRAG_PLAN_PHASES plan_s=24.909162 edge_jobs=0 edge_rows=0 edge_peeks=511 slice_index_builds=0 slice_index_rows=0 slice_index_marks=0 slice_index_bytes=0 jobs=993 ranges=512 requested=512 target=100000000 parallel_workers=256 parallel_probes=511 max_in_flight=256
+RANGE_FRAG_PLAN n=10000000001 m=318164488 jobs=993 ranges=512 requested=512 target=100000000
+PFP_ROUTE_DIRECTORY phase=final version=1 bands=993 pages=16 page_bytes=1314816 file_bytes=21041152 flat_metadata_bytes=20384304 cache_pages=8 credit_bytes=10518528 lookups=4512 page_hits=4448 page_loads=64 evictions=56 page_read_bytes=84148224 max_cached_pages=8 pinned_peak_bytes=10518528 verify_pages=0 fd_used=1 fd_peak=2 plan_builds=1 plan_adopts=0 plan_jobs=993 plan_resident_bytes=0 plan_from_bands=1 digest=eef16dd5406bdccb
+RANGE_NATIVE_SELF wall_s=96.933321 user_s=11953.798094 sys_s=2764.288559 maxrss_kib=26334736 read_bytes=0 write_bytes=29276262400

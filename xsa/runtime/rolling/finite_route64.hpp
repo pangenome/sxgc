@@ -939,10 +939,19 @@ struct BasicRoute {
   const U hist_unit=U(team)*DIGITS*sizeof(Load),look_unit=U(team)*sizeof(LookLaneState);
   const U stop_unit=U(team)*STOP_HIST_K*DIGITS*sizeof(Load);
   const U look_stop_unit=narrow(Big(look_unit)+Big(stop_unit));
+  // The routing side array is used only when its 2 B/posting arena fits the
+  // credit left after look+stop, the worst-case window plan/split fixed
+  // growth, and the minimum encoder rung share.  The window plan/split bound
+  // is the window_children guard (sum of child-vector capacities <= bincap
+  // before the last parent plus one parent's <= 2*bincap capacity) and the
+  // matching split destination vectors, with a 2x capacity safety factor.
+  const U encoder_floor=narrow(Big(bincap)*Big(sizeof(PostingEncoder<1>))+Big(2)*Big(sizeof(InBuf)));
+  const U window_growth_floor=narrow(Big(3)*Big(bincap)*Big(sizeof(Band))+Big(6)*Big(bincap)*Big(team)*Big(sizeof(Layout)));
+  const U tag_reserve=narrow(Big(encoder_floor)+Big(window_growth_floor));
   U wave_no=0,max_wave=0,peak_credit=0,jobs_total=0,splits_total=0,credit_budget_min=UINT64_MAX,credit_seen=0;
   U windows_total=0,max_window=0,extent_reserve_peak=0;
   U look_parents=0,look_passes=0,look_stops=0,look_open=0,look_gen_fb=0,look_digit_fb=0,look_extra_dec=0,look_max_children=0;
-  U look_stop_hist=0,tag_peak_bytes=0;
+  U look_stop_hist=0,tag_peak_bytes=0,tag_parents=0,fallback_parents=0,tag_windows=0,fallback_windows=0;
   auto check_bins=[&](size_t n,const Band& p,unsigned mode){
    if(n>bincap){
     std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=lookahead_bins required=%zu budget=%" PRIu64 " mode=%u w=%u lo=%" PRIu64 " hi=%" PRIu64 " descriptors=%" PRIu64 " rows=%" PRIu64 "\n",
@@ -966,9 +975,10 @@ struct BasicRoute {
   std::vector<StopLaneHist> stop_lane_pool;
   if(stop_lane_pool.size()<size_t(team))stop_lane_pool.resize(static_cast<size_t>(team));
   // Approved routing side array: two-byte tags in one bounded per-window arena,
-  // with per-parent/per-lane posting offsets for the loaded window prefix.
+  // with per-parent/per-lane posting offsets for the tagged parent prefix.
   std::vector<uint16_t> tag_arena;
   std::vector<U> win_tag_off,win_tag_lane_off;
+  std::vector<char> win_tag_enabled;
   // One bounded source-staging arena reused across encode batches/windows so
   // page faults are paid once at the high-water mark, not once per batch.
   std::unique_ptr<U[]> src_arena;U src_arena_cap=0;
@@ -1022,23 +1032,12 @@ struct BasicRoute {
     std::vector<LPlan> plans(static_cast<size_t>(win_load));
     std::vector<LSplit> splits;
     U win=win_load,window_children=0;
-    // Window tag arena offsets (posting counts) for this loaded prefix.
+    // Window tag arena offsets (posting counts) for this loaded prefix; each
+    // processed parent decides below whether its tags fit the available credit.
     win_tag_off.assign(static_cast<size_t>(win_load),0);
-    win_tag_lane_off.resize(static_cast<size_t>(win_load)*static_cast<size_t>(team+1));
-    U win_posts=0;
-    for(U li=0;li<win_load;++li){
-     win_tag_off[size_t(li)]=win_posts;
-     U lane_acc=0;
-     for(int lane=0;lane<team;++lane){
-      win_tag_lane_off[size_t(li)*size_t(team+1)+size_t(lane)]=lane_acc;
-      lane_acc+=win_layouts[size_t(li)*size_t(team)+size_t(lane)].count;
-     }
-     win_tag_lane_off[size_t(li)*size_t(team+1)+size_t(team)]=lane_acc;
-     need(lane_acc==win_bands[size_t(li)].load.d,"lookahead window lane posting coverage");
-     win_posts=narrow(Big(win_posts)+Big(lane_acc));
-    }
-    const U win_tag_bytes=narrow(Big(2)*Big(win_posts));
-    tag_peak_bytes=std::max(tag_peak_bytes,win_tag_bytes);
+    win_tag_lane_off.assign(static_cast<size_t>(win_load)*static_cast<size_t>(team+1),0);
+    win_tag_enabled.assign(static_cast<size_t>(win_load),0);
+    U tag_used_posts=0,win_tag_bytes=0,win_fallback_parents=0,tag_budget=0;
     {
      U fixed_w=0,cap_w=0,bb_w=0,lb_w=0;
      ws.measure(plans,splits,U(space.free.size())*64,arrays,credit_set,configured_credit,win_bytes,fixed_w,cap_w,bb_w,lb_w);
@@ -1051,20 +1050,40 @@ struct BasicRoute {
       std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=stop_hist_credit required=%" PRIu64 " budget=%" PRIu64 " fixed=%" PRIu64 " arrays=%" PRIu64 " team=%d look=%" PRIu64 " stop=%" PRIu64 "\n",stop_unit,cap_w-look_unit,fixed_w,arrays,team,look_unit,stop_unit);
       rawview::refuse("parallel route lookahead: stop divergence histogram credit budget too small");
      }
-     const U total_w=narrow(Big(look_stop_unit)+Big(win_tag_bytes));
-     if(cap_w<total_w){
-      std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=tag_credit required=%" PRIu64 " budget=%" PRIu64 " fixed=%" PRIu64 " arrays=%" PRIu64 " team=%d tag=%" PRIu64 " look_stop=%" PRIu64 " window=%" PRIu64 "\n",total_w,cap_w,fixed_w,arrays,team,win_tag_bytes,look_stop_unit,win_load);
-      rawview::refuse("parallel route lookahead: routing side array credit budget too small");
-     }
-     peak_credit=std::max(peak_credit,total_w);
-     array_bound=std::max(array_bound,narrow(Big(fixed_w)+Big(total_w)));
+     const U tag_avail=cap_w-look_stop_unit;
+     tag_budget=tag_avail>tag_reserve?tag_avail-tag_reserve:0;
+     peak_credit=std::max(peak_credit,look_stop_unit);
+     array_bound=std::max(array_bound,narrow(Big(fixed_w)+Big(look_stop_unit)));
     }
-    if(tag_arena.size()<static_cast<size_t>(win_posts))tag_arena.resize(static_cast<size_t>(win_posts));
+    // Decide the routing side array once per loaded window prefix so the arena
+    // is allocated at its exact high-water mark (no per-parent reallocations).
+    // Parents whose 2 B/posting tags no longer fit the remaining charged tag
+    // budget take the exact pre-W114 resolve_spans+witness encode path.
+    for(U li=0;li<win_load;++li){
+     U lane_acc=0;
+     for(int lane=0;lane<team;++lane){
+      win_tag_lane_off[size_t(li)*size_t(team+1)+size_t(lane)]=lane_acc;
+      lane_acc+=win_layouts[size_t(li)*size_t(team)+size_t(lane)].count;
+     }
+     win_tag_lane_off[size_t(li)*size_t(team+1)+size_t(team)]=lane_acc;
+     need(lane_acc==win_bands[size_t(li)].load.d,"lookahead window lane posting coverage");
+     const U parent_tag_bytes=narrow(Big(2)*Big(lane_acc));
+     if(Big(win_tag_bytes)+Big(parent_tag_bytes)<=Big(tag_budget)){
+      win_tag_enabled[size_t(li)]=1;
+      win_tag_off[size_t(li)]=tag_used_posts;
+      tag_used_posts=narrow(Big(tag_used_posts)+Big(lane_acc));
+      win_tag_bytes=narrow(Big(win_tag_bytes)+Big(parent_tag_bytes));
+     }else{
+      win_tag_enabled[size_t(li)]=0;win_tag_off[size_t(li)]=0;
+     }
+    }
+    if(tag_arena.size()<static_cast<size_t>(tag_used_posts))tag_arena.resize(static_cast<size_t>(tag_used_posts));
     const U child_budget=bincap;
     auto classify_digit=[&](U wi,U digit_pos,const Band& parent,U& minpos_out,std::array<Load,DIGITS>& h){
      auto& hist=hist_lane_pool;
      if(hist.size()<size_t(team))hist.resize(size_t(team));
-     uint16_t* ptags=tag_arena.data()+win_tag_off[size_t(wi-w0)];
+     const bool tag_ok=win_tag_enabled[size_t(wi-w0)]!=0;
+     uint16_t* ptags=tag_ok?tag_arena.data()+win_tag_off[size_t(wi-w0)]:nullptr;
      const U* loff=&win_tag_lane_off[size_t(wi-w0)*size_t(team+1)];
      std::vector<U> lbytes(static_cast<size_t>(team),0),lmin(static_cast<size_t>(team),UINT64_MAX);
      const int threads=int(std::min<U>(U(pool),U(team)));
@@ -1100,7 +1119,7 @@ struct BasicRoute {
          for(U i=0;i<n;++i){posb[i]=spb[i].p+ob[i];xlenb[i]=spb[i].len-ob[i];db[i]=digit_suffix(text,posb[i],xlenb[i],digit_pos);}
          for(U i=0;i<n;++i){const U pos=posb[i];if(pos<mn)mn=pos;
           const unsigned d=db[i];auto& z=hh[d];++z.d;z.rows+=fb[i];if(d)++bytes;
-          ptags[loff[tk.lane]+tidx+i]=uint16_t(d);}
+          if(tag_ok)ptags[loff[tk.lane]+tidx+i]=uint16_t(d);}
          tidx+=n;
         });
         tbytes[ti]=bytes;tmn[ti]=mn;
@@ -1125,7 +1144,7 @@ struct BasicRoute {
         for(U i=0;i<n;++i){posb[i]=spb[i].p+ob[i];xlenb[i]=spb[i].len-ob[i];db[i]=digit_suffix(text,posb[i],xlenb[i],digit_pos);}
         for(U i=0;i<n;++i){const U pos=posb[i];if(pos<mn)mn=pos;
          const unsigned d=db[i];auto& z=hh[d];++z.d;z.rows+=fb[i];if(d)++bytes;
-         ptags[loff[lane]+tidx+i]=uint16_t(d);}
+         if(tag_ok)ptags[loff[lane]+tidx+i]=uint16_t(d);}
         tidx+=n;
        });
        lbytes[static_cast<size_t>(lane)]=bytes;lmin[static_cast<size_t>(lane)]=mn;
@@ -1182,6 +1201,13 @@ struct BasicRoute {
       ~WindowChildren(){total+=ch.capacity();}};
      WindowChildren window_children_guard{window_children,plans[size_t(li)].children};
      const U wi=w0+li;const U node_gen=win_gen[size_t(li)];const Band parent=win_bands[size_t(li)];const unsigned previous=parent.width;
+     const bool parent_tag_enabled=win_tag_enabled[size_t(li)]!=0;
+     if(parent_tag_enabled)++tag_parents;
+     else{
+      ++win_fallback_parents;++fallback_parents;
+      std::fprintf(stderr,"PFP_ROUTE_TAG_FALLBACK parent=%" PRIu64 " postings=%" PRIu64 " tag_bytes=%" PRIu64 " used=%" PRIu64 " budget=%" PRIu64 " window=%" PRIu64 " action=exact\n",
+       wi,parent.load.d,narrow(Big(2)*Big(parent.load.d)),win_tag_bytes,tag_budget,win);
+     }
      U fixed=0,cap=0,bb=0,lb=0;ws.measure(plans,splits,U(space.free.size())*64,arrays,credit_set,configured_credit,win_bytes,fixed,cap,bb,lb);
      credit_budget_min=std::min(credit_budget_min,cap);credit_seen=cap;
      const bool is_range=parent.hi-parent.lo>unit(local_width(previous));
@@ -1223,7 +1249,7 @@ struct BasicRoute {
       else{
        ++c.refine_splits;++splits_total;c.refine_write_offsets+=parent.load.d;
        plans[li].kind=LPlan::Split;plans[li].children=std::move(children);
-       LSplit sp;sp.node=wi;sp.nchild=plans[li].children.size();sp.mode=0;sp.digit_pos=previous-1;sp.base_width=previous;sp.child=child;sp.tag_kind=0;
+       LSplit sp;sp.node=wi;sp.nchild=plans[li].children.size();sp.mode=0;sp.digit_pos=previous-1;sp.base_width=previous;sp.child=child;sp.tag_kind=parent_tag_enabled?0u:2u;
        sp.dest.resize(size_t(sp.nchild)*size_t(team));
        for(int lane=0;lane<team;++lane)for(unsigned d=0;d<DIGITS;++d){
         const Load z=hist_lane_pool[static_cast<size_t>(lane)][d];if(!z.d)continue;
@@ -1243,7 +1269,7 @@ struct BasicRoute {
       U minpos=UINT64_MAX;std::array<Load,DIGITS> h{};
       classify_digit(wi,previous,parent,minpos,h);
       build_digit_plan(li,parent,h,minpos,node_gen,true,&hist_lane_pool);
-      if(plans[li].kind==LPlan::Split)splits[plans[li].split].tag_kind=0;
+      if(plans[li].kind==LPlan::Split)splits[plans[li].split].tag_kind=parent_tag_enabled?0u:2u;
       continue;
      }
      ++look_parents;
@@ -1287,13 +1313,13 @@ struct BasicRoute {
       }
       U minpos=UINT64_MAX;std::array<Load,DIGITS> h{};classify_digit(wi,previous,parent,minpos,h);
       build_digit_plan(li,parent,h,minpos,node_gen,true,&hist_lane_pool);
-      if(plans[li].kind==LPlan::Split)splits[plans[li].split].tag_kind=0;continue;
+      if(plans[li].kind==LPlan::Split)splits[plans[li].split].tag_kind=parent_tag_enabled?0u:2u;continue;
      }
      std::vector<uint16_t> wdigits(static_cast<size_t>(leff));
      for(U k=0;k<leff;++k)wdigits[size_t(k)]=uint16_t(digit_suffix(text,wpos,wlen,previous+k));
      const uint8_t* wb=text+wpos+previous;const U wb_len=wlen-previous;
-     const bool tag_ok=leff<=ROUTE_TAG_MAX_LEFF;
-     uint16_t* const ptags=tag_arena.data()+win_tag_off[size_t(li)];
+     const bool tag_ok=parent_tag_enabled && leff<=ROUTE_TAG_MAX_LEFF;
+     uint16_t* const ptags=tag_ok?tag_arena.data()+win_tag_off[size_t(li)]:nullptr;
      const U* const loff=&win_tag_lane_off[size_t(li)*size_t(team+1)];
      auto& ls=look_lane_pool;
      if(ls.size()<size_t(team))ls.resize(size_t(team));
@@ -1454,7 +1480,7 @@ struct BasicRoute {
       build_digit_plan(li,parent,h1,minpos,node_gen,true,&perlan);
       if(plans[li].kind==LPlan::Split){
        LSplit& sp=splits[plans[li].split];
-       sp.tag_kind=leff<=ROUTE_TAG_MAX_LEFF?1u:2u;
+       sp.tag_kind=parent_tag_enabled && leff<=ROUTE_TAG_MAX_LEFF?1u:2u;
        sp.tag_w0digit=wdigits[0];
       }
       continue;
@@ -1622,7 +1648,7 @@ struct BasicRoute {
       plans[li].kind=LPlan::Split;plans[li].children=std::move(children);
       LSplit sp;sp.node=wi;sp.nchild=plans[li].children.size();
       sp.mode=kstop==UINT64_MAX?1:2;sp.base_width=previous;sp.wpos=wpos;sp.wlen=wlen;sp.leff=leff;sp.wdigits=wdigits;
-      sp.tag_kind=leff<=ROUTE_TAG_MAX_LEFF?1u:2u;sp.tag_w0digit=wdigits[0];
+      sp.tag_kind=parent_tag_enabled && leff<=ROUTE_TAG_MAX_LEFF?1u:2u;sp.tag_w0digit=wdigits[0];
       if(sp.mode==1){sp.lower_idx=lower_idx;sp.higher_idx=higher_idx;sp.child.fill(0);sp.child[0]=match_idx;}
       else{sp.kstop=kstop;sp.split_pos=U(previous)+kstop;sp.lower_idx.assign(lower_idx.begin(),lower_idx.begin()+size_t(kstop));sp.higher_idx.assign(higher_idx.begin(),higher_idx.begin()+size_t(kstop));sp.level_child=level_child;}
       sp.dest.resize(size_t(sp.nchild)*size_t(team));
@@ -1650,11 +1676,15 @@ struct BasicRoute {
      for(const auto& ch:plans[li].children)if(weight(ch.load)>target)++c.refine_parents;
     }
     ++windows_total;max_window=std::max(max_window,win);
+    if(win_tag_bytes)++tag_windows;
+    if(win_fallback_parents)++fallback_windows;
+    tag_peak_bytes=std::max(tag_peak_bytes,win_tag_bytes);
     U fixed=0,cap=0,bb=0,lb=0;ws.measure(plans,splits,U(space.free.size())*64,arrays,credit_set,configured_credit,win_bytes,fixed,cap,bb,lb);
     credit_budget_min=std::min(credit_budget_min,cap);credit_seen=cap;
     // Approved charged units live for this window: look/stop tables and the
-    // 2-byte routing tag arena. The encoder share is the remainder of the same
-    // configured credit ceiling (cap), so the summed units never exceed it.
+    // 2-byte routing tag arena actually enabled for this window's parents.
+    // The encoder share is the remainder of the same configured credit
+    // ceiling (cap), so the summed units never exceed it.
     const U base_charge=narrow(Big(look_stop_unit)+Big(win_tag_bytes));
     if(cap<look_stop_unit){
      std::fprintf(stderr,"PFP_ROUTE_REFINE_REFUSED kind=stop_hist_credit required=%" PRIu64 " budget=%" PRIu64 " fixed=%" PRIu64 " arrays=%" PRIu64 " team=%d look=%" PRIu64 " stop=%" PRIu64 "\n",stop_unit,cap>look_unit?cap-look_unit:U(0),fixed,arrays,team,look_unit,stop_unit);
@@ -1748,9 +1778,9 @@ struct BasicRoute {
      const Band& parent=win_bands[size_t(sp.node-w0)];
      const unsigned previous=parent.width;
      const Layout& src=win_layouts[size_t(sp.node-w0)*size_t(team)+size_t(job.lane)];auto& st=stripe[job.lane];
-     const uint16_t* ltags=tag_arena.data()+win_tag_off[size_t(sp.node-w0)]+
-      win_tag_lane_off[size_t(sp.node-w0)*size_t(team+1)+size_t(job.lane)];
      const bool use_tags=sp.tag_kind!=2;
+     const uint16_t* ltags=use_tags?tag_arena.data()+win_tag_off[size_t(sp.node-w0)]+
+      win_tag_lane_off[size_t(sp.node-w0)*size_t(team+1)+size_t(job.lane)]:nullptr;
      U tidx=0;
      SpanMemo memo;
      // O(1) child index from the approved 2-byte posting tag (or digit tag for
@@ -1918,8 +1948,8 @@ struct BasicRoute {
   need(!ftruncate(writer,off_t(wire)),"trim retired radix postings");
   ws.shrink();
   ws.emit_events();
-  std::fprintf(stderr,"PFP_ROUTE_LOOKAHEAD mode=first_divergence L=%" PRIu64 " generations=%" PRIu64 " bin_cap=%" PRIu64 " parents=%" PRIu64 " passes=%" PRIu64 " stops=%" PRIu64 " open_windows=%" PRIu64 " gen_fallbacks=%" PRIu64 " digit_fallbacks=%" PRIu64 " extra_decodes=%" PRIu64 " max_children=%" PRIu64 " look_bytes=%" PRIu64 " stop_hist_unit=%" PRIu64 " stop_hist_recon=%" PRIu64 " tag_peak=%" PRIu64 "\n",
-   L,G,bincap,look_parents,look_passes,look_stops,look_open,look_gen_fb,look_digit_fb,look_extra_dec,look_max_children,look_unit,stop_unit,look_stop_hist,tag_peak_bytes);
+  std::fprintf(stderr,"PFP_ROUTE_LOOKAHEAD mode=first_divergence L=%" PRIu64 " generations=%" PRIu64 " bin_cap=%" PRIu64 " parents=%" PRIu64 " passes=%" PRIu64 " stops=%" PRIu64 " open_windows=%" PRIu64 " gen_fallbacks=%" PRIu64 " digit_fallbacks=%" PRIu64 " extra_decodes=%" PRIu64 " max_children=%" PRIu64 " look_bytes=%" PRIu64 " stop_hist_unit=%" PRIu64 " stop_hist_recon=%" PRIu64 " tag_peak=%" PRIu64 " tag_parents=%" PRIu64 " fallback_parents=%" PRIu64 " tag_windows=%" PRIu64 " fallback_windows=%" PRIu64 "\n",
+   L,G,bincap,look_parents,look_passes,look_stops,look_open,look_gen_fb,look_digit_fb,look_extra_dec,look_max_children,look_unit,stop_unit,look_stop_hist,tag_peak_bytes,tag_parents,fallback_parents,tag_windows,fallback_windows);
   std::fprintf(stderr,"PFP_ROUTE_PARALLEL mode=lookahead team=%d pool=%d credit_budget_min=%llu credit_configured=%llu credit_peak=%llu waves=%llu max_wave=%llu window=%llu windows=%llu max_window=%llu extent_reserve_peak=%llu extent_credit=%llu splits=%llu jobs=%llu log_events=%zu fallback=0\n",
    team,pool,(unsigned long long)credit_budget_min,(unsigned long long)(credit_set?configured_credit:credit_seen),(unsigned long long)peak_credit,(unsigned long long)wave_no,(unsigned long long)max_wave,(unsigned long long)PARALLEL_ROUTE_WINDOW,(unsigned long long)windows_total,(unsigned long long)max_window,(unsigned long long)extent_reserve_peak,(unsigned long long)(extent_set?configured_extent:0),(unsigned long long)splits_total,(unsigned long long)jobs_total,(size_t)ws.event_count());
  }
