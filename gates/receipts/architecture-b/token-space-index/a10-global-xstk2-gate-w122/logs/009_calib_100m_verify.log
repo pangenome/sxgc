@@ -1,0 +1,37 @@
+$ /usr/bin/time -v /tmp/w122-a10/run1/bin/xstk2_global_verify_w119 verify /tmp/w122-a10/run1/calib/100m/k0/index.xstk2 /dev/null /tmp/w122-a10/run1/calib/100m/counts.u32 16556 24253686 --threads 32 --order full --sample-order all --skip-tier1-compare --dump-q /tmp/w122-a10/run1/calib/100m/Q.u32 --dump-sa /tmp/w122-a10/run1/calib/100m/sa_from_verify.u32 --json-out /tmp/w122-a10/run1/calib/100m/verify.json
+rc=0 wall_s=3.512231
+--- stdout ---
+{"ok": true,"n": 24270243,"doc_count": 16556,"token_count": 24253686,"policy_id": 1,"input_mode_id": 2,"logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f","docs_tables": {"docs_match": true, "token_starts_match": true, "token_counts_sha256": "9df2f790d4e0b6c9ad8bb2fc78237ddab45c91c4c34151435d9e4549401721b7"},"c_table": {"sigma": 100280, "content": 24253686, "sep": 16556, "term": 1, "bwt_counts_match": true},"wavelet": {"levels": 17, "nbytes": 3033781, "nblocks": 47403, "rank_blocks_checked": 805851, "zeros": [23557983,22762980,21669911,20460584,19497700,18532727,17211742,16266207,12261713,15135909,13991845,13754144,12087710,11914097,12225300,11456759,11436206], "ones": [712260,1507263,2600332,3809659,4772543,5737516,7058501,8004036,12008530,9134334,10278398,10516099,12182533,12356146,12044943,12813484,12834037], "padding_ok": true},"bwt_inversion": {"sequence_sha256": "040ce9456e742c7d1c6c22442fafa6baef5636602624665a9b96753675c6cfea", "sequence_matches_tier1_stream": true, "mismatches": 0, "symbols_checked": 24270242},"lf": {"single_cycle": true, "steps": 24270243},"sa_samples": {"count": 379223, "checked_against_lf_cycle": 379223, "all_consistent": true},"sample_order_certificate": {"pairs_checked": 379222, "strictly_ordered": true, "total_lcp_symbols": 543570, "max_lcp": 559, "wall_s": 0.002195},"order_certificate": {"mode": "full", "pairs_checked": 24270242, "strictly_ordered": true, "total_lcp_symbols": 200838532, "max_lcp": 7423, "wall_s": 0.050331},"timings_s": {"docs_tables": 0.000181, "wavelet_check": 0.079999, "wavelet_decode": 0.388866, "lf_build": 0.205474, "lf_traversal": 2.337315, "tier1_stream_compare": 0.000083, "q_build": 0.204021, "total": 3.480965},"threads": 32,"peak_rss_kb": 435264}
+--- stderr ---
+[verify] n=24270243 docs=16556 tokens=24253686 policy=1 input_mode=2
+[verify] wavelet invariants ok: levels=17 rank_blocks=805851 wall=0.0799992s
+[verify] wavelet decode -> BWT wall=0.388866s rss_kb=159204
+[verify] LF built wall=0.205474s rss_kb=260796
+[verify] LF traversal S/pos/samples wall=2.33731s sample_checked=379223 seq_sha256=040ce9456e742c7d1c6c22442fafa6baef5636602624665a9b96753675c6cfea
+[verify] Tier-1 stream comparison explicitly skipped (calibration only)
+[verify] S == Tier1 stream+SEP+TERM checked=24270242 wall=8.28207e-05s
+[verify] sample-order pairs=379222 bad=0 total_lcp=543570 max_lcp=559 wall=0.00219509s
+[verify] full-adjacent pairs=24270242 bad=0 total_lcp=200838532 max_lcp=7423 wall=0.0503311s
+	Command being timed: "/tmp/w122-a10/run1/bin/xstk2_global_verify_w119 verify /tmp/w122-a10/run1/calib/100m/k0/index.xstk2 /dev/null /tmp/w122-a10/run1/calib/100m/counts.u32 16556 24253686 --threads 32 --order full --sample-order all --skip-tier1-compare --dump-q /tmp/w122-a10/run1/calib/100m/Q.u32 --dump-sa /tmp/w122-a10/run1/calib/100m/sa_from_verify.u32 --json-out /tmp/w122-a10/run1/calib/100m/verify.json"
+	User time (seconds): 4.93
+	System time (seconds): 1.19
+	Percent of CPU this job got: 174%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.50
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 435264
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 217176
+	Voluntary context switches: 1676
+	Involuntary context switches: 150
+	Swaps: 0
+	File system inputs: 8
+	File system outputs: 379240
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

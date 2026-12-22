@@ -1,0 +1,4 @@
+$ python3 /home/erikg/worktrees/sxgc/pi-worktree-204f833d-4f86-4996-bc80-51bc20d4ed91-s0-0/gates/path_unification_guard.py --check-confirmation gates/receipts/architecture-b/token-space-index/a10-global-xstk2-gate-w122/design_confirmation.json --profile token-index
+rc=0 wall_s=0.057066
+--- stdout ---
+TOKEN_SPACE_INDEX_CONFIRMATION_VALID

@@ -1,0 +1,4 @@
+$ /tmp/w122-a10/run1/bin/xstk2_container_lab make-invalid /tmp/w122-a10/run1/calib/a3/k0/a3.xstk2 /tmp/w122-a10/run1/invalid/truncated_head.xstk2 truncated_head
+rc=0 wall_s=0.007669
+--- stdout ---
+MADE_INVALID kind=truncated_head expect=TOKEN_INDEX_TRUNCATED

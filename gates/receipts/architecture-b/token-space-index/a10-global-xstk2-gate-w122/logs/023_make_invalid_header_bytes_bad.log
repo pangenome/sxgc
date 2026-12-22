@@ -1,0 +1,4 @@
+$ /tmp/w122-a10/run1/bin/xstk2_container_lab make-invalid /tmp/w122-a10/run1/calib/a3/k0/a3.xstk2 /tmp/w122-a10/run1/invalid/header_bytes_bad.xstk2 header_bytes_bad
+rc=0 wall_s=0.007532
+--- stdout ---
+MADE_INVALID kind=header_bytes_bad expect=TOKEN_INDEX_VERSION_UNSUPPORTED

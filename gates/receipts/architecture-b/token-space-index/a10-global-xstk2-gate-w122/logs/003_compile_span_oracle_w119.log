@@ -1,0 +1,2 @@
+$ g++ -O3 -std=c++20 /home/erikg/worktrees/sxgc/pi-worktree-204f833d-4f86-4996-bc80-51bc20d4ed91-s0-0/gates/a10_span_oracle_w119.cpp -o /tmp/w122-a10/run1/bin/a10_span_oracle_w119
+rc=0 wall_s=0.630131

@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-204f833d-4f86-4996-bc80-51bc20d4ed91-s0-0/xsa/target/release/xsa token-view --token-index /tmp/w122-a10/run1/invalid/sep_count_bad.xstk2 --patterns /tmp/w122-a10/run1/one.pat --op next-token
+rc=1 wall_s=0.005304
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_SEP_POLICY_INVALID: separator_count must equal doc_count

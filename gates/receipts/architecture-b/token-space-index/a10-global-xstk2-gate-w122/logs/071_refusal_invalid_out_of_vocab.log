@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-204f833d-4f86-4996-bc80-51bc20d4ed91-s0-0/xsa/target/release/xsa token-view --token-index /tmp/w122-a10/run1/calib/a3/k0/a3.xstk2 --patterns /tmp/w122-a10/run1/invalid_out_of_vocab.pat --op next-token
+rc=1 wall_s=0.003016
+--- stderr ---
+xsa: error: token-view: token-view: pattern_id 0: token-view: INVALID_PATTERN: token id 100280 is not a content token (content ids are 0..100277)

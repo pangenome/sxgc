@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-204f833d-4f86-4996-bc80-51bc20d4ed91-s0-0/xsa/target/release/xsa token-view --patterns /tmp/w122-a10/run1/one.pat --op next-token
+rc=1 wall_s=0.004501
+--- stderr ---
+xsa: error: token-view: TOKEN_VIEW_SOURCE_REQUIRED: exactly one source selector is required (--container or --token-index), got neither

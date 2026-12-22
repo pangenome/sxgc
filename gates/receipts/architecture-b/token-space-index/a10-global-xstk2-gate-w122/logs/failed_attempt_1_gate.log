@@ -1,0 +1,48 @@
+[04:31:59] W122 A10 gate start xsa=/home/erikg/worktrees/sxgc/pi-worktree-204f833d-4f86-4996-bc80-51bc20d4ed91-s0-0/xsa/target/release/xsa sha256=c45636ddaa990197c431c773a1d4ad833675d28deeab8808d1d76a453fad21d4 base=c734a484
+[04:31:59] clean-build identity OK: HEAD=c734a484841011076f7de6d1d1e97bbe1c9e7fd1 build_dirty=False binary_sha=c45636ddaa990197c431c773a1d4ad833675d28deeab8808d1d76a453fad21d4
+[04:31:59] predeclared unique probes=88 (42 frozen + 40 depth sample + 5 shallow-wide + 2 doc/empty cross)
+[04:32:18] canonical A10 assets verified pre-run (raw/map/seps/meta/Tier1/Tier2/oracle/tokenizer/container)
+[04:32:35] gate-only C++ helpers compiled
+[04:32:38] direct-scan oracle vs frozen Tier2 42/42 + depth sample 40/40 exact; shallow/doc probes exact; wall=1.78s
+[04:32:38] exact query patterns=86 (support<=20000); over-budget=2
+[04:32:44] calibration A3 full certificate exact vs direct SA oracle (order pairs=835803)
+[04:33:52] calibration 100MB: logical digest pin match; verifier ok; direct-SA equality=True
+[04:33:52] bundle verified: id=e752e06e2ba0a3be11733bc5aeff267dc10992518ac3d14e832d6baca687a5a6 files=49 git_dirty=False
+[04:33:52] launch A10 build k0_direct_mode2: /home/erikg/worktrees/sxgc/pi-worktree-204f833d-4f86-4996-bc80-51bc20d4ed91-s0-0/xsa/target/release/xsa token-build --input-mode builtin-tokenizer --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json --corpus /mnt/nvme2n1/erikg/pf-10gb.txt --docs-map /mnt/nvme2n1/erikg/emend/real/qa/pilemap10 -o /tmp/w122-a10/run1/builds/k0_direct_mode2/a10.xstk2 -T /tmp/w122-a10/run1/scratch/k0_direct_mode2 -j 16 --exec-range-ranks 0
+[04:33:52] launch A10 build k1048576_direct_mode2: /home/erikg/worktrees/sxgc/pi-worktree-204f833d-4f86-4996-bc80-51bc20d4ed91-s0-0/xsa/target/release/xsa token-build --input-mode builtin-tokenizer --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json --corpus /mnt/nvme2n1/erikg/pf-10gb.txt --docs-map /mnt/nvme2n1/erikg/emend/real/qa/pilemap10 -o /tmp/w122-a10/run1/builds/k1048576_direct_mode2/a10.xstk2 -T /tmp/w122-a10/run1/scratch/k1048576_direct_mode2 -j 16 --exec-range-ranks 1048576
+[04:33:52] launch A10 build k16777216_direct_mode2: /home/erikg/worktrees/sxgc/pi-worktree-204f833d-4f86-4996-bc80-51bc20d4ed91-s0-0/xsa/target/release/xsa token-build --input-mode builtin-tokenizer --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json --corpus /mnt/nvme2n1/erikg/pf-10gb.txt --docs-map /mnt/nvme2n1/erikg/emend/real/qa/pilemap10 -o /tmp/w122-a10/run1/builds/k16777216_direct_mode2/a10.xstk2 -T /tmp/w122-a10/run1/scratch/k16777216_direct_mode2 -j 16 --exec-range-ranks 16777216
+[04:33:52] launch A10 build k16777216_validated_mode3: /home/erikg/worktrees/sxgc/pi-worktree-204f833d-4f86-4996-bc80-51bc20d4ed91-s0-0/xsa/target/release/xsa token-build --input-mode builtin-tokenizer --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json --corpus /mnt/nvme2n1/erikg/pf-10gb.txt --docs-map /mnt/nvme2n1/erikg/emend/real/qa/pilemap10 --validate-against-tier1 /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json -o /tmp/w122-a10/run1/builds/k16777216_validated_mode3/a10.xstk2 -T /tmp/w122-a10/run1/scratch/k16777216_validated_mode3 -j 16 --exec-range-ranks 16777216
+[06:06:52] build k16777216_direct_mode2 done rc=0 wall=5575.06s out=6230559080B tree_rss_peak_kb=79849260 scratch_peak=12691004620B caps_ok=True breach=False
+[06:08:44] build k1048576_direct_mode2 done rc=0 wall=5686.762s out=6230752328B tree_rss_peak_kb=79865312 scratch_peak=12691004619B caps_ok=True breach=False
+[06:12:35] build k16777216_validated_mode3 done rc=0 wall=5917.408s out=6230567240B tree_rss_peak_kb=86253360 scratch_peak=12691004620B caps_ok=True breach=False
+[06:19:33] build k0_direct_mode2 done rc=0 wall=6336.399s out=6230545696B tree_rss_peak_kb=79867192 scratch_peak=12691004613B caps_ok=True breach=False
+[06:19:33] all 4 A10 builds completed rc=0 within approved caps
+[06:20:11] containers verified: logical sha=9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f identical across 4 builds; ranges 0/2343/147 nested
+[06:27:50] independent verifier OK: full adjacent pairs=2455979818 lcp_total=162358422735 samples=38374685 wall=458.99s rss_kb=44748912
+GATE FAILED: command failed rc=1: /usr/bin/time -v /home/erikg/worktrees/sxgc/pi-worktree-204f833d-4f86-4996-bc80-51bc20d4ed91-s0-0/xsa/target/release/xsa token-view --token-index /tmp/w122-a10/run1/builds/k16777216_validated_mode3/a10.xstk2 --patterns /tmp/w122-a10/run1/probes_query_exact.ids --op query --exact-budget 20000 -j 8 --limit 20000
+xsa: error: token-view: TOKEN_INDEX_SPAN_SOURCE_REQUIRED: --op query needs --tokenizer-sidecar MANIFEST or a direct-bound XSTK2 index
+Command exited with non-zero status 1
+	Command being timed: "/home/erikg/worktrees/sxgc/pi-worktree-204f833d-4f86-4996-bc80-51bc20d4ed91-s0-0/xsa/target/release/xsa token-view --token-index /tmp/w122-a10/run1/builds/k16777216_validated_mode3/a10.xstk2 --patterns /tmp/w122-a10/run1/probes_query_exact.ids --op query --exact-budget 20000 -j 8 --limit 20000"
+	User time (seconds): 30.32
+	System time (seconds): 9.19
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:39.51
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 12490896
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3201060
+	Voluntary context switches: 1
+	Involuntary context switches: 81
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 1
+

@@ -1,0 +1,4 @@
+$ /tmp/w122-a10/run1/bin/xstk2_container_lab make-invalid /tmp/w122-a10/run1/calib/a3/k0/a3.xstk2 /tmp/w122-a10/run1/invalid/version3.xstk2 version3
+rc=0 wall_s=0.009808
+--- stdout ---
+MADE_INVALID kind=version3 expect=TOKEN_INDEX_VERSION_UNSUPPORTED

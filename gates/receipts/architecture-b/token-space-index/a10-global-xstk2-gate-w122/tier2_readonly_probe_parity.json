@@ -1,0 +1,99 @@
+{
+ "depth_sample_bad": 0,
+ "extra_probe_parity": [
+  {
+   "direct_scan_support": 10666,
+   "group": "shallow_wide",
+   "histogram_distinct_symbols": 574,
+   "histogram_match": true,
+   "match": true,
+   "pattern": [
+    19249
+   ],
+   "tier2_status": "FORK",
+   "tier2_support": 10666
+  },
+  {
+   "direct_scan_support": 604016,
+   "group": "shallow_wide",
+   "histogram_distinct_symbols": 5026,
+   "histogram_match": true,
+   "match": true,
+   "pattern": [
+    2181
+   ],
+   "tier2_status": "FORK",
+   "tier2_support": 604016
+  },
+  {
+   "direct_scan_support": 531689,
+   "group": "shallow_wide",
+   "histogram_distinct_symbols": 20717,
+   "histogram_match": true,
+   "match": true,
+   "pattern": [
+    322
+   ],
+   "tier2_status": "FORK",
+   "tier2_support": 531689
+  },
+  {
+   "direct_scan_support": 1443,
+   "group": "shallow_wide",
+   "histogram_distinct_symbols": 656,
+   "histogram_match": true,
+   "match": true,
+   "pattern": [
+    369,
+    22923
+   ],
+   "tier2_status": "FORK",
+   "tier2_support": 1443
+  },
+  {
+   "direct_scan_support": 5279,
+   "group": "shallow_wide",
+   "histogram_distinct_symbols": 132,
+   "histogram_match": true,
+   "match": true,
+   "pattern": [
+    220,
+    3113
+   ],
+   "tier2_status": "FORK",
+   "tier2_support": 5279
+  },
+  {
+   "direct_scan_support": 11,
+   "group": "sep_doc_probes",
+   "histogram_distinct_symbols": 2,
+   "histogram_match": true,
+   "match": true,
+   "pattern": [
+    18,
+    1340
+   ],
+   "tier2_status": "FORK",
+   "tier2_support": 11
+  },
+  {
+   "direct_scan_support": 13,
+   "group": "sep_doc_probes",
+   "histogram_distinct_symbols": 12,
+   "histogram_match": true,
+   "match": true,
+   "pattern": [
+    13,
+    33
+   ],
+   "tier2_status": "FORK",
+   "tier2_support": 13
+  }
+ ],
+ "frozen_42_bad": 0,
+ "no_tier2_mutation": true,
+ "schema": "sxgc-w122-tier2-readonly-probe-parity-v1",
+ "tier2_manifest": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+ "tier2_manifest_sha256": "1da7abfcc10f21796b3598dd651bc32b58745523147b6c89990bbcf6ff05dac7",
+ "tier2_role": "oracle_only_read_only"
+}

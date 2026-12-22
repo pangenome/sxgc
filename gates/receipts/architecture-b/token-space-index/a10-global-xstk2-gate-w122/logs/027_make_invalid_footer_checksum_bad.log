@@ -1,0 +1,4 @@
+$ /tmp/w122-a10/run1/bin/xstk2_container_lab make-invalid /tmp/w122-a10/run1/calib/a3/k0/a3.xstk2 /tmp/w122-a10/run1/invalid/footer_checksum_bad.xstk2 footer_checksum_bad
+rc=0 wall_s=0.008735
+--- stdout ---
+MADE_INVALID kind=footer_checksum_bad expect=TOKEN_INDEX_FOOTER_MISMATCH
