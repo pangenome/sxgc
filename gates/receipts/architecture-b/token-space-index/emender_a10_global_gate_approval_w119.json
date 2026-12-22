@@ -1,0 +1,80 @@
+{
+  "a10_acceptance": {
+    "checks": [
+      "one global TERM/SEP",
+      "no2^30 semantic shards",
+      "independent global order/oracle",
+      "range-size invariance",
+      "exact v1 schema/accounting/no-TERM",
+      "refusals",
+      "no mutation",
+      "guard effective0 under approved scope",
+      "honest cost/query RSS/latency"
+    ],
+    "oracle": "frozen A10 Tier2 read-only 42-pattern oracle + predeclared depth1..16/shallow-wide/SEP/doc probes/refusals; Tier2 oracle_only/no mutation; accepted A3 Tier1 span equality prerequisite",
+    "path": "default product W104 global XSTK2, direct bound tokenizer mode2 sidecar-free spans default; optional accepted A10 Tier1 read-only verification; no A100 sidecar required"
+  },
+  "caps": {
+    "a100_100gb": {
+      "launch_condition": "only after10GB accepted + design/preflight + operator go-ahead",
+      "provisional_targets": {
+        "peak_rss_max_gib": 256,
+        "scratch_order_max_bytes": 256000000000,
+        "wall_max_s": 86400,
+        "xstk2_storage_max_bytes": 80000000000
+      },
+      "status": "NO-GO as-is; requires bounded-memory/streaming design/preflight before caps finalization"
+    },
+    "a10_10gb": {
+      "build_wall_max_s": 21600,
+      "peak_build_rss_max_gib": 128,
+      "query_latency": "record honest; no serving threshold",
+      "query_rss": "must not exceed build-memory cap",
+      "scratch_order_metadata_max_bytes": 32000000000,
+      "xstk2_storage_max_bytes": 8000000000
+    }
+  },
+  "created_utc": "2026-12-22T02:35:03.919049+00:00",
+  "datasets": {
+    "a100_100gb_not_authorized": {
+      "doc_count": 16119767,
+      "docs_map": "/mnt/nvme2n1/erikg/pilemap100",
+      "manifest_sha256": "65cce205\u2026",
+      "meta_sha256": "ae89d3d8\u2026",
+      "partial_tail": true,
+      "raw": "/mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt",
+      "raw_bytes": 100000000000,
+      "raw_sha256": "de79fe96057b604a71513770111f246ab0e936d3cf56415bcc5a43bba60bbbfd",
+      "seps_sha256": "daab7cf7ab5772b3ef56ca32fe6428a8df5759ec962069aefb8325cda283f4d4"
+    },
+    "a10_10gb": {
+      "doc_count": 1606585,
+      "docs_map": "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+      "manifest_sha256": "e60129889d22c7c677547fa8a11be4c5c3e29ce13153eaeb71ecba08b39ebfa7",
+      "meta_sha256": "ce640f17d91226c8df3638a5771bd0a6234f8f5397ec1bf768e03b5835a252ed",
+      "partial_tail": true,
+      "raw": "/mnt/nvme2n1/erikg/pf-10gb.txt",
+      "raw_bytes": 10000000000,
+      "raw_sha256": "178f411b196e6741c473b4bbf442086bc64e8c4ae102359fc3c0e3f17a12085d",
+      "seps_sha256": "c3401ef96a89c134e53acc723bdd91aaac20c8b5394670592e2566ebbf8e2e58"
+    }
+  },
+  "launch_order": "A10 10GB now; no100GB token run",
+  "schema": "sxgc-token-space-index-a10-global-gate-approval-w119-v1",
+  "scope_limits": [
+    "no G4/Pile/serving/scale claim",
+    "no Tier2/Tier1 mutation",
+    "no A100 Tier1 dependency",
+    "historical receipts unchanged"
+  ],
+  "source": "Emender DM confirming operator request",
+  "status": "emender_authorized_bounded_a10_global_xstk2_gate; 100GB_token_not_authorized",
+  "tokenizer_bundle": {
+    "implementation": "pinned tokenizers 0.22.2",
+    "policy": "canonical 61ee config for both10GB/100GB; model dir config2317ca4e allowed only with metadata-only diff validation/allowlist and exact hash; no per-model vocab; no silent retokenization; bind tokenizer/config/vocab/impl in XSTK2",
+    "tokenizer.json_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508d7526bf6300",
+    "tokenizer_config.json_sha256": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a",
+    "vocab_sha256": "865b2fe998843435177058318fe61ebac2db3ab2fe15324ebb5c01a6dec9fe85",
+    "vocab_size": 100278
+  }
+}
