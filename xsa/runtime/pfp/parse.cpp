@@ -140,6 +140,73 @@ template<class Symbol> Occ prefix_occurrence(const Symbol* text,U n,U pos,U end,
     return {pos,end-pos,ordinal,a,b};
 }
 
+// Streaming trigger scan over the packed lower tape.  Each lane decodes only
+// its chunk plus the W-1 trigger lookahead into a small local buffer, so no
+// whole-N u64 array is materialised (S2 design: MACHINE_LAW bounded stripes
+// and carry).  Chunk geometry, wave scheduling, histogram/max_id accounting,
+// root first-digit counts and the trigger predicate match scan_cuts exactly;
+// every decoded symbol is validated against the alphabet.
+U scan_cuts_packed(const uint8_t* pdata,unsigned iw,U alphabet,U n,U workers,const File& ends,
+                   std::array<U,256>& hist,U& max_id,std::vector<DigitCounts>& roots) {
+    constexpr U chunk=BLOCK/sizeof(U);
+    U slots=std::min(workers,ceildiv(n,chunk)),m=0;
+    std::vector<CutBlock> lane(slots);
+    U stripe=ceildiv(ceildiv(n,chunk),workers)*chunk;
+    auto sym=[&](U i)->U {
+        U v=xsacol::load(pdata+xsacol::HEADER+i*U(iw),iw);
+        check(v<alphabet,"packed lower ID outside alphabet");
+        return v;
+    };
+    ++roots[0][first_digit(sym(0))]; // implicit occurrence at zero
+    std::vector<std::vector<U>> look(slots);
+    for(U t=0;t<slots;++t) look[t].resize(chunk+xsa_pfp::width);
+    for(U wave=0;wave<n;wave+=slots*chunk) {
+        U active=std::min(slots,ceildiv(n-wave,chunk));
+        #pragma omp parallel for schedule(static) num_threads(active) if(active>1)
+        for(U t=0;t<active;++t) {
+            auto& l=lane[t]; U lo=wave+t*chunk,hi=std::min(n,lo+chunk);l.count=0;
+            U span=std::min<U>(n-lo,chunk+xsa_pfp::width);
+            U* b=look[t].data();
+            for(U j=0;j<span;++j) b[j]=sym(lo+j);
+            for(U base=lo;base<hi;base+=64) {
+                U mask=0;
+                for(U j=0;j<std::min<U>(64,hi-base);++j) {
+                    U pos=base+j;
+                    l.max_id=std::max(l.max_id,b[pos-lo]);
+                    if(pos && n-pos>=W && xsa_pfp::trigger(b+pos-lo)) mask|=U(1)<<j;
+                }
+                l.bits[(base-lo)/64]=mask;l.count+=std::popcount(mask);
+            }
+        }
+        for(U t=0;t<active;++t) {lane[t].out=m; m+=lane[t].count;}
+        #pragma omp parallel for schedule(static) num_threads(active) if(active>1)
+        for(U t=0;t<active;++t) {
+            auto& l=lane[t];l.roots.fill(0);U lo=wave+t*chunk,hi=std::min(n,lo+chunk);
+            const U* b=look[t].data();
+            Writer<U,KEY_BLOCK> out{ends,{}};out.pos=8*l.out;
+            for(U base=lo;base<hi;base+=64) {
+                U mask=l.bits[(base-lo)/64];
+                while(mask) {U pos=base+std::countr_zero(mask);out.put(pos);++l.roots[first_digit(b[pos-lo])];mask&=mask-1;}
+            }
+            out.flush();
+        }
+        for(U t=0;t<active;++t) {
+            auto& r=roots[(wave+t*chunk)/stripe];
+            for(unsigned d=0;d<256;++d)r[d]+=lane[t].roots[d];
+        }
+    }
+    for(const auto& l:lane) {for(U c=0;c<hist.size();++c) hist[c]+=l.hist[c];max_id=std::max(max_id,l.max_id);}
+    ends.write(8*m,&n,8);return m+1;
+}
+
+// First two prefix symbols read directly from the packed lower tape (ids
+// level only); identical k1/k2 to prefix_occurrence<U> on the decoded array.
+Occ prefix_occurrence_packed(const uint8_t* pdata,unsigned iw,U n,U pos,U end,U ordinal) {
+    U length=end-pos+(end==n?0:W),a=xsacol::load(pdata+xsacol::HEADER+pos*U(iw),iw),b=0;
+    if(length>1) b=xsacol::load(pdata+xsacol::HEADER+(pos+1)*U(iw),iw);
+    return {pos,end-pos,ordinal,a,b};
+}
+
 // Rewrite resolved ordinal->ID slots in place into the packed width(k) tape.
 // Slot j's packed bytes end before byte 8*(j+1), so a chunk's writes can only
 // cover words of earlier chunks. One barrier per wave of workers chunks lets
@@ -373,7 +440,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     U fixed=(32<<10)+workers*(sizeof(CutBlock)+KEY_BLOCK*8+2*sizeof(Page)+
         3*16*2*sizeof(DigitCounts)+2*sizeof(DigitCounts)+1024+workers*sizeof(U));
     check(memory>fixed+workers*sizeof(Occ),"insufficient PFP naming workspace");
-    Map mapped;std::unique_ptr<U[]> decoded;
+    Map mapped;Map packed_map;unsigned packed_iw=0;U packed_alphabet=0;
     if constexpr(ids_level) {
         U file_size=raw.size();
         uint8_t ih[xsacol::HEADER];
@@ -382,19 +449,10 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         check(xsacol::parse_ids_header(ih,im,ik,iw),
               "pfp_parse ids input format: expected XSCIDS01 packed header (legacy u64 tape refused)");
         check(file_size==xsacol::HEADER+im*U(iw) && im && im<(U(1)<<43),"packed lower tape extent");
-        n=im;bytes=n*sizeof(U);
-        check(bytes<=memory-fixed,"packed lower decode exceeds naming workspace");
-        Map packed;packed.open(raw,file_size);
-        const uint8_t* pdata=packed.bytes();
-        decoded=std::make_unique_for_overwrite<U[]>(n);
-        #pragma omp parallel for schedule(static) num_threads(workers) if(workers>1)
-        for(U i=0;i<n;++i) {
-            U v=xsacol::load(pdata+xsacol::HEADER+i*U(iw),iw);
-            check(v<ik,"packed lower ID outside alphabet");
-            decoded[i]=v;
-        }
-        packed.close();raw.drop_cache(0,0,"packed lower");
-        mapped.adopt(decoded.get(),bytes);
+        n=im;bytes=n*sizeof(U);packed_iw=iw;packed_alphabet=ik;
+        // Streaming decode: keep the packed column mapped instead of
+        // materialising the whole-N u64 array (8n).
+        packed_map.open(raw,file_size);
     } else {
         bytes=raw.size();n=bytes/sizeof(Symbol);
         check(bytes%sizeof(Symbol)==0,"partial input symbol");
@@ -409,7 +467,15 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     File ends(dir/"occ.ends",true), ids(dir/"parse.u64",true), dict(dir/"typemeta",true);
     const Symbol* text=static_cast<const Symbol*>(mapped.ptr);
     std::vector<DigitCounts> roots(workers);
-    U m=scan_cuts(text,n,workers,ends,hist,max_id,roots);scratch.take(8*m);
+    U m=0;
+    if constexpr(ids_level) {
+        if(::madvise(packed_map.ptr,packed_map.size,MADV_NORMAL))
+            std::fprintf(stderr,"pfp: PFP_ADVISE MADV_NORMAL: %s (continuing)\n",std::strerror(errno));
+        m=scan_cuts_packed(packed_map.bytes(),packed_iw,packed_alphabet,n,workers,ends,hist,max_id,roots);
+    } else {
+        m=scan_cuts(text,n,workers,ends,hist,max_id,roots);
+    }
+    scratch.take(8*m);
     U cols=m*8+xsacol::HEADER+(ids_level?sizeof(Census):sizeof(hist));
     if(cols+sizeof(Occ)>cap) {
         std::fprintf(stderr,"pfp: naming floor needs %" PRIu64 " scratch bytes: granted=%" PRIu64 "\n",cols+sizeof(Occ),cap);
@@ -468,7 +534,10 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         auto& cursor=roots[lane];
         visit_ends(ends,ord[lane],ord[lane+1],[&](U start,U count,U pos,const U* stop){
             for(U j=0;j<count;++j) {
-                Occ x=prefix_occurrence(text,n,pos,stop[j],start+j);pos=stop[j];
+                Occ x;
+                if constexpr(ids_level) x=prefix_occurrence_packed(packed_map.bytes(),packed_iw,n,pos,stop[j],start+j);
+                else x=prefix_occurrence(text,n,pos,stop[j],start+j);
+                pos=stop[j];
                 records[cursor[x.k1>>56]++]=x;
             }
         });
@@ -488,12 +557,82 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         cuts[h]=std::upper_bound(records+i,records+m,records[i-1],Prefix::before)-records;
     }
     Map tape_map;tape_map.open(ids,xsacol::HEADER+8*m,true);auto* tape=reinterpret_cast<U*>(tape_map.data()+xsacol::HEADER);
+    Tails<Symbol> tails{n};U tied_keys=0,tied_occ=0,max_residual=0;
+    U volume=0,tail_budget=0,spill_bytes=0;
+    U gathered_pages=0,gathered_bytes=0,gathered_occ=0;
+    std::vector<SpillOperands> spill_operands;
+    std::vector<U> bases(parts+1);
+    std::unique_ptr<uint8_t[]> resident;
+    File tail_file;Map tail_map;
+    if constexpr(ids_level) {
+        // S2 bounded/streamed ambiguous tails: a tied prefix group keeps its
+        // position-order gather only inside the group, one group at a time,
+        // reusing one arena.  Resident tail credit is fixed at 4 GiB; a single
+        // group over it spills to one reused extent capped at the declared
+        // 24 GB ceiling.  The whole-volume gather that no longer fits the A10
+        // scratch cap is gone; only the largest single prefix group is live.
+        for(U h=0;h<parts;++h) {
+            for(U i=cuts[h];i<cuts[h+1];) {
+                U j=i+1;while(j<cuts[h+1] && Prefix::equal(records[i],records[j]))++j;
+                bool tied=j-i>1;U tag=((i+1)<<2)|(records[i].k1==~U(0)?UNKEYED:0)|(tied?NEED:0);
+                if(tied){++tied_keys;tied_occ+=j-i;max_residual=std::max(max_residual,j-i);}
+                U run_bytes=0;
+                for(U t=i;t<j;++t) {
+                    Occ& x=records[t];x.k1=tag;
+                    if(tied) run_bytes+=tails.size(x);
+                }
+                if(tied && run_bytes){volume+=run_bytes;spill_bytes=std::max(spill_bytes,run_bytes);}
+                i=j;
+            }
+        }
+        U max_run=spill_bytes;
+        const U resident_cap=U(4)<<30, ceiling=U(24000000000ULL);
+        check(max_run<=ceiling,"ambiguous tail group exceeds declared 24 GB scratch ceiling");
+        bool on_disk=max_run>resident_cap;
+        spill_bytes=on_disk?max_run:0;
+        tail_budget=resident_cap;
+        if(on_disk) {
+            tail_file=File(dir/"ambiguous.tails",true);scratch.take(max_run);reserve(tail_file,"ambiguous.tails",max_run);
+            tail_map.open(tail_file,max_run,true);tails.data=tail_map.bytes();
+        } else if(max_run) {resident=std::make_unique_for_overwrite<uint8_t[]>(max_run);tails.data=resident.get();}
+        for(U h=0;h<parts;++h) {
+            U words=0;
+            for(U i=cuts[h];i<cuts[h+1];) {
+                U j=i+1;
+                if(records[i].k1&NEED) {
+                    while(j<cuts[h+1] && records[j].k1==records[i].k1)++j;
+                    U off=0;
+                    uint8_t* arena_dst=on_disk?static_cast<uint8_t*>(tail_map.ptr):resident.get();
+                    for(U t=i;t<j;++t) {
+                        Occ& x=records[t];U amount=tails.size(x);
+                        if(!amount) continue;
+                        x.k2=off;
+                        U skip_syms=tails.skip_bytes(x.k1)/sizeof(U);
+                        U sym_count=amount/sizeof(U);
+                        const uint8_t* src=packed_map.bytes()+xsacol::HEADER+(x.pos+skip_syms)*U(packed_iw);
+                        uint8_t* dst=arena_dst+off;
+                        for(U q=0;q<sym_count;++q) {
+                            U v=xsacol::load(src+q*U(packed_iw),packed_iw);
+                            std::memcpy(dst+q*sizeof(U),&v,sizeof(U));
+                        }
+                        ++gathered_occ;gathered_bytes+=amount;off+=amount;
+                    }
+                    check(off<=max_run,"ambiguous tail group extent overflow");
+                    std::sort(records+i,records+j,[&](const Occ& a,const Occ& b){return tails.before(a,b);});
+                }
+                while(i<j) { U z=i+1;while(z<j && !tails.word(records[i],records[z]))++z; records[i].k2=z-i;++words;i=z; }
+            }
+            bases[h+1]=words;
+        }
+        tails.data=nullptr;resident.reset();
+        if(on_disk) {tail_map.close();scratch.retire(dir/"ambiguous.tails",tail_file);}
+        packed_map.close();raw.drop_cache(0,0,"packed lower");
+    } else {
     // The NEW, zero-filled output tape doubles as the pending-position list:
     // ordinal -> 1 + sorted slot only for records needing actual tail bytes.
     // A bounded lane-by-lane census gives the position gather disjoint, linear
     // tail extents. No second occurrence population or permutation file.
     std::vector<U> extent(workers*workers);
-    Tails<Symbol> tails{n};U tied_keys=0,tied_occ=0,max_residual=0;
     #pragma omp parallel for schedule(dynamic,1) num_threads(workers) reduction(+:tied_keys,tied_occ) reduction(max:max_residual)
     for(U h=0;h<parts;++h) {
         U* sizes=extent.data()+omp_get_thread_num()*workers;
@@ -507,20 +646,18 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
             }
         }
     }
-    U volume=0;std::vector<U> offsets(workers+1);
+    std::vector<U> offsets(workers+1);
     for(U lane=0;lane<workers;++lane) {
         for(U w=0;w<workers;++w)volume+=extent[w*workers+lane];
         offsets[lane+1]=volume;
     }
-    U tail_budget=arena/2;bool on_disk=volume>tail_budget;
-    std::vector<SpillOperands> spill_operands(on_disk?workers:0);
-    std::unique_ptr<uint8_t[]> resident;
-    File tail_file;Map tail_map;
+    tail_budget=arena/2;bool on_disk=volume>tail_budget;
+    spill_operands.assign(on_disk?workers:0,{});
     if(on_disk) {
         tail_file=File(dir/"ambiguous.tails",true);scratch.take(volume);reserve(tail_file,"ambiguous.tails",volume);
         tail_map.open(tail_file,volume,true);tails.data=tail_map.bytes();tails.spill_operands=spill_operands.data();
+        spill_bytes=volume;
     } else if(volume) {resident=std::make_unique_for_overwrite<uint8_t[]>(volume);tails.data=resident.get();}
-    U gathered_pages=0,gathered_bytes=0,gathered_occ=0;
     #pragma omp parallel for schedule(static) num_threads(workers) reduction(+:gathered_pages,gathered_bytes,gathered_occ)
     for(U lane=0;lane<workers;++lane) {
         PositionGather gather{mapped,{}};U off=offsets[lane];
@@ -533,11 +670,9 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         gathered_pages+=gather.pages;gathered_bytes+=gather.bytes;gathered_occ+=gather.occurrences;
     }
     mapped.close();raw.drop_cache(0,0,"input");
-    double gather_s=omp_get_wtime()-t;t=omp_get_wtime();
     // Refine ONLY equal-(k1,k2) groups with the existing finite-word comparator
     // and ordinal tie-break. Once compared, a head's tail offset is dead: store
     // its exact multiplicity there for the final parallel reference writers.
-    std::vector<U> bases(parts+1);
     #pragma omp parallel for schedule(dynamic,1) num_threads(workers)
     for(U h=0;h<parts;++h) {
         U words=0;
@@ -558,6 +693,8 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     // dead spill (or resident tail arena) live beside the growing reference file.
     tails.data=nullptr;resident.reset();
     if(on_disk) {tail_map.close();scratch.retire(dir/"ambiguous.tails",tail_file);}
+    }
+    double gather_s=omp_get_wtime()-t;t=omp_get_wtime();
     for(U h=0;h<parts;++h)bases[h+1]+=bases[h];
     U k=bases.back(),owned=0,coverage=0,terms=0,placed=0;
     const unsigned fw=xsacol::col_width(m),sw=xsacol::col_width(n);
@@ -607,7 +744,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         " occurrences_gathered=%" PRIu64 " gathered_bytes=%" PRIu64
         " bytes_read_at_start=%" PRIu64 " bytes_read_at_end=%" PRIu64 " bytes_written=%" PRIu64
         " corpus_bytes=%" PRIu64 " amplification=%.3f\n",gathered_pages,major_faults()-maj_start,gathered_pages,2+unsigned(gathered_pages!=0),tied_keys,tied_occ,
-        volume,tail_budget,on_disk?volume:0,spill_total.accesses,spill_total.bytes,gathered_occ,gathered_bytes,
+        volume,tail_budget,spill_bytes,spill_total.accesses,spill_total.bytes,gathered_occ,gathered_bytes,
         io_start,io_end,wrote,bytes,bytes?double(io)/double(bytes):0.0);
     if constexpr (ids_level) { Census c{n,m,k,owned,max_id}; File(dir/"census",true).write(0,&c,sizeof(c)); }
     std::fprintf(stderr,"%s=%" PRIu64 " count_passes=1 trigger_scans=1 occurrences=%" PRIu64 " words=%" PRIu64

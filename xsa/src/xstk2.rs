@@ -18,7 +18,7 @@ use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs::File;
-use std::io::Read;
+
 use std::time::Instant;
 
 pub const FORMAT_VERSION: u32 = 2;
@@ -196,6 +196,56 @@ fn pu32(out: &mut [u8], off: usize, v: u32) {
 
 fn pu64(out: &mut [u8], off: usize, v: u64) {
     out[off..off + 8].copy_from_slice(&v.to_le_bytes());
+}
+
+/// Bounded positional read filling `buf` from `off`.
+fn pread_full(f: &File, mut off: u64, mut buf: &mut [u8]) -> Result<()> {
+    use std::os::unix::fs::FileExt;
+    while !buf.is_empty() {
+        let n = f.read_at(buf, off)?;
+        if n == 0 {
+            bail!("{R_TRUNCATED}: short read at {off}");
+        }
+        off += n as u64;
+        buf = &mut buf[n..];
+    }
+    Ok(())
+}
+
+fn read_region(f: &File, off: u64, len: u64) -> Result<Vec<u8>> {
+    let n = usize::try_from(len).map_err(|_| anyhow!("{R_TRUNCATED}: region too large"))?;
+    let mut buf = vec![0u8; n];
+    pread_full(f, off, &mut buf)?;
+    Ok(buf)
+}
+
+/// `true` when the byte range is all zero (streamed in bounded blocks).
+fn region_is_zero(f: &File, off: u64, len: u64) -> Result<bool> {
+    let mut buf = vec![0u8; 1 << 20];
+    let mut done = 0u64;
+    while done < len {
+        let take = (len - done).min(buf.len() as u64) as usize;
+        pread_full(f, off + done, &mut buf[..take])?;
+        if buf[..take].iter().any(|&b| b != 0) {
+            return Ok(false);
+        }
+        done += take as u64;
+    }
+    Ok(true)
+}
+
+/// Streaming `sha256` over a file region with bounded blocks.
+fn sha256_file_region(f: &File, off: u64, len: u64) -> Result<[u8; 32]> {
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    let mut done = 0u64;
+    while done < len {
+        let take = (len - done).min(buf.len() as u64) as usize;
+        pread_full(f, off + done, &mut buf[..take])?;
+        h.update(&buf[..take]);
+        done += take as u64;
+    }
+    Ok(h.finalize().into())
 }
 
 fn align_up(v: u64, a: u64) -> u64 {
@@ -1027,45 +1077,53 @@ fn check_sharded_member_magic(bytes: &[u8]) -> Result<()> {
 impl Xstk2Index {
     pub fn open(path: &str) -> Result<Self> {
         let t0 = Instant::now();
-        let mut file = File::open(path).with_context(|| format!("token-index: open {path}"))?;
-        let mut raw = Vec::new();
-        file.read_to_end(&mut raw)
-            .with_context(|| format!("token-index: read {path}"))?;
-        if raw.len() >= 4 && &raw[0..4] == b"SXI2" {
+        let file = File::open(path).with_context(|| format!("token-index: open {path}"))?;
+        let file_len = file
+            .metadata()
+            .with_context(|| format!("token-index: stat {path}"))?
+            .len();
+        // Streaming open: header, directory, member digests and the wavelet
+        // member are read over bounded `pread` blocks; the whole container is
+        // never materialised in one buffer, and the wavelet is parsed straight
+        // into its one retained copy.
+        let head_len = file_len.min(8) as usize;
+        let head = read_region(&file, 0, head_len as u64)?;
+        if head.len() >= 4 && &head[0..4] == b"SXI2" {
             bail!(
                 "{R_FORMAT_REFUSED}: {path} is an SXI2 byte container, not an XSTK2 global token index"
             );
         }
-        if raw.len() >= 8 && raw[0..8] == refused_legacy_xstk1_magic() {
+        if head.len() >= 8 && head[0..8] == refused_legacy_xstk1_magic() {
             bail!(
                 "{R_SHARDED_XSTK1}: legacy sharded XSTK1 magic refused; no read/migration/fallback"
             );
         }
         ensure!(
-            raw.len() >= HEADER_BYTES,
+            file_len >= HEADER_BYTES as u64,
             "{R_TRUNCATED}: container shorter than 560 B header"
         );
+        let hbytes = read_region(&file, 0, HEADER_BYTES as u64)?;
         ensure!(
-            &raw[0..8] == MAGIC_XSTK2,
+            &hbytes[0..8] == MAGIC_XSTK2,
             "{R_VERSION}: bad magic; expected XSTK2"
         );
-        let ver = ru32(&raw, 8);
+        let ver = ru32(&hbytes, 8);
         if ver == 1 {
             bail!("{R_SHARDED_XSTK1}: format_version 1 is sharded XSTK1; refused");
         }
         ensure!(ver == FORMAT_VERSION, "{R_VERSION}: format_version must be 2");
-        ensure!(ru32(&raw, 12) == 0, "{R_VERSION}: flags must be 0 in v2");
+        ensure!(ru32(&hbytes, 12) == 0, "{R_VERSION}: flags must be 0 in v2");
         ensure!(
-            ru32(&raw, 16) == HEADER_BYTES as u32,
+            ru32(&hbytes, 16) == HEADER_BYTES as u32,
             "{R_VERSION}: header_bytes must be 560"
         );
         ensure!(
-            ru32(&raw, 20) == MEMBER_ENTRY_BYTES as u32,
+            ru32(&hbytes, 20) == MEMBER_ENTRY_BYTES as u32,
             "{R_VERSION}: member_entry_bytes must be 72"
         );
-        let h = Xstk2Header::parse(&raw[..HEADER_BYTES]);
+        let h = Xstk2Header::parse(&hbytes[..HEADER_BYTES]);
         ensure!(
-            ru32(&raw, 44) == 0 && ru32(&raw, 548) == 0 && ru32(&raw, 556) == 0,
+            ru32(&hbytes, 44) == 0 && ru32(&hbytes, 548) == 0 && ru32(&hbytes, 556) == 0,
             "{R_HEADER}: reserved header field nonzero"
         );
         ensure!(
@@ -1121,7 +1179,7 @@ impl Xstk2Index {
             "{R_GLOBAL_TABLE}: symbol_count != token_count + doc_count + 1"
         );
         ensure!(
-            h.file_bytes == raw.len() as u64,
+            h.file_bytes == file_len,
             "{R_HEADER}: file_bytes disagrees with actual file size"
         );
         let dir_off = h.member_directory_offset;
@@ -1135,23 +1193,24 @@ impl Xstk2Index {
                 && dir_off + dir_bytes + FOOTER_BYTES as u64 == h.file_bytes,
             "{R_FOOTER}: directory/footer extent disagrees with header"
         );
-        let foff = (h.file_bytes - FOOTER_BYTES as u64) as usize;
+        let foff = h.file_bytes - FOOTER_BYTES as u64;
+        let fbuf = read_region(&file, foff, FOOTER_BYTES as u64)?;
         ensure!(
-            &raw[foff..foff + 8] == MAGIC_XSTK2,
+            &fbuf[0..8] == MAGIC_XSTK2,
             "{R_FOOTER}: footer magic mismatch"
         );
         ensure!(
-            ru64(&raw, foff + 8) == dir_off
-                && ru64(&raw, foff + 16) == dir_bytes
-                && ru32(&raw, foff + 24) == h.member_count
-                && ru32(&raw, foff + 28) == 0
-                && ru64(&raw, foff + 64) == h.file_bytes,
+            ru64(&fbuf, 8) == dir_off
+                && ru64(&fbuf, 16) == dir_bytes
+                && ru32(&fbuf, 24) == h.member_count
+                && ru32(&fbuf, 28) == 0
+                && ru64(&fbuf, 64) == h.file_bytes,
             "{R_FOOTER}: footer disagrees with header"
         );
-        let dir_raw = &raw[dir_off as usize..(dir_off + dir_bytes) as usize];
-        let checksum = sha256_bytes(dir_raw);
+        let dir_raw = read_region(&file, dir_off, dir_bytes)?;
+        let checksum = sha256_bytes(&dir_raw);
         ensure!(
-            checksum == raw[foff + 32..foff + 64],
+            checksum == fbuf[32..64],
             "{R_FOOTER}: payload checksum over member receipts mismatch"
         );
         let mut entries: Vec<DirEntry> = Vec::with_capacity(h.member_count as usize);
@@ -1160,13 +1219,13 @@ impl Xstk2Index {
         for i in 0..h.member_count as usize {
             let o = i * MEMBER_ENTRY_BYTES;
             let e = DirEntry {
-                member_id: ru32(dir_raw, o),
-                codec: ru32(dir_raw, o + 4),
-                flags: ru32(dir_raw, o + 8),
-                reserved: ru32(dir_raw, o + 12),
-                offset: ru64(dir_raw, o + 16),
-                bytes: ru64(dir_raw, o + 24),
-                count: ru64(dir_raw, o + 32),
+                member_id: ru32(&dir_raw, o),
+                codec: ru32(&dir_raw, o + 4),
+                flags: ru32(&dir_raw, o + 8),
+                reserved: ru32(&dir_raw, o + 12),
+                offset: ru64(&dir_raw, o + 16),
+                bytes: ru64(&dir_raw, o + 24),
+                count: ru64(&dir_raw, o + 32),
                 sha256: dir_raw[o + 40..o + 72].try_into().unwrap(),
             };
             if i > 0 {
@@ -1215,7 +1274,7 @@ impl Xstk2Index {
             );
             if e.offset > prev_end {
                 ensure!(
-                    raw[prev_end as usize..e.offset as usize].iter().all(|&b| b == 0),
+                    region_is_zero(&file, prev_end, e.offset - prev_end)?,
                     "{R_FOOTER}: nonzero member alignment padding"
                 );
             }
@@ -1228,19 +1287,20 @@ impl Xstk2Index {
         );
         if dir_off > prev_end {
             ensure!(
-                raw[prev_end as usize..dir_off as usize].iter().all(|&b| b == 0),
+                region_is_zero(&file, prev_end, dir_off - prev_end)?,
                 "{R_FOOTER}: nonzero trailing padding"
             );
         }
-        // Member hashes and historical sharded magic refusal.
+        // Member hashes (streamed over bounded blocks, whole-file digest order
+        // preserved) and historical sharded magic refusal.
         for e in &entries {
-            let mb = &raw[e.offset as usize..(e.offset + e.bytes) as usize];
             ensure!(
-                sha256_bytes(mb) == e.sha256,
+                sha256_file_region(&file, e.offset, e.bytes)? == e.sha256,
                 "{R_MEMBER_SHA}: member sha256 mismatch id {}",
                 e.member_id
             );
-            check_sharded_member_magic(mb)?;
+            let first = read_region(&file, e.offset, e.bytes.min(8))?;
+            check_sharded_member_magic(&first)?;
         }
         let entry_of = |id: u32| -> Result<&DirEntry> {
             entries
@@ -1248,9 +1308,9 @@ impl Xstk2Index {
                 .find(|e| e.member_id == id)
                 .ok_or_else(|| anyhow!("{R_UNSUPPORTED_MEMBER}: required member missing id {id}"))
         };
-        let member = |id: u32| -> Result<&[u8]> {
+        let member = |id: u32| -> Result<Vec<u8>> {
             let e = entry_of(id)?;
-            Ok(&raw[e.offset as usize..(e.offset + e.bytes) as usize])
+            read_region(&file, e.offset, e.bytes)
         };
         for id in [
             MEMBER_ID_MANIFEST,
@@ -1284,7 +1344,8 @@ impl Xstk2Index {
         // ---- docs table
         let mut docs = Vec::new();
         {
-            let b = member(MEMBER_ID_DOCS)?;
+            let bv = member(MEMBER_ID_DOCS)?;
+            let b = bv.as_slice();
             ensure!(b.len() >= 32, "{R_GLOBAL_TABLE}: docs member too short");
             ensure!(
                 &b[0..8] == MAGIC_DOCS,
@@ -1350,7 +1411,8 @@ impl Xstk2Index {
         // ---- token_starts table
         let sep_positions_sha: [u8; 32];
         {
-            let b = member(MEMBER_ID_TOKEN_STARTS)?;
+            let bv = member(MEMBER_ID_TOKEN_STARTS)?;
+            let b = bv.as_slice();
             ensure!(
                 b.len() >= 32,
                 "{R_GLOBAL_TABLE}: token_starts member too short"
@@ -1427,7 +1489,8 @@ impl Xstk2Index {
         // ---- C table
         let mut c_table = Vec::new();
         {
-            let b = member(MEMBER_ID_GLOBAL_C_TABLE)?;
+            let bv = member(MEMBER_ID_GLOBAL_C_TABLE)?;
+            let b = bv.as_slice();
             ensure!(b.len() >= 24, "{R_C_TABLE}: C table member too short");
             ensure!(
                 &b[0..8] == MAGIC_C_TABLE,
@@ -1477,9 +1540,12 @@ impl Xstk2Index {
                 "{R_C_TABLE}: C table content frequency != token_count"
             );
         }
-        // ---- wavelet
-        let wavelet = WaveletGlobal::from_member(
-            member(MEMBER_ID_GLOBAL_WAVELET)?,
+        // ---- wavelet (streamed directly from the container file region)
+        let we = entry_of(MEMBER_ID_GLOBAL_WAVELET)?;
+        let wavelet = WaveletGlobal::from_file_region(
+            &file,
+            we.offset,
+            we.bytes,
             crate::symbol_expansion::TOKEN_ALPHABET,
         )?;
         ensure!(
@@ -1509,7 +1575,8 @@ impl Xstk2Index {
         // ---- SA samples
         let mut samples = Vec::new();
         {
-            let b = member(MEMBER_ID_GLOBAL_SA_SAMPLES)?;
+            let bv = member(MEMBER_ID_GLOBAL_SA_SAMPLES)?;
+            let b = bv.as_slice();
             ensure!(b.len() >= 32, "{R_SA_SAMPLE}: SA samples member too short");
             ensure!(
                 &b[0..8] == MAGIC_SA_SAMPLES,
@@ -1555,7 +1622,8 @@ impl Xstk2Index {
         }
         // ---- optional exec_range_dir (never read by query)
         if h.execution_range_count > 0 {
-            let b = member(MEMBER_ID_EXEC_RANGE_DIR)?;
+            let bv = member(MEMBER_ID_EXEC_RANGE_DIR)?;
+            let b = bv.as_slice();
             ensure!(b.len() >= 32, "{R_RANGE_DIR}: exec_range_dir too short");
             ensure!(
                 &b[0..8] == MAGIC_EXEC_RANGE_DIR,
@@ -1634,7 +1702,8 @@ impl Xstk2Index {
         let mut span_hashes: Option<[[u8; 32]; 6]> = None;
         let mut span_tier1 = [0u8; 32];
         if entries.iter().any(|e| e.member_id == MEMBER_ID_SPAN_BINDING) {
-            let b = member(MEMBER_ID_SPAN_BINDING)?;
+            let bv = member(MEMBER_ID_SPAN_BINDING)?;
+            let b = bv.as_slice();
             ensure!(
                 !b.starts_with(b"XSPB1\0\0"),
                 "{R_VERSION}: span_binding version 1 refused"
@@ -1701,7 +1770,8 @@ impl Xstk2Index {
         }
         // ---- manifest agreement
         let manifest: Value = {
-            let b = member(MEMBER_ID_MANIFEST)?;
+            let bv = member(MEMBER_ID_MANIFEST)?;
+            let b = bv.as_slice();
             let text = std::str::from_utf8(b)
                 .map_err(|_| anyhow!("{R_MANIFEST}: manifest is not UTF-8"))?;
             serde_json::from_str(text)

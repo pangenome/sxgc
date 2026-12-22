@@ -18,6 +18,7 @@ import json
 import os
 import re
 import signal
+import stat
 import subprocess
 import sys
 import threading
@@ -134,6 +135,147 @@ def tree_bytes(path: Path) -> int:
     return total
 
 
+def _scratch_under(path_str: str, root: str) -> bool:
+    p = path_str[:-len(" (deleted)")] if path_str.endswith(" (deleted)") else path_str
+    return p == root or p.startswith(root + "/")
+
+
+def _scratch_files_index(scratch_dir: Path) -> dict:
+    """Index live regular files under `scratch_dir` by (st_dev, st_ino)."""
+    out = {}
+    try:
+        stack = [scratch_dir]
+        while stack:
+            p = stack.pop()
+            try:
+                with os.scandir(p) as it:
+                    for e in it:
+                        try:
+                            if e.is_dir(follow_symlinks=False):
+                                stack.append(Path(e.path))
+                            elif e.is_file(follow_symlinks=False):
+                                st = e.stat(follow_symlinks=False)
+                                out[(st.st_dev, st.st_ino)] = st.st_size
+                        except OSError:
+                            pass
+            except OSError:
+                pass
+    except Exception:
+        pass
+    return out
+
+
+def proc_group_scratch_extents(pgid: int, scratch_dir: Path) -> dict:
+    """Corrected scratch accounting: the union of live scratch extents.
+
+    Counting only the scratch directory walk misses extents that the process
+    group keeps open or mapped after unlinking them (the C++ parse unlinks its
+    `naming.records` occurrence extent while keeping it mapped, and retires
+    other extents).  This takes the union, keyed by (st_dev, st_ino), of:
+      * live files under the scratch root (directory walk, true st_size);
+      * open file descriptors in the process group that still reference a
+        scratch file, including `(deleted)` ones (true st_size);
+      * file-backed mappings in the process group whose path is under the
+        scratch root, including `(deleted)` mappings (union of the mapped
+        byte spans, an exact extent for a whole-file mapping).
+    For each extent the largest of those views is charged, so a live file is
+    counted once and an unlinked-but-mapped extent is visible to the cap.
+    """
+    root = str(scratch_dir.resolve()) if scratch_dir.exists() else str(scratch_dir)
+    root = root.rstrip("/")
+    extents = {}
+    walk = _scratch_files_index(scratch_dir) if scratch_dir.exists() else {}
+    for key, size in walk.items():
+        extents[key] = max(extents.get(key, 0), size)
+    mapped = {}
+    for pid in proc_group_pids(pgid):
+        try:
+            fds = os.listdir(f"/proc/{pid}/fd")
+        except OSError:
+            fds = []
+        for fd in fds:
+            link = f"/proc/{pid}/fd/{fd}"
+            try:
+                target = os.readlink(link)
+            except OSError:
+                continue
+            if not target.startswith("/") or not _scratch_under(target, root):
+                continue
+            try:
+                st = os.stat(link)
+            except OSError:
+                continue
+            if not stat.S_ISREG(st.st_mode):
+                continue
+            key = (st.st_dev, st.st_ino)
+            extents[key] = max(extents.get(key, 0), st.st_size)
+        try:
+            with open(f"/proc/{pid}/maps", "r") as f:
+                maps_txt = f.read()
+        except OSError:
+            maps_txt = ""
+        for line in maps_txt.splitlines():
+            parts = line.split(None, 5)
+            if len(parts) < 6:
+                continue
+            rng, _perms, _off, dev_hex, ino_s, pathname = parts
+            if not pathname.startswith("/") or not _scratch_under(pathname, root):
+                continue
+            try:
+                lo_s, hi_s = rng.split("-")
+                lo, hi = int(lo_s, 16), int(hi_s, 16)
+                ino = int(ino_s)
+                maj_s, min_s = dev_hex.split(":")
+                dev = os.makedev(int(maj_s, 16), int(min_s, 16))
+            except (ValueError, OSError):
+                continue
+            mapped.setdefault((dev, ino), []).append((lo, hi))
+    for key, spans in mapped.items():
+        spans.sort()
+        total = 0
+        cur_lo, cur_hi = spans[0]
+        for lo, hi in spans[1:]:
+            if lo <= cur_hi:
+                cur_hi = max(cur_hi, hi)
+            else:
+                total += cur_hi - cur_lo
+                cur_lo, cur_hi = lo, hi
+        total += cur_hi - cur_lo
+        extents[key] = max(extents.get(key, 0), total)
+    dir_walk = sum(walk.values())
+    total = sum(extents.values())
+    return {
+        "total_bytes": total,
+        "dir_walk_bytes": dir_walk,
+        "unlinked_or_mapped_extra_bytes": max(0, total - dir_walk),
+        "extent_count": len(extents),
+        "scratch_root": root,
+    }
+
+
+def reported_scratch_ledger_peaks(stderr_text: str) -> dict:
+    """Authoritative C++ parse/lift reported scratch ledger peaks and tail stats."""
+    out = {"scratch_peak_bytes": 0, "lines": []}
+    for line in stderr_text.splitlines():
+        if not (line.startswith("PFP_ID_PARSE ") or line.startswith("PFP_PARSE ")
+                or line.startswith("PFP_GATHER ") or line.startswith("PFP_LIFT ")):
+            continue
+        kv = parse_kv(line)
+        rec = {"tag": line.split()[0]}
+        for k in ("scratch_peak", "scratch_final", "scratch_over", "tail_bytes",
+                  "tail_budget", "tail_spill_bytes", "max_residual", "occurrences",
+                  "words", "tied_keys", "tied_occurrences"):
+            if k in kv:
+                try:
+                    rec[k] = int(kv[k])
+                except ValueError:
+                    rec[k] = kv[k]
+        if isinstance(rec.get("scratch_peak"), int):
+            out["scratch_peak_bytes"] = max(out["scratch_peak_bytes"], rec["scratch_peak"])
+        out["lines"].append(rec)
+    return out
+
+
 def proc_group_pids(pgid: int) -> list[int]:
     pids = []
     try:
@@ -227,6 +369,8 @@ def run_build(
             "tree_pss_kb": 0,
             "max_proc_rss_kb": 0,
             "scratch_bytes": 0,
+            "scratch_dir_walk_bytes": 0,
+            "scratch_unlinked_or_mapped_bytes": 0,
             "out_partial_bytes": 0,
             "max_concurrent_procs": 0,
             "main_rss_kb": 0,
@@ -251,7 +395,9 @@ def run_build(
                         max_rss = r
                 main_rss = proc_status_kb(proc.pid, "VmRSS:")
                 main_pss = proc_pss_kb(proc.pid)
-                scratch_b = tree_bytes(scratch_dir) if scratch_dir.exists() else 0
+                ext = proc_group_scratch_extents(pgid, scratch_dir) if scratch_dir.exists() else {
+                    "total_bytes": 0, "dir_walk_bytes": 0, "unlinked_or_mapped_extra_bytes": 0, "extent_count": 0}
+                scratch_b = ext["total_bytes"]
                 partial_b = partial_path.stat().st_size if partial_path.exists() else 0
                 out_b = out_path.stat().st_size if out_path.exists() else 0
                 peaks["tree_rss_kb"] = max(peaks["tree_rss_kb"], rss)
@@ -260,6 +406,9 @@ def run_build(
                 peaks["main_rss_kb"] = max(peaks["main_rss_kb"], main_rss)
                 peaks["main_pss_kb"] = max(peaks["main_pss_kb"], main_pss)
                 peaks["scratch_bytes"] = max(peaks["scratch_bytes"], scratch_b)
+                peaks["scratch_dir_walk_bytes"] = max(peaks["scratch_dir_walk_bytes"], ext["dir_walk_bytes"])
+                peaks["scratch_unlinked_or_mapped_bytes"] = max(
+                    peaks["scratch_unlinked_or_mapped_bytes"], ext["unlinked_or_mapped_extra_bytes"])
                 peaks["out_partial_bytes"] = max(peaks["out_partial_bytes"], partial_b)
                 peaks["max_concurrent_procs"] = max(peaks["max_concurrent_procs"], len(pids))
                 samples.append({
@@ -272,6 +421,9 @@ def run_build(
                     "main_rss_kb": main_rss,
                     "main_pss_kb": main_pss,
                     "scratch_bytes": scratch_b,
+                    "scratch_dir_walk_bytes": ext["dir_walk_bytes"],
+                    "scratch_unlinked_or_mapped_bytes": ext["unlinked_or_mapped_extra_bytes"],
+                    "scratch_extent_count": ext["extent_count"],
                     "out_partial_bytes": partial_b,
                     "out_bytes": out_b,
                 })
@@ -326,12 +478,17 @@ def run_build(
     out_sha = sha256_file(out_path) if out_path.exists() and out_path.is_file() else None
     scratch_final = tree_bytes(scratch_dir) if scratch_dir.exists() else 0
     df_end = subprocess.run(["df", "-B1", "/tmp", "/mnt/nvme2n1"], capture_output=True, text=True).stdout
+    ledger = reported_scratch_ledger_peaks(stderr_text)
     caps_eval = {
         "xstk2_storage_limit_bytes": caps["xstk2_storage_max_bytes"],
         "xstk2_storage_bytes": out_bytes,
         "xstk2_storage_ok": out_bytes <= caps["xstk2_storage_max_bytes"],
         "scratch_limit_bytes": caps["scratch_order_metadata_max_bytes"],
+        "scratch_accounting": "corrected_union_of_dir_walk_open_fds_and_mapped_extents",
         "scratch_peak_bytes": peaks["scratch_bytes"],
+        "scratch_dir_walk_peak_bytes": peaks["scratch_dir_walk_bytes"],
+        "scratch_unlinked_or_mapped_peak_bytes": peaks["scratch_unlinked_or_mapped_bytes"],
+        "scratch_reported_ledger_peak_bytes": ledger["scratch_peak_bytes"],
         "scratch_final_bytes": scratch_final,
         "scratch_ok": max(peaks["scratch_bytes"], scratch_final) <= caps["scratch_order_metadata_max_bytes"],
         "peak_build_rss_limit_bytes": caps["peak_build_rss_max_bytes"],
@@ -358,6 +515,10 @@ def run_build(
         "out_sha256": out_sha,
         "scratch_dir": str(scratch_dir),
         "scratch_peak_bytes": peaks["scratch_bytes"],
+        "scratch_dir_walk_peak_bytes": peaks["scratch_dir_walk_bytes"],
+        "scratch_unlinked_or_mapped_peak_bytes": peaks["scratch_unlinked_or_mapped_bytes"],
+        "scratch_reported_ledger_peak_bytes": ledger["scratch_peak_bytes"],
+        "scratch_reported_ledger": ledger,
         "scratch_final_bytes": scratch_final,
         "monitor_peaks": peaks,
         "monitor_samples_count": len(samples),
@@ -390,7 +551,8 @@ def main() -> int:
     ap.add_argument("--poll-s", type=float, default=2.0)
     ap.add_argument("build_args", nargs=argparse.REMAINDER)
     a = ap.parse_args()
-    cmd = [a.xsa, "token-build"] + a.build_args
+    build_args = a.build_args[1:] if a.build_args[:1] == ["--"] else a.build_args
+    cmd = [a.xsa, "token-build"] + build_args
     rec = run_build(cmd, out_path=a.out, scratch_dir=a.scratch, logs_dir=a.logs_dir,
                     tag=a.tag, poll_s=a.poll_s)
     a.record_json.write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n")
