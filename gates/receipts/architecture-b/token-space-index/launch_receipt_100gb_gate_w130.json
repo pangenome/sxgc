@@ -1,0 +1,51 @@
+{
+  "schema": "sxgc-token-space-index-100gb-gate-launch-receipt-w130-v1",
+  "created_utc": "2026-12-22T21:47:47Z",
+  "lane": "W130",
+  "status": "launched_detached_running",
+  "operator_go_ahead": "gates/receipts/architecture-b/token-space-index/operator_go_ahead_100gb_gate_w130.json",
+  "operator_go_ahead_sha256": "7d72fc89f6122c734b22f6e97358b6b333af47bab19896f491cb0e92c6fc6630",
+  "base_commit": "2a406cb5c0846116231774a29eaa612a072fd546",
+  "gate_runner": "gates/token_space_xstk2_100gb_gate_w130.py",
+  "gate_runner_commit": "2a406cb5c0846116231774a29eaa612a072fd546",
+  "launch_command": "setsid nohup python3 gates/token_space_xstk2_100gb_gate_w130.py --gate-root /mnt/nvme2n1/erikg/xstk2-100gb-gate > /mnt/nvme2n1/erikg/xstk2-100gb-gate/gate.stdout 2>&1 < /dev/null &",
+  "launched_pid": 48722,
+  "launched_pgid": 48722,
+  "gate_root": "/mnt/nvme2n1/erikg/xstk2-100gb-gate",
+  "state_path": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/state.json",
+  "gate_log": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/gate.log",
+  "pid_file": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/gate.pid",
+  "lock_file": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/gate.lock",
+  "started_utc": "2026-12-22T21:47:37Z",
+  "xsa_binary_sha256": "53a17c352bd17c3662dd41b8fbfb2484bf554523c9c9ab58dbaf5854dea6502b",
+  "verifier_binary_sha256": "4379d2e02e2ee5947b95d10867c35d48514bc3a74e0774350b4d48d6420797ea",
+  "canonical_plan": "W129 docs/100gb-gate-preflight-plan-w129.md + gate_plan.json + emender_review_w129.json",
+  "caps": {
+    "xstk2_storage_max_bytes": 80000000000,
+    "build_scratch_order_metadata_max_bytes": 256000000000,
+    "peak_build_rss_max_bytes": 274877906944,
+    "build_wall_max_s": 86400,
+    "verifier_credit_bytes": 25769803776,
+    "verifier_process_rss_max_bytes": 34359738368,
+    "verifier_tree_rss_max_bytes": 274877906944,
+    "verifier_wall_max_s": 86400,
+    "verifier_temporary_scratch_max_bytes": 429496729600
+  },
+  "phase_order": ["preflight", "build", "postbuild", "verify", "oracle_and_queries", "refusal_and_guard", "writing_receipt"],
+  "expected_outputs": {
+    "container": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/out/pile-head100.xstk2",
+    "counts": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/out/container_token_counts.u32",
+    "verifier_certificate": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/out/verifier_100gb.json",
+    "oracle_jsonl": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/out/oracle_100gb.jsonl",
+    "oracle_meta": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/out/oracle_100gb_meta.json",
+    "final_receipt": "gates/receipts/architecture-b/token-space-index/100gb-gate-w130/"
+  },
+  "kill_rules": "PID-only process-group kill (explicit PID/pgid); no pkill/pgrep/killall/pattern kills",
+  "scope_limits": [
+    "actual 100GB gate run authorized by recorded operator go-ahead",
+    "no 100GB Tier2/G4/Pile/serving/scale claim",
+    "no product source/Tier1/Tier2/raw/map mutation",
+    "Tier2 oracle_only/read-only",
+    "no cap relaxation"
+  ]
+}
