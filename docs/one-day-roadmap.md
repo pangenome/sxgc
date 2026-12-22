@@ -192,3 +192,6 @@ Operator approved the recommendation: (1) Route stop divergence histograms up to
 
 
 - **W119 A10 gate BLOCKED (blocker-only receipt merged):** no A10 container produced. Exact product blockers on pre-fix base eb6a7f89: (1) `symbol_expansion.rs` hardcoded `PFP_SCRATCH_BYTES=4GiB`; A10 needs 2,455,979,819×8=19.65GB naming workspace -> `pfp_parse P1 packed lower decode exceeds naming workspace`; (2) mode-3 A10 Tier1 `map.path` directory binding (fixed by merged W120). Calibration: A10 88-probe direct-scan oracle matches frozen Tier2 42/42 + depth40/40; A3/100MB order calibration exact; no mutation/guard effective0; caps not breached (RSS~48GB/scratch~9.8GB). W121 fixing naming workspace; then rerun full A10 gate on fixed binary.
+
+
+- **W121 merged:** fixed A10 PFP naming workspace in `symbol_expansion.rs`: naming `max(1GiB,24*n)` capped64GiB fail-closed, scratch `max(4GiB,8*n)` capped32GB; corrected old arg semantics (1GiB naming vs4GiB scratch). A10 persisted Q.ids proof exact chain P1..P7/lifts (~34s; tail spill0; scratch peak14.27GB<32GB; P1 RSS41.6GiB), A3 logical69fb6de6/100MB39bf09c4 exact; tests150 pass/5 baseline. W122 fresh A10 10GB full gate on merged W120+W121 next.
