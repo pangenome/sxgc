@@ -1,0 +1,226 @@
+{
+ "acceptance_claimed": false,
+ "authorization_boundary": {
+  "a100_tier1_dependency": false,
+  "bounded_small_calibration_runs_only": true,
+  "g4_pile_scale_claim": false,
+  "no_100gb_tier2_g4": true,
+  "one_writer_isolated_worktree": true,
+  "product_source_default_flag_edit": false,
+  "push_or_merge": false,
+  "separate_operator_go_ahead_required": true,
+  "serving_claim": false,
+  "tier1_tier2_raw_map_tokenizer_container_mutation": false,
+  "tier2_role": "oracle_only_read_only",
+  "token_100gb_build_authorized": false,
+  "token_100gb_run": false
+ },
+ "baseline": {
+  "scope": "bounded 100GB global XSTK2 design + preflight receipts/docs only; no 100GB build",
+  "sxgc_main_commit": "0b61319c33746902d064f646819dd438d218118f"
+ },
+ "blockers_and_scope_limits": [
+  "The 100GB build is NOT authorized/launched; separate operator go-ahead is required.",
+  "Design is preflight only; no 100GB acceptance/readiness-to-run claim.",
+  "The bounded streaming kernels are design-only in W123 (no product source edit authorized); implementation + exactness/range-invariance/order gates are required before any 100GB run.",
+  "Tier-2 is oracle_only/read-only; no 100GB Tier-2/G4 oracle exists or is authorized.",
+  "No serving/scale/Pile claim; query latency recorded honestly."
+ ],
+ "bounded_100gb_design": {
+  "caps_provisional": {
+   "peak_rss_max_bytes": 274877906944,
+   "peak_rss_max_gib": 256,
+   "scratch_order_metadata_max_bytes": 256000000000,
+   "wall_max_s": 86400,
+   "xstk2_storage_max_bytes": 80000000000
+  },
+  "design_resident_credit_ceiling_bytes": 34359738368,
+  "design_rss_cap_bytes": 274877906944,
+  "design_scratch_cap_ratio": 0.817,
+  "design_scratch_peak_bytes": 209142490661,
+  "design_summary": "one generic SymbolTape path; streaming tokenize->packed tape; fixed-credit PFP parse/lift with charged external tails; streaming MSD distribution owned-offset expansion with sequential Q scans and global 64-bit bases; streaming 17-level wavelet; streaming container pack/publish; streaming query open",
+  "fail_closed": "charged budget gate before any O(N) allocation; named refusals with numbers; statvfs free-space governor",
+  "honest_latency": "query open validation projected ~6.4 min linear from A10 38.4 s/6.23 GB; direct --op query span re-tokenization measured 21.2-21.3 min per 86-pattern A10 invocation; no serving claim",
+  "query_rss_projection_bytes": 62557126889,
+  "query_rss_within_build_cap": true,
+  "wall_projection_s": 32368,
+  "xstk2_cap_ratio": 0.7788215944875,
+  "xstk2_projection_bytes": 62305727559
+ },
+ "deprecation": {
+  "accepted_receipt_hashes_unchanged": true,
+  "charter_ref": "docs/token-space-index-charter.md",
+  "deprecated_architecture": [
+   "2^30_semantic_shards",
+   "shard_dir",
+   "per_shard_term",
+   "virtual_base",
+   "shard_aggregation",
+   "XSTK1_sharded_target",
+   "independent_per_shard_bwt_fm_wavelet",
+   "query_time_shard_histogram_support_aggregation"
+  ],
+  "deprecation_pointer": "gates/receipts/architecture-b/token-space-index/format-guard-w101/deprecation_pointer.json",
+  "historical_receipts": [
+   "gates/receipts/architecture-b/token-index-design-w77",
+   "gates/receipts/architecture-b/token-index-prototype-w78a",
+   "gates/receipts/architecture-b/token-index-prototype-w78b",
+   "gates/receipts/architecture-b/unified-build-design-w93",
+   "gates/receipts/architecture-b/token-pfp-census-w95",
+   "gates/receipts/architecture-b/token-index-a10-w96",
+   "gates/receipts/architecture-b/token-index-100g-readiness-w97",
+   "gates/receipts/architecture-b/token-index-direct-w98",
+   "gates/receipts/architecture-b/path-unification-w99"
+  ],
+  "xstk1_fail_closed_refusal": true,
+  "xstk1_historical_only": true
+ },
+ "design_profile": "token-index",
+ "design_status": "design_and_preflight_only_100gb_build_not_authorized",
+ "global_order_oracle": {
+  "calibration_a10_ok": true,
+  "calibration_a3_ok": true,
+  "exact_equality_required": true,
+  "independent_oracle": "sidecar-free independent streaming exact global oracle over raw corpus + docs map + bound tokenizer (gates/token_space_stream_oracle_w123.py), pre-registered pattern set + hash; plus the accepted W122/W119 independent XSTK2 order certificate for the eventual 100GB container",
+  "limits": [
+   "The streaming oracle's 100GB run is NOT executed in W123.",
+   "On A10 the streaming oracle matched frozen Tier-2 122/122 predeclared patterns, the accepted A10 Tier-1 token_id_stream_sha256 and token_counts_sha256, and token_count exactly; on A3 122/122 patterns and the accepted A3 Tier-1 17-bit stream hash exactly.",
+   "A full 100GB all-N direct suffix-array oracle is infeasible under the provisional caps; the future 100GB gate must combine the independent streaming query oracle with the independent XSTK2 BWT/LF/SA order certificate calibrated as in W122."
+  ],
+  "predeclared_ids_file_sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd",
+  "predeclared_pattern_set_sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd",
+  "predeclared_patterns_canonical_sha256": "ad58040ead0fd89ad9bc310e6cfd019aa1f9254217e493aa39e3ce384b127a5c",
+  "status": "oracle_pre_registered_and_calibrated_a3_a10_readonly; 100gb_oracle_run_not_authorized",
+  "tier2_reuse": "read_only_oracle_only"
+ },
+ "index_object_model": {
+  "docs_table": {
+   "rows": "doc_id -> token_first_global, token_count, flags(empty)",
+   "scope": "global"
+  },
+  "execution_range_policy": {
+   "declared_at_build_time_only": true,
+   "execution_only": true,
+   "no_2_30_index_boundary": false,
+   "optional_directory_global_base_carry_only": true,
+   "per_range_independent_index": false,
+   "per_range_terminator": false,
+   "range_size_invariance_required": true,
+   "semantic_shards": false,
+   "shard_aggregation": false,
+   "shard_dir": false,
+   "virtual_base": false
+  },
+  "forbidden_semantic_shards": {
+   "alternative_ordering_thresholds_in_logical_index_format": false,
+   "per_shard_term": false,
+   "query_time_shard_aggregation": false,
+   "semantic_2_30_shards": false,
+   "shard_dir": false,
+   "virtual_base": false
+  },
+  "global_bases_and_carry": "global 64-bit rank/run bases and exact carry/stitch; optional exec_range_dir global base/carry only",
+  "global_token_suffix_order": "one_global_suffix_order_over_complete_tokenized_corpus",
+  "projected_100gb_counts": {
+   "doc_count": 16119767,
+   "global_terminator_count": 1,
+   "separator_count": 16119767,
+   "symbol_count_projection": 24559852098,
+   "token_count_projection": 24543732330
+  },
+  "schema": "sxgc-token-space-index-object-model-w103-v1",
+  "sep_policy": "SEP_after_every_document_including_empty",
+  "suffix_structure": {
+   "codec_slot": "single global_suffix_codec_id=1 (global_bwt_wavelet_fm_v1)",
+   "per_range_independent_index": false,
+   "scope": "global"
+  },
+  "terminator_policy": "one_global_TERM_at_complete_corpus_end",
+  "token_start_table": {
+   "rows": "doc_id -> token_first_global, virtual_start_global",
+   "scope": "global"
+  },
+  "virtual_sequence": "S = tokens(doc_0) SEP ... tokens(doc_{D-1}) SEP TERM; N = token_count + doc_count + 1"
+ },
+ "lane": "W123",
+ "path_unification": {
+  "alphabet_params": {
+   "content_max": "byte 255; token 100277",
+   "digit_bits": "byte 9; token 17",
+   "end_code": "byte unused byte value; token TERM/END sentinel",
+   "orientation": "byte forward_linear; token global_reversed_complete_corpus_cyclic_bwt",
+   "sep_id": "byte none (m15/XSEP/XPM1); token 100278",
+   "sep_term_policy": "byte_m15_xsep_xpm1_unused_end | token_SEP_after_every_document_including_empty_one_global_TERM_at_complete_corpus_end",
+   "sigma": "byte <=256; token 100280",
+   "term_id": "byte reserved unused byte END code; token 100279"
+  },
+  "alternate_algorithms": [],
+  "artifact_query_adapters": [
+   {
+    "artifact": "SXI2 v10 byte container",
+    "contains_ordering_algorithm": false,
+    "id": "EX-A10-A11-A13-A15-BYTE-SXI2",
+    "pin": "unchanged (100MB ee8d83b1... / 1GB 5aa10bac...)",
+    "role": "byte artifact/query adapter unchanged; mutually refused with XSTK2",
+    "thresholds": []
+   },
+   {
+    "artifact": "XSTK2 v2 global token container product implementation",
+    "contains_ordering_algorithm": false,
+    "id": "EX-W104-PRODUCT-TOKEN-XSTK2",
+    "pin": "product-xstk2-w104 receipt + W122 A10 gate receipt",
+    "role": "thin token artifact/query adapter for one global order; historical XSTK1 refused by name; exact v1 schema; optional 248B span_binding",
+    "thresholds": []
+   }
+  ],
+  "engine_path": "SymbolTape{alphabet word width/range, uniform SEP/TERM document policy} -> generic PFP parse recursion/lift -> shared owned-offset expansion -> one global BWT/wavelet/FM/C/SA/docs index -> thin SXI2/XSTK2 artifact adapters; no codec chooser, no fallback, no direct suffix oracle in the builder",
+  "guard": {
+   "design_confirmation_validated": true,
+   "forbidden": 0,
+   "raw_forbidden": 370,
+   "status": "PASS_UNDER_EXISTING_NARROW_W104_OPERATOR_APPROVED_BASELINE_EXCEPTION",
+   "unregistered": 0,
+   "whole_product_raw_report_sha256": "61a640abdb8286373bde2af9b661b447375bdf53e2d96c1b59d3b52cbe50bad0"
+  },
+  "no_hidden_env_gate": true,
+  "no_second_product_surface": true,
+  "one_generic_engine_only": true,
+  "proof_output_invariance": [
+   "range-size invariance: logical_index_sha256 + logical members + normalized query JSONL + byte spans equal across policies",
+   "no semantic shards/per-shard TERM/shard_dir/virtual_base/shard aggregation/codec chooser/threshold in the XSTK2 path",
+   "W123 design preserves the single generic SymbolTape path; only word width/range and thin adapters differ"
+  ],
+  "thresholds": [
+   {
+    "classification": "ii",
+    "condition": "optional build-time execution range/resource credit (--exec-range-ranks) and bounded stage dials/credits",
+    "id": "EX-W101-EXECUTION-RANGE-RESOURCE-UNIT",
+    "output_invariant": true,
+    "proof": "logical_index_sha256, logical members and normalized query JSONL equal across range sizes (W122 A10 measured)",
+    "where": "execution-only; never a format field/index boundary/query boundary/algorithm selector"
+   }
+  ]
+ },
+ "range_invariance": {
+  "allowed_differences": [
+   "exec_range_dir provenance metadata",
+   "manifest/build journal/timing"
+  ],
+  "byte_span_equality": "required_exact",
+  "compared_range_sizes": [
+   "0",
+   "1048576",
+   "16777216"
+  ],
+  "evidence": {
+   "100gb_run": null,
+   "design_requirement": "same logical members and normalized query JSONL across execution range sizes"
+  },
+  "logical_index_equality": "required_exact",
+  "measured_a10_basis": "W122 A10: logical_index_sha256 9b8e8748... and normalized next-token/count/branch/query JSONL identical across 0/1048576/16777216 (+mode3); 100GB invariance is a future gate requirement",
+  "query_jsonl_equality": "required_exact",
+  "required": true
+ },
+ "schema": "sxgc-w123-bounded-100gb-design-confirmation-v1",
+ "tier2_role": "oracle_only"
+}

@@ -1,0 +1,78 @@
+{
+ "charge_check_precedes_q_tape_allocation": false,
+ "naming_workspace_cap_bytes": 68719476736,
+ "naming_workspace_charge_bytes_at_100gb": 589436450352,
+ "naming_workspace_max_n": 2863311530,
+ "naming_workspace_refusal": true,
+ "ok": true,
+ "projected_100gb_n": 24559852098,
+ "provisional_cap_thresholds_design": {
+  "rss": {
+   "cap_bytes": 274877906944,
+   "ok": true,
+   "threshold": "each stage declares a dial credit <= 32 GiB; refuse if credit > dial or tree projected > cap; process-group RSS/PSS polled every 2 s with PID-only SIGKILL on breach"
+  },
+  "scratch": {
+   "cap_bytes": 256000000000,
+   "ok": true,
+   "threshold": "charge every scratch extent up front per stage; refuse with numbers if live/peak ledger > cap"
+  },
+  "wall": {
+   "cap_s": 86400,
+   "ok": true,
+   "threshold": "per-stage projected wall from measured throughput; refuse before a stage if cumulative projected > cap; hard abort with numbers"
+  },
+  "xstk2_output": {
+   "cap_bytes": 80000000000,
+   "ok": true,
+   "projected_bytes": 62305727559,
+   "threshold": "refuse before publish if summary.file_bytes > cap or .partial exceeds cap"
+  }
+ },
+ "q_tape_allocated_before_budget_check": true,
+ "refusal_code_expected": "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED",
+ "schema": "sxgc-w123-current-engine-failclosed-evidence-v1",
+ "scratch_cap_bytes": 32000000000,
+ "scratch_charge_bytes_at_100gb": 196478816784,
+ "scratch_max_n": 4000000000,
+ "scratch_refusal": true,
+ "source_constants": {
+  "LIFT_FREE_BYTES": 2147483648,
+  "LIFT_SORT_BYTES": 2147483648,
+  "MAX_PFP_LEVELS": 20,
+  "PFP_DECODE_BYTES_PER_SYMBOL": 8,
+  "PFP_MAX_NAMING_WORKSPACE_BYTES": 68719476736,
+  "PFP_MAX_SCRATCH_BYTES": 32000000000,
+  "PFP_SCRATCH_BYTES": 4294967296,
+  "PFP_SCRATCH_BYTES_PER_SYMBOL": 8,
+  "PFP_SORT_BYTES": 1073741824,
+  "PFP_TAIL_ARENA_BYTES_PER_SYMBOL": 16,
+  "PFP_WORKSPACE_BYTES_PER_SYMBOL": 24,
+  "RANK_BLOCK": 512,
+  "SA_STRIDE": 64
+ },
+ "source_file": "xsa/src/symbol_expansion.rs",
+ "source_order_note": "run_pfp_chain allocates q=tape.index_order_tape() (3-4*N copy) before pfp_stage_budgets(n) refuses; the bounded design moves all charges ahead of any O(N) allocation",
+ "source_sha256": "d9032f7a1a4b70ec9d0e08230bbbbfe01e7c68ed8521b5abbd76588852464ca1",
+ "unit_tests": {
+  "command": [
+   "cargo",
+   "test",
+   "--offline",
+   "--locked",
+   "--manifest-path",
+   "xsa/Cargo.toml",
+   "-p",
+   "xsa",
+   "--bin",
+   "xsa",
+   "pfp_naming_workspace",
+   "--",
+   "--nocapture"
+  ],
+  "ok": true,
+  "rc": 0,
+  "stdout_tail": "\nrunning 2 tests\ntest symbol_expansion::tests::pfp_naming_workspace_is_charged_bounded_and_preserves_small_tape_floor ... ok\ntest symbol_expansion::tests::pfp_naming_workspace_refuses_above_explicit_cap ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 155 filtered out; finished in 0.00s\n\n",
+  "wall_s": 0.172
+ }
+}

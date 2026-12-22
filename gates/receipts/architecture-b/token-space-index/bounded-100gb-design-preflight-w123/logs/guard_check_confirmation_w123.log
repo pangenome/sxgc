@@ -1,0 +1,7 @@
+$ python3 /home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/path_unification_guard.py --check-confirmation /home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/design_confirmation.json
+rc=0 wall_s=0.049
+--- stdout ---
+TOKEN_SPACE_INDEX_CONFIRMATION_VALID
+
+--- stderr ---
+

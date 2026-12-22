@@ -1,0 +1,7 @@
+{
+ "authorization_statement": "The 100GB XSTK2 build is NOT authorized and NOT launched in W123; no 100GB container exists; separate operator go-ahead is required before any actual 100GB build.",
+ "large_xstk2_ge_1gb": [],
+ "no_100gb_container_produced": true,
+ "schema": "sxgc-w123-no-100gb-output-v1",
+ "xstk2_files_found_under_touched_roots": []
+}

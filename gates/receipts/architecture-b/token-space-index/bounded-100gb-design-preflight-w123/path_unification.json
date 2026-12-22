@@ -1,0 +1,199 @@
+{
+ "design_confirmation_validation": {
+  "command": [
+   "python3",
+   "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/path_unification_guard.py",
+   "--check-confirmation",
+   "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/design_confirmation.json"
+  ],
+  "final_valid": true,
+  "rc": 0,
+  "stdout": "TOKEN_SPACE_INDEX_CONFIRMATION_VALID\n",
+  "valid": true
+ },
+ "lane": "W123",
+ "new_w123_code_static_scan": {
+  "files": [
+   "gates/token_space_stream_oracle_w123.py",
+   "gates/token_space_xstk2_w123_preflight.py"
+  ],
+  "harness_classified_count": 19,
+  "harness_classified_declaration_or_prohibition_hits": [
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1228,
+    "pattern": "shard_dir_virtual_base",
+    "text": "\"shard_dir_virtual_base\": re.compile(r\"\\bshard_dir\\b|MEMBER_ID_SHARD_DIR|\\bXSHD1\\b|\\bvirtual_base\\b|SHARD_MEMBER_BASE|SHARD_MEMBER_STRIDE|ShardDirRow\"),"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1229,
+    "pattern": "per_shard_term",
+    "text": "\"per_shard_term\": re.compile(r\"\\bterminator_count\\b|\\bper_shard_term\\b|per[-_ ]shard[-_ ]?term|one\\s+TERM\\s+per\\s+(?:document[-_ ]disjoint\\s+)?shard\"),"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1251,
+    "pattern": "semantic_shard_cap",
+    "text": "\"2^30_semantic_shards\", \"shard_dir\", \"per_shard_term\", \"virtual_base\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1251,
+    "pattern": "shard_dir_virtual_base",
+    "text": "\"2^30_semantic_shards\", \"shard_dir\", \"per_shard_term\", \"virtual_base\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1251,
+    "pattern": "per_shard_term",
+    "text": "\"2^30_semantic_shards\", \"shard_dir\", \"per_shard_term\", \"virtual_base\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1260,
+    "pattern": "semantic_shard_cap",
+    "text": "or sum(1 for n in (\"2^30_semantic_shards\", \"shard_dir\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1260,
+    "pattern": "shard_dir_virtual_base",
+    "text": "or sum(1 for n in (\"2^30_semantic_shards\", \"shard_dir\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1261,
+    "pattern": "shard_dir_virtual_base",
+    "text": "\"per_shard_term\", \"virtual_base\") if n in line) >= 2"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1261,
+    "pattern": "per_shard_term",
+    "text": "\"per_shard_term\", \"virtual_base\") if n in line) >= 2"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1387,
+    "pattern": "shard_dir_virtual_base",
+    "text": "\"shard_dir\": False,"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1388,
+    "pattern": "shard_dir_virtual_base",
+    "text": "\"virtual_base\": False,"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1398,
+    "pattern": "per_shard_term",
+    "text": "\"per_shard_term\": False,"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1399,
+    "pattern": "shard_dir_virtual_base",
+    "text": "\"shard_dir\": False,"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1400,
+    "pattern": "shard_dir_virtual_base",
+    "text": "\"virtual_base\": False,"
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1484,
+    "pattern": "shard_dir_virtual_base",
+    "text": "\"no semantic shards/per-shard TERM/shard_dir/virtual_base/shard aggregation/codec chooser/threshold in the XSTK2 path\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1500,
+    "pattern": "semantic_shard_cap",
+    "text": "\"2^30_semantic_shards\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1501,
+    "pattern": "shard_dir_virtual_base",
+    "text": "\"shard_dir\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1502,
+    "pattern": "per_shard_term",
+    "text": "\"per_shard_term\","
+   },
+   {
+    "classified": true,
+    "file": "gates/token_space_xstk2_w123_preflight.py",
+    "line": 1503,
+    "pattern": "shard_dir_virtual_base",
+    "text": "\"virtual_base\","
+   }
+  ],
+  "note": "oracle is independent code (must be clean); harness hits are explicit `false` declarations / prohibition prose for the guard validator, classified separately; no executable sharded ordering logic",
+  "ok": true,
+  "oracle_script_hits": [],
+  "unclassified_forbidden_code_hits": []
+ },
+ "ok": true,
+ "product_source_unchanged": {
+  "git_diff_names_vs_base": [],
+  "ok": true
+ },
+ "schema": "sxgc-w123-path-unification-guard-evidence-v1",
+ "whole_product_guard": {
+  "command": [
+   "python3",
+   "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/path_unification_guard.py",
+   "--report",
+   "--extra-register",
+   "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/format-guard-w101/format_rules_register.json",
+   "--extra-register",
+   "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/product-xstk2-w104/format_rules_register_w104.json",
+   "--json",
+   "/home/erikg/worktrees/sxgc/pi-worktree-d2434488-331c-42f7-b3f1-7efdf8f0fa6c-s0-0/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/guard_report_raw.json"
+  ],
+  "effective_forbidden": 0,
+  "effective_status": "PASS_UNDER_EXISTING_NARROW_W104_OPERATOR_APPROVED_BASELINE_EXCEPTION",
+  "new_token_xstk2_module_class_iii": 0,
+  "no_new_waiver_requested": true,
+  "raw_by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "raw_forbidden": 370,
+  "raw_hits_total": 642,
+  "raw_report": "guard_report_raw.json",
+  "raw_report_sha256": "61a640abdb8286373bde2af9b661b447375bdf53e2d96c1b59d3b52cbe50bad0",
+  "raw_report_sha256_equals_w120_w121_w122_baseline_61a640ab": true,
+  "raw_scanned_files": 191,
+  "raw_unregistered": 0,
+  "rc": 0,
+  "unmatched_new_or_changed_class_iii": 0
+ }
+}

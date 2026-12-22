@@ -1,0 +1,8 @@
+{
+ "files": 32,
+ "manifest_sha256": "d7f0e9ccc176245dcbad20fd31682593cd6ade95a93adfc080cd2929d2243a89",
+ "note": "MANIFEST.sha256 covers all receipt files except itself and this verify report",
+ "ok": true,
+ "problems": [],
+ "schema": "sxgc-w123-receipt-manifest-verify-v1"
+}
