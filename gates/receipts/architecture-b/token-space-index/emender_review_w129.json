@@ -1,0 +1,63 @@
+{
+  "created_utc": "2026-12-22T21:13:28Z",
+  "schema": "sxgc-token-space-index-emender-review-w129-v1",
+  "status": "w129_updated_100gb_gate_preflight_accepted_prebuild; operator_go_ahead_required; no_100gb_build_authorized",
+  "decision": "ACCEPT plan/preflight receipt as satisfying the updated pre-build requirement. No actual 100GB build is authorized by this acceptance; separate recorded operator go-ahead still required.",
+  "base_main": "463d9252",
+  "merged_commit": "4ba00819",
+  "w129_worker_commits": ["2298fd7f", "eadf3419"],
+  "receipt": "gates/receipts/architecture-b/token-space-index/100gb-gate-preflight-plan-w129/",
+  "receipt_sha256": {
+    "README.md": "41d1b66248a986fa6cfdcd9ae19ce6af9f531e4ade2559e9e41bae45eb9621a2",
+    "checks.json": "25bfe230bb3db81ed850776d47996044b68f869b2260d459615a5b769647f813",
+    "MANIFEST.sha256": "9b193ad6a22e353061eafd6168d484e0bcca314f617d97b63dd912f5093d9c83"
+  },
+  "doc": "docs/100gb-gate-preflight-plan-w129.md",
+  "doc_sha256": "2a45ea56504d58dcae209324c34025531490296b25c6eaeb902b3504f072416d",
+  "confirmed": {
+    "verifier_profile": {
+      "credit_gib": 24,
+      "credit_bytes": 25769803776,
+      "process_rss_projected_gib": 24,
+      "tree_rss_projected_gib": 26,
+      "wall_s": 58239,
+      "temp_scratch_bytes": 392957633568,
+      "temp_scratch_max_gib": 400,
+      "separate_from_build_256gb_scratch_cap": true,
+      "no_data_mmap": true,
+      "w128_hashes_verified": true
+    },
+    "w127_linear_blocker_resolved": true,
+    "build_ledger": {
+      "s3_peak_bytes": 240618259308,
+      "s3_headroom_bytes": 15381740692,
+      "xstk2_bytes": 62305888788,
+      "wall_model_s": 38510,
+      "wall_measured_linear_s": 63823.8
+    },
+    "disk_planning_bound_bytes": 765469959831,
+    "tmp_forbidden": true,
+    "cleanup_ordered": true,
+    "per_phase_wall_cap_s": 86400,
+    "no_24h_total_claim": true,
+    "oracle_patterns_canonical_sha256": "ad58040e",
+    "oracle_ids_sha256": "d3139b30",
+    "oracle_calibrated_a3_a10": true,
+    "oracle_not_run_on_100gb": true,
+    "a3_gate_logical_sha256": "69fb6de6",
+    "live_a3_streaming_verifier_exact": true,
+    "credit_refusals_verified": true,
+    "guard_effective_zero": true,
+    "no_mutation": true,
+    "no_ge_1gib_xstk2": true
+  },
+  "conditions_for_actual_100gb_gate_execution": [
+    "mandatory 122-pattern sidecar-free streaming oracle run on 100GB raw with exact query/digest equality to container-derived counts/stream",
+    "--skip-tier1-compare permitted only because no 100GB Tier1 stream exists and must be paired with that oracle-digest equality (no silent skip)",
+    "record per-phase caps/walls/scratch/RSS/loadavg and named aborts",
+    "no product/source/Tier1/Tier2/raw/map mutation",
+    "guard effective0",
+    "no 100GB Tier2/G4/Pile/serving/scale",
+    "separate recorded operator go-ahead required before launch"
+  ]
+}
