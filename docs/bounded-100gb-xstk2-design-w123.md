@@ -751,3 +751,76 @@ all exact.
 - **Actual 100 GB build remains unauthorized**: complete S0–S5 acceptance, a
   fresh 100 GB preflight/oracle plan acceptance and a separate operator go-ahead
   are still required. No 100 GB Tier-2/G4/Pile/serving/scale claim.
+
+## 12. W128 streaming / bounded independent order verifier addendum (closes W127 verifier blocker)
+
+**Lane W128** (base `a909e90d`; isolated worktree, one writer; no push/merge;
+**no actual 100 GB build/container/raw tokenization**). Artifact
+`gates/xstk2_global_verify_streaming_w128.cpp` (gate-only; no product source
+edit); harness `gates/token_space_xstk2_w128_bounded_verifier.py`; receipt
+`gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/`.
+W119/W122/W126 verifier/receipts unchanged. No cap was relaxed.
+
+- **What it verifies (same certificate, no whole-N arrays in RAM):** docs/
+  token_starts/token_counts streamed SHA-256, C table, streamed wavelet
+  rank-block/zeros/padding invariants, external ping-pong inverse 17-level
+  wavelet decode to a 3-byte BWT, external LF build (sequential global rank),
+  bounded block-cache LF single-cycle traversal (step-exact sequence SHA-256,
+  every SA sample vs the LF cycle, n-cycle/closure), reverse-Q Tier-1
+  17-bit stream + SEP/doc + TERM comparison, sample-order certificate and
+  full all-(N-1) adjacent-rank strict-order/lcp-summary certificate on Q.
+  All deterministic W119 certificate fields/hashes are preserved exactly.
+- **Memory bound:** every buffer, block cache (`pread` 4 KiB blocks, no data
+  mmap), permutation bitmap and bucket writer is charged to `--credit-bytes`
+  (default **24 GiB**, inside the <= 32 GiB stage-credit intent); over-credit
+  refuses fail-closed with `W128_VERIFIER_CREDIT_REFUSED`. Measured: A3 peak
+  RSS 44.5 MB / accounted 33.7 MB; A10 default 24 GiB credit peak RSS
+  24,950,268 kB = 23.79 GiB (accounted 25,621,829,064 B <= 24 GiB), vs the
+  W119 linear verifier's 44,753,148 kB (44.75 GB) on the same container
+  class; A10 reduced 8 GiB credit run peak RSS 8,244,624 kB = 7.86 GiB <=
+  8 GiB (accounted 8,443,131,374 B) with an identical certificate and LF/Q
+  cache eviction exercised (LF misses 239,964,566 vs 2,398,418).
+- **100 GB projection (projection only; no 100 GB run):** process RSS
+  <= 24 GiB charged credit, projected tree RSS ~26 GiB <= 256 GiB cap;
+  external scratch peak ~392.96 GB (365.97 GiB: LF 122.80 GB + Q 73.68 GB +
+  rank bucket files 196.48 GB) on nvme2 (free 5.1 TB), temporary post-build
+  gate scratch separate from the product build's 256 GB scratch cap; wall
+  projection ~16.2 h, dominated by the single-threaded bounded-RSS LF cycle
+  walk (measured LF 4 KiB pread miss cost 2.01 us/miss from the 8 GiB credit
+  run; base per-step cost from the A10 default run). Order Q cache misses are
+  scaled from the measured A10 geometric hit ratio (~10.8% per thread at
+  A10; ~1.1% projected at 100 GB with 24 GiB credit split over 32 threads).
+- **A3 exact:** fresh unchanged W104 A3 gate (logical `69fb6de6…`, range
+  invariance 0/262144/4096, deterministic rebuild, 38/38 frozen Tier-2,
+  independent all-N direct-SA oracle, 35/35 refusals, no mutation) +
+  streaming verifier certificate exact-equal to the W119 reference verifier,
+  SA dump `b5cb0f35…` == W104 independent direct-SA oracle, Q dump exact,
+  sequence `7424bb34…`, 835,803 adjacent pairs ordered, 13,060 SA samples,
+  one LF cycle.
+- **A10 exact (read-only W126 container):** logical `9b8e8748…`, sequence
+  `cf8535ca…`, 2,455,979,818 symbols checked, 38,374,685 SA samples,
+  38,374,684 sample-order pairs (total LCP 134,311,905, max 26,183), all
+  2,455,979,818 adjacent pairs strictly ordered (total LCP 162,358,422,735,
+  max 154,802), one LF cycle of 2,455,979,819 steps, wavelet zeros/ones
+  identical — **exact field equality** with the accepted W122
+  `verifier_a10_k0.json` and W126 gate `verifier_a10.json`. Wall 2049 s
+  (34:09, loadavg 15.30→23.57) vs W119 accepted 457–629 s: the streaming
+  verifier deliberately trades wall for bounded memory.
+- **Read-only A10 oracle/query + guard:** direct-scan oracle over accepted
+  Tier-1 stream exact vs frozen Tier-2 42/42 + depth 40/40; product
+  next-token/count/branch + read-only Tier-1-sidecar query spans exact vs
+  oracle (0 bad), v1 schema/accounting/no-TERM/SEP (direct `--op query`
+  re-tokenization ~21.2–21.3 min not rerun; W122/W126 accepted evidence
+  read-only). Guard raw `791623b4…` == W126/W127 baseline, by_class
+  {i126,ii146,iii370,unregistered0}, 370 exact W101 baseline matches,
+  unmatched/new token-module class-iii 0, effective_forbidden 0 under the
+  existing narrow W104 exception; product source diff vs base empty;
+  design confirmation `TOKEN_SPACE_INDEX_CONFIRMATION_VALID`; 33 frozen
+  read-only assets unchanged; no ≥1 GiB `.xstk2` in lane dirs.
+- **Limits:** 100 GB verifier run is NOT performed (projection only); A10
+  wall is slower than the in-RAM verifier; verifier scratch ~366 GiB is
+  separate temporary gate scratch; a larger operator-approved verifier credit
+  would reduce the LF-walk miss share. **Actual 100 GB build remains NOT
+  authorized**: requires W128 verifier acceptance + W127 preflight/oracle
+  acceptance + a separate recorded operator go-ahead. No 100 GB
+  Tier-2/G4/Pile/serving/scale claim.

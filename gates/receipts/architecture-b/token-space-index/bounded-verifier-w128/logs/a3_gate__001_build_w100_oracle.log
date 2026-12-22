@@ -1,0 +1,2 @@
+$ g++ -O3 -std=c++20 /home/erikg/worktrees/sxgc/pi-worktree-6bee6ff4-3800-439c-a8e2-c4a9b8233e5e-s0-0/gates/token_space_global_lab.cpp -o /mnt/nvme2n1/erikg/w128/run/a3_gate_work/bin/token_space_global_lab
+rc=0 wall_s=4.247864

@@ -1,0 +1,10 @@
+[verify-w128] n=835804 docs=2209 tokens=833594 policy=1 input_mode=2 credit=25769803776 threads=8 scratch=/mnt/nvme2n1/erikg/w128/run/scratch
+[verify-w128] wavelet invariants ok: levels=17 rank_blocks=27761 wall=0.00188025s
+[verify-w128] wavelet decode -> BWT wall=0.0997869s rss_kb=12712 scratch_live=2507412
+[verify-w128] LF built wall=0.0468929s rss_kb=14484 scratch_live=2507412
+[verify-w128] LF cache slots=613 bytes=2515776 (cache_block=4096)
+[verify-w128] LF traversal S/pos/samples wall=0.105786s sample_checked=13060 seq_sha256=7424bb34830a3cfe5b20ccc41692ebe9927d0b69b5f5da5d50c01e40b07abd54 lf_cache_hits=836007 lf_cache_misses=613 buckets=1 entry_bytes=8 rss_kb=23764 scratch_peak=11701256
+[verify-w128] S == Tier1 stream+SEP+TERM checked=835803 wall=0.0267366s
+[verify-w128] Q per-thread caches: threads=8 total_alloc=20126208 slots/thread=613 q_blocks=613 rss_kb=27568
+[verify-w128] sample-order pairs=13059 bad=0 total_lcp=8200 max_lcp=18 wall=0.0128488s
+[verify-w128] full-adjacent pairs=835803 bad=0 total_lcp=17741186 max_lcp=1291 wall=0.0376619s

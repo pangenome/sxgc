@@ -1,0 +1,569 @@
+{
+ "acceptance_claimed": false,
+ "authorization_boundary": {
+  "a100_tier1_dependency": false,
+  "bounded_small_calibration_runs_only": true,
+  "g4_pile_scale_claim": false,
+  "no_100gb_build_launched": true,
+  "no_100gb_container_created": true,
+  "no_100gb_tier2_g4": true,
+  "one_writer_isolated_worktree": true,
+  "product_source_default_flag_edit": false,
+  "push_or_merge": false,
+  "separate_operator_go_ahead_required": true,
+  "serving_claim": false,
+  "tier1_tier2_raw_map_tokenizer_container_mutation": false,
+  "tier2_role": "oracle_only_read_only",
+  "token_100gb_build_authorized": false,
+  "token_100gb_run": false
+ },
+ "baseline": {
+  "base_main": "a909e90d2e1dd64aa9779744336e0c91d6950fc6",
+  "note": "W128 lane keeps the accepted W127 object model/path unification and adds the bounded streaming independent order verifier; no product source edit",
+  "w127_design_confirmation_sha256": "48c543804fb64243b94cb2d295404682f6a2d7b207ce61b7d21a18e9ea5cb58c",
+  "w127_receipt": "/home/erikg/worktrees/sxgc/pi-worktree-6bee6ff4-3800-439c-a8e2-c4a9b8233e5e-s0-0/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127"
+ },
+ "blockers_and_scope_limits": [
+  "The 100GB build is NOT authorized and NOT launched in W127; separate operator go-ahead is required after acceptance of this preflight/oracle plan.",
+  "All 100GB counts/memory/scratch/wall numbers are projections from the canonical map + W122/W126 A10 calibration; no 100GB tokenization/build/oracle run exists.",
+  "S3 charged scratch ledger finalized at 240,618,259,308 B (0.9399x the 256 GB cap; 15.38 GB headroom); the W126 receipt memory_ledger_w126.json reported 237.93 GB (perm_bitmap N/64) vs the current source formula strip; W127 records the source-exact value; no cap relaxation.",
+  "LF random single-cycle walk over the page-cache-backed LF extent (122.80 GB projected) is a real IO risk under page-cache eviction; >~0.33% step page-miss fraction breaches the wall cap; gate must monitor MemAvailable/page faults and abort by explicit PID.",
+  "The existing W119/W122/W126 independent XSTK2 order/sequence verifier is linear-RSS (A10 44.75 GB; 100GB linear projection ~458.3 GB > 256 GiB cap); the future gate requires a streaming/bounded verifier adaptation or an explicit operator-approved verifier memory allowance.",
+  "A10 measured precious scratch headroom remains 3.69 GB under the A10 32 GB cap; shared-host wall/occupancy confounds must be re-measured at 100GB.",
+  "No 100GB Tier-2/G4 exists or is authorized; Tier-2 is oracle_only/no mutation; no serving/scale/Pile claim."
+ ],
+ "bounded_100gb_design": {
+  "caps_accepted": {
+   "free_space_formula": "ceil((scratch_peak + output) * 1.10)",
+   "position_leaf_max_positions": 4194304,
+   "scratch_order_metadata_max_bytes": 256000000000,
+   "stage_rss_credit_max_bytes": 34359738368,
+   "tail_resident_credit_bytes": 4294967296,
+   "tail_scratch_ceiling_bytes": 24000000000,
+   "tree_rss_max_bytes": 274877906944,
+   "wall_max_s": 86400,
+   "xstk2_output_max_bytes": 80000000000
+  },
+  "fail_closed": "charged budget before any O(N) allocation; named refusals with numbers; statvfs free-space governor; wall-budget refusal",
+  "independent_order_verifier_risk": {
+   "a10_n": 2455979819,
+   "cap_bytes": 274877906944,
+   "linear_100gb_projection_bytes": 458273241413,
+   "note": "the W119/W122/W126 independent XSTK2 order/sequence verifier is linear-RSS (whole-N sequence/permutation/LF arrays); at 100GB its linear projection 458,273,241,413 B (~458.3 GB) exceeds the 256 GiB cap, so the future 100GB gate needs a streaming/bounded verifier adaptation or an explicit operator-approved verifier memory allowance; recorded as an explicit residual risk/requirement",
+   "over_cap": true,
+   "w126_a10_verifier_max_rss_bytes": 45827223552,
+   "w126_a10_verifier_max_rss_kb": 44753148
+  },
+  "ledger_source": "xsa/src/bounded.rs charge_stage_ledger/charge_s2_parse_scratch (mirrored and source-constant-checked)",
+  "lf_extent_bytes": 122799260522,
+  "lf_walk_risk": "random single-cycle walk over page-cache-backed 5 B/row LF extent; 150 ns/sym warm model; >~0.33% step page-miss fraction breaches wall cap; host page cache must retain it; no mlock; charged in S4 ledger not RSS",
+  "measured_a10_linear_wall_s": 63823.8,
+  "projected_N": 24559852098,
+  "projected_wall_s_8_workers": 40868,
+  "required_free_bytes": 333216562906,
+  "s0_charged_cap_ratio": 0.939915,
+  "s0_charged_headroom_bytes": 15381740692,
+  "s0_charged_peak_stage": "S3",
+  "s0_charged_scratch_peak_bytes": 240618259308,
+  "stage_credits": {
+   "credits": {
+    "QUERY_RSS_CREDIT": 68719476736,
+    "S1_RSS_CREDIT": 17179869184,
+    "S2_RSS_CREDIT": 34359738368,
+    "S3_RSS_CREDIT": 34359738368,
+    "S4_RSS_CREDIT": 17179869184,
+    "S5_RSS_CREDIT": 8589934592
+   },
+   "credits_ok": true,
+   "max_stage_credit_bytes": 34359738368,
+   "max_stage_credit_cap_bytes": 34359738368,
+   "note": "stages run sequentially; projected tree RSS = largest stage credit (32 GiB) + 2 GiB parent overhead = 34 GiB (0.133x the 256 GiB cap)",
+   "tree_rss_cap_bytes": 274877906944,
+   "tree_rss_cap_ratio": 0.1328,
+   "tree_rss_projected_bytes": 36507222016
+  },
+  "w128_streaming_verifier": {
+   "artifact": "gates/xstk2_global_verify_streaming_w128.cpp",
+   "credit_default_bytes": 25769803776,
+   "credit_default_gib": 24,
+   "memory": {
+    "accounted_peak_bytes_bound": 25769803776,
+    "accounted_peak_gib": 24.0,
+    "bounded_le_32gib_stage_credit": true,
+    "note": "process RSS bounded by charged credit (no data mmap); threads share the same process",
+    "projected_process_rss_gib": 24.0,
+    "projected_tree_rss_gib": 26.0,
+    "tree_rss_cap_gib": 256,
+    "tree_rss_le_cap": true
+   },
+   "no_data_mmap": true,
+   "note": "closes the W127 open blocker (linear-RSS W119 verifier 44.75 GB A10 -> ~458.3 GB projected at 100GB > 256 GiB cap)",
+   "scratch": {
+    "bucket_bytes": 196478816784,
+    "lf_bytes": 122799260490,
+    "note": "verifier scratch is temporary post-build gate scratch on nvme2, separate from the product build's 256 GB scratch cap; nvme2 free 5.1 TB clears it",
+    "peak_decode_bytes": 147359112588,
+    "peak_decode_gib": 137.24,
+    "peak_walk_bytes": 392957633568,
+    "peak_walk_gib": 365.97,
+    "q_bytes": 73679556294
+   },
+   "source_sha256": "acfc3666ca2a71a77bf5c5b8d423be676c4da2d51fac241e238715a62784ea9b",
+   "stage_credit_intent": "<= 32 GiB",
+   "tree_cap_intent": "<= 256 GiB",
+   "wall": {
+    "lf_walk_base_part_s": 8420.5,
+    "lf_walk_miss_part_s": 40480.4,
+    "lf_walk_total_s": 48900.9,
+    "measured_a10_total_s": 2049.0126,
+    "note": "projection is dominated by the single-threaded bounded-RSS LF cycle walk (random 4KiB block-cache preads over the external LF extent); no 100GB verifier run was performed",
+    "order_full_plus_sample_projected_s": 7521.6,
+    "q_miss_scale_vs_a10": 1.108,
+    "stage_projection": {
+     "docs_tables": 0.1,
+     "lf_build": 1051.6,
+     "order_full_plus_sample": 7521.6,
+     "tier1_stream_compare": 605.1,
+     "wavelet_check": 4.9,
+     "wavelet_decode": 155.1
+    },
+    "total_projection_h": 16.18,
+    "total_projection_s": 58239.4
+   }
+  },
+  "xstk2_cap_ratio": 0.7788,
+  "xstk2_projection_bytes": 62305888788
+ },
+ "deprecation": {
+  "accepted_receipt_hashes_unchanged": true,
+  "charter_ref": "docs/token-space-index-charter.md",
+  "deprecated_architecture": [
+   "2^30_semantic_shards",
+   "shard_dir",
+   "per_shard_term",
+   "virtual_base",
+   "shard_aggregation",
+   "XSTK1_sharded_target",
+   "independent_per_shard_bwt_fm_wavelet",
+   "query_time_shard_histogram_support_aggregation"
+  ],
+  "deprecation_pointer": "gates/receipts/architecture-b/token-space-index/format-guard-w101/deprecation_pointer.json",
+  "historical_receipts": [
+   "gates/receipts/architecture-b/token-index-design-w77",
+   "gates/receipts/architecture-b/token-index-prototype-w78a",
+   "gates/receipts/architecture-b/token-index-prototype-w78b",
+   "gates/receipts/architecture-b/unified-build-design-w93",
+   "gates/receipts/architecture-b/token-pfp-census-w95",
+   "gates/receipts/architecture-b/token-index-a10-w96",
+   "gates/receipts/architecture-b/token-index-100g-readiness-w97",
+   "gates/receipts/architecture-b/token-index-direct-w98",
+   "gates/receipts/architecture-b/path-unification-w99"
+  ],
+  "xstk1_fail_closed_refusal": true,
+  "xstk1_historical_only": true
+ },
+ "design_profile": "token_index",
+ "design_status": "100gb_preflight_oracle_plan_evidence_complete_no_100gb_build",
+ "global_order_oracle": {
+  "a10_independent_order_certificate_ok": true,
+  "calibration_a10_ok": true,
+  "calibration_a3_ok": true,
+  "exact_equality_required": true,
+  "independent_oracle": "gates/xstk2_global_verify_streaming_w128.cpp: streaming/bounded independent XSTK2 order verifier (bounded pread wavelet/dir/samples reads, external ping-pong inverse wavelet BWT decode, external LF rank build, bounded block-cache LF single-cycle traversal, reverse-Q Tier-1 stream comparison, rank-range bucket position map, per-thread bounded block-cache sample-order + full adjacent-rank strict-order/lcp certificates); exact W119 certificate fields/hashes; calibrated exact on A3 and A10 and exact-equal to the accepted W122 verifier_a10_k0.json certificate",
+  "limits": [
+   "The 100GB verifier run is NOT performed in W128; memory/scratch/wall are projections from the A3/A10 measurements and source-exact geometry.",
+   "A full 100GB all-N direct suffix-array oracle remains infeasible; the streaming verifier checks the full wavelet/BWT/LF/sequence/SA-sample/adjacent-pair certificate against the accepted Tier-1 stream, with the same A3 direct-SA-oracle calibration as W119.",
+   "The 100GB verifier wall projection is dominated by the single-threaded bounded-RSS LF cycle walk and is a projection, not a measurement.",
+   "Actual 100GB build is still NOT authorized; it requires verifier acceptance + W127 preflight/oracle acceptance + separate operator go-ahead."
+  ],
+  "predeclared_ids_file_sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd",
+  "predeclared_patterns_canonical_sha256": "ad58040ead0fd89ad9bc310e6cfd019aa1f9254217e493aa39e3ce384b127a5c",
+  "status": "streaming_verifier_implemented_and_calibrated_a3_a10_readonly; 100gb_verifier_run_not_performed",
+  "streaming_verifier": {
+   "a10_measured_credit8g": {
+    "accounted_le_credit": true,
+    "accounted_peak_bytes": 8443131374,
+    "certificate_equal_default_credit": true,
+    "credit_bytes": 8589934592,
+    "credit_gib": 8.0,
+    "label": "A10 10GB streaming verifier (8 GiB credit, eviction path)",
+    "lf_block_cache": {
+     "hits": 2216015253,
+     "misses": 239964566
+    },
+    "lf_row_bytes": 4,
+    "mode": "streaming_external_multipass",
+    "n": 2455979819,
+    "no_100gb_run": true,
+    "peak_rss_bytes": 8442494976,
+    "peak_rss_gib": 7.8627,
+    "peak_rss_kb": 8244624,
+    "peak_rss_le_credit": true,
+    "pos_row_bytes": 4,
+    "q_block_cache": {
+     "hits": 333642236362,
+     "misses": 1647937996
+    },
+    "rank_bucket_entry_bytes": 8,
+    "rank_buckets": 74,
+    "scratch_peak_bytes": 36839697285,
+    "scratch_peak_gib": 34.309642,
+    "time_v": {
+     "elapsed_wall": "44:37.30",
+     "major_faults": "0",
+     "max_rss_kb": "8244624",
+     "minor_faults": "124377463",
+     "percent_cpu": "902",
+     "sys_s": "18809.49",
+     "user_s": "5351.15"
+    },
+    "timings_s": {
+     "docs_tables": 0.011632,
+     "lf_build": 103.153346,
+     "lf_traversal": 1325.391836,
+     "q_build": 0.834198,
+     "tier1_stream_compare": 64.114373,
+     "total": 2677.295273,
+     "wavelet_check": 0.488928,
+     "wavelet_decode": 15.719669
+    },
+    "total_wall_s": 2677.295273
+   },
+   "a10_measured_default_credit": {
+    "accounted_le_credit": true,
+    "accounted_peak_bytes": 25621829064,
+    "certificate_equal_accepted_w122": true,
+    "credit_bytes": 25769803776,
+    "credit_gib": 24.0,
+    "label": "A10 10GB streaming verifier (default 24 GiB credit)",
+    "lf_block_cache": {
+     "hits": 2453581401,
+     "misses": 2398418
+    },
+    "lf_row_bytes": 4,
+    "mode": "streaming_external_multipass",
+    "n": 2455979819,
+    "no_100gb_run": true,
+    "peak_rss_bytes": 25549074432,
+    "peak_rss_gib": 23.7944,
+    "peak_rss_kb": 24950268,
+    "peak_rss_le_credit": true,
+    "pos_row_bytes": 4,
+    "q_block_cache": {
+     "hits": 333865115940,
+     "misses": 1425058418
+    },
+    "rank_bucket_entry_bytes": 8,
+    "rank_buckets": 74,
+    "rss_reduction_factor_vs_w119_linear": 1.794,
+    "scratch_dir_used": "/mnt/nvme2n1/erikg/w128/scratch_a10",
+    "scratch_peak_bytes": 36839697285,
+    "scratch_peak_gib": 34.309642,
+    "scratch_root_fs": "nvme2 (/mnt/nvme2n1)",
+    "time_v": {
+     "elapsed_wall": "34:09.02",
+     "major_faults": "0",
+     "max_rss_kb": "24950268",
+     "minor_faults": "131344591",
+     "percent_cpu": "935",
+     "sys_s": "13486.26",
+     "user_s": "5674.82"
+    },
+    "timings_s": {
+     "docs_tables": 0.01189,
+     "lf_build": 105.16245,
+     "lf_traversal": 846.878151,
+     "q_build": 0.983149,
+     "tier1_stream_compare": 60.512669,
+     "total": 2049.0126,
+     "wavelet_check": 0.49226,
+     "wavelet_decode": 15.505781
+    },
+    "total_wall_s": 2049.0126,
+    "w119_w122_linear_peak_rss_bytes": 45827223552
+   },
+   "a3_measured": {
+    "accounted_le_credit": true,
+    "accounted_peak_bytes": 33720320,
+    "credit_bytes": 25769803776,
+    "credit_gib": 24.0,
+    "label": "A3 streaming verifier",
+    "lf_block_cache": {
+     "hits": 836007,
+     "misses": 613
+    },
+    "lf_row_bytes": 3,
+    "mode": "streaming_external_multipass",
+    "n": 835804,
+    "peak_rss_bytes": 45596672,
+    "peak_rss_gib": 0.0425,
+    "peak_rss_kb": 44528,
+    "peak_rss_le_credit": true,
+    "pos_row_bytes": 3,
+    "q_block_cache": {
+     "hits": 38917820,
+     "misses": 4904
+    },
+    "rank_bucket_entry_bytes": 8,
+    "rank_buckets": 1,
+    "scratch_dir_used": "/mnt/nvme2n1/erikg/w128/run/scratch",
+    "scratch_peak_bytes": 11701256,
+    "scratch_peak_gib": 0.010898,
+    "scratch_root_fs": "nvme2 (/mnt/nvme2n1)",
+    "timings_s": {
+     "docs_tables": 0.001637,
+     "lf_build": 0.046893,
+     "lf_traversal": 0.105786,
+     "q_build": 0.000239,
+     "tier1_stream_compare": 0.026737,
+     "total": 0.407025,
+     "wavelet_check": 0.00188,
+     "wavelet_decode": 0.099787
+    },
+    "total_wall_s": 0.407025,
+    "w119_reference_peak_rss_kb": 29316
+   },
+   "projected_100gb": {
+    "N": 24559852098,
+    "credit_bytes": 25769803776,
+    "credit_gib": 24.0,
+    "geometry": {
+     "bitmap_bytes": 3069981513,
+     "bucket_entry_bytes": 8,
+     "lf_blocks_4k": 29980289,
+     "lf_cache_hit_ratio": 0.1817,
+     "lf_cache_slots": 5447596,
+     "lf_width_bytes": 5,
+     "packed64": true,
+     "pos_width_bytes": 5,
+     "positions_array_bytes": 167772160,
+     "q_blocks_4k": 17988173,
+     "q_cache_hit_ratio": 0.0107,
+     "q_slots_per_thread_32t": 192647,
+     "q_symbol_bytes": 3,
+     "rank_buckets": 732,
+     "rows_per_bucket": 33554432
+    },
+    "memory": {
+     "accounted_peak_bytes_bound": 25769803776,
+     "accounted_peak_gib": 24.0,
+     "bounded_le_32gib_stage_credit": true,
+     "note": "process RSS bounded by charged credit (no data mmap); threads share the same process",
+     "projected_process_rss_gib": 24.0,
+     "projected_tree_rss_gib": 26.0,
+     "tree_rss_cap_gib": 256,
+     "tree_rss_le_cap": true
+    },
+    "projection_only_no_100gb_run": true,
+    "scratch": {
+     "bucket_bytes": 196478816784,
+     "lf_bytes": 122799260490,
+     "note": "verifier scratch is temporary post-build gate scratch on nvme2, separate from the product build's 256 GB scratch cap; nvme2 free 5.1 TB clears it",
+     "peak_decode_bytes": 147359112588,
+     "peak_decode_gib": 137.24,
+     "peak_walk_bytes": 392957633568,
+     "peak_walk_gib": 365.97,
+     "q_bytes": 73679556294
+    },
+    "wall_s": {
+     "lf_walk_base_part_s": 8420.5,
+     "lf_walk_miss_part_s": 40480.4,
+     "lf_walk_total_s": 48900.9,
+     "measured_a10_total_s": 2049.0126,
+     "note": "projection is dominated by the single-threaded bounded-RSS LF cycle walk (random 4KiB block-cache preads over the external LF extent); no 100GB verifier run was performed",
+     "order_full_plus_sample_projected_s": 7521.6,
+     "q_miss_scale_vs_a10": 1.108,
+     "stage_projection": {
+      "docs_tables": 0.1,
+      "lf_build": 1051.6,
+      "order_full_plus_sample": 7521.6,
+      "tier1_stream_compare": 605.1,
+      "wavelet_check": 4.9,
+      "wavelet_decode": 155.1
+     },
+     "total_projection_h": 16.18,
+     "total_projection_s": 58239.4
+    }
+   }
+  },
+  "tier2_reuse": "read_only_oracle_only"
+ },
+ "guard_evidence": {
+  "design_confirmation_validated": true,
+  "effective_forbidden": 0,
+  "effective_status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION",
+  "exact_pre_existing_baseline_matches": 370,
+  "new_token_xstk2_module_class_iii": 0,
+  "no_new_waiver_requested": true,
+  "product_source_unchanged": true,
+  "raw_by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "raw_forbidden": 370,
+  "raw_report_sha256": "791623b4d3316224c4fcc6e9b57653479148af02cea189268d34a3d4aac87e9f",
+  "unmatched_new_or_changed_class_iii": 0,
+  "unregistered": 0
+ },
+ "index_object_model": {
+  "docs_table": {
+   "rows": "doc_id -> token_first_global, token_count, flags(empty)",
+   "scope": "global"
+  },
+  "execution_range_policy": {
+   "declared_at_build_time_only": true,
+   "execution_only": true,
+   "no_2_30_index_boundary": false,
+   "optional_directory_global_base_carry_only": true,
+   "per_range_independent_index": false,
+   "per_range_terminator": false,
+   "range_size_invariance_required": true,
+   "semantic_shards": false,
+   "shard_aggregation": false,
+   "shard_dir": false,
+   "virtual_base": false
+  },
+  "forbidden_semantic_shards": {
+   "alternative_ordering_thresholds_in_logical_index_format": false,
+   "per_shard_term": false,
+   "query_time_shard_aggregation": false,
+   "semantic_2_30_shards": false,
+   "shard_dir": false,
+   "virtual_base": false
+  },
+  "global_bases_and_carry": "global 64-bit rank/run bases and exact carry/stitch; optional exec_range_dir global base/carry only",
+  "global_token_suffix_order": "one_global_suffix_order_over_complete_tokenized_corpus",
+  "projected_100gb_counts": {
+   "doc_count": 16119767,
+   "global_terminator_count": 1,
+   "separator_count": 16119767,
+   "symbol_count_projection": 24559852098,
+   "token_count_projection": 24543732330
+  },
+  "schema": "sxgc-token-space-index-object-model-w103-v1",
+  "sep_policy": "SEP_after_every_document_including_empty",
+  "suffix_structure": {
+   "codec_slot": "single global_suffix_codec_id=1 (global_bwt_wavelet_fm_v1)",
+   "per_range_independent_index": false,
+   "scope": "global"
+  },
+  "terminator_policy": "one_global_TERM_at_complete_corpus_end",
+  "token_start_table": {
+   "rows": "doc_id -> token_first_global, virtual_start_global",
+   "scope": "global"
+  },
+  "virtual_sequence": "S = tokens(doc_0) SEP ... tokens(doc_{D-1}) SEP TERM; N = token_count + doc_count + 1"
+ },
+ "lane": "W128",
+ "path_unification": {
+  "alphabet_params": {
+   "content_max": "byte 255; token 100277",
+   "digit_bits": "byte 9; token 17",
+   "end_code": "byte unused byte value; token TERM/END sentinel",
+   "orientation": "byte forward_linear; token global_reversed_complete_corpus_cyclic_bwt",
+   "sep_id": "byte none (m15/XSEP/XPM1); token 100278",
+   "sep_term_policy": "byte_m15_xsep_xpm1_unused_end | token_SEP_after_every_document_including_empty_one_global_TERM_at_complete_corpus_end",
+   "sigma": "byte <=256; token 100280",
+   "term_id": "byte reserved unused byte END code; token 100279"
+  },
+  "alternate_algorithms": [],
+  "artifact_query_adapters": [
+   {
+    "artifact": "SXI2 v10 byte container",
+    "contains_ordering_algorithm": false,
+    "id": "EX-A10-A11-A13-A15-BYTE-SXI2",
+    "pin": "unchanged (100MB ee8d83b1... / 1GB 5aa10bac...)",
+    "role": "byte artifact/query adapter unchanged; mutually refused with XSTK2",
+    "thresholds": []
+   },
+   {
+    "artifact": "XSTK2 v2 global token container product implementation",
+    "contains_ordering_algorithm": false,
+    "id": "EX-W104-PRODUCT-TOKEN-XSTK2",
+    "pin": "product-xstk2-w104 receipt + W122/W126 A10 gate receipts",
+    "role": "thin token artifact/query adapter for one global order; historical XSTK1 refused by name; exact v1 schema; optional 248B span_binding",
+    "thresholds": []
+   }
+  ],
+  "engine_path": "SymbolTape{alphabet word width/range, uniform SEP/TERM document policy} -> generic PFP parse recursion/lift -> shared bounded streaming owned-offset expansion -> one global BWT/wavelet/FM/C/SA/docs index -> thin SXI2/XSTK2 artifact adapters; no codec chooser, no fallback, no direct suffix oracle in the builder",
+  "guard": {
+   "design_confirmation_validated": true,
+   "forbidden": 0,
+   "raw_forbidden": 370,
+   "status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION",
+   "unregistered": 0,
+   "whole_product_raw_report_sha256": "791623b4d3316224c4fcc6e9b57653479148af02cea189268d34a3d4aac87e9f"
+  },
+  "no_hidden_env_gate": true,
+  "no_second_product_surface": true,
+  "one_generic_engine_only": true,
+  "proof_output_invariance": [
+   "range-size invariance: logical_index_sha256 + logical members + normalized query JSONL + byte spans equal across policies",
+   "no semantic shards/per-shard TERM/shard_dir/virtual_base/shard aggregation/codec chooser/threshold in the XSTK2 path",
+   "W127 preserves the single generic SymbolTape path; no product source changed; only word width/range and thin adapters differ"
+  ],
+  "thresholds": [
+   {
+    "classification": "ii",
+    "condition": "optional build-time execution range/resource credit (--exec-range-ranks) and bounded stage dials/credits",
+    "id": "EX-W101-EXECUTION-RANGE-RESOURCE-UNIT",
+    "output_invariant": true,
+    "proof": "logical_index_sha256, logical members and normalized query JSONL equal across range sizes (fresh A3 gate + W122 A10 measured)",
+    "where": "execution-only; never a format field/index boundary/query boundary/algorithm selector"
+   }
+  ]
+ },
+ "range_invariance": {
+  "allowed_differences": [
+   "exec_range_dir provenance metadata",
+   "manifest/build journal/timing"
+  ],
+  "byte_span_equality": "required_exact",
+  "compared_range_sizes": [
+   "0",
+   "1048576",
+   "16777216"
+  ],
+  "evidence": {
+   "100gb_run": null,
+   "design_requirement": "same logical members and normalized query JSONL across execution range sizes; 100GB range invariance is a future gate requirement"
+  },
+  "fresh_a3_gate": {
+   "byte_spans_identical": null,
+   "compared_range_sizes": [
+    "whole_corpus_0",
+    "262144",
+    "4096"
+   ],
+   "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+   "logical_index_sha256_all_range_policies_equal": true,
+   "logical_members_equal_independent_oracle_writer": true,
+   "range_policy_members_identical": true,
+   "range_policy_normalized_jsonl_identical": {
+    "branch": true,
+    "count": true,
+    "next-token": true,
+    "query": true
+   }
+  },
+  "logical_index_equality": "required_exact",
+  "measured_a10_basis": "W122 A10: logical_index_sha256 9b8e8748... and logical members + normalized next-token/count/branch/query JSONL + byte spans identical across 0/1048576/16777216 (+mode3); verified read-only against the accepted W122/W126 receipts",
+  "query_jsonl_equality": "required_exact",
+  "required": true,
+  "w122_a10_range_invariance_ok": true
+ },
+ "review_metadata": {
+  "bounded_streaming_verifier": true,
+  "global_order_oracle": true,
+  "guard_evidence": true,
+  "index_object_model": true,
+  "no_100gb_build_or_container": true,
+  "path_unification": true,
+  "range_invariance": true,
+  "tier2_role": "oracle_only"
+ },
+ "schema": "sxgc-w128-bounded-verifier-design-confirmation-v1",
+ "tier2_role": "oracle_only"
+}

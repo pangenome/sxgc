@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-6bee6ff4-3800-439c-a8e2-c4a9b8233e5e-s0-0/xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w128/run/a3_gate_work/invalid/c_table_bad.xstk2 --patterns /mnt/nvme2n1/erikg/w128/run/a3_gate_work/one.pat --op next-token
+rc=1 wall_s=0.025819
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_C_TABLE_MISMATCH: C table disagrees with global BWT frequencies

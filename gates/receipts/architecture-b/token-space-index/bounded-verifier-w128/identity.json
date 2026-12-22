@@ -1,0 +1,45 @@
+{
+ "a10_container": "/mnt/nvme2n1/erikg/w126/a10/out/a10.xstk2",
+ "a10_container_read_only": true,
+ "a10_container_sha256": "cf0e8553ae6e18bef78a61a2eb4de5c51baf99c1ef628960f9abcc0884e9f4ee",
+ "base_main": "a909e90d2e1dd64aa9779744336e0c91d6950fc6",
+ "branch": "pi-subagents/worker-Lane-W128-streaming-bounded-independent-XSTK2-order-verifier-A3-A10-calibration-c04fabc7-6bee6ff-c10a-s0-t0",
+ "git_head_at_run": "a909e90d2e1dd64aa9779744336e0c91d6950fc6",
+ "git_status_porcelain": "?? gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/\n?? gates/token_space_xstk2_w128_bounded_verifier.py\n?? gates/xstk2_global_verify_streaming_w128.cpp",
+ "host": {
+  "nproc": 256,
+  "scratch_root": "/mnt/nvme2n1"
+ },
+ "lane": "W128",
+ "loadavg_end": [
+  9.36,
+  11.97,
+  16.47
+ ],
+ "loadavg_start": [
+  7.58,
+  13.36,
+  17.98
+ ],
+ "no_100gb_build_or_container": true,
+ "no_product_source_edit": true,
+ "no_push_or_merge": true,
+ "one_writer_isolated_worktree": true,
+ "product_source_diff_vs_base": {
+  "base_main": "a909e90d2e1dd64aa9779744336e0c91d6950fc6",
+  "git_diff_names_vs_base": [],
+  "ok": true
+ },
+ "schema": "sxgc-w128-bounded-verifier-identity-v1",
+ "streaming_verifier_binary_sha256": "4379d2e02e2ee5947b95d10867c35d48514bc3a74e0774350b4d48d6420797ea",
+ "streaming_verifier_source": "gates/xstk2_global_verify_streaming_w128.cpp",
+ "streaming_verifier_source_sha256": "acfc3666ca2a71a77bf5c5b8d423be676c4da2d51fac241e238715a62784ea9b",
+ "w119_reference_binary_sha256": "23afee31f895d71da4309ae2c8500e132223cbca5f7c2f9a7de6b0e653b76b1a",
+ "w119_reference_source_sha256": "96972391d86810edccc5ff5e79ae8d5553f1b61b4108bf71a9f76a9f9cd2917a",
+ "w122_accepted_verifier_json_sha256": "8eb05baba0cb8a4bf578802634bb48b858b1fac35ea789e712b861815e987358",
+ "w126_accepted_verifier_json_sha256": "b54c45b99f0f7d71fc8a6e1fc2d64705277ae7a92ab2b3e8559f864764671a03",
+ "w127_design_confirmation_sha256": "48c543804fb64243b94cb2d295404682f6a2d7b207ce61b7d21a18e9ea5cb58c",
+ "xsa_binary_bytes": 84761960,
+ "xsa_binary_path": "/home/erikg/worktrees/sxgc/pi-worktree-6bee6ff4-3800-439c-a8e2-c4a9b8233e5e-s0-0/xsa/target/release/xsa",
+ "xsa_binary_sha256": "8e2e29ae04776302bf8b0d8c18326f61ec52e44b557abb2eaba33f42bf491b5d"
+}

@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w128/run/a3_gate_work/bin/xstk2_container_lab make-invalid /mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2 /mnt/nvme2n1/erikg/w128/run/a3_gate_work/invalid/c_table_bad.xstk2 c_table_bad
+rc=0 wall_s=0.016104
+--- stdout ---
+MADE_INVALID kind=c_table_bad expect=TOKEN_INDEX_C_TABLE_MISMATCH

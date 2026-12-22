@@ -1,0 +1,239 @@
+{
+ "a10_credit8g": {
+  "accounted_le_credit": true,
+  "accounted_peak_bytes": 8443131374,
+  "certificate_equal_default_credit": true,
+  "credit_bytes": 8589934592,
+  "credit_gib": 8.0,
+  "label": "A10 10GB streaming verifier (8 GiB credit, eviction path)",
+  "lf_block_cache": {
+   "hits": 2216015253,
+   "misses": 239964566
+  },
+  "lf_row_bytes": 4,
+  "mode": "streaming_external_multipass",
+  "n": 2455979819,
+  "no_100gb_run": true,
+  "peak_rss_bytes": 8442494976,
+  "peak_rss_gib": 7.8627,
+  "peak_rss_kb": 8244624,
+  "peak_rss_le_credit": true,
+  "pos_row_bytes": 4,
+  "q_block_cache": {
+   "hits": 333642236362,
+   "misses": 1647937996
+  },
+  "rank_bucket_entry_bytes": 8,
+  "rank_buckets": 74,
+  "scratch_peak_bytes": 36839697285,
+  "scratch_peak_gib": 34.309642,
+  "time_v": {
+   "elapsed_wall": "44:37.30",
+   "major_faults": "0",
+   "max_rss_kb": "8244624",
+   "minor_faults": "124377463",
+   "percent_cpu": "902",
+   "sys_s": "18809.49",
+   "user_s": "5351.15"
+  },
+  "timings_s": {
+   "docs_tables": 0.011632,
+   "lf_build": 103.153346,
+   "lf_traversal": 1325.391836,
+   "q_build": 0.834198,
+   "tier1_stream_compare": 64.114373,
+   "total": 2677.295273,
+   "wavelet_check": 0.488928,
+   "wavelet_decode": 15.719669
+  },
+  "total_wall_s": 2677.295273
+ },
+ "a10_default": {
+  "accounted_le_credit": true,
+  "accounted_peak_bytes": 25621829064,
+  "certificate_equal_accepted_w122": true,
+  "credit_bytes": 25769803776,
+  "credit_gib": 24.0,
+  "label": "A10 10GB streaming verifier (default 24 GiB credit)",
+  "lf_block_cache": {
+   "hits": 2453581401,
+   "misses": 2398418
+  },
+  "lf_row_bytes": 4,
+  "mode": "streaming_external_multipass",
+  "n": 2455979819,
+  "no_100gb_run": true,
+  "peak_rss_bytes": 25549074432,
+  "peak_rss_gib": 23.7944,
+  "peak_rss_kb": 24950268,
+  "peak_rss_le_credit": true,
+  "pos_row_bytes": 4,
+  "q_block_cache": {
+   "hits": 333865115940,
+   "misses": 1425058418
+  },
+  "rank_bucket_entry_bytes": 8,
+  "rank_buckets": 74,
+  "rss_reduction_factor_vs_w119_linear": 1.794,
+  "scratch_dir_used": "/mnt/nvme2n1/erikg/w128/scratch_a10",
+  "scratch_peak_bytes": 36839697285,
+  "scratch_peak_gib": 34.309642,
+  "scratch_root_fs": "nvme2 (/mnt/nvme2n1)",
+  "time_v": {
+   "elapsed_wall": "34:09.02",
+   "major_faults": "0",
+   "max_rss_kb": "24950268",
+   "minor_faults": "131344591",
+   "percent_cpu": "935",
+   "sys_s": "13486.26",
+   "user_s": "5674.82"
+  },
+  "timings_s": {
+   "docs_tables": 0.01189,
+   "lf_build": 105.16245,
+   "lf_traversal": 846.878151,
+   "q_build": 0.983149,
+   "tier1_stream_compare": 60.512669,
+   "total": 2049.0126,
+   "wavelet_check": 0.49226,
+   "wavelet_decode": 15.505781
+  },
+  "total_wall_s": 2049.0126,
+  "w119_w122_linear_peak_rss_bytes": 45827223552
+ },
+ "a3": {
+  "accounted_le_credit": true,
+  "accounted_peak_bytes": 33720320,
+  "credit_bytes": 25769803776,
+  "credit_gib": 24.0,
+  "label": "A3 streaming verifier",
+  "lf_block_cache": {
+   "hits": 836007,
+   "misses": 613
+  },
+  "lf_row_bytes": 3,
+  "mode": "streaming_external_multipass",
+  "n": 835804,
+  "peak_rss_bytes": 45596672,
+  "peak_rss_gib": 0.0425,
+  "peak_rss_kb": 44528,
+  "peak_rss_le_credit": true,
+  "pos_row_bytes": 3,
+  "q_block_cache": {
+   "hits": 38917820,
+   "misses": 4904
+  },
+  "rank_bucket_entry_bytes": 8,
+  "rank_buckets": 1,
+  "scratch_dir_used": "/mnt/nvme2n1/erikg/w128/run/scratch",
+  "scratch_peak_bytes": 11701256,
+  "scratch_peak_gib": 0.010898,
+  "scratch_root_fs": "nvme2 (/mnt/nvme2n1)",
+  "timings_s": {
+   "docs_tables": 0.001637,
+   "lf_build": 0.046893,
+   "lf_traversal": 0.105786,
+   "q_build": 0.000239,
+   "tier1_stream_compare": 0.026737,
+   "total": 0.407025,
+   "wavelet_check": 0.00188,
+   "wavelet_decode": 0.099787
+  },
+  "total_wall_s": 0.407025,
+  "w119_reference_peak_rss_kb": 29316
+ },
+ "credit_policy": {
+  "bounded_le_stage_credit_intent": true,
+  "default_credit_bytes": 25769803776,
+  "default_credit_gib": 24,
+  "fail_closed_refusal": "W128_VERIFIER_CREDIT_REFUSED (Budget::charge)",
+  "no_implicit_cap_relaxation": true,
+  "projected_tree_rss_le_256gib": true,
+  "stage_credit_intent_bytes": 34359738368,
+  "stage_credit_intent_gib": 32,
+  "tree_cap_bytes": 274877906944,
+  "tree_cap_gib": 256
+ },
+ "lane": "W128",
+ "measurement_notes": [
+  "A3/A10 verifier runs are read-only on the container/Tier-1 assets; scratch under /mnt/nvme2n1 (not /tmp).",
+  "A10 default credit run peak RSS 24950268 kB = 23.79 GiB <= 24 GiB charged credit; W119 linear verifier measured 44,753,148 kB (44.75 GB) on the same container type.",
+  "A10 8 GiB credit run peak RSS 8244624 kB = 7.86 GiB <= 8 GiB charged credit and identical certificate (eviction path validated).",
+  "LF miss pread cost basis: credit8g minus default LF cache misses (237,566,148) and LF traversal wall (478.5 s) -> 2014.2 ns/miss; used for the 100GB projection.",
+  "Order Q block-cache miss scaling uses (1 - slots/q_blocks) at 100GB vs the measured A10 geometric hit ratio; measured A10 per-thread cache hits/misses recorded in a10_default.",
+  "100GB verifier memory/scratch/wall are projections only; no 100GB verifier/build/container/raw-tokenization run was performed.",
+  "Verifier scratch projection ~366 GiB is temporary post-build gate scratch on nvme2 (free 5.1 TB); it is separate from the product build's 256 GB scratch cap and does not relax it.",
+  "Streaming verifier wall is slower than the W119 in-RAM verifier (A10 2049 s vs 457-629 s accepted) by design: it exchanges linear RAM for bounded charged credit, external scratch and bounded block-cache preads."
+ ],
+ "projection_100gb": {
+  "N": 24559852098,
+  "credit_bytes": 25769803776,
+  "credit_gib": 24.0,
+  "geometry": {
+   "bitmap_bytes": 3069981513,
+   "bucket_entry_bytes": 8,
+   "lf_blocks_4k": 29980289,
+   "lf_cache_hit_ratio": 0.1817,
+   "lf_cache_slots": 5447596,
+   "lf_width_bytes": 5,
+   "packed64": true,
+   "pos_width_bytes": 5,
+   "positions_array_bytes": 167772160,
+   "q_blocks_4k": 17988173,
+   "q_cache_hit_ratio": 0.0107,
+   "q_slots_per_thread_32t": 192647,
+   "q_symbol_bytes": 3,
+   "rank_buckets": 732,
+   "rows_per_bucket": 33554432
+  },
+  "memory": {
+   "accounted_peak_bytes_bound": 25769803776,
+   "accounted_peak_gib": 24.0,
+   "bounded_le_32gib_stage_credit": true,
+   "note": "process RSS bounded by charged credit (no data mmap); threads share the same process",
+   "projected_process_rss_gib": 24.0,
+   "projected_tree_rss_gib": 26.0,
+   "tree_rss_cap_gib": 256,
+   "tree_rss_le_cap": true
+  },
+  "projection_only_no_100gb_run": true,
+  "scratch": {
+   "bucket_bytes": 196478816784,
+   "lf_bytes": 122799260490,
+   "note": "verifier scratch is temporary post-build gate scratch on nvme2, separate from the product build's 256 GB scratch cap; nvme2 free 5.1 TB clears it",
+   "peak_decode_bytes": 147359112588,
+   "peak_decode_gib": 137.24,
+   "peak_walk_bytes": 392957633568,
+   "peak_walk_gib": 365.97,
+   "q_bytes": 73679556294
+  },
+  "wall_s": {
+   "lf_walk_base_part_s": 8420.5,
+   "lf_walk_miss_part_s": 40480.4,
+   "lf_walk_total_s": 48900.9,
+   "measured_a10_total_s": 2049.0126,
+   "note": "projection is dominated by the single-threaded bounded-RSS LF cycle walk (random 4KiB block-cache preads over the external LF extent); no 100GB verifier run was performed",
+   "order_full_plus_sample_projected_s": 7521.6,
+   "q_miss_scale_vs_a10": 1.108,
+   "stage_projection": {
+    "docs_tables": 0.1,
+    "lf_build": 1051.6,
+    "order_full_plus_sample": 7521.6,
+    "tier1_stream_compare": 605.1,
+    "wavelet_check": 4.9,
+    "wavelet_decode": 155.1
+   },
+   "total_projection_h": 16.18,
+   "total_projection_s": 58239.4
+  }
+ },
+ "schema": "sxgc-w128-verifier-memory-scratch-wall-ledger-v1",
+ "w127_open_blocker": {
+  "cap_bytes": 274877906944,
+  "linear_100gb_projection_bytes": 458273241413,
+  "over_cap": true,
+  "projection_basis": "emender_review_w127.json open_blocker; linear bytes/symbol scaling of the W119/W122/W126 verifier",
+  "w119_w126_verifier_a10_max_rss_bytes": 45827223552,
+  "w119_w126_verifier_a10_max_rss_kb": 44753148
+ }
+}
