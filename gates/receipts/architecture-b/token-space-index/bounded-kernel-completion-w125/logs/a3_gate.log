@@ -1,0 +1,8 @@
+[12:32:37] xsa=/home/erikg/worktrees/sxgc/pi-worktree-446692b1-0be8-4524-b7ac-a67d7ad5ee37-s0-0/xsa/target/release/xsa sha256=2b4b51ba130ab75b10886bd87684681632e37b3c0d06f10d28b5829bb208ac83
+[12:32:52] build k0 ok bytes=2983904 wall=2.04 rss_kb=179208
+[12:32:54] build k262144 ok bytes=2984696 wall=2.01 rss_kb=188932
+[12:32:56] build k4096 ok bytes=3002392 wall=1.98 rss_kb=173068
+[12:33:01] build direct_validated ok bytes=2991512 wall=2.21
+[12:33:01] build tier1 ok bytes=2981072 wall=0.52
+[12:33:18] W104 A3 product gate mechanical PASS with guard blocker; whole-product guard forbidden=370 new XSTK2 module class-iii=0 registered refusal adapters=82
+[12:33:18] gate wall=40.71s; receipt=/mnt/nvme2n1/erikg/w125/a3out

@@ -1,0 +1,70 @@
+{
+ "a10_measured_corrected_extents": {
+  "a10_output_bytes": 6230545696,
+  "a10_tree_rss_peak_kb": 70191684,
+  "a10_wall_s": 5022.295,
+  "cap": {
+   "scratch_max_bytes": 32000000000,
+   "tree_rss_max_bytes": 137438953472,
+   "wall_max_s": 21600,
+   "xstk2_max_bytes": 8000000000
+  },
+  "dir_walk_peak_bytes": 16271937937,
+  "p1_tail_stats": {
+   "tail_budget_resident": 4294967296,
+   "tail_bytes": 21299072720,
+   "tail_spill_bytes": 0,
+   "tied_keys": 4439518,
+   "tied_occurrences": 72155105
+  },
+  "peak_composition": "t=3507.85s during S.pak->Q.ids reverse pass: S.pak 7.37 GB + Q.ids (growing) + docs.spool; P1 thereafter: Q.ids 9.824 GB + parse.u64 pending 0.635 GB + naming.records (unlinked, mapped) 3.176 GB + occ.ends",
+  "reported_cpp_ledger_peak_bytes": 4446744336,
+  "true_scratch_peak_bytes": 16304443793,
+  "unlinked_or_mapped_extra_peak_bytes": 3176251580
+ },
+ "charged_stage_ledger_100gb_projection": {
+  "output_projection": 62305888788,
+  "parse_scratch_charged": 75296648858,
+  "peak": 209142490725,
+  "q_col": 98239408456,
+  "s1": 172176881086,
+  "s2": 206013490757,
+  "s3": 188170560992,
+  "s4": 209142490725,
+  "s5": 124605103733,
+  "wavelet_member": 58713396721
+ },
+ "charged_stage_ledger_a10": {
+  "output_projection": 6230575203,
+  "parse_scratch_charged": 29053774928,
+  "peak": 42011612512,
+  "q_col": 9823919340,
+  "s1": 17217564221,
+  "s2": 42011612512,
+  "s3": 18741136237,
+  "s4": 20914203280,
+  "s5": 12460314553,
+  "wavelet_member": 5871326990
+ },
+ "lane": "W125",
+ "note": "charged stage ledger (bounded.rs charge_stage_ledger) vs measured A10 true extents under corrected accounting; S2 now charges a fixed 4 GiB resident tail credit + 24 GB single-group spill ceiling (conservative upper bound) while the measured live tail extent is zero-spill (every group <= 4 GiB). S3/S4/S5 remain in-RAM (not streamed) and are explicit blockers for 100GB.",
+ "query_open_rss_comparison": {
+  "note": "streaming open removes the whole-container read_to_end buffer and the second wavelet copy; the extra query RSS is on-demand document re-tokenization",
+  "w124_next_token_count_branch_kb": 12488196,
+  "w124_query_kb": 12490896,
+  "w125_next_token_count_branch_kb": {
+   "branch": 6737196,
+   "count": 6738956,
+   "next-token": 6734860
+  },
+  "w125_query_kb": 8501252
+ },
+ "remaining_100gb_blockers": [
+  "S3 expansion in RAM",
+  "S4 wavelet/LF self-check in RAM",
+  "S5 pack/publish whole-container Vec",
+  "100GB preflight/oracle acceptance + operator go-ahead"
+ ],
+ "s2_100gb_projected_resident": "fixed 4 GiB tail credit + bounded stripe controls <= 32 GiB (independent of n); whole-N 8n decode removed",
+ "schema": "sxgc-w125-memory-ledger-v1"
+}

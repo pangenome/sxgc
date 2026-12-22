@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w125/a10gate_work/bin/xstk2_container_lab make-invalid /mnt/nvme2n1/erikg/w125/a3work/build_k0/a3.xstk2 /mnt/nvme2n1/erikg/w125/a10gate_work/invalid/codec2.xstk2 codec2
+rc=0 wall_s=0.015669
+--- stdout ---
+MADE_INVALID kind=codec2 expect=TOKEN_INDEX_UNSUPPORTED_MEMBER

@@ -567,3 +567,101 @@ Consequently **no 100GB readiness/acceptance is claimed**, and the 100GB build
 remains unauthorized: S2/S3/S4/S5 and the streaming open are prerequisites for
 any 100GB run, together with a separate 100GB preflight/oracle acceptance and
 operator go-ahead.
+
+---
+
+## 10. W125 bounded-kernel completion addendum (S2 streaming decode + bounded tails, streaming query open, corrected accounting)
+
+**Lane W125** (base `270acbf0`; isolated worktree, one writer; no push/merge; **no
+100 GB build/container**). Receipt:
+`gates/receipts/architecture-b/token-space-index/bounded-kernel-completion-w125/`.
+No cap was relaxed; the A10 32 GB scratch cap is enforced on the **corrected
+true-extent union**. Acceptance is **not** claimed here; Emender/operator review
+required.
+
+### 10.1 Implemented in W125 (verified)
+
+- **S2 `pfp_parse ids` streaming decode** (`xsa/runtime/pfp/parse.cpp`): the
+  packed `XSCIDS01` lower tape stays mapped read-only instead of being decoded
+  into a whole-`N` `u64[n]` array (`8n` = 19.65 GB at A10, 196.5 GB projected at
+  100 GB). `scan_cuts_packed` scans bounded stripes with the `W=8` trigger
+  lookahead carry per lane; root-scatter prefix words use
+  `prefix_occurrence_packed` on the mapped packed tape; every decoded symbol is
+  validated against the header alphabet. `pfp_naming_workspace_bytes` is now a
+  fixed resident credit (4 GiB tail credit + bounded stripe controls `<= 32 GiB`)
+  independent of `n`, so 100 GB no longer refuses S2 workspace before
+  allocation. `run_tool` forwards the stage's own stderr (`PFP_ID_PARSE` /
+  `PFP_GATHER` / `PFP_LIFT` reported scratch ledger and tail stats) to the build
+  log.
+- **S2 bounded batched ambiguous-tail compare**: tied prefix groups (equal first
+  two prefix words) are refined **one group at a time** into one reused arena:
+  fixed **4 GiB resident tail credit**; a single group over it spills to one
+  reused extent capped at the declared **24 GB ceiling** and fails closed above
+  it. The whole-`m` ambiguous-tail gather/spill (21.30 GB at A10) is gone. The
+  exact comparator (`Tails::word`), ordinal tie-break and multiplicities are
+  byte-identical to W124 (verified on the 100 MB `Q.ids` fixture, a synthetic
+  deterministic recursive 3-level chain, forced-spill variants of both, and the
+  A10 logical digest `9b8e8748…`).
+- **Streaming query open** (`xsa/src/xstk2.rs`,
+  `WaveletGlobal::from_file_region` in `xsa/src/symbol_expansion.rs`): header,
+  footer and directory are read over bounded `pread`; padding, member SHA-256
+  and sharded-magic checks stream over bounded blocks in the original order;
+  the wavelet member is parsed directly from its container file region into the
+  one retained copy (no whole-container `read_to_end` buffer, no second wavelet
+  copy). All refusal names/precedence are preserved (A3 refusal battery + A10
+  42/42 corruption battery pass). A10 query RSS: next-token/count/branch
+  6.73–6.74 GB (W124 12.49 GB), `query` 8.50 GB (remainder is on-demand document
+  re-tokenization).
+- **Corrected scratch accounting** (`gates/w119_build_run.py`): the monitor
+  charges the union, keyed by `(st_dev, st_ino)`, of directory-walk live files,
+  open fds (including `(deleted)`), and file-backed `/proc/<pid>/maps` extents
+  under the scratch root (including `(deleted)`); the cap is enforced on this
+  true-extent union and the reported C++ ledger peaks are recorded. 100 MB
+  self-test: corrected total 134,996,625 B = dir walk 109,994,738 B +
+  unlinked/mapped 31,375,744 B (the unlinked `naming.records` extent `m*40` is
+  now visible).
+
+### 10.2 A10 proof under corrected accounting (W125)
+
+Single direct mode-2 `k=0` build on nvme2 scratch (`-j 16`, no flags/env):
+rc 0, wall **5022.295 s** (loadavg 98.11→15.12), output **6,230,545,696 B**
+(`bb03741e…`), logical index SHA `9b8e8748…` == W122 pin, tree RSS peak
+70,191,684 KB (S3/S4 still in RAM, see §10.3), and **corrected true scratch peak
+16,304,443,793 B <= 32,000,000,000 B** (dir-walk peak 16,271,937,937 B at the
+S.pak→Q.ids reverse pass; unlinked/mapped peak 3,176,251,580 B = unlinked
+`naming.records` during P1; reported C++ scratch ledger peak 4,446,744,336 B;
+A10 P1 tail volume 21,299,072,720 B with `tail_spill_bytes=0`). The A10 gate
+(`gates/token_space_xstk2_w125_gate.py`, wall 2119.7 s) is exact: frozen
+Tier-2 42/42, depth 40/40, 88 probes, direct-vs-Tier-1 spans equal, 42/42
+refusals, independent global-order/sequence verifier, no mutation, guard
+effective 0 under the existing narrow W104 baseline exception.
+
+Required regressions all exact: A3 `69fb6de6…` (range invariance 0/262144/4096,
+independent all-N oracle, 38/38 Tier-2, deterministic rebuild, refusals);
+100 MB/1 GB byte SXI2 pins `ee8d83b1…` (91,598,584 B) / `5aa10bac…`
+(846,903,896 B); 100 MB direct token `39bf09c4…`; cargo test release 162
+passed / same 5 pre-existing failures / 0 new.
+
+### 10.3 Still blocked in W125 (explicit; no 100 GB readiness claim)
+
+1. **S3 streaming stable MSD distribution expansion + sequential BWT/SA emit**
+   is not implemented: `expand_owned_offsets` still materialises `occ_of_pos`,
+   `order` and the symbol tape in RAM. A10 fits the 128 GiB tree-RSS gate cap
+   (measured 70.19 GB) but exceeds the declared 32 GiB S3 stage credit in RAM.
+2. **S4 streaming 17-level wavelet + streaming single-cycle LF-walk self-check**
+   is not implemented: wavelet levels and the `lf`/`rev` BWT-inversion
+   self-check are still built in RAM.
+3. **S5 streaming container pack/publish** (no whole-container `Vec`) is not
+   implemented: `build_xstk2_bytes` still builds the wavelet member and the
+   whole container bytes in memory.
+4. **Actual 100 GB build remains unauthorized**: S3/S4/S5 streaming kernels, a
+   fresh 100 GB preflight/oracle plan acceptance and a separate operator
+   go-ahead are still required. No 100 GB Tier-2/G4, Pile, serving or scale
+   claim is made.
+
+Also recorded honestly: the C++ single-group tail refinement is sequential per
+tied prefix group (exact and bounded; a 100 GB wall must be re-measured from the
+implementation). The S2 charged ledger still includes the declared 24 GB
+single-group spill ceiling as a conservative upper bound (S0 charged peak A10
+~42.01 GB, 100 GB S4 209.14 GB, both versus the 256 GB provisional cap); the
+measured A10 true extents are 16.30 GB.

@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w125/a10gate_work/bin/xstk2_container_lab make-invalid /mnt/nvme2n1/erikg/w125/a3work/build_k0/a3.xstk2 /mnt/nvme2n1/erikg/w125/a10gate_work/invalid/term_count2.xstk2 term_count2
+rc=0 wall_s=0.016953
+--- stdout ---
+MADE_INVALID kind=term_count2 expect=TOKEN_INDEX_TERM_POLICY_INVALID
