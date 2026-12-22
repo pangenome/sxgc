@@ -1,0 +1,87 @@
+{
+  "schema": "sxgc-token-space-index-operator-go-ahead-100gb-gate-w130-v1",
+  "created_utc": "2026-12-22T21:37:14Z",
+  "recorded_in": "SXGC main",
+  "operator": "operator (via Emender relay)",
+  "approval_statement": "OPERATOR GO-AHEAD RECORDED: operator explicitly authorizes launching the actual 100GB global XSTK2 gate run per accepted W129 plan (record this in SXGC main approval receipt).",
+  "authorized_scope": {
+    "actual_100gb_global_xstk2_gate_run": true,
+    "per_accepted_plan": "W129 docs/100gb-gate-preflight-plan-w129.md + gate_plan.json + emender_review_w129.json",
+    "no_100gb_tier2_g4_pile_serving_scale_claim": true,
+    "no_product_source_edits": true,
+    "no_tier1_tier2_raw_map_mutation": true,
+    "tier2_role": "oracle_only_read_only",
+    "no_cap_relaxation": true
+  },
+  "tokenizer_bundle": {
+    "tokenizer_json_path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "tokenizer_json_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508d7526bf6300",
+    "tokenizer_config_path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "tokenizer_config_sha256": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a",
+    "vocab_sha256": "865b2fe998843435177058318fe61ebac2db3ab2fe15324ebb5c01a6dec9fe85",
+    "vocab_size": 100278,
+    "implementation": "tokenizers 0.22.2",
+    "input_mode": "direct_bound_tokenizer mode2 spans default",
+    "no_a100_tier1_sidecar": true
+  },
+  "inputs": {
+    "raw": "/mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt",
+    "raw_bytes": 100000000000,
+    "raw_sha256": "de79fe96057b604a71513770111f246ab0e936d3cf56415bcc5a43bba60bbbfd",
+    "docs_map": "/mnt/nvme2n1/erikg/pilemap100",
+    "docs_map_manifest_sha256": "65cce20598b1dacbe4a6301d390c323646391ca7e42c43d91b400364e341761e",
+    "docs_map_seps_sha256": "daab7cf7ab5772b3ef56ca32fe6428a8df5759ec962069aefb8325cda283f4d4",
+    "docs_map_meta_sha256": "ae89d3d8d231040a61594488157dbb29e033950a0e88db7fd788f862b71de135",
+    "doc_count": 16119767,
+    "partial_tail": true
+  },
+  "accepted_plan_receipts": {
+    "emender_review_w129": "gates/receipts/architecture-b/token-space-index/emender_review_w129.json",
+    "emender_review_w129_sha256": "90cc8a63b7d103478337cfc6131800e3f3db3b83e2b88b03a0dfd5182ae5a551",
+    "gate_plan": "gates/receipts/architecture-b/token-space-index/100gb-gate-preflight-plan-w129/gate_plan.json",
+    "gate_plan_sha256": "3f9e715e067cf4a313f13a282c0272f9ac73f56a7564e0bbf6c799fe7028f837",
+    "plan_doc": "docs/100gb-gate-preflight-plan-w129.md",
+    "plan_doc_sha256": "2a45ea56504d58dcae209324c34025531490296b25c6eaeb902b3504f072416d"
+  },
+  "caps": {
+    "xstk2_storage_max_bytes": 80000000000,
+    "build_scratch_order_metadata_max_bytes": 256000000000,
+    "peak_build_rss_max_bytes": 274877906944,
+    "build_wall_max_s": 86400,
+    "stage_resident_credit_max_bytes": 34359738368,
+    "verifier_credit_bytes": 25769803776,
+    "verifier_process_rss_max_bytes": 34359738368,
+    "verifier_tree_rss_max_bytes": 274877906944,
+    "verifier_wall_max_s": 86400,
+    "verifier_temporary_scratch_max_bytes": 429496729600,
+    "combined_pre_run_planning_bound_bytes": 765469959831,
+    "no_tmp_scratch": true
+  },
+  "oracle_plan": {
+    "script": "gates/token_space_stream_oracle_w123.py",
+    "script_sha256": "aca68bf08e82db8457a5485244736ad0b1234bccabeb4a82b0480e8387eab0a7",
+    "ids_file": "gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_100gb_patterns.ids",
+    "ids_file_sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd",
+    "canonical_patterns_sha256": "ad58040ead0fd89ad9bc310e6cfd019aa1f9254217e493aa39e3ce384b127a5c",
+    "pattern_count": 122,
+    "mandatory_on_100gb_raw": true,
+    "exact_query_digest_equality_required": true,
+    "skip_tier1_compare_policy": "permitted only because no 100GB Tier-1 stream exists; must be paired with mandatory oracle-digest equality, no silent skip"
+  },
+  "verifier": {
+    "source": "gates/xstk2_global_verify_streaming_w128.cpp",
+    "source_sha256": "acfc3666ca2a71a77bf5c5b8d423be676c4da2d51fac241e238715a62784ea9b",
+    "credit_bytes": 25769803776,
+    "skip_tier1_compare": true,
+    "scratch_placement": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/scratch-verify (primary; alternate nvme1)"
+  },
+  "execution_conditions": [
+    "build first; separate read-only verify strictly after build; oracle after verify",
+    "record per-phase caps/walls/scratch/RSS/loadavg and named aborts",
+    "detached/protected process handling; retain logs/records",
+    "PID-only process-group stop rules; no pkill/pgrep/killall/pattern kills",
+    "no product/source/Tier1/Tier2/raw/map mutation; guard effective0",
+    "no 100GB Tier2/G4/Pile/serving/scale claim; Tier2 oracle_only/read-only"
+  ],
+  "launch_status": "authorized_to_launch_detached_actual_100gb_gate"
+}
