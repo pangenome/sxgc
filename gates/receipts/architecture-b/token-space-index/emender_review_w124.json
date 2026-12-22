@@ -1,0 +1,89 @@
+{
+  "created_utc": "2026-12-22T12:10:23Z",
+  "schema": "sxgc-token-space-index-emender-review-w124-v1",
+  "status": "w124_accepted_partial_evidence_only; not_full_w124_acceptance; no_100gb_readiness; w125_completion_lane_authorized",
+  "decision": "ACCEPT as partial bounded-kernel implementation evidence only (not full W124 acceptance, no 100GB readiness). APPROVE/launch follow-up bounded-kernel completion lane (NO actual 100GB build/container).",
+  "base_main": "364a7da6",
+  "merged_commit": "e1078d0d",
+  "docs_commit": "0d2cbc4b",
+  "w124_worker_commits": ["c673feb7", "547a2b40"],
+  "design": "docs/bounded-100gb-xstk2-design-w123.md",
+  "design_sha256": "d6a3ac9503f5e3c5c68e7b1673921ef931124aa2283b006d76ac722ba3395922",
+  "receipt": "gates/receipts/architecture-b/token-space-index/bounded-kernel-impl-w124/",
+  "receipt_sha256": {
+    "README.md": "310be0bc1ce66e390cbb650b761f5b735c459674dbbaf86264d304a0b7fcbf1d",
+    "checks.json": "35830ed0852e422bc1b4ee96f6760b448fb969d604415f8b2ed88a4b8d7ca363",
+    "MANIFEST.sha256": "886f7d1daa31eb6e5d189621a922d246783ea2ed24237895fa2ed4fcaa7575c5"
+  },
+  "confirmed_partial_progress": {
+    "s0_charged_budget_before_allocation": true,
+    "s0_refusal_names": true,
+    "s1_streaming_tokenize_3b_s_q_ids_docs_spool": true,
+    "no_index_order_tape_or_u64_copy": true,
+    "a3_logical_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+    "token_100mb_logical_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+    "byte_pins": {
+      "100MB": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+      "1GB": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b"
+    },
+    "a10_logical_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+    "a10_checks": {
+      "tier2": "42/42",
+      "depth": "40/40",
+      "probes": "88",
+      "direct_vs_tier1_spans": true,
+      "refusals": "42/42",
+      "independent_verifier": true
+    },
+    "guard": {"raw_forbidden": 370, "effective_forbidden": 0},
+    "cargo_release_tests": {"passed": 161, "same_preexisting_failures": 5},
+    "no_100gb_build_container_or_mutation": true
+  },
+  "a10_scratch_cap_blocker": {
+    "real_and_not_waived": true,
+    "monitor_reported_bytes": 31783946917,
+    "true_concurrent_extents_approx_bytes": 35541403216,
+    "over_w122_a10_cap_bytes_approx": 3541403216,
+    "w122_a10_cap_bytes": 32000000000,
+    "causes": [
+      "unlinked naming.records extent kept mapped (monitor directory walk misses it)",
+      "whole-volume spilled ambiguous.tails under 32 GiB S2 stage credit"
+    ],
+    "required_fix": [
+      "implement S2 streaming decode + bounded batched/streamed ambiguous-tail compare",
+      "fix scratch monitor to count unlinked/mapped extents",
+      "re-run A10 single direct-mode2 build under corrected accounting and prove true peak <=32GB (or seek explicit operator cap amendment; do not silently relax)"
+    ],
+    "current_main_not_a10_scratch_cap_accepted": true
+  },
+  "approved_followup_lane": {
+    "name": "W125 bounded-kernel completion (NO actual 100GB build/container)",
+    "implement": [
+      "S2 C++ pfp_parse streaming decode",
+      "bounded/streamed ambiguous-tail compare",
+      "S3 streaming MSD distribution expansion + sequential BWT/SA emit",
+      "S4 streaming wavelet + streaming LF-walk self-check",
+      "S5 streaming pack/publish",
+      "streaming query open",
+      "corrected scratch monitor counting unlinked/mapped extents"
+    ],
+    "preserve": [
+      "one global SymbolTape/TERM/SEP/no shards",
+      "exact v1 schema/accounting",
+      "range invariance",
+      "XSTK1/SXI2 refusals",
+      "byte SXI2 pins",
+      "nvme2/nvme1 scratch not /tmp",
+      "guard effective0",
+      "no Tier1/Tier2/raw/map mutation"
+    ],
+    "required_regression_gates": [
+      "A3 69fb6de6…",
+      "A10 9b8e8748… + full probes",
+      "100MB/1GB byte pins",
+      "A10 10GB single direct-mode2 true scratch <=32GB + same logical digest 9b8e8748…",
+      "guard effective0"
+    ],
+    "100gb_status": "actual 100GB build still requires complete S0-S5 acceptance + W123/100GB preflight/oracle plan acceptance + separate operator go-ahead; no 100GB Tier2/G4/serving/scale"
+  }
+}
