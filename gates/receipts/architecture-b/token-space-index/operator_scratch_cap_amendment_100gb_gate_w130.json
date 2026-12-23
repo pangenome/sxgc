@@ -1,0 +1,29 @@
+{
+  "schema": "sxgc-token-space-index-operator-scratch-cap-amendment-w130-v1",
+  "created_utc": "2026-12-23T19:19:25Z",
+  "recorded_in": "SXGC main",
+  "operator": "operator (direct chat instruction)",
+  "operator_statement": "Okay, I, I don't. I don't really want to kill it. I mean, we, we have the scotch for this. We don't have to freak out and get weird about it. Yeah, instead of freaking out and getting weird about it, what we can do is is be a little more flexible.",
+  "scope": "W130 actual 100GB global XSTK2 gate (attempt 1 failed closed at scratch union 256,013,304,158 B > 256,000,000,000 B cap; no container published; no wall-time failure)",
+  "decision": "Explicitly approve a flexible build scratch cap for the actuaL 100GB gate run; do not kill the build merely for slightly exceeding the prior 256GB scratch cap. Relaunch fresh with an amended explicit build scratch cap.",
+  "amended_caps": {
+    "xstk2_storage_max_bytes": 80000000000,
+    "build_scratch_order_metadata_max_bytes": 320000000000,
+    "peak_build_rss_max_bytes": 274877906944,
+    "verifier_credit_bytes": 25769803776,
+    "verifier_process_rss_max_bytes": 34359738368,
+    "verifier_tree_rss_max_bytes": 274877906944,
+    "verifier_temporary_scratch_max_bytes": 429496729600,
+    "build_wall_time_kill_disabled": true,
+    "combined_pre_run_planning_bound_bytes": 892982880227
+  },
+  "prior_cap": 256000000000,
+  "new_cap": 320000000000,
+  "headroom_over_attempt1_peak_bytes": 63986695690,
+  "notes": [
+    "Attempt 1 reached a corrected scratch union of 256,013,304,158 B (13,304,158 B over the old 256GB cap) while still building; it did not fail on wall time.",
+    "Operator explicitly instructed not to be rigid about killing the build and approved more flexibility with scratch space; new explicit scratch cap is 320,000,000,000 B.",
+    "All other resource caps remain unchanged; verifier temporary scratch remains <=400 GiB separate from build scratch; no /tmp scratch; no product/Tier1/Tier2/raw/map mutation; no 100GB Tier2/G4/Pile/serving/scale claim.",
+    "Relaunch starts a fresh build from canonical inputs under the amended caps; no silent cap relaxation, both attempt-1 failure evidence and this amendment are recorded."
+  ]
+}

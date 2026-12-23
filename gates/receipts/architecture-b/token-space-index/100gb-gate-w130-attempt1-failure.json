@@ -1,0 +1,20 @@
+{
+  "schema": "sxgc-token-space-index-100gb-gate-attempt1-failure-w130-v1",
+  "created_utc": "2026-12-23T19:19:25Z",
+  "lane": "W130",
+  "attempt": 1,
+  "status": "FAILED_CLOSED_BUILD_SCRATCH_CAP",
+  "reason": "corrected build scratch union 256,013,304,158 B exceeded prior explicit 256,000,000,000 B cap by 13,304,158 B",
+  "failure_utc": "2026-12-23T12:08:20Z",
+  "not_wall_time": true,
+  "build_started_utc": "2026-12-22T21:48:50Z",
+  "build_elapsed_before_kill_s": 51600,
+  "killed_pids": [52583, 52585],
+  "output_published": false,
+  "container_exists": false,
+  "gate_root_attempt1_archive": "/mnt/nvme2n1/erikg/xstk2-100gb-gate-attempt1-failed",
+  "state_sha256": "c6178c4ea1efc45b466f6bb29c6cd4cf0db4a5b4adbf78d417a9fbf5cf8866b8",
+  "failure_sha256": "a88d012ec5ff39c24b72adca906dbbf6cd4b9ef9844fc3c95e589fc0d92a4b9b",
+  "monitor_sha256": "9e3463134dbad3ce82ab31ca4d0dae247e44c6baccb9a1667bad41c1c164dd7d",
+  "operator_followup": "operator instructed flexibility with scratch capacity and amended build scratch cap to 320,000,000,000 B for a fresh attempt 2; no silent relaxation and no container from attempt 1"
+}

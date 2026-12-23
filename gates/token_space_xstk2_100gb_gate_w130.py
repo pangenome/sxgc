@@ -62,7 +62,7 @@ ORACLE_SRC_SHA = "aca68bf08e82db8457a5485244736ad0b1234bccabeb4a82b0480e8387eab0
 
 BUILD_CAPS = {
     "xstk2_storage_max_bytes": 80_000_000_000,
-    "scratch_order_metadata_max_bytes": 256_000_000_000,
+    "scratch_order_metadata_max_bytes": 320_000_000_000,  # operator 2026-12-23 scratch-cap amendment
     "peak_build_rss_max_gib": 256,
     "peak_build_rss_max_bytes": 274_877_906_944,
     "build_wall_max_s": 10 ** 9,  # operator 2026-12-23 wall extension: no >24h failure
@@ -75,7 +75,7 @@ VERIFIER_CAPS = {
     "scratch_max_bytes": 429_496_729_600,
     "wall_max_s": WALL_KILL_LIMIT_S,
 }
-COMBINED_FREE_FLOOR = 765_469_959_831
+COMBINED_FREE_FLOOR = 892_982_880_227
 STAGE_CREDIT_INTENT = 34_359_738_368
 
 STATE = {}
