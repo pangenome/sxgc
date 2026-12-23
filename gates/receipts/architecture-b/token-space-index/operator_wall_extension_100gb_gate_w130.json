@@ -1,0 +1,32 @@
+{
+  "schema": "sxgc-token-space-index-operator-wall-extension-w130-v1",
+  "created_utc": "2026-12-23T10:56:00Z",
+  "recorded_in": "SXGC main",
+  "operator": "operator (direct chat instruction)",
+  "operator_statement": "dont make it fail.if not completw in 24h  we want this to complete evenif longer!",
+  "scope": "W130 actual 100GB global XSTK2 gate (already launched under operator go-ahead)",
+  "decision": "Do not terminate/fail the 100GB gate solely because a phase exceeds 24h (86,400s); allow build/verify/oracle/query phases to complete even if longer than 24h.",
+  "policy": {
+    "wall_time_kill_disabled": true,
+    "wall_time_caps_superseded_for_this_run": {
+      "build_wall_max_s": 86400,
+      "verifier_wall_max_s": 86400,
+      "query_oracle_wall_max_s": 86400
+    },
+    "resource_caps_remain_enforced": {
+      "xstk2_storage_max_bytes": 80000000000,
+      "build_scratch_order_metadata_max_bytes": 256000000000,
+      "peak_build_rss_max_bytes": 274877906944,
+      "verifier_credit_bytes": 25769803776,
+      "verifier_process_rss_max_bytes": 34359738368,
+      "verifier_tree_rss_max_bytes": 274877906944,
+      "verifier_temporary_scratch_max_bytes": 429496729600
+    },
+    "no_other_cap_relaxation": true,
+    "pid_only_process_group_stop_rule": true,
+    "no_tmp_scratch": true,
+    "no_product_tier1_tier2_raw_map_mutation": true,
+    "no_100gb_tier2_g4_pile_serving_scale_claim": true
+  },
+  "execution_note": "The initially launched W130 orchestrator (PID 48722/PGID 48722) held in-memory 86,400s wall timers. It is stopped by explicit PID only; the build child (PID 52583/PGID 52583, xsa PID 52585) is in its own session and continues uninterrupted. A continuation runner monitors the existing build with resource caps (no wall-time kill) and then runs post-build, separate streaming verify, oracle/query, refusals/guard/no-mutation and final receipt phases without a 24h wall-time kill."
+}

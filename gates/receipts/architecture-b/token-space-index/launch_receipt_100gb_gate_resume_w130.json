@@ -1,0 +1,41 @@
+{
+  "schema": "sxgc-token-space-index-100gb-gate-resume-receipt-w130-v1",
+  "created_utc": "2026-12-23T10:57:25Z",
+  "lane": "W130",
+  "status": "resumed_detached_running_build_uninterrupted",
+  "operator_instruction": "dont make it fail.if not completw in 24h  we want this to complete evenif longer!",
+  "operator_wall_extension_receipt": "gates/receipts/architecture-b/token-space-index/operator_wall_extension_100gb_gate_w130.json",
+  "operator_wall_extension_sha256": "b4af8ed23525a99b7221ee14f4e4b2176119db2fcede2854eedb7c910f1363c0",
+  "initial_orchestrator": {"pid": 48722, "pgid": 48722, "action": "stopped by explicit PID only to supersede in-memory 24h wall timers"},
+  "build_child": {
+    "time_pid": 52583, "xsa_pid": 52585, "pgid": 52583, "sid": 52583,
+    "started_utc": "2026-12-22T21:48:50Z",
+    "status": "continues uninterrupted in own session",
+    "command": "/usr/bin/time -v /home/erikg/sxgc/xsa/target/release/xsa token-build --input-mode builtin-tokenizer --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json --corpus /mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt --docs-map /mnt/nvme2n1/erikg/pilemap100 -o /mnt/nvme2n1/erikg/xstk2-100gb-gate/out/pile-head100.xstk2 -T /mnt/nvme2n1/erikg/xstk2-100gb-gate/scratch-build -j 16 --exec-range-ranks 0"
+  },
+  "continuation_orchestrator": {
+    "pid": 1658141, "pgid": 1658141, "script": "gates/token_space_xstk2_100gb_continue_w130.py",
+    "started_utc": "2026-12-23T10:57:16Z",
+    "state_path": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/state.json",
+    "log": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/gate.log",
+    "pid_file": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/resume.pid"
+  },
+  "policy": {
+    "wall_time_kill_disabled": true,
+    "phases_complete_even_if_over_24h": true,
+    "resource_caps_remain_enforced": {
+      "xstk2_storage_max_bytes": 80000000000,
+      "build_scratch_order_metadata_max_bytes": 256000000000,
+      "peak_build_rss_max_bytes": 274877906944,
+      "verifier_credit_bytes": 25769803776,
+      "verifier_process_rss_max_bytes": 34359738368,
+      "verifier_tree_rss_max_bytes": 274877906944,
+      "verifier_temporary_scratch_max_bytes": 429496729600
+    },
+    "pid_only_process_group_stops": true,
+    "no_tmp_scratch": true,
+    "no_product_tier1_tier2_raw_map_mutation": true,
+    "no_100gb_tier2_g4_pile_serving_scale_claim": true
+  },
+  "note": "Initial 13h monitor samples remained in the stopped orchestrator memory; GNU time -v covers full build process max RSS/wall and continuation monitors resource caps for the remainder; no wall-time kill anywhere in continuation."
+}

@@ -65,14 +65,15 @@ BUILD_CAPS = {
     "scratch_order_metadata_max_bytes": 256_000_000_000,
     "peak_build_rss_max_gib": 256,
     "peak_build_rss_max_bytes": 274_877_906_944,
-    "build_wall_max_s": 86_400,
+    "build_wall_max_s": 10 ** 9,  # operator 2026-12-23 wall extension: no >24h failure
 }
+WALL_KILL_LIMIT_S = 10 ** 9  # operator 2026-12-23: do not fail solely on >24h; complete even if longer
 VERIFIER_CAPS = {
     "credit_bytes": 25_769_803_776,
     "proc_rss_max_bytes": 34_359_738_368,
     "tree_rss_max_bytes": 274_877_906_944,
     "scratch_max_bytes": 429_496_729_600,
-    "wall_max_s": 86_400,
+    "wall_max_s": WALL_KILL_LIMIT_S,
 }
 COMBINED_FREE_FLOOR = 765_469_959_831
 STAGE_CREDIT_INTENT = 34_359_738_368
@@ -495,7 +496,7 @@ def run_oracle_and_queries(container: Path, counts_file: Path, container_info: d
         "--meta-out", str(oracle_meta), "--workers", "96", "--chunks", "384", "--hash-raw",
     ], name="oracle_100gb", logs_dir=GATE_ROOT / "logs/oracle",
        caps={"proc_rss_max_bytes": 274_877_906_944, "tree_rss_max_bytes": 274_877_906_944,
-             "wall_max_s": 86_400}, poll_s=2.0)
+             "wall_max_s": WALL_KILL_LIMIT_S}, poll_s=2.0)
     write_json(GATE_ROOT / "oracle_run.json", r_or)
     if r_or["rc"] != 0 or r_or["cap_breach"]["breached"]:
         raise RuntimeError(f"oracle failed rc={r_or['rc']} breach={r_or['cap_breach']}")
@@ -519,7 +520,7 @@ def run_oracle_and_queries(container: Path, counts_file: Path, container_info: d
     qdir.mkdir(parents=True, exist_ok=True)
     query_metrics = {}
     qcaps = {"proc_rss_max_bytes": 274_877_906_944, "tree_rss_max_bytes": 274_877_906_944,
-             "wall_max_s": 86_400}
+             "wall_max_s": WALL_KILL_LIMIT_S}
     for op, pf in (("next-token", pat_all), ("count", pat_all), ("branch", pat_all), ("query", pat_exact)):
         cmd = [str(XSA), "token-view", "--token-index", str(container), "--patterns", str(pf),
                "--op", op, "--exact-budget", "20000", "-j", "8"]
