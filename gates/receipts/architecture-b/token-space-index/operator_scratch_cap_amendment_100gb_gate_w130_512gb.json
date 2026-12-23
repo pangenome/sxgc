@@ -1,0 +1,29 @@
+{
+  "schema": "sxgc-token-space-index-operator-scratch-cap-amendment-512gb-w130-v1",
+  "created_utc": "2026-12-23T19:22:00Z",
+  "recorded_in": "SXGC main",
+  "operator": "operator (direct chat instruction)",
+  "operator_statement": "I mean, even 320 gigabytes is okay. It's okay to use, yeah, 2x is too much, okay? Make the, make the cap be 512. Like, we want to aim for less, but we shouldn't die if it hits slightly more, because we're going to keep failing.",
+  "scope": "W130 actual 100GB global XSTK2 gate",
+  "decision": "Set the build scratch cap to 512,000,000,000 B; aim for less (projection ~240.6 GB / measured attempt-1 peak ~256.0 GB) but do not die if it goes somewhat above the aim; 2x (512 GB) is the ceiling.",
+  "prior_amendment": "gates/receipts/architecture-b/token-space-index/operator_scratch_cap_amendment_100gb_gate_w130.json",
+  "amended_caps": {
+    "xstk2_storage_max_bytes": 80000000000,
+    "build_scratch_order_metadata_max_bytes": 512000000000,
+    "peak_build_rss_max_bytes": 274877906944,
+    "verifier_credit_bytes": 25769803776,
+    "verifier_process_rss_max_bytes": 34359738368,
+    "verifier_tree_rss_max_bytes": 274877906944,
+    "verifier_temporary_scratch_max_bytes": 429496729600,
+    "build_wall_time_kill_disabled": true,
+    "combined_pre_run_planning_bound_bytes": 1104182880227
+  },
+  "prior_cap": 320000000000,
+  "new_cap": 512000000000,
+  "aim_note": "aim for <=~256GB actual (W129 projection 240.6GB); 512GB is the hard ceiling per operator",
+  "notes": [
+    "Attempt 1 failed at 256,013,304,158 B just past the old 256GB cap; attempt 2 preflight orchestrator PID 171095 was stopped before build start to apply this amendment (no build child had started).",
+    "All other resource caps unchanged; verifier temporary scratch <=400 GiB separate from build scratch; no /tmp scratch; no product/Tier1/Tier2/raw/map mutation; no 100GB Tier2/G4/Pile/serving/scale claim.",
+    "Fresh attempt 2 relaunched from canonical inputs under the 512GB build scratch ceiling with wall-time kill disabled."
+  ]
+}

@@ -40,7 +40,7 @@ STATE = {}
 LOCK = None
 # operator wall-time extension: no wall-time kill on any phase; resource caps stay
 NO_WALL_CAPS = {
-    "build_scratch": 256_000_000_000,
+    "build_scratch": 512_000_000_000,
     "build_rss": 274_877_906_944,
     "build_output": 80_000_000_000,
     "verifier_credit": 25_769_803_776,
