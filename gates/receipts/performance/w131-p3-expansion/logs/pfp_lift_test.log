@@ -1,0 +1,2 @@
+ranges 1 -> 8; 24000 offsets counted/routed/ordered; 24000 ranks identical
+PASS overlapping integer names, full inverse lift, END, wide IDs, continuation ties, disjoint ranges, parallel expand, compact slab and refusal

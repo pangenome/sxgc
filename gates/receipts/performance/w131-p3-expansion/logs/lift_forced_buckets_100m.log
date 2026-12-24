@@ -1,0 +1,11 @@
+XSA_SHAPE site=lift choice=buckets footprint=6274624 grant=2147483648 reason=forced_buckets margin=1509593088 sequential_footprint=5463928 inverse_bytes=3137376 sink_arrays=2326552
+PFP_LIFT_LANES wave=1 requested=16 lanes=16 units=50481,49254,50882,49979,50062,50283,50444,50241,50623,50364,50236,50307,50283,50244,50330,29659 slots=783672 ranges=16 wave_units=783672 nonempty_lanes=16 lane_wall_max=0.005 lane_wall_mean=0.005 sort_wall=0.007 expand_wall=0.020 expand_lanes=1 expand_team=1
+PFP_LIFT_BUCKETS buckets=3 block_slots=262144 batch_slots=8192 placement_bytes=3137312 buffer_bytes=2293784 packed_bytes=32768
+PFP_LIFT_TIME view=0.001 count=0.004 plan=0.000 route=0.016 sort=0.007 expand=0.020 finish=0.004 total=0.052 waves=1 team_sum=16 expand_team_sum=1 expand_lanes_max=1 ranges=16 slots=783672 extent=783672 workers=16
+PFP_LIFT lower=784328 upper=25106 words=25077 ranges=16 slots=783672 counted=783672 routed=783672 ordered=783672 shared_groups=368 ranks=784328 posting_bytes=12538752 array_bound=130469040 lower_resident_bytes=3137376 slab_pages=0 slab_pages_needed=1532 slab_complete=0 slab_evictions=0 slab_reloads=0
+
+XSA_SHAPE site=lift choice=buckets footprint=6274624 grant=2147483648 reason=forced_buckets margin=1509593088 sequential_footprint=8413432 inverse_bytes=3137376 sink_arrays=5276056
+PFP_LIFT_LANES wave=1 requested=16 lanes=16 units=50481,49254,50882,49979,50062,50283,50444,50241,50623,50364,50236,50307,50283,50244,50330,29659 slots=783672 ranges=16 wave_units=783672 nonempty_lanes=16 lane_wall_max=0.005 lane_wall_mean=0.005 sort_wall=0.008 expand_wall=0.006 expand_lanes=16 expand_team=16
+PFP_LIFT_BUCKETS buckets=3 block_slots=262144 batch_slots=8192 lanes=16 placement_bytes=3137312 buffer_bytes=5243288 packed_bytes=32768
+PFP_LIFT_TIME view=0.001 count=0.003 plan=0.000 route=0.017 sort=0.008 expand=0.006 finish=0.005 total=0.041 waves=1 team_sum=16 expand_team_sum=16 expand_lanes_max=16 ranges=16 slots=783672 extent=783672 workers=16
+PFP_LIFT lower=784328 upper=25106 words=25077 ranges=16 slots=783672 counted=783672 routed=783672 ordered=783672 shared_groups=368 ranks=784328 posting_bytes=12538752 array_bound=130469040 lower_resident_bytes=3137376 slab_pages=0 slab_pages_needed=1532 slab_complete=0 slab_evictions=0 slab_reloads=0

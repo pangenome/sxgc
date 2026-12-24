@@ -1,0 +1,31 @@
+[16:47:28] xsa=/home/erikg/worktrees/sxgc/pi-worktree-b43e4a91-6a8b-4ee6-a916-7c19ebe8368f-s0-0/xsa/target/release/xsa sha256=56abdb8da8fa535dd1fb27fcad3f83a1a7af046bac9d80d59c6cc8b41f8db84c
+[16:47:45] build k0 ok bytes=2983904 wall=2.57 rss_kb=133120
+[16:47:47] build k262144 ok bytes=2984696 wall=2.53 rss_kb=133120
+[16:47:50] build k4096 ok bytes=3002392 wall=2.52 rss_kb=133120
+[16:47:55] build direct_validated ok bytes=2991512 wall=2.87
+[16:47:56] build tier1 ok bytes=2981072 wall=0.89
+[16:48:14] W104 A3 product gate mechanical PASS with guard blocker; whole-product guard forbidden=370 new XSTK2 module class-iii=0 registered refusal adapters=82
+[16:48:14] gate wall=45.96s; receipt=/mnt/nvme2n1/erikg/w131-p3-run/a3_final2/out
+	Command being timed: "python3 gates/token_space_xstk2_w104.py xsa/target/release/xsa --work-dir /mnt/nvme2n1/erikg/w131-p3-run/a3_final2/work --out-dir /mnt/nvme2n1/erikg/w131-p3-run/a3_final2/out"
+	User time (seconds): 45.65
+	System time (seconds): 11.74
+	Percent of CPU this job got: 124%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:46.17
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 343372
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 175
+	Minor (reclaiming a frame) page faults: 1226280
+	Voluntary context switches: 5438
+	Involuntary context switches: 7237
+	Swaps: 0
+	File system inputs: 672
+	File system outputs: 1406888
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

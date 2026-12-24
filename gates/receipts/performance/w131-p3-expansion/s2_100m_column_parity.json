@@ -1,0 +1,25 @@
+{
+ "all_equal": true,
+ "columns": {
+  "l1/census": true,
+  "l1/inverse": true,
+  "l1/parse.u64": true,
+  "l1/typemeta": true,
+  "l2/census": true,
+  "l2/inverse": true,
+  "l2/parse.u64": true,
+  "l2/typemeta": true,
+  "l3/census": true,
+  "l3/inverse": true,
+  "l3/parse.u64": true,
+  "l3/typemeta": true,
+  "l4/census": true,
+  "l4/inverse": true,
+  "l4/parse.u64": true,
+  "l4/typemeta": true,
+  "l5/census": true,
+  "l5/inverse": true,
+  "l5/parse.u64": true,
+  "l5/typemeta": true
+ }
+}

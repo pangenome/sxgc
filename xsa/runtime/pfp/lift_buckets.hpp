@@ -4,60 +4,80 @@
 
 namespace pfp {
 // Every target occurs once: a block of B targets needs exactly B records,
-// so its temporary bucket fits in the block's own final file extent.
+// so its temporary bucket fits in the block's own final file extent.  A wave
+// of independent range expansions may write disjoint bucket reservations
+// concurrently: per-lane append buffers reserve a contiguous slot range at
+// flush time with an atomic count; placement record order inside a bucket is
+// immaterial because finish() scatters by the target offset recorded in each.
 class LiftBuckets {
     static constexpr unsigned offset_bits = 20; // rank < 2^43, local ordinal < 2^20
     const File& inverse;
-    const U n, block, buckets, batch;
+    const U n, block, buckets, batch, lanes;
     const unsigned block_shift, w;
     const U header;
-    std::vector<U> counts, buffers, dense;
+    std::vector<U> counts, used, buffers, dense;
     std::vector<uint8_t> packed;
 
-    static U batch_size(U budget, U block, U buckets, unsigned width) {
-        // One cursor and one append buffer per bucket, one dense drain block,
-        // and the packed write block. Price all of them against the budget.
-        U fixed = (block + buckets) * sizeof(U);
+    static U batch_size(U budget, U block, U buckets, unsigned width, U lanes) {
+        // One cursor per (lane,bucket), one lane-bucket buffer, one dense
+        // drain block, and one packed write block.
+        U fixed = (block + buckets + lanes*buckets) * sizeof(U);
         if (budget <= fixed) return 0;
-        U per_bucket = buckets * sizeof(U) + width;
+        U per_bucket = lanes*buckets*sizeof(U) + width;
         U max_batch = (budget - fixed) / per_bucket;
         if (max_batch < 1) return 0;
         return std::bit_floor(std::min({U(8192), block, max_batch}));
     }
     U length(U b) const { return std::min(block, n - b * block); }
-    void flush(U b, U used) {
-        U base = b * block + counts[b] - used;
-        inverse.write(header + base * sizeof(U), &buffers[b * batch], used * sizeof(U));
+    void flush(U lane, U b, U count) {
+        U at = __atomic_fetch_add(&counts[b], count, __ATOMIC_RELAXED);
+        check(at + count <= length(b), "overfilled destination bucket");
+        inverse.write(header + (b * block + at) * sizeof(U),
+                      &buffers[(lane*buckets + b) * batch], count * sizeof(U));
     }
 public:
     struct Layout {
-        U block,buckets,batch;
+        U block,buckets,batch,lanes;
         unsigned width;
-        U bytes() const { return (block+buckets*(1+batch))*sizeof(U)+batch*U(width); }
+        U bytes() const {
+            return (block + buckets + lanes*buckets + lanes*buckets*batch) * sizeof(U)
+                + batch * U(width);
+        }
     };
-    static Layout layout(U n,U budget,unsigned width) {
-        U block=std::bit_floor(std::min({U(1)<<offset_bits,n,budget/(2*sizeof(U))}));
-        U buckets=ceildiv(n,block);
-        return {block,buckets,batch_size(budget,block,buckets,width),width};
+    static Layout layout(U n, U budget, unsigned width, U max_lanes) {
+        U lanes = max_lanes ? max_lanes : 1;
+        U block = std::bit_floor(std::min({U(1)<<offset_bits, n, budget/(2*sizeof(U))}));
+        U buckets = ceildiv(n, block);
+        return {block, buckets, batch_size(budget, block, buckets, width, lanes), lanes, width};
     }
-    LiftBuckets(const File& file,U count,Layout plan,unsigned width,U hdr_): inverse(file), n(count),
-        block(plan.block), buckets(plan.buckets), batch(plan.batch),
+    LiftBuckets(const File& file, U count, Layout plan, unsigned width, U hdr_): inverse(file), n(count),
+        block(plan.block), buckets(plan.buckets), batch(plan.batch), lanes(plan.lanes),
         block_shift(std::countr_zero(block)), w(width), header(hdr_), counts(buckets),
-        buffers(buckets*batch), dense(block), packed(batch * U(width)) {}
+        used(lanes*buckets, 0), buffers(lanes*buckets*batch), dense(block), packed(batch * U(width)) {}
 
-    void set(U target, U rank) {
-        U b = target >> block_shift, used = counts[b] & (batch - 1);
-        check(counts[b] < length(b), "overfilled destination bucket");
-        buffers[b * batch + used] = (rank << offset_bits) | (target & (block - 1));
-        ++counts[b];
-        if (used + 1 == batch) flush(b, batch);
+    void set(U target, U rank, U lane = 0) {
+        U b = target >> block_shift, ui = lane*buckets + b, at = used[ui];
+        check(b < buckets, "overfilled destination bucket");
+        check(at < batch, "invalid destination bucket buffer");
+        buffers[ui*batch + at] = (rank << offset_bits) | (target & (block - 1));
+        ++at;
+        if (at == batch) { flush(lane, b, batch); at = 0; }
+        used[ui] = at;
+    }
+    // Flush the partial lane-bucket buffers after a wave of concurrent lane
+    // expansions.  Slots are reserved atomically; bucket record order is
+    // immaterial to the dense scatter in finish().
+    void flush_partial(U used_lanes) {
+        for (U lane = 0; lane < used_lanes && lane < lanes; ++lane)
+            for (U b = 0; b < buckets; ++b) {
+                U ui = lane*buckets + b, at = used[ui];
+                if (at) { flush(lane, b, at); used[ui] = 0; }
+            }
     }
     void finish() {
+        for (U u: used) check(u == 0, "unflushed destination bucket buffer");
         for (U b = 0; b < buckets; ++b) {
             check(counts[b] == length(b), "short destination bucket");
-            flush(b, counts[b] & (batch - 1));
-        }
-        for (U b = 0; b < buckets; ++b) {
             U base = b * block, len = length(b);
             std::fill_n(dense.data(), len, 0);
             for (U i = 0; i < len;) {
@@ -82,8 +102,9 @@ public:
             }
         }
         std::fprintf(stderr, "PFP_LIFT_BUCKETS buckets=%" PRIu64 " block_slots=%" PRIu64 " batch_slots=%" PRIu64
-            " placement_bytes=%" PRIu64 " buffer_bytes=%" PRIu64 " packed_bytes=%" PRIu64 "\n", buckets, block, batch, n * U(w),
-            U((counts.size() + buffers.size() + dense.size()) * sizeof(U)), U(packed.size()));
+            " lanes=%" PRIu64 " placement_bytes=%" PRIu64 " buffer_bytes=%" PRIu64 " packed_bytes=%" PRIu64 "\n",
+            buckets, block, batch, lanes, n * U(w),
+            U((counts.size() + used.size() + buffers.size() + dense.size()) * sizeof(U)), U(packed.size()));
     }
 };
 }

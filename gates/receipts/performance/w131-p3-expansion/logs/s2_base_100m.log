@@ -1,0 +1,44 @@
+P1: n=24270243 m=784328 k=764417 owned=23969153
+P2: n=784328 m=25106 k=25077 owned=783672
+P3: n=25106 m=800 k=800 owned=25106
+P4: n=800 m=27 k=27 owned=800
+P5: n=27 m=1 k=1 owned=27
+parse.u64 l1 c8a346d65c702f2bddbf3bca3a683d706b132c774f9f3095351fbd5bdc9f9a29 3137376
+typemeta l1 bd4bec375736dad93b70e1015ad1f24923989943236fce352126f5e10053c00b 6115400
+census l1 eceb51083996f195977d91d740042fb90cbe96af7199a50ebeff55d818879354 40
+inverse l1 e926baee5885ab4a06e6b62fa404e13a592162687e1571780f2787eb06c6e266 3137376
+parse.u64 l2 3c6c6b8a761a0832a37f87851487184808d7b1c7dd395180fe8d24387aeffd11 50276
+typemeta l2 fc6439208ab23ced6427bd2f1e66e90a215120629e4d699a4da42cc4fe17357b 150526
+census l2 e89bde1aa5e0792ff9e31b6181be80c839dd2c45325bf43262e4512b703e8ee1 40
+inverse l2 7b14c1ed2aaebdbded076590edc759206fc7d8be85e9ee8f148932774481066b 50276
+parse.u64 l3 c87c42933aa1425583241f3039ca175f62f846f154fcc122a8a643d5bc955257 1664
+typemeta l3 3f4c4425e223378b5d5fdbca16c0e83417eb886acb019a9621d63b989f56f960 3264
+census l3 b360eb4841d51fe06356cf8a8d44aa767fd28d00042e404f946a70a207152fe1 40
+inverse l3 63309781ca7656cc2c4d9cf7620b06ec3985af17b9f1296068daec94fdbd2724 1664
+parse.u64 l4 b237f193a9741115a36fa9fccdf4cbdf8477d7c1ff6a4592d27ddb18708098af 91
+typemeta l4 4cdd607356f04a381349fbd8b5fa42636bc377f20c173e0757d46adace8a5878 145
+census l4 e848d8b16586d4d483094bae216a0bcdd5532c332ba903196c9b49ea300f530f 40
+inverse l4 e0cc4ba7b864c6ae495bb9487732b9fa4afef355ad963420a81fa8ad433ef453 91
+parse.u64 l5 d752e90fd074b48eda6a9e501e2a54cf0222cea21e43e27761a861e10659dc1f 65
+typemeta l5 d0486e48d7d148c090e6fec9c4b2a232a1e8f6a4c38b8aeda62170d15235e2c0 66
+census l5 5ec635f0f8df1ecbfc93781f383f29fcda23f66e0f74ed484c4d7e2feaf93e42 40
+inverse l5 b8a5490b3dfb726b7c074e4aa5221f04078705811954351228c19178cefd6154 65
+TIME 0.232 pfp_parse ids Q100m.ids l1 16 34359738368 34359738368
+TIME 0.011 pfp_parse ids parse.u64 l2 16 34359738368 34359738368
+TIME 0.006 pfp_parse ids parse.u64 l3 16 34359738368 34359738368
+TIME 0.005 pfp_parse ids parse.u64 l4 16 34359738368 34359738368
+TIME 0.004 pfp_parse ids parse.u64 l5 16 34359738368 34359738368
+TIME 0.014 pfp_lift parse.u64 l5 inverse 16 2147483648 2147483648
+TIME 0.012 pfp_lift parse.u64 l4 inverse 16 2147483648 2147483648
+TIME 0.013 pfp_lift parse.u64 l3 inverse 16 2147483648 2147483648
+TIME 0.040 pfp_lift parse.u64 l2 inverse 16 2147483648 2147483648
+l1 PFP_LIFT_TIME view=0.001 count=0.004 plan=0.000 route=0.015 sort=0.008 expand=0.002 finish=0.002 total=0.032 waves=1 team_sum=16 expand_team_sum=16 expand_lanes_max=16 ranges=16 slots=783672 extent=783672 workers=16
+l1 PFP_LIFT lower=784328 upper=25106 words=25077 ranges=16 slots=783672 counted=783672 routed=783672 ordered=783672 shared_groups=368 ranks=784328 posting_bytes=12538752 array_bound=130469040 lower_resident_bytes=3137376 slab_pages=1532 slab_pages_needed=1532 slab_complete=1 slab_evictions=0 slab_reloads=0
+l2 PFP_LIFT_TIME view=0.000 count=0.001 plan=0.000 route=0.009 sort=0.000 expand=0.000 finish=0.000 total=0.011 waves=1 team_sum=16 expand_team_sum=16 expand_lanes_max=16 ranges=16 slots=25106 extent=25106 workers=16
+l2 PFP_LIFT lower=25106 upper=800 words=800 ranges=16 slots=25106 counted=25106 routed=25106 ordered=25106 shared_groups=0 ranks=25106 posting_bytes=401696 array_bound=102122684 lower_resident_bytes=50276 slab_pages=50 slab_pages_needed=50 slab_complete=1 slab_evictions=0 slab_reloads=0
+l3 PFP_LIFT_TIME view=0.000 count=0.001 plan=0.000 route=0.009 sort=0.000 expand=0.000 finish=0.000 total=0.010 waves=1 team_sum=16 expand_team_sum=16 expand_lanes_max=16 ranges=16 slots=800 extent=800 workers=16
+l3 PFP_LIFT lower=800 upper=27 words=27 ranges=16 slots=800 counted=800 routed=800 ordered=800 shared_groups=0 ranks=800 posting_bytes=12800 array_bound=101262816 lower_resident_bytes=1664 slab_pages=2 slab_pages_needed=2 slab_complete=1 slab_evictions=0 slab_reloads=0
+l4 PFP_LIFT_TIME view=0.000 count=0.001 plan=0.000 route=0.010 sort=0.000 expand=0.000 finish=0.000 total=0.011 waves=1 team_sum=16 expand_team_sum=14 expand_lanes_max=14 ranges=14 slots=27 extent=27 workers=16
+l4 PFP_LIFT lower=27 upper=1 words=1 ranges=14 slots=27 counted=27 routed=27 ordered=27 shared_groups=0 ranks=27 posting_bytes=432 array_bound=69553707 lower_resident_bytes=91 slab_pages=1 slab_pages_needed=1 slab_complete=1 slab_evictions=0 slab_reloads=0
+l5 PFP_GATHER pages_touched=0 page_faults_maj=2 text_accesses=0 corpus_sweeps=2 tied_keys=0 tied_occurrences=0 tail_bytes=0 tail_budget=4294967296 tail_spill_bytes=0 spill_operand_accesses=0 spill_operand_bytes=0 occurrences_gathered=0 gathered_bytes=0 bytes_read_at_start=0 bytes_read_at_end=0 bytes_written=20480 corpus_bytes=216 amplification=0.000
+l5 PFP_ID_PARSE symbols=27 count_passes=1 trigger_scans=1 occurrences=1 words=1 owned_offsets=27 naming=msd_radix record_bytes=40 target_records=24 max_residual=0 external_merge_passes=0 scan_s=0.000229 root_s=0.000497 radix_s=0.000379 gather_s=0.000035 name_s=0.000079 scratch_peak=218 scratch_final=178 scratch_over=0 workers=16 root_workers=8

@@ -1,0 +1,321 @@
+{
+ "base_main_commit": "40860372125016c22e762ff108d3eaebfcc21c07",
+ "benchmarks": {
+  "a3_gate": {
+   "a3_out": "gates/receipts/performance/w131-p3-expansion/a3_checks.json",
+   "cpu_pct": 123,
+   "deterministic_rebuild_byte_identical": true,
+   "frozen_tier2_exact": true,
+   "gate_pass_mechanical": true,
+   "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+   "range_invariance": true,
+   "refusals_all_pass": true,
+   "sys_s": 12.9,
+   "user_s": 46.3,
+   "wall_s": 45.96
+  },
+  "byte_pins": {
+   "100m": {
+    "bytes": 91598584,
+    "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+    "time_v": {
+     "max_rss_kb": 2934292,
+     "wall_s": "0:23.86"
+    }
+   },
+   "1g": {
+    "bytes": 846903896,
+    "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+    "time_v": {
+     "max_rss_kb": 26781580,
+     "wall_s": "1:27.65"
+    }
+   }
+  },
+  "s2_pfp_100m_qids": {
+   "columns_all_equal": true,
+   "columns_compared": 20,
+   "input": {
+    "bytes": 97081036,
+    "source": "Q.ids captured from a bounded 100MB token build (scratch/Q.ids)",
+    "symbols": 24270243
+   },
+   "lift_forced_buckets_100m": {
+    "base_expand_lanes_max": 1,
+    "base_expand_wall_s": 0.02,
+    "inverse_equal": true,
+    "log": "gates/receipts/performance/w131-p3-expansion/logs/lift_forced_buckets_100m.log",
+    "opt_expand_lanes_max": 16,
+    "opt_expand_wall_s": 0.006
+   },
+   "parse_gather_s": {
+    "base": 0.146796,
+    "opt": 0.040104
+   },
+   "parse_p1_wall_s": {
+    "base": 0.232,
+    "opt": 0.16,
+    "speedup": 1.45
+   }
+  },
+  "token_100m": {
+   "baseline": {
+    "docs": "16556",
+    "expansion_ms": "10241.93",
+    "expansion_total_ms": "34392.37",
+    "index_validation_ms": "387.59",
+    "loadavg": "163.95,156.25,158.91",
+    "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+    "out_bytes": "62395272",
+    "out_sha256": "cb18b2b2260694d7146cb3d224f964cc43a35aa2d7d954562fcd6bb79726e681",
+    "pack_ms": "503.90",
+    "peak_rss_kb": "681372",
+    "pfp_levels": "5",
+    "symbol_count": "24270243",
+    "threads": "16",
+    "tokenize_ms": "48633.55",
+    "tokens": "24253686",
+    "verification_ms": "0.00",
+    "wall_s": "85.418"
+   },
+   "binary_sha256": "current final build 56abdb8d\u2026; monitored scratch run and 1GB run used the identical source tree built as 6551f106\u2026",
+   "command": "xsa token-build --input-mode builtin-tokenizer --tokenizer .../275m/tokenizer.json --tokenizer-config .../275m/tokenizer_config.json --corpus real-v10-map100/inputs/raw --docs-map real-v10-map100/inputs/map -o out.xstk2 -T scratch -j 16 --exec-range-ranks 0",
+   "final": {
+    "docs": "16556",
+    "expansion_ms": "1982.48",
+    "expansion_total_ms": "17530.75",
+    "index_validation_ms": "364.93",
+    "loadavg": "102.99,93.79,114.90",
+    "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+    "out_bytes": "62395272",
+    "out_sha256": "3aea026945123dc7b7b02ff08dd41ebd39fa37950ee714b812c61773f16871ce",
+    "pack_ms": "160.01",
+    "peak_rss_kb": "543276",
+    "pfp_levels": "5",
+    "symbol_count": "24270243",
+    "threads": "16",
+    "tokenize_ms": "45602.15",
+    "tokens": "24253686",
+    "verification_ms": "0.00",
+    "wall_s": "65.202"
+   },
+   "final_time_v": {
+    "max_rss_kb": 543276,
+    "wall_s": "1:05.27"
+   },
+   "monitored_run": {
+    "load_after": "16:45:51 up 94 days, 20:52, 22 users,  load average: 80.45, 89.72, 119.51",
+    "load_before": "16:44:34 up 94 days, 20:51, 22 users,  load average: 78.46, 92.23, 122.75",
+    "scratch_dir_walk_peak_bytes": 238655385,
+    "scratch_final_bytes": 61320443,
+    "scratch_peak_note": "dir-walk peak monitored; child mapped/unlinked extents not included (monitor matched only token-build process); W126 corrected union reference 279,752,509 B",
+    "stage": {
+     "docs": "16556",
+     "expansion_ms": "2904.83",
+     "expansion_total_ms": "27312.43",
+     "index_validation_ms": "476.55",
+     "loadavg": "80.45,89.72,119.51",
+     "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+     "out_bytes": "62395272",
+     "out_sha256": "298d813035ac637051cbbc41b2a875e5cfec6f7e7868a5cf87c0f15e0b0755bb",
+     "pack_ms": "203.02",
+     "peak_rss_kb": "543976",
+     "pfp_levels": "5",
+     "symbol_count": "24270243",
+     "threads": "16",
+     "tokenize_ms": "47300.38",
+     "tokens": "24253686",
+     "verification_ms": "0.00",
+     "wall_s": "76.764"
+    },
+    "time_v": {
+     "max_rss_kb": 543976,
+     "wall_s": "1:16.85"
+    }
+   },
+   "s3_internal_profile_from_instrumented_build": {
+    "cmp_ms": "1823.4",
+    "dist_calls": "1",
+    "dist_ms": "177.0",
+    "dist_pos": "5360296",
+    "emit_bmp_ms": "72.4",
+    "emit_leaves": "647",
+    "emit_ms": "536.3",
+    "emit_pos": "24270243",
+    "emit_seq_ms": "359.1",
+    "emit_syms_ms": "104.7",
+    "leaf_calls": "647",
+    "leaf_pos": "24270243",
+    "leaf_total_ms": "6220.3",
+    "occ_ms": "596.2",
+    "part_ms": "4129.8",
+    "read_ms": "471.6",
+    "root_ms": "287.9",
+    "root_pos": "24270243",
+    "sort_ms": "5152.3",
+    "succ_ms": "1.9"
+   },
+   "s3_profile_note": "S3_PROF timings are wall/sum from the identical optimized code path with temporary diagnostics removed before final commit; host loadavg ~292 during that run.",
+   "speedup": {
+    "expansion_total_ms": 1.96,
+    "s3_expansion_ms": 5.17
+   }
+  },
+  "token_1g": {
+   "command": "xsa token-build ... --corpus rolling-build-1g-U4MRhu/in/raw --docs-map rolling-build-1g-U4MRhu/in/map -o out.xstk2 -T scratch -j 16 --exec-range-ranks 0",
+   "final": {
+    "docs": "165626",
+    "expansion_ms": "27475.01",
+    "expansion_total_ms": "171850.77",
+    "index_validation_ms": "3673.37",
+    "loadavg": "86.14,96.94,126.71",
+    "logical_index_sha256": "bd051d5aa95b6093c7c584fd65d264e2e8aafe234ae9277a3df42d994a736ae5",
+    "out_bytes": "619998856",
+    "out_sha256": "8adf24dac9db5826962cf625ad811d2bb222602f4b5a6d4ec727c8e040dcc620",
+    "pack_ms": "1486.24",
+    "peak_rss_kb": "2292692",
+    "pfp_levels": "7",
+    "symbol_count": "244030039",
+    "threads": "16",
+    "tokenize_ms": "371110.55",
+    "tokens": "243864412",
+    "verification_ms": "0.00",
+    "wall_s": "555.602"
+   },
+   "load_after": "16:43:19 up 94 days, 20:49, 22 users,  load average: 86.14, 96.94, 126.71",
+   "load_before": "16:34:03 up 94 days, 20:40, 22 users,  load average: 96.83, 122.70, 153.79",
+   "note": "1GB token build is a bounded benchmark (not a pinned digest); exactness anchors are A3/100MB/byte pins.",
+   "out_sha256": "8adf24dac9db5826962cf625ad811d2bb222602f4b5a6d4ec727c8e040dcc620",
+   "scratch_dir_walk_peak_bytes": 2477837606,
+   "scratch_final_bytes": 616538879,
+   "time_v": {
+    "max_rss_kb": 2292692,
+    "wall_s": "9:15.69"
+   }
+  }
+ },
+ "credits_and_accounting": {
+  "changes": [
+   "bounded worker rayon pool (workers.max(1)) replaces default 256-thread pool",
+   "S3 leaf workspace per position raised 48->64 B and two SortWs count tables charged per worker for nested parallel group sort + outer leaf task",
+   "no cap relaxation; S3 credit remains 32 GiB; 100GB projected resident charge 22.96 GB <= 32 GiB"
+  ],
+  "not_relaxed": [
+   "XSTK2 output cap 80 GB",
+   "scratch ledger cap 256 GB",
+   "per-stage credits 32 GiB",
+   "fixed lift LIFT_SORT_BYTES 2 GiB / LIFT_FREE_BYTES 2 GiB",
+   "no new env gate/flag/waiver"
+  ],
+  "s2_changes": [
+   "ids-level ambiguous-tail gather/refine parallel across lanes with disjoint slices of one resident allocation whose summed maxima fit the fixed 4 GiB resident tail credit",
+   "on-disk spill path unchanged (one group at a time, 24 GB ceiling)",
+   "lift destination-bucket expand parallel with per-lane buffers and atomic bucket reservation; layout/buffer bytes unchanged in accounting (lanes included)",
+   "parallel per-range slice merge using per-range caches"
+  ],
+  "s2_tail_ceiling_bytes": 24000000000,
+  "s2_tail_resident_credit_bytes": 4294967296,
+  "s3_resident_formula": "occ_start 8*(m+1) + strides 8*k + freq counts 4*k + perm bitmap ceil(n/64)*8 + block_occ ceil(n/4096)*4 + inverse-validate ceil(m/8) + workers*(leaf_max*64 + 2*sigma*8 + 4096)",
+  "s3_rss_credit_bytes": 34359738368
+ },
+ "exact_pins": {
+  "a10_logical_index_sha256_reference": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f (W122/W126 accepted reference; A10 single build not re-run in this bounded lane)",
+  "a10_rerun": false,
+  "a3_logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+  "a3_matches_pin": true,
+  "a3_pin_expected": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+  "byte_sxi2_100m": {
+   "bytes": 91598584,
+   "expected": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+   "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c"
+  },
+  "byte_sxi2_1g": {
+   "bytes": 846903896,
+   "expected": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+   "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b"
+  },
+  "token_100m_logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+  "token_100m_matches_pin": true,
+  "token_100m_pin_expected": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f"
+ },
+ "guard": {
+  "baseline_exception_verification": {
+   "baseline_class_iii_unmatched": 172,
+   "exact_pre_existing_baseline_matches": 370,
+   "new_token_xstk2_module_class_iii": 0,
+   "raw_class_iii": 370,
+   "raw_report_preserved_unchanged": true,
+   "unmatched_new_or_changed_class_iii": 0
+  },
+  "baseline_report": {
+   "class_iii": 560,
+   "path": "/home/erikg/worktrees/sxgc/pi-worktree-b43e4a91-6a8b-4ee6-a916-7c19ebe8368f-s0-0/gates/receipts/architecture-b/token-space-index/format-guard-w101/guard_report.json",
+   "sha256": "5622f85f7befc61610080afd112461743846486e9ca05f2ca20ae67b179b5b31"
+  },
+  "effective_forbidden": 0,
+  "lane": "W131-P3",
+  "notes": [
+   "Raw guard report preserved unchanged and honest (not filtered/edited).",
+   "W104 approval pinned raw_report_sha256=d7b7bcac for W104 main; base main eb6a7f89 includes later W110-W118 byte-path commits, so the fresh raw report sha differs while every raw class-iii hit remains an exact W101 baseline match (file+pattern+text).",
+   "No new waiver/exception is requested; same narrow approved W104 scope conditions re-verified: unmatched=0, new token/XSTK2 module class-iii=0, raw count=370, unregistered=0."
+  ],
+  "operator_approval": {
+   "approval_reference": "operator authorization in chat, session turn after W104 guard explanation",
+   "approval_statement": "I authorize it",
+   "approved": true,
+   "path": "/home/erikg/worktrees/sxgc/pi-worktree-b43e4a91-6a8b-4ee6-a916-7c19ebe8368f-s0-0/gates/receipts/architecture-b/token-space-index/w104_guard_baseline_exception_approval.json",
+   "scope": "narrow_w104_a3_baseline_exception_no_blanket_waiver",
+   "sha256": "1ea28727cb0e8d0cea9bb9dd5d299288b8d9bb1318154e0c7cd5d440874138a4"
+  },
+  "problems": [],
+  "raw_guard_report": {
+   "by_class": {
+    "i": 126,
+    "ii": 146,
+    "iii": 370,
+    "unregistered": 0
+   },
+   "hits_total": 642,
+   "path": "gates/receipts/performance/w131-p3-expansion/guard_report_raw.json",
+   "raw_forbidden": 370,
+   "scanned_files": 192,
+   "sha256": "8f05f1b67a22947942d04f4e90452e81d51e63738f644e2fddc6a5383cff6bc5",
+   "unregistered": 0
+  },
+  "schema": "sxgc-w119-guard-effective-v1",
+  "status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION"
+ },
+ "lane": "W131-P3",
+ "no_100gb": {
+  "100gb_build_run": false,
+  "largest_token_output_bytes": 619998856,
+  "largest_token_output_path": "/mnt/nvme2n1/erikg/w131-p3-run/final_1g/out.xstk2",
+  "live_w130_touched": false
+ },
+ "schema": "sxgc-w131-p3-metrics-v1",
+ "tests": {
+  "cargo_release": {
+   "baseline_reference": "W126 163 passed / 5 same pre-existing failures / 2 ignored / 0 new",
+   "failed": 5,
+   "ignored": 2,
+   "new_failures": 0,
+   "passed": 165,
+   "pre_existing_failure_names": [
+    "build_pfp::forward::tests::forward_dense_starts_giant_and_end",
+    "chain::tests::finish_as_gb_parses_and_defaults",
+    "chain::tests::skip_fit_check_is_the_flag_and_allow_infeasible_is_a_silent_alias",
+    "chain::tests::wit_ram_over_the_memory_cap_is_refused",
+    "qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2"
+   ]
+  },
+  "new_tests": [
+   "symbol_expansion::tests::pfp_chain_parallel_parse_and_lift_match_serial",
+   "symbol_expansion::tests::s3_resident_credit_covers_bounded_worker_workspaces"
+  ],
+  "pfp_lift_py": "PASS",
+  "pfp_parse_py": "PASS",
+  "updated_tests": [
+   "xsa/tests/pfp_lift.py: parallel destination-bucket expand now asserted with exact output parity"
+  ]
+ }
+}

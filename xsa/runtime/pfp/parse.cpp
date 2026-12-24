@@ -64,6 +64,31 @@ template<class Symbol> struct Tails {
     }
     bool before(Occ a,Occ b) const {int c=word(a,b);return c?c<0:a.ordinal<b.ordinal;}
 };
+// Expand a packed tail extent into the aligned numeric-symbol arena used by
+// the exact finite comparator. Widths 1/2/4/5/8 are hoisted out of the loop;
+// every decoded value is identical to xsacol::load.
+inline void gather_tail_symbols(const uint8_t* src,unsigned iw,uint8_t* dst,U count) {
+    switch(iw) {
+        case 1:
+            for(U q=0;q<count;++q){U v=src[q];std::memcpy(dst+q*sizeof(U),&v,sizeof(U));}
+            return;
+        case 2:
+            for(U q=0;q<count;++q){uint16_t x;std::memcpy(&x,src+q*2,2);U v=x;std::memcpy(dst+q*sizeof(U),&v,sizeof(U));}
+            return;
+        case 4:
+            for(U q=0;q<count;++q){uint32_t x;std::memcpy(&x,src+q*4,4);U v=x;std::memcpy(dst+q*sizeof(U),&v,sizeof(U));}
+            return;
+        case 5:
+            for(U q=0;q<count;++q){U v=0;std::memcpy(&v,src+q*5,5);std::memcpy(dst+q*sizeof(U),&v,sizeof(U));}
+            return;
+        case 8:
+            std::memcpy(dst,src,count*sizeof(U));
+            return;
+        default:
+            for(U q=0;q<count;++q){U v=xsacol::load(src+q*U(iw),iw);std::memcpy(dst+q*sizeof(U),&v,sizeof(U));}
+            return;
+    }
+}
 
 // A lane owns window STARTS, not windows contained by its byte range. Read
 // through the right edge for the W-1 symbols of lookahead. Only the bitmap
@@ -571,7 +596,10 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         // group over it spills to one reused extent capped at the declared
         // 24 GB ceiling.  The whole-volume gather that no longer fits the A10
         // scratch cap is gone; only the largest single prefix group is live.
+        std::vector<U> part_max(parts,0);
+        #pragma omp parallel for schedule(static) num_threads(workers) reduction(+:tied_keys,tied_occ,volume) reduction(max:max_residual,spill_bytes)
         for(U h=0;h<parts;++h) {
+            U local=0;
             for(U i=cuts[h];i<cuts[h+1];) {
                 U j=i+1;while(j<cuts[h+1] && Prefix::equal(records[i],records[j]))++j;
                 bool tied=j-i>1;U tag=((i+1)<<2)|(records[i].k1==~U(0)?UNKEYED:0)|(tied?NEED:0);
@@ -581,9 +609,10 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
                     Occ& x=records[t];x.k1=tag;
                     if(tied) run_bytes+=tails.size(x);
                 }
-                if(tied && run_bytes){volume+=run_bytes;spill_bytes=std::max(spill_bytes,run_bytes);}
+                if(tied && run_bytes){volume+=run_bytes;spill_bytes=std::max(spill_bytes,run_bytes);local=std::max(local,run_bytes);}
                 i=j;
             }
+            part_max[h]=local;
         }
         U max_run=spill_bytes;
         const U resident_cap=U(4)<<30, ceiling=U(24000000000ULL);
@@ -594,35 +623,86 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         if(on_disk) {
             tail_file=File(dir/"ambiguous.tails",true);scratch.take(max_run);reserve(tail_file,"ambiguous.tails",max_run);
             tail_map.open(tail_file,max_run,true);tails.data=tail_map.bytes();
-        } else if(max_run) {resident=std::make_unique_for_overwrite<uint8_t[]>(max_run);tails.data=resident.get();}
-        for(U h=0;h<parts;++h) {
-            U words=0;
-            for(U i=cuts[h];i<cuts[h+1];) {
-                U j=i+1;
-                if(records[i].k1&NEED) {
-                    while(j<cuts[h+1] && records[j].k1==records[i].k1)++j;
-                    U off=0;
-                    uint8_t* arena_dst=on_disk?static_cast<uint8_t*>(tail_map.ptr):resident.get();
-                    for(U t=i;t<j;++t) {
-                        Occ& x=records[t];U amount=tails.size(x);
-                        if(!amount) continue;
-                        x.k2=off;
-                        U skip_syms=tails.skip_bytes(x.k1)/sizeof(U);
-                        U sym_count=amount/sizeof(U);
-                        const uint8_t* src=packed_map.bytes()+xsacol::HEADER+(x.pos+skip_syms)*U(packed_iw);
-                        uint8_t* dst=arena_dst+off;
-                        for(U q=0;q<sym_count;++q) {
-                            U v=xsacol::load(src+q*U(packed_iw),packed_iw);
-                            std::memcpy(dst+q*sizeof(U),&v,sizeof(U));
+            for(U h=0;h<parts;++h) {
+                U words=0;
+                for(U i=cuts[h];i<cuts[h+1];) {
+                    U j=i+1;
+                    if(records[i].k1&NEED) {
+                        while(j<cuts[h+1] && records[j].k1==records[i].k1)++j;
+                        U off=0;
+                        uint8_t* arena_dst=static_cast<uint8_t*>(tail_map.ptr);
+                        for(U t=i;t<j;++t) {
+                            Occ& x=records[t];U amount=tails.size(x);
+                            if(!amount) continue;
+                            x.k2=off;
+                            U skip_syms=tails.skip_bytes(x.k1)/sizeof(U);
+                            U sym_count=amount/sizeof(U);
+                            const uint8_t* src=packed_map.bytes()+xsacol::HEADER+(x.pos+skip_syms)*U(packed_iw);
+                            gather_tail_symbols(src,packed_iw,arena_dst+off,sym_count);
+                            ++gathered_occ;gathered_bytes+=amount;off+=amount;
                         }
-                        ++gathered_occ;gathered_bytes+=amount;off+=amount;
+                        check(off<=max_run,"ambiguous tail group extent overflow");
+                        std::sort(records+i,records+j,[&](const Occ& a,const Occ& b){return tails.before(a,b);});
                     }
-                    check(off<=max_run,"ambiguous tail group extent overflow");
-                    std::sort(records+i,records+j,[&](const Occ& a,const Occ& b){return tails.before(a,b);});
+                    while(i<j) { U z=i+1;while(z<j && !tails.word(records[i],records[z]))++z; records[i].k2=z-i;++words;i=z; }
                 }
-                while(i<j) { U z=i+1;while(z<j && !tails.word(records[i],records[z]))++z; records[i].k2=z-i;++words;i=z; }
+                bases[h+1]=words;
             }
-            bases[h+1]=words;
+        } else {
+            // Parallel bounded gather/refine over the same disjoint lexical
+            // shards: each lane owns a contiguous shard range and a disjoint
+            // slice of one resident allocation whose summed maxima fit the
+            // fixed 4 GiB resident tail credit.  The largest lane count that
+            // fits is chosen; every group and sort stays exact and independent.
+            U lanes=std::min<U>(workers,parts);
+            std::vector<U> lane_cap;
+            for(;lanes>1;--lanes) {
+                lane_cap.assign(lanes,0);
+                for(U h=0;h<parts;++h) {
+                    U l=h*lanes/parts;
+                    lane_cap[l]=std::max(lane_cap[l],part_max[h]);
+                }
+                U total=0;for(U c:lane_cap)total+=c;
+                if(total<=resident_cap)break;
+            }
+            if(lanes==1) lane_cap.assign(1,max_run);
+            U total=0;for(U c:lane_cap)total+=c;
+            std::unique_ptr<uint8_t[]> lanes_buf;
+            if(total) lanes_buf=std::make_unique_for_overwrite<uint8_t[]>(total);
+            std::vector<U> lane_off(lanes+1,0);
+            for(U l=0;l<lanes;++l)lane_off[l+1]=lane_off[l]+lane_cap[l];
+            #pragma omp parallel for schedule(static,1) num_threads(int(lanes)) reduction(+:gathered_occ,gathered_bytes)
+            for(U l=0;l<lanes;++l) {
+                Tails<Symbol> lt{n};
+                uint8_t* arena_dst=total?lanes_buf.get()+lane_off[l]:nullptr;
+                lt.data=arena_dst;
+                for(U h=0;h<parts;++h) {
+                    if(h*lanes/parts!=l)continue;
+                    U words=0;
+                    for(U i=cuts[h];i<cuts[h+1];) {
+                        U j=i+1;
+                        if(records[i].k1&NEED) {
+                            while(j<cuts[h+1] && records[j].k1==records[i].k1)++j;
+                            U off=0;
+                            for(U t=i;t<j;++t) {
+                                Occ& x=records[t];U amount=lt.size(x);
+                                if(!amount) continue;
+                                x.k2=off;
+                                U skip_syms=lt.skip_bytes(x.k1)/sizeof(U);
+                                U sym_count=amount/sizeof(U);
+                                const uint8_t* src=packed_map.bytes()+xsacol::HEADER+(x.pos+skip_syms)*U(packed_iw);
+                                gather_tail_symbols(src,packed_iw,arena_dst+off,sym_count);
+                                ++gathered_occ;gathered_bytes+=amount;off+=amount;
+                            }
+                            check(off<=lane_cap[l],"ambiguous tail group extent overflow");
+                            std::sort(records+i,records+j,[&](const Occ& a,const Occ& b){return lt.before(a,b);});
+                        }
+                        while(i<j) { U z=i+1;while(z<j && !lt.word(records[i],records[z]))++z; records[i].k2=z-i;++words;i=z; }
+                    }
+                    bases[h+1]=words;
+                }
+            }
+            lanes_buf.reset();
         }
         tails.data=nullptr;resident.reset();
         if(on_disk) {tail_map.close();scratch.retire(dir/"ambiguous.tails",tail_file);}
