@@ -1033,6 +1033,9 @@ pub struct ExpansionStats {
     pub tie_groups_resolved: u64,
     pub expansion_wall_ms: f64,
     pub verification_wall_ms: f64,
+    pub s4_wavelet_ms: f64,
+    pub s4_decode_ms: f64,
+    pub s4_lf_ms: f64,
 }
 
 /// Expand the level-1 PFP parse/typemeta/lifted-inverse into the full global
@@ -1259,6 +1262,9 @@ pub fn expand_owned_offsets(
         tie_groups_resolved: 0,
         expansion_wall_ms,
         verification_wall_ms,
+        s4_wavelet_ms: 0.0,
+        s4_decode_ms: 0.0,
+        s4_lf_ms: 0.0,
     };
     let _ = workers;
     Ok((order, stats))
@@ -1808,7 +1814,6 @@ fn bwt_symbol_width(sigma: u32) -> u8 {
     }
 }
 const LF_RECORD_BYTES: u64 = 5;
-const STREAM_BLOCK_SYMS: u64 = 1 << 20;
 const STREAM_IO_BUF: usize = 1 << 20;
 
 /// Read-only symbol source for the global index-order tape `Q`.
@@ -1924,6 +1929,30 @@ impl BlockWriter {
         self.buf.push(b);
         Ok(())
     }
+    /// Append one packed little-endian symbol of `width` bytes (1..=3).
+    #[inline]
+    fn write_sym(&mut self, v: u32, width: usize) -> Result<()> {
+        if self.buf.len() + width > self.cap {
+            self.flush()?;
+        }
+        match width {
+            1 => self.buf.push(v as u8),
+            2 => {
+                self.buf.push(v as u8);
+                self.buf.push((v >> 8) as u8);
+            }
+            3 => {
+                self.buf.push(v as u8);
+                self.buf.push((v >> 8) as u8);
+                self.buf.push((v >> 16) as u8);
+            }
+            _ => {
+                let b = v.to_le_bytes();
+                self.buf.extend_from_slice(&b[..width]);
+            }
+        }
+        Ok(())
+    }
     fn flush(&mut self) -> Result<()> {
         if !self.buf.is_empty() {
             self.f.write_all_at(&self.buf, self.pos)?;
@@ -1931,40 +1960,6 @@ impl BlockWriter {
             self.buf.clear();
         }
         Ok(())
-    }
-}
-
-/// Sequential packed-symbol cursor over a `PackedTape` file (bounded blocks).
-struct PackedCursor {
-    f: File,
-    width: usize,
-    n: u64,
-    block_start: u64,
-    block: Vec<u8>,
-    block_syms: u64,
-}
-
-impl PackedCursor {
-    fn open(path: &Path, width: usize, n: u64) -> Result<Self> {
-        let f = File::open(path)?;
-        Ok(Self { f, width, n, block_start: u64::MAX, block: Vec::new(), block_syms: STREAM_BLOCK_SYMS })
-    }
-    #[inline]
-    fn get(&mut self, i: u64) -> Result<u32> {
-        debug_assert!(i < self.n);
-        if i < self.block_start || i >= self.block_start + self.block_syms {
-            let want = (self.n - i).min(self.block_syms);
-            let bytes = want as usize * self.width;
-            self.block.resize(bytes, 0);
-            read_at_full(&self.f, PACKED_HEADER_BYTES + i * self.width as u64, &mut self.block)?;
-            self.block_start = i;
-        }
-        let at = ((i - self.block_start) as usize) * self.width;
-        let mut v = 0u64;
-        for j in 0..self.width {
-            v |= u64::from(self.block[at + j]) << (8 * j);
-        }
-        Ok(v as u32)
     }
 }
 
@@ -2093,16 +2088,167 @@ fn emit_bwt_and_samples(
     Ok((bwt, samples, counts, bwt_sha256))
 }
 
+/// Bounded S4 worker dial and per-stripe sequential I/O block: the per-worker
+/// stripe buffers are a few MiB (charged against the fixed 16 GiB S4 stage
+/// credit in `s4_resident_charge_bytes`) and `S4_WAVELET_BLOCK_SYMS` is a
+/// multiple of `RANK_BLOCK`.
+const S4_MAX_WORKERS: usize = 32;
+const S4_WAVELET_BLOCK_SYMS: u64 = 1 << 19;
+const S4_WORKER_BUFFER_BYTES: u64 = 16 << 20;
+/// Bounded direct-mapped C-table bucket index for the streamed LF walk
+/// (`<= 2^20` u32 entries = 4 MiB, independent of `n`).
+const S4_LF_LUT_BITS: u32 = 20;
+const S4_LF_LUT_MAX_BYTES: u64 = ((1u64 << S4_LF_LUT_BITS) + 2) * 4;
+
+/// Fixed S4 resident charge for the bounded stripe/worker buffers, the
+/// level-0 per-worker histograms, the LF bucket LUT and small controls.
+fn s4_resident_charge_bytes(workers: usize, sigma: usize) -> u64 {
+    let w = workers.clamp(1, S4_MAX_WORKERS) as u64;
+    w * S4_WORKER_BUFFER_BYTES + w * sigma as u64 * 8 + S4_LF_LUT_MAX_BYTES + (1 << 20)
+}
+
+/// Divide `[0, n)` into contiguous stripes whose interior boundaries are a
+/// multiple of `RANK_BLOCK` (packed-bit bytes, rank blocks and packed symbols
+/// stay aligned). Deterministic for a given `(n, stripe_syms)`.
+fn s4_stripe_bounds(n: u64, stripe_syms: u64) -> Vec<u64> {
+    let unit = stripe_syms.max(RANK_BLOCK).div_ceil(RANK_BLOCK) * RANK_BLOCK;
+    let mut bounds = vec![0u64];
+    let mut at = 0u64;
+    while at < n {
+        at = at.saturating_add(unit).min(n);
+        bounds.push(at);
+    }
+    bounds
+}
+
+/// Default stripe length for `n` symbols across the bounded worker dial.
+fn s4_default_stripe_syms(n: u64, workers: usize) -> u64 {
+    let w = workers.clamp(1, S4_MAX_WORKERS) as u64;
+    n.div_ceil(w)
+        .max(RANK_BLOCK)
+        .div_ceil(RANK_BLOCK)
+        .saturating_mul(RANK_BLOCK)
+}
+
+/// One stripe plan: `[bounds[t], bounds[t + 1])` per stripe and the contiguous
+/// execution-range segments each stripe covers.
+struct S4StripePlan {
+    bounds: Vec<u64>,
+    seg_offsets: Vec<usize>,
+    segs: Vec<(usize, u64, u64)>,
+}
+
+fn s4_plan_stripes(n: u64, ranges: &[(u64, u64)], stripe_syms: u64) -> Result<S4StripePlan> {
+    let bounds = s4_stripe_bounds(n, stripe_syms);
+    let stripes = bounds.len() - 1;
+    let mut seg_offsets = Vec::with_capacity(stripes + 1);
+    let mut segs: Vec<(usize, u64, u64)> = Vec::new();
+    let mut r = 0usize;
+    for t in 0..stripes {
+        seg_offsets.push(segs.len());
+        let (a, b) = (bounds[t], bounds[t + 1]);
+        let mut p = a;
+        while p < b {
+            while r + 1 < ranges.len() && p >= ranges[r].1 {
+                r += 1;
+            }
+            let hi = ranges[r].1.min(b);
+            ensure!(
+                hi > p,
+                "TOKEN_INDEX_WAVELET_INVALID: stripe plan falls outside the execution ranges"
+            );
+            segs.push((r, p, hi));
+            p = hi;
+        }
+    }
+    seg_offsets.push(segs.len());
+    Ok(S4StripePlan { bounds, seg_offsets, segs })
+}
+
+/// Decode a packed-symbol block (`width` LE bytes per symbol) into `syms`.
+fn s4_decode_block(raw: &[u8], syms: &mut [u32], width: usize) {
+    match width {
+        1 => {
+            for (d, &b) in syms.iter_mut().zip(raw.iter()) {
+                *d = u32::from(b);
+            }
+        }
+        2 => {
+            for (d, c) in syms.iter_mut().zip(raw.chunks_exact(2)) {
+                *d = u32::from(c[0]) | (u32::from(c[1]) << 8);
+            }
+        }
+        3 => {
+            for (d, c) in syms.iter_mut().zip(raw.chunks_exact(3)) {
+                *d = u32::from(c[0]) | (u32::from(c[1]) << 8) | (u32::from(c[2]) << 16);
+            }
+        }
+        _ => {
+            for (d, c) in syms.iter_mut().zip(raw.chunks_exact(width)) {
+                let mut v = 0u32;
+                for (j, &b) in c.iter().enumerate() {
+                    v |= u32::from(b) << (8 * j);
+                }
+                *d = v;
+            }
+        }
+    }
+}
+
+/// Count the set bits of `pk` at bit offsets `[start, end)` (bit `i` is bit
+/// `i & 7` of byte `i >> 3`).
+#[inline]
+fn s4_popcount_bits(pk: &[u8], start: usize, end: usize) -> u64 {
+    if end <= start {
+        return 0;
+    }
+    let mut ones = 0u64;
+    let mut p = start;
+    while p < end && (p & 7) != 0 {
+        ones += u64::from((pk[p >> 3] >> (p & 7)) & 1);
+        p += 1;
+    }
+    while p + 8 <= end {
+        ones += u64::from(pk[p >> 3].count_ones());
+        p += 8;
+    }
+    while p < end {
+        ones += u64::from((pk[p >> 3] >> (p & 7)) & 1);
+        p += 1;
+    }
+    ones
+}
+
 /// Stream the 17-level global wavelet matrix from the packed BWT scratch file
 /// into its final member layout (ping-pong next-level BWT files, bounded
-/// buffers; no whole-N level arrays and no whole BWT copy).
+/// buffers; no whole-N level arrays and no whole BWT copy). Each level is two
+/// bounded-block passes over its packed input split into `RANK_BLOCK`-aligned
+/// stripes on the bounded S4 worker dial: pass 1 counts the per-segment zeros
+/// (and the level-0 BWT histogram) and pass 2 emits the packed bitvector, the
+/// rank blocks and the permuted next-level BWT to disjoint stripe offsets.
+/// Member bytes, range carry digests and every exactness refusal are unchanged
+/// from the single-threaded kernel.
 fn build_wavelet_streaming(
-    bwt: &PackedTape,
+    bwt: PackedTape,
     alphabet: Alphabet,
     ranges: &[(u64, u64)],
     s4dir: &Path,
     out_path: &Path,
     c_table: &[u64],
+    workers: usize,
+) -> Result<(WaveletFileRef, Vec<[u8; 32]>, u64)> {
+    let stripe_syms = s4_default_stripe_syms(bwt.n, workers);
+    build_wavelet_streaming_impl(bwt, alphabet, ranges, s4dir, out_path, c_table, stripe_syms)
+}
+
+fn build_wavelet_streaming_impl(
+    bwt: PackedTape,
+    alphabet: Alphabet,
+    ranges: &[(u64, u64)],
+    s4dir: &Path,
+    out_path: &Path,
+    c_table: &[u64],
+    stripe_syms: u64,
 ) -> Result<(WaveletFileRef, Vec<[u8; 32]>, u64)> {
     let n = bwt.n;
     ensure!(n > 0, "TOKEN_INDEX_WAVELET_INVALID: empty/invalid BWT length");
@@ -2122,6 +2268,14 @@ fn build_wavelet_streaming(
     let levels = alphabet.levels as usize;
     let width = packed_symbol_width(alphabet.word_bits) as usize;
     ensure!((1..=3).contains(&width), "TOKEN_INDEX_WAVELET_INVALID: unexpected BWT symbol width");
+    ensure!(
+        levels <= width * 8,
+        "TOKEN_INDEX_WAVELET_INVALID: wavelet levels exceed the packed symbol width"
+    );
+    ensure!(
+        c_table.len() == sigma + 1 && c_table[sigma] == n,
+        "TOKEN_INDEX_C_TABLE_MISMATCH: C table does not match the BWT extent"
+    );
     let nbytes = (n + 7) / 8;
     let nblocks = (n + RANK_BLOCK - 1) / RANK_BLOCK;
     let level_stride = nbytes + nblocks * 8;
@@ -2142,38 +2296,130 @@ fn build_wavelet_streaming(
     let mut lz_all: Vec<Vec<u64>> = Vec::with_capacity(levels);
     let mut lo_all: Vec<Vec<u64>> = Vec::with_capacity(levels);
     let mut histogram = vec![0u64; sigma];
-    let mut cur_path = bwt.path.clone();
-    let mut cur_is_original = true;
+    let counts: Vec<u64> = (0..sigma).map(|s| c_table[s + 1] - c_table[s]).collect();
+    let plan = s4_plan_stripes(n, ranges, stripe_syms)?;
+    let stripes = plan.bounds.len() - 1;
     let n_ranges = ranges.len();
+    let threads = stripes.min(S4_MAX_WORKERS).max(1);
+    let per_thread = stripes.div_ceil(threads);
+    let mut cur_path = bwt.path.clone();
+    // Release the packed-BWT handle now: the level-0 input is reopened by path
+    // below and the consumed extent is retired at the end of level 0.
+    drop(bwt);
     for lv in 0..levels {
         let bitpos = (levels - 1 - lv) as u32;
-        let cur = PackedTape::open(&cur_path, None)?;
-        // Pass 1: per-range zero counts (and a level-0 symbol histogram).
-        let mut local_zeros = vec![0u64; n_ranges];
-        {
-            let mut c = 0usize;
-            cur.for_each_block(STREAM_BLOCK_SYMS, |start, syms| {
-                let mut p = start;
-                for &sym in syms {
-                    while c + 1 < n_ranges && p >= ranges[c].1 {
-                        c += 1;
-                    }
-                    if lv == 0 {
-                        ensure!(
-                            (sym as usize) < sigma,
-                            "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol outside alphabet"
-                        );
-                        histogram[sym as usize] += 1;
-                    }
-                    if ((sym >> bitpos) & 1u32) == 0 {
-                        local_zeros[c] += 1;
-                    }
-                    p += 1;
-                }
-                Ok(())
-            })?;
+        let cur_file = File::open(&cur_path)
+            .with_context(|| format!("open {} level {lv} input", cur_path.display()))?;
+        ensure!(
+            cur_file.metadata()?.len() == PACKED_HEADER_BYTES + n * width as u64,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: packed tape extent mismatch at level {lv}"
+        );
+        // Pass 1 (parallel by stripe): per-segment zero counts plus the
+        // level-0 BWT symbol histogram.
+        struct Pass1Out {
+            seg_zeros: Vec<u64>,
+            hist: Vec<u64>,
         }
-        let total_zeros: u64 = local_zeros.iter().sum();
+        let p1: Vec<Pass1Out> = std::thread::scope(|scope| -> Result<Vec<Pass1Out>> {
+            let mut handles = Vec::new();
+            for ti in 0..threads {
+                let t_start = ti * per_thread;
+                let t_end = ((ti + 1) * per_thread).min(stripes);
+                if t_start >= t_end {
+                    continue;
+                }
+                let cur_file = &cur_file;
+                let plan = &plan;
+                let seg_lo = plan.seg_offsets[t_start];
+                let seg_hi = plan.seg_offsets[t_end];
+                let segs = &plan.segs[seg_lo..seg_hi];
+                let hist = if lv == 0 { vec![0u64; sigma] } else { Vec::new() };
+                handles.push(scope.spawn(move || -> Result<Pass1Out> {
+                    let mut hist = hist;
+                    let mut seg_zeros = vec![0u64; segs.len()];
+                    let mut raw = vec![0u8; S4_WAVELET_BLOCK_SYMS as usize * width];
+                    let mut syms = vec![0u32; S4_WAVELET_BLOCK_SYMS as usize];
+                    for (i, &(_, lo, hi)) in segs.iter().enumerate() {
+                        let mut p = lo;
+                        while p < hi {
+                            let take = (hi - p).min(S4_WAVELET_BLOCK_SYMS);
+                            let bytes = take as usize * width;
+                            read_at_full(
+                                cur_file,
+                                PACKED_HEADER_BYTES + p * width as u64,
+                                &mut raw[..bytes],
+                            )?;
+                            let block = &mut syms[..take as usize];
+                            s4_decode_block(&raw[..bytes], block, width);
+                            let mut z = 0u64;
+                            if lv == 0 {
+                                for &sym in block.iter() {
+                                    ensure!(
+                                        (sym as usize) < sigma,
+                                        "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol outside alphabet"
+                                    );
+                                    hist[sym as usize] += 1;
+                                    z += u64::from((sym >> bitpos) & 1 == 0);
+                                }
+                            } else {
+                                for &sym in block.iter() {
+                                    z += u64::from((sym >> bitpos) & 1 == 0);
+                                }
+                            }
+                            seg_zeros[i] += z;
+                            p += take;
+                        }
+                    }
+                    Ok(Pass1Out { seg_zeros, hist })
+                }));
+            }
+            let mut outs = Vec::with_capacity(handles.len());
+            for h in handles {
+                let r = h.join().map_err(|_| {
+                    anyhow!("TOKEN_INDEX_WAVELET_INVALID: wavelet pass-1 worker panicked")
+                })?;
+                outs.push(r?);
+            }
+            Ok(outs)
+        })?;
+        let mut seg_zeros = vec![0u64; plan.segs.len()];
+        {
+            let mut si = 0usize;
+            for out in &p1 {
+                seg_zeros[si..si + out.seg_zeros.len()].copy_from_slice(&out.seg_zeros);
+                si += out.seg_zeros.len();
+                if lv == 0 {
+                    for (s, &c) in out.hist.iter().enumerate() {
+                        histogram[s] += c;
+                    }
+                }
+            }
+            ensure!(
+                si == plan.segs.len(),
+                "TOKEN_INDEX_WAVELET_INVALID: stripe segment accounting mismatch"
+            );
+        }
+        let mut stripe_zeros = vec![0u64; stripes];
+        for t in 0..stripes {
+            stripe_zeros[t] = seg_zeros[plan.seg_offsets[t]..plan.seg_offsets[t + 1]]
+                .iter()
+                .sum();
+        }
+        let total_zeros: u64 = stripe_zeros.iter().sum();
+        // Stable partitions preserve the symbol multiset, so the C-table
+        // multiplicities fix the level zero count exactly.
+        let expect_zeros: u64 = (0..sigma)
+            .filter(|&s| ((s as u32) >> bitpos) & 1 == 0)
+            .map(|s| counts[s])
+            .sum();
+        ensure!(
+            total_zeros == expect_zeros,
+            "TOKEN_INDEX_WAVELET_INVALID: level zero count violates the C-table multiset lv={lv}"
+        );
+        let mut local_zeros = vec![0u64; n_ranges];
+        for (si, &(ridx, _, _)) in plan.segs.iter().enumerate() {
+            local_zeros[ridx] += seg_zeros[si];
+        }
         let mut zbase = vec![0u64; n_ranges];
         let mut obase = vec![0u64; n_ranges];
         let mut lz = vec![0u64; n_ranges];
@@ -2197,119 +2443,185 @@ fn build_wavelet_streaming(
         zeros[lv] = total_zeros;
         zbase_all.push(zbase);
         obase_all.push(obase);
-        lz_all.push(lz.clone());
-        lo_all.push(lo_v.clone());
-        // Pass 2: packed bitvector + rank blocks + permuted next-level BWT.
+        lz_all.push(lz);
+        lo_all.push(lo_v);
+        // Pass 2 (parallel by stripe): packed bitvector, rank blocks and the
+        // permuted next-level BWT, written to disjoint stripe offsets.
         let level_off = header_bytes + lv as u64 * level_stride;
-        let mut pk_writer = BlockWriter::new(out.try_clone()?, level_off, STREAM_IO_BUF);
-        let mut rb_writer = BlockWriter::new(out.try_clone()?, level_off + nbytes, STREAM_IO_BUF);
         let next_path = if lv % 2 == 0 { &pp_a } else { &pp_b };
-        let next = if lv + 1 < levels {
-            Some(PackedTape::create_preallocated(next_path, u64::from(alphabet.sigma), width as u8, n)?)
+        let next_file = if lv + 1 < levels {
+            PackedTape::create_preallocated(next_path, u64::from(alphabet.sigma), width as u8, n)?;
+            Some(OpenOptions::new().write(true).open(next_path)?)
         } else {
             None
         };
-        let mut z_writer;
-        let mut o_writer;
-        if let Some(nx) = &next {
-            z_writer = Some(BlockWriter::new(nx_file(nx)?, PACKED_HEADER_BYTES, STREAM_IO_BUF));
-            o_writer = Some(BlockWriter::new(
-                nx_file(nx)?,
-                PACKED_HEADER_BYTES + total_zeros * width as u64,
-                STREAM_IO_BUF,
-            ));
-        } else {
-            z_writer = None;
-            o_writer = None;
+        let mut z_before = vec![0u64; stripes + 1];
+        for t in 0..stripes {
+            z_before[t + 1] = z_before[t] + stripe_zeros[t];
         }
-        let mut running_ones = 0u64;
-        let mut z_seen = vec![0u64; n_ranges];
-        let mut o_seen = vec![0u64; n_ranges];
-        let mut pk_cur: u8 = 0;
-        let mut pk_bits: u8 = 0;
-        {
-            let mut c = 0usize;
-            cur.for_each_block(STREAM_BLOCK_SYMS, |start, syms| {
-                let mut p = start;
-                for &sym in syms {
-                    while c + 1 < n_ranges && p >= ranges[c].1 {
-                        c += 1;
-                    }
-                    if p % RANK_BLOCK == 0 {
-                        let b = (p / RANK_BLOCK) as usize;
-                        ensure!(
-                            b < nblocks as usize,
-                            "TOKEN_INDEX_WAVELET_INVALID: rank block overflow"
-                        );
-                        rb_writer.write(&running_ones.to_le_bytes())?;
-                    }
-                    let bit = (sym >> bitpos) & 1u32;
-                    if bit != 0 {
-                        pk_cur |= 1u8 << pk_bits;
-                    }
-                    pk_bits += 1;
-                    if pk_bits == 8 {
-                        pk_writer.write(&[pk_cur])?;
-                        pk_cur = 0;
-                        pk_bits = 0;
-                    }
-                    if bit != 0 {
-                        running_ones += 1;
-                        o_seen[c] += 1;
-                        if let Some(w) = o_writer.as_mut() {
-                            let at = (sym as u64).to_le_bytes();
-                            w.write(&at[..width])?;
-                        }
-                    } else {
-                        z_seen[c] += 1;
-                        if let Some(w) = z_writer.as_mut() {
-                            let at = (sym as u64).to_le_bytes();
-                            w.write(&at[..width])?;
-                        }
-                    }
-                    p += 1;
+        ensure!(
+            z_before[stripes] == total_zeros,
+            "TOKEN_INDEX_WAVELET_INVALID: level zero prefix accounting mismatch lv={lv}"
+        );
+        let ones_total: u64 = std::thread::scope(|scope| -> Result<u64> {
+            let mut handles = Vec::new();
+            for ti in 0..threads {
+                let t_start = ti * per_thread;
+                let t_end = ((ti + 1) * per_thread).min(stripes);
+                if t_start >= t_end {
+                    continue;
                 }
-                Ok(())
-            })?;
-        }
-        if pk_bits != 0 {
-            pk_writer.write(&[pk_cur])?;
-        }
-        pk_writer.flush()?;
-        rb_writer.flush()?;
-        if let Some(w) = z_writer.as_mut() {
-            w.flush()?;
-        }
-        if let Some(w) = o_writer.as_mut() {
-            w.flush()?;
-        }
+                let cur_file = &cur_file;
+                let out = &out;
+                let next_file = next_file.as_ref();
+                let plan = &plan;
+                let z_before = &z_before;
+                let seg_zeros = &seg_zeros;
+                handles.push(scope.spawn(move || -> Result<u64> {
+                    let mut raw = vec![0u8; S4_WAVELET_BLOCK_SYMS as usize * width];
+                    let mut syms = vec![0u32; S4_WAVELET_BLOCK_SYMS as usize];
+                    let mut ones_total = 0u64;
+                    for t in t_start..t_end {
+                        let (a, b) = (plan.bounds[t], plan.bounds[t + 1]);
+                        let z_b = z_before[t];
+                        let o_b = a - z_b;
+                        let s_lo = plan.seg_offsets[t];
+                        let s_hi = plan.seg_offsets[t + 1];
+                        let stripe_segs = &plan.segs[s_lo..s_hi];
+                        ensure!(
+                            !stripe_segs.is_empty(),
+                            "TOKEN_INDEX_WAVELET_INVALID: empty stripe plan lv={lv}"
+                        );
+                        let mut pk_w =
+                            BlockWriter::new(out.try_clone()?, level_off + a / 8, 1 << 18);
+                        let mut rb_w = BlockWriter::new(
+                            out.try_clone()?,
+                            level_off + nbytes + (a / RANK_BLOCK) * 8,
+                            1 << 16,
+                        );
+                        let mut z_w = match next_file {
+                            Some(f) => Some(BlockWriter::new(
+                                f.try_clone()?,
+                                PACKED_HEADER_BYTES + z_b * width as u64,
+                                STREAM_IO_BUF,
+                            )),
+                            None => None,
+                        };
+                        let mut o_w = match next_file {
+                            Some(f) => Some(BlockWriter::new(
+                                f.try_clone()?,
+                                PACKED_HEADER_BYTES + (total_zeros + o_b) * width as u64,
+                                STREAM_IO_BUF,
+                            )),
+                            None => None,
+                        };
+                        let mut running_ones = o_b;
+                        let mut seg_i = 0usize;
+                        let mut seg_z = 0u64;
+                        let mut seg_end = stripe_segs[0].2;
+                        let mut at = a;
+                        while at < b {
+                            let take = (b - at).min(S4_WAVELET_BLOCK_SYMS);
+                            let take_us = take as usize;
+                            let bytes = take_us * width;
+                            read_at_full(
+                                cur_file,
+                                PACKED_HEADER_BYTES + at * width as u64,
+                                &mut raw[..bytes],
+                            )?;
+                            let block = &mut syms[..take_us];
+                            s4_decode_block(&raw[..bytes], block, width);
+                            let mut pk_byte = 0u8;
+                            let mut pk_bits = 0u32;
+                            for (i, &sym) in block.iter().enumerate() {
+                                let pos = at + i as u64;
+                                if pos & (RANK_BLOCK - 1) == 0 {
+                                    rb_w.write(&running_ones.to_le_bytes())?;
+                                }
+                                if pos == seg_end {
+                                    ensure!(
+                                        seg_i + 1 < stripe_segs.len(),
+                                        "TOKEN_INDEX_WAVELET_INVALID: stripe segment overflow lv={lv}"
+                                    );
+                                    ensure!(
+                                        seg_z == seg_zeros[s_lo + seg_i],
+                                        "TOKEN_INDEX_WAVELET_INVALID: chunk zero/one count mismatch lv={lv}"
+                                    );
+                                    seg_i += 1;
+                                    seg_z = 0;
+                                    seg_end = stripe_segs[seg_i].2;
+                                }
+                                if ((sym >> bitpos) & 1) != 0 {
+                                    pk_byte |= 1u8 << pk_bits;
+                                    running_ones += 1;
+                                    if let Some(w) = o_w.as_mut() {
+                                        w.write_sym(sym, width)?;
+                                    }
+                                } else {
+                                    seg_z += 1;
+                                    if let Some(w) = z_w.as_mut() {
+                                        w.write_sym(sym, width)?;
+                                    }
+                                }
+                                pk_bits += 1;
+                                if pk_bits == 8 {
+                                    pk_w.write_byte(pk_byte)?;
+                                    pk_byte = 0;
+                                    pk_bits = 0;
+                                }
+                            }
+                            if pk_bits != 0 {
+                                ensure!(
+                                    b == n && at + take == n,
+                                    "TOKEN_INDEX_WAVELET_INVALID: unaligned packed-bit block"
+                                );
+                                pk_w.write_byte(pk_byte)?;
+                            }
+                            at += take;
+                        }
+                        ensure!(
+                            seg_i + 1 == stripe_segs.len() && seg_z == seg_zeros[s_hi - 1],
+                            "TOKEN_INDEX_WAVELET_INVALID: chunk zero/one count mismatch lv={lv}"
+                        );
+                        ensure!(
+                            running_ones == o_b + (b - a) - (z_before[t + 1] - z_b),
+                            "TOKEN_INDEX_WAVELET_INVALID: level one count mismatch lv={lv}"
+                        );
+                        ones_total += running_ones - o_b;
+                        pk_w.flush()?;
+                        rb_w.flush()?;
+                        if let Some(w) = z_w.as_mut() {
+                            w.flush()?;
+                        }
+                        if let Some(w) = o_w.as_mut() {
+                            w.flush()?;
+                        }
+                    }
+                    Ok(ones_total)
+                }));
+            }
+            let mut ones_total = 0u64;
+            for h in handles {
+                let r = h.join().map_err(|_| {
+                    anyhow!("TOKEN_INDEX_WAVELET_INVALID: wavelet pass-2 worker panicked")
+                })?;
+                ones_total += r?;
+            }
+            Ok(ones_total)
+        })?;
         ensure!(
-            sum_vec(&z_seen) == total_zeros
-                && sum_vec(&o_seen) == n - total_zeros
-                && z_seen == local_zeros
-                && o_seen == lo_v,
-            "TOKEN_INDEX_WAVELET_INVALID: chunk zero/one count mismatch"
+            ones_total == n - total_zeros,
+            "TOKEN_INDEX_WAVELET_INVALID: level one count mismatch lv={lv}"
         );
-        ensure!(
-            running_ones == n - total_zeros,
-            "TOKEN_INDEX_WAVELET_INVALID: level one count mismatch"
-        );
-        drop(z_writer);
-        drop(o_writer);
+        drop(next_file);
+        drop(cur_file);
         // Retire the consumed level input (the original BWT only after level 0).
-        if !cur_is_original || lv == 0 {
-            let _ = fs::remove_file(&cur_path);
-        }
+        let _ = fs::remove_file(&cur_path);
         if lv + 1 < levels {
             cur_path = next_path.clone();
-            cur_is_original = false;
         }
     }
-    if !cur_is_original {
-        let _ = fs::remove_file(&cur_path);
-    } else {
-        let _ = fs::remove_file(&cur_path);
-    }
+    let _ = fs::remove_file(&cur_path);
     // Backfill the member header (magic, schema, n, zeros).
     {
         let mut h = vec![0u8; header_bytes as usize];
@@ -2371,14 +2683,6 @@ fn build_wavelet_streaming(
     ))
 }
 
-fn sum_vec(v: &[u64]) -> u64 {
-    v.iter().copied().sum()
-}
-
-fn nx_file(t: &PackedTape) -> Result<File> {
-    Ok(OpenOptions::new().read(true).write(true).open(&t.path)?)
-}
-
 /// Streamed structural validation of a wavelet member file (zeros, rank
 /// blocks, padding bits), reading bounded blocks only.
 fn validate_wavelet_member_file(path: &Path, n: u64, sigma: u32, levels: u32) -> Result<()> {
@@ -2434,13 +2738,9 @@ fn validate_wavelet_member_file(path: &Path, n: u64, sigma: u32, levels: u32) ->
                 );
                 let bstart = start + bi as u64 * RANK_BLOCK;
                 let bend = (bstart + RANK_BLOCK).min(end);
-                let mut ones = 0u64;
-                for p in bstart..bend {
-                    let rel = p - start;
-                    let byte = pk_buf[(rel >> 3) as usize];
-                    ones += u64::from((byte >> (rel & 7)) & 1);
-                }
-                cum += ones;
+                let rel_a = (bstart - start) as usize;
+                let rel_b = (bend - start) as usize;
+                cum += s4_popcount_bits(&pk_buf, rel_a, rel_b);
             }
             block += blocks_this as u64;
         }
@@ -2471,25 +2771,34 @@ fn rev_bits(mut v: u32, bits: u32) -> u32 {
 }
 
 /// Streamed inverse wavelet-matrix decode back to the original BWT scratch file
-/// (sequential ping-pong; bounded buffers; the wavelet member is read over
-/// bounded blocks).
+/// (ping-pong; bounded buffers; the wavelet member is read over bounded
+/// blocks). Each level decodes in `RANK_BLOCK`-aligned stripes on the bounded
+/// S4 worker dial: the member rank blocks fix every stripe's zero/one source
+/// offsets, every stored rank block is still checked against the actual one
+/// counts, and the decoded bytes are identical to the single-threaded kernel.
 fn inverse_wavelet_decode_to_bwt(
     member: &WaveletFileRef,
     c_table: &[u64],
     s4dir: &Path,
+    workers: usize,
 ) -> Result<PathBuf> {
     let n = member.n;
     let sigma = member.sigma as usize;
     let levels = member.levels as usize;
     let width = bwt_symbol_width(member.sigma) as usize;
+    ensure!(
+        (1..=3).contains(&width),
+        "TOKEN_INDEX_WAVELET_INVALID: unexpected BWT symbol width"
+    );
     let header = 32 + 8 * levels as u64;
     let level_stride = member.nbytes + member.nblocks * 8;
     let dec_a = s4dir.join("bwt_dec_a.pak");
     let dec_b = s4dir.join("bwt_dec_b.pak");
     // Initial array: symbols sorted by bit-reversed value (final wavelet-matrix
     // order), filled from the C-table multiplicities.
-    let a = PackedTape::create_preallocated(&dec_a, u64::from(member.sigma), width as u8, n)?;
     {
+        let a = PackedTape::create_preallocated(&dec_a, u64::from(member.sigma), width as u8, n)?;
+        drop(a);
         let mut pairs: Vec<(u32, u32)> = Vec::new();
         for s in 0..sigma {
             if c_table[s + 1] > c_table[s] {
@@ -2497,89 +2806,183 @@ fn inverse_wavelet_decode_to_bwt(
             }
         }
         pairs.sort_unstable();
-        let mut w = BlockWriter::new(
-            OpenOptions::new().read(true).write(true).open(&a.path)?,
-            PACKED_HEADER_BYTES,
-            STREAM_IO_BUF,
-        );
+        let f = OpenOptions::new().write(true).open(&dec_a)?;
+        let mut w = BlockWriter::new(f, PACKED_HEADER_BYTES, STREAM_IO_BUF);
+        let tile_syms: usize = 1 << 16;
+        let mut tile = vec![0u8; tile_syms * width];
         let mut at = 0u64;
         for &(_rv, s) in &pairs {
             let cnt = c_table[s as usize + 1] - c_table[s as usize];
+            let fill = (cnt.min(tile_syms as u64)) as usize;
             let bytes = (s as u64).to_le_bytes();
-            for _ in 0..cnt {
-                w.write(&bytes[..width])?;
+            for j in 0..fill {
+                tile[j * width..(j + 1) * width].copy_from_slice(&bytes[..width]);
+            }
+            let mut remaining = cnt;
+            while fill > 0 && remaining >= fill as u64 {
+                w.write(&tile[..fill * width])?;
+                remaining -= fill as u64;
+            }
+            if remaining > 0 {
+                w.write(&tile[..remaining as usize * width])?;
             }
             at += cnt;
         }
         ensure!(at == n, "TOKEN_INDEX_WAVELET_INVALID: bit-reversed symbol fill != n");
         w.flush()?;
     }
+    let bounds = s4_stripe_bounds(n, s4_default_stripe_syms(n, workers));
+    let stripes = bounds.len() - 1;
+    let threads = stripes.min(S4_MAX_WORKERS).max(1);
+    let per_thread = stripes.div_ceil(threads);
+    let mf = File::open(&member.path)?;
     let mut in_path = dec_a.clone();
     let mut out_path = dec_b.clone();
-    let mf = File::open(&member.path)?;
-    let mut pk_buf = vec![0u8; STREAM_IO_BUF];
-    let mut rb_buf = vec![0u8; STREAM_IO_BUF];
     for lv in (0..levels).rev() {
         let base = header + lv as u64 * level_stride;
         let zc = member.zeros[lv];
-        { let _ = PackedTape::create_preallocated(&out_path, u64::from(member.sigma), width as u8, n)?; }
-        let mut zr = PackedCursor::open(&in_path, width, n)?;
-        let mut Or = PackedCursor::open(&in_path, width, n)?;
-        let out_f = OpenOptions::new().read(true).write(true).open(&out_path)?;
-        let mut w = BlockWriter::new(out_f, PACKED_HEADER_BYTES, STREAM_IO_BUF);
-        let mut z = 0u64;
-        let mut o = 0u64;
-        let mut block = 0u64;
-        let mut p = 0u64;
-        while p < n {
-            let take = (n - p).min(STREAM_BLOCK_SYMS);
-            let pk_bytes = ((take + 7) / 8) as usize;
-            read_at_full(&mf, base + p / 8, &mut pk_buf[..pk_bytes])?;
-            let bs = (p / RANK_BLOCK) as usize;
-            let be = ((p + take + RANK_BLOCK - 1) / RANK_BLOCK) as usize;
-            let nb = be - bs;
-            if nb > 0 {
-                read_at_full(&mf, base + member.nbytes + bs as u64 * 8, &mut rb_buf[..nb * 8])?;
-            }
-            let _ = block;
-            for i in 0..take {
-                let pp = p + i;
-                if pp % RANK_BLOCK == 0 {
-                    let b = (pp / RANK_BLOCK) as usize;
-                    let stored = u64::from_le_bytes(
-                        rb_buf[8 * (b - bs)..8 * (b - bs) + 8].try_into().unwrap(),
-                    );
-                    ensure!(
-                        stored == o,
-                        "TOKEN_INDEX_WAVELET_INVALID: wavelet inverse chunk rank accounting mismatch lv={lv}"
-                    );
-                }
-                let byte = pk_buf[(i >> 3) as usize];
-                let bit = (byte >> (i & 7)) & 1u8;
-                let sym = if bit != 0 {
-                    let s = Or.get(zc + o)?;
-                    o += 1;
-                    s
-                } else {
-                    let s = zr.get(z)?;
-                    z += 1;
-                    s
-                };
-                let bs4 = (sym as u64).to_le_bytes();
-                w.write(&bs4[..width])?;
-            }
-            p += take;
-        }
-        w.flush()?;
         ensure!(
-            z == zc && o == n - zc,
+            zc <= n,
+            "TOKEN_INDEX_WAVELET_INVALID: wavelet zeros exceed n lv={lv}"
+        );
+        {
+            PackedTape::create_preallocated(&out_path, u64::from(member.sigma), width as u8, n)?;
+        }
+        let in_file = File::open(&in_path)?;
+        let out_file = OpenOptions::new().write(true).open(&out_path)?;
+        let ones_total = std::thread::scope(|scope| -> Result<u64> {
+            let mut handles = Vec::new();
+            for ti in 0..threads {
+                let t_start = ti * per_thread;
+                let t_end = ((ti + 1) * per_thread).min(stripes);
+                if t_start >= t_end {
+                    continue;
+                }
+                let mf = &mf;
+                let in_file = &in_file;
+                let out_file = &out_file;
+                let bounds = &bounds;
+                handles.push(scope.spawn(move || -> Result<u64> {
+                    const BLK: u64 = S4_WAVELET_BLOCK_SYMS;
+                    let rb_per_block = (BLK as usize + RANK_BLOCK as usize - 1)
+                        / RANK_BLOCK as usize;
+                    let mut pk = vec![0u8; (BLK as usize / 8) + 8];
+                    let mut rb = vec![0u8; rb_per_block * 8 + 8];
+                    let mut zsrc = vec![0u8; BLK as usize * width];
+                    let mut osrc = vec![0u8; BLK as usize * width];
+                    let mut outbuf = vec![0u8; BLK as usize * width];
+                    let mut ones_group = 0u64;
+                    for t in t_start..t_end {
+                        let (a, b) = (bounds[t], bounds[t + 1]);
+                        let mut rb_start = [0u8; 8];
+                        read_at_full(mf, base + member.nbytes + (a / RANK_BLOCK) * 8, &mut rb_start)?;
+                        let stored = u64::from_le_bytes(rb_start);
+                        ensure!(
+                            stored <= a && a - stored <= zc,
+                            "TOKEN_INDEX_WAVELET_INVALID: wavelet inverse chunk rank accounting mismatch lv={lv}"
+                        );
+                        let mut o = stored;
+                        let mut at = a;
+                        while at < b {
+                            let take = (b - at).min(BLK);
+                            let take_us = take as usize;
+                            let pk_bytes = (take_us + 7) / 8;
+                            read_at_full(mf, base + at / 8, &mut pk[..pk_bytes])?;
+                            let bs = (at / RANK_BLOCK) as usize;
+                            let nb = (((at + take + RANK_BLOCK - 1) / RANK_BLOCK) as usize) - bs;
+                            read_at_full(
+                                mf,
+                                base + member.nbytes + bs as u64 * 8,
+                                &mut rb[..nb * 8],
+                            )?;
+                            let o_at = o;
+                            let mut o_run = o;
+                            for j in 0..nb {
+                                let stored_j =
+                                    u64::from_le_bytes(rb[8 * j..8 * j + 8].try_into().unwrap());
+                                ensure!(
+                                    stored_j == o_run,
+                                    "TOKEN_INDEX_WAVELET_INVALID: wavelet inverse chunk rank accounting mismatch lv={lv}"
+                                );
+                                let s0 = j * RANK_BLOCK as usize;
+                                let s1 = ((j + 1) * RANK_BLOCK as usize).min(take_us);
+                                o_run += s4_popcount_bits(&pk, s0, s1);
+                            }
+                            let block_ones = o_run - o_at;
+                            let block_zeros = take - block_ones;
+                            let z_at = at - o_at;
+                            ensure!(
+                                z_at + block_zeros <= zc && zc + o_at + block_ones <= n,
+                                "TOKEN_INDEX_WAVELET_INVALID: wavelet inverse rank accounting mismatch lv={lv}"
+                            );
+                            if block_zeros > 0 {
+                                read_at_full(
+                                    in_file,
+                                    PACKED_HEADER_BYTES + z_at * width as u64,
+                                    &mut zsrc[..block_zeros as usize * width],
+                                )?;
+                            }
+                            if block_ones > 0 {
+                                read_at_full(
+                                    in_file,
+                                    PACKED_HEADER_BYTES + (zc + o_at) * width as u64,
+                                    &mut osrc[..block_ones as usize * width],
+                                )?;
+                            }
+                            let mut zi = 0usize;
+                            let mut oi = 0usize;
+                            for i in 0..take_us {
+                                let bit = (pk[i >> 3] >> (i & 7)) & 1;
+                                let src = if bit != 0 {
+                                    let off = oi * width;
+                                    oi += 1;
+                                    &osrc[off..off + width]
+                                } else {
+                                    let off = zi * width;
+                                    zi += 1;
+                                    &zsrc[off..off + width]
+                                };
+                                outbuf[i * width..(i + 1) * width].copy_from_slice(src);
+                            }
+                            ensure!(
+                                zi as u64 == block_zeros && oi as u64 == block_ones,
+                                "TOKEN_INDEX_WAVELET_INVALID: wavelet inverse rank accounting mismatch lv={lv}"
+                            );
+                            out_file.write_all_at(
+                                &outbuf[..take_us * width],
+                                PACKED_HEADER_BYTES + at * width as u64,
+                            )?;
+                            o = o_run;
+                            at += take;
+                        }
+                        ensure!(
+                            o <= n - zc,
+                            "TOKEN_INDEX_WAVELET_INVALID: wavelet inverse rank accounting mismatch lv={lv}"
+                        );
+                        ones_group += o - stored;
+                    }
+                    Ok(ones_group)
+                }));
+            }
+            let mut ones_total = 0u64;
+            for h in handles {
+                let r = h.join().map_err(|_| {
+                    anyhow!("TOKEN_INDEX_WAVELET_INVALID: wavelet inverse worker panicked")
+                })?;
+                ones_total += r?;
+            }
+            Ok(ones_total)
+        })?;
+        ensure!(
+            ones_total == n - zc,
             "TOKEN_INDEX_WAVELET_INVALID: wavelet inverse rank accounting mismatch lv={lv}"
         );
+        drop(in_file);
+        drop(out_file);
         // The consumed input file becomes the next output; swap.
         let old_in = in_path;
         in_path = out_path;
         out_path = old_in;
-        block += 1;
     }
     // `in_path` holds the decoded BWT; drop the unused scratch.
     let other = if in_path == dec_a { dec_b } else { dec_a };
@@ -2587,6 +2990,64 @@ fn inverse_wavelet_decode_to_bwt(
     let decoded = s4dir.join("bwt_decoded.pak");
     fs::rename(&in_path, &decoded)?;
     Ok(decoded)
+}
+
+/// Build the bounded direct-mapped bucket index for the C-table symbol lookup:
+/// `lut[b]` is the first symbol whose C interval contains `b << shift`; the
+/// table is at most `2^S4_LF_LUT_BITS + 1` u32 entries (<= 4 MiB, independent
+/// of `n`). Equal to a full `partition_point` over the C table.
+#[inline]
+fn lf_symbol_of(c_table: &[u64], lut: &[u32], shift: u32, lf: u64) -> Result<u32> {
+    let sigma = c_table.len() - 1;
+    ensure!(
+        sigma >= 1 && lf < c_table[sigma],
+        "TOKEN_INDEX_C_TABLE_MISMATCH: LF row outside C table"
+    );
+    let b = (lf >> shift) as usize;
+    let s0 = lut[b] as usize;
+    if s0 < sigma && lf < c_table[s0 + 1] {
+        return Ok(s0 as u32);
+    }
+    // The bucket spans interval boundaries (or `lf` sits past the bucket
+    // start's symbol): binary search the bounded candidate window.
+    let mut lo_i = s0 + 1;
+    let mut hi_i = (lut[b + 1] as usize).min(sigma - 1);
+    if hi_i < lo_i {
+        hi_i = lo_i;
+    }
+    while lo_i < hi_i {
+        let mid = lo_i + (hi_i - lo_i) / 2;
+        if c_table[mid + 1] <= lf {
+            lo_i = mid + 1;
+        } else {
+            hi_i = mid;
+        }
+    }
+    let s = lo_i;
+    ensure!(
+        s < sigma && c_table[s] <= lf && lf < c_table[s + 1],
+        "TOKEN_INDEX_C_TABLE_MISMATCH: LF row outside C table"
+    );
+    Ok(s as u32)
+}
+
+fn lf_c_bucket_lut(c_table: &[u64], n: u64) -> (Vec<u32>, u32) {
+    let sigma = c_table.len() - 1;
+    let mut shift = 0u32;
+    while (n >> shift) >= (1u64 << S4_LF_LUT_BITS) {
+        shift += 1;
+    }
+    let buckets = (n >> shift) as usize + 1;
+    let mut lut = vec![0u32; buckets + 1];
+    let mut s = 0usize;
+    for (b, slot) in lut.iter_mut().enumerate() {
+        let lo = (b as u64) << shift;
+        while s + 1 < sigma && c_table[s + 1] <= lo {
+            s += 1;
+        }
+        *slot = s as u32;
+    }
+    (lut, shift)
 }
 
 /// Build the streaming LF permutation extent in place over the decoded BWT
@@ -2626,21 +3087,34 @@ fn lf_walk_self_check(
         let mut out = vec![0u8; cnt * LF_RECORD_BYTES as usize];
         for idx in (0..cnt).rev() {
             let at = idx * width;
-            let mut sym = 0usize;
-            for j in 0..width {
-                sym |= usize::from(raw[at + j]) << (8 * j);
-            }
+            let sym = match width {
+                1 => usize::from(raw[at]),
+                2 => usize::from(raw[at]) | (usize::from(raw[at + 1]) << 8),
+                3 => {
+                    usize::from(raw[at])
+                        | (usize::from(raw[at + 1]) << 8)
+                        | (usize::from(raw[at + 2]) << 16)
+                }
+                _ => {
+                    let mut v = 0usize;
+                    for j in 0..width {
+                        v |= usize::from(raw[at + j]) << (8 * j);
+                    }
+                    v
+                }
+            };
             ensure!(
                 sym < sigma,
                 "TOKEN_INDEX_C_TABLE_MISMATCH: decoded BWT symbol outside alphabet"
             );
-            let total = c_table[sym + 1] - c_table[sym];
+            let hi = c_table[sym + 1];
+            let lo = c_table[sym];
             let sc = suffix[sym];
             ensure!(
-                sc < total,
+                sc < hi - lo,
                 "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol frequency disagrees with C table"
             );
-            let lf = c_table[sym + 1] - 1 - sc;
+            let lf = hi - 1 - sc;
             ensure!(lf < n, "TOKEN_INDEX_C_TABLE_MISMATCH: LF index out of range");
             suffix[sym] += 1;
             let o = idx * LF_RECORD_BYTES as usize;
@@ -2658,8 +3132,13 @@ fn lf_walk_self_check(
     }
     f.sync_all()?;
     drop(f);
-    // Warm the page cache sequentially, then walk the single LF cycle through
-    // the mapped page-cache-backed extent (constant anonymous memory).
+    let start = c_table[term_id as usize];
+    ensure!(
+        start == n - 1 && c_table[term_id as usize + 1] == n,
+        "TOKEN_INDEX_TERM_POLICY_INVALID: single global TERM row mismatch"
+    );
+    // Warm the page cache sequentially, then map it populated so the random
+    // single-cycle walk does no per-page fault work (constant anonymous memory).
     {
         let mut rf = File::open(bwt_path)?;
         let mut buf = vec![0u8; STREAM_IO_BUF];
@@ -2670,35 +3149,15 @@ fn lf_walk_self_check(
             }
         }
     }
+    let (lut, shift) = lf_c_bucket_lut(c_table, n);
     let rf = File::open(bwt_path)?;
-    let mmap = unsafe { memmap2::Mmap::map(&rf) }?;
+    let mmap = unsafe { memmap2::MmapOptions::new().populate().map(&rf) }?;
     let base = PACKED_HEADER_BYTES as usize;
-    let start = c_table[term_id as usize];
-    ensure!(
-        start == n - 1 && c_table[term_id as usize + 1] == n,
-        "TOKEN_INDEX_TERM_POLICY_INVALID: single global TERM row mismatch"
-    );
     let lf_at = |row: u64| -> u64 {
         let at = base + row as usize * LF_RECORD_BYTES as usize;
-        u64::from(mmap[at])
-            | (u64::from(mmap[at + 1]) << 8)
-            | (u64::from(mmap[at + 2]) << 16)
-            | (u64::from(mmap[at + 3]) << 24)
-            | (u64::from(mmap[at + 4]) << 32)
-    };
-    let sym_of_lf = |lf: u64| -> Result<u32> {
-        // First symbol whose C-range upper bound exceeds `lf`.
-        let idx = c_table.partition_point(|&c| c <= lf);
-        ensure!(
-            idx >= 1 && idx <= sigma,
-            "TOKEN_INDEX_C_TABLE_MISMATCH: LF row outside C table"
-        );
-        let s = (idx - 1) as u32;
-        ensure!(
-            c_table[s as usize] <= lf && lf < c_table[s as usize + 1],
-            "TOKEN_INDEX_C_TABLE_MISMATCH: LF row outside C table"
-        );
-        Ok(s)
+        let mut rec = [0u8; 8];
+        rec[..5].copy_from_slice(&mmap[at..at + 5]);
+        u64::from_le_bytes(rec)
     };
     let mut row = start;
     let mut h = Sha256::new();
@@ -2709,7 +3168,7 @@ fn lf_walk_self_check(
             lfv < n,
             "TOKEN_INDEX_C_TABLE_MISMATCH: global BWT inversion failed (LF row out of range)"
         );
-        let sym = sym_of_lf(lfv)?;
+        let sym = lf_symbol_of(c_table, &lut, shift, lfv)?;
         buf.extend_from_slice(&sym.to_le_bytes());
         if buf.len() >= (1 << 20) {
             h.update(&buf);
@@ -2722,7 +3181,7 @@ fn lf_walk_self_check(
     }
     let lfv = lf_at(row);
     ensure!(
-        lfv == start && sym_of_lf(lfv)? == term_id,
+        lfv == start && lf_symbol_of(c_table, &lut, shift, lfv)? == term_id,
         "TOKEN_INDEX_C_TABLE_MISMATCH: global BWT inversion failed (streaming LF cycle did not close)"
     );
     let got: [u8; 32] = h.finalize().into();
@@ -3899,6 +4358,9 @@ fn expand_streaming_impl(
         tie_groups_resolved: 0,
         expansion_wall_ms,
         verification_wall_ms: 0.0,
+        s4_wavelet_ms: 0.0,
+        s4_decode_ms: 0.0,
+        s4_lf_ms: 0.0,
     };
     Ok(StreamedOrder { bwt, samples, counts, bwt_sha256, q_rev_digest, stats })
 }
@@ -4115,6 +4577,14 @@ pub struct GlobalIndexBuild {
     pub q_rev_digest: [u8; 32],
 }
 
+/// Wall milliseconds of the three S4 self-check sub-phases.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct S4Timings {
+    pub wavelet_ms: f64,
+    pub decode_ms: f64,
+    pub lf_ms: f64,
+}
+
 /// Build one global reversed-cyclic BWT/wavelet/FM/C/SA index over `Q` from the
 /// full global suffix permutation `sa_q` with bounded anonymous memory: BWT and
 /// SA samples are emitted sequentially in rank order, the wavelet is streamed
@@ -4124,6 +4594,9 @@ pub struct GlobalIndexBuild {
 ///
 /// Execution ranges are contiguous global-rank intervals carrying only global
 /// base/carry metadata (range-size invariant, excluded from the logical digest).
+/// The wavelet level passes and the inverse decode run on the bounded S4 worker
+/// dial (`workers`); the fixed S4 resident charge for those buffers and the LF
+/// bucket LUT is checked against the 16 GiB S4 stage credit before allocation.
 fn finish_global_index(
     tape: &SymbolTape,
     bwt: PackedTape,
@@ -4133,10 +4606,17 @@ fn finish_global_index(
     q_rev_digest: [u8; 32],
     exec_range_ranks: u64,
     scratch: &Path,
-) -> Result<GlobalIndexBuild> {
+    workers: usize,
+) -> Result<(GlobalIndexBuild, S4Timings)> {
     let n = tape.symbol_count;
     let alphabet = tape.alphabet;
     let sigma = alphabet.sigma as usize;
+    let resident = s4_resident_charge_bytes(workers, sigma);
+    ensure!(
+        resident <= crate::bounded::S4_RSS_CREDIT,
+        "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: S4 resident charge {resident} B > {} B stage credit (workers={workers})",
+        crate::bounded::S4_RSS_CREDIT
+    );
     let s4dir = scratch.join("s4");
     fs::create_dir_all(&s4dir)?;
     let mut c_table = vec![0u64; sigma + 1];
@@ -4161,14 +4641,18 @@ fn finish_global_index(
         }
     }
     let wavelet_path = s4dir.join("wavelet.bin");
+    let t_wavelet = Instant::now();
     let (wavelet, carry_digests, wavelet_chunks_total) =
-        build_wavelet_streaming(&bwt, alphabet, &ranges, &s4dir, &wavelet_path, &c_table)?;
-    drop(bwt);
+        build_wavelet_streaming(bwt, alphabet, &ranges, &s4dir, &wavelet_path, &c_table, workers)?;
+    let wavelet_ms = t_wavelet.elapsed().as_secs_f64() * 1e3;
     // Streaming single-cycle LF-walk self-check over the wavelet member: decode
-    // the wavelet back to BWT sequentially, convert the decoded BWT to the
-    // packed LF extent in place, then walk the one LF cycle and compare the
-    // reconstructed reverse sequence digest with the stored Q digest.
-    let decoded_bwt = inverse_wavelet_decode_to_bwt(&wavelet, &c_table, &s4dir)?;
+    // the wavelet back to BWT, convert the decoded BWT to the packed LF extent
+    // in place, then walk the one LF cycle and compare the reconstructed
+    // reverse sequence digest with the stored Q digest.
+    let t_decode = Instant::now();
+    let decoded_bwt = inverse_wavelet_decode_to_bwt(&wavelet, &c_table, &s4dir, workers)?;
+    let decode_ms = t_decode.elapsed().as_secs_f64() * 1e3;
+    let t_lf = Instant::now();
     let _lf_digest = lf_walk_self_check(
         &decoded_bwt,
         n,
@@ -4176,6 +4660,12 @@ fn finish_global_index(
         alphabet.term_id,
         &q_rev_digest,
     )?;
+    let lf_ms = t_lf.elapsed().as_secs_f64() * 1e3;
+    let timings = S4Timings {
+        wavelet_ms,
+        decode_ms,
+        lf_ms,
+    };
     let _ = fs::remove_file(&decoded_bwt);
     let _ = fs::remove_file(s4dir.join("bwt_pp_a.pak"));
     let _ = fs::remove_file(s4dir.join("bwt_pp_b.pak"));
@@ -4195,16 +4685,19 @@ fn finish_global_index(
     } else {
         0
     };
-    Ok(GlobalIndexBuild {
-        c_table,
-        wavelet,
-        samples,
-        ranges: exec_ranges,
-        range_count,
-        wavelet_chunks_total,
-        bwt_sha256,
-        q_rev_digest,
-    })
+    Ok((
+        GlobalIndexBuild {
+            c_table,
+            wavelet,
+            samples,
+            ranges: exec_ranges,
+            range_count,
+            wavelet_chunks_total,
+            bwt_sha256,
+            q_rev_digest,
+        },
+        timings,
+    ))
 }
 
 /// Build one global reversed-cyclic BWT/wavelet/FM/C/SA index over `Q` from an
@@ -4238,7 +4731,7 @@ pub fn build_global_index(
         .unwrap_or_else(|| scratch.join("symbol-expansion").join("Q.ids"));
     let _ = fs::remove_file(&qids);
     let _ = fs::remove_dir_all(scratch.join("symbol-expansion"));
-    finish_global_index(
+    let (build, _timings) = finish_global_index(
         tape,
         bwt,
         samples,
@@ -4247,7 +4740,9 @@ pub fn build_global_index(
         q_rev_digest,
         exec_range_ranks,
         scratch,
-    )
+        1,
+    )?;
+    Ok(build)
 }
 
 /// Full generic symbol pipeline: PFP parse recursion + lift, owned-offset
@@ -4260,7 +4755,7 @@ pub fn build_generic_global_index(
 ) -> Result<(GlobalIndexBuild, ExpansionStats)> {
     let (l1, levels) = run_pfp_chain(tape, scratch, workers)?;
     let order = expand_streaming(tape, &l1, levels, workers, scratch)?;
-    let build = finish_global_index(
+    let (build, timings) = finish_global_index(
         tape,
         order.bwt,
         order.samples,
@@ -4269,8 +4764,13 @@ pub fn build_generic_global_index(
         order.q_rev_digest,
         exec_range_ranks,
         scratch,
+        workers,
     )?;
-    Ok((build, order.stats))
+    let mut stats = order.stats;
+    stats.s4_wavelet_ms = timings.wavelet_ms;
+    stats.s4_decode_ms = timings.decode_ms;
+    stats.s4_lf_ms = timings.lf_ms;
+    Ok((build, stats))
 }
 
 
@@ -4576,5 +5076,231 @@ mod tests {
         assert_eq!(levels > 0, true);
         assert_eq!(stats.owned_offsets, tape.symbol_count);
         assert_eq!(order, expected);
+    }
+
+    #[test]
+    fn s4_popcount_bits_matches_bit_scan_across_boundaries() {
+        let mut pk = vec![0u8; 64];
+        let mut state = 7u64;
+        for b in pk.iter_mut() {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            *b = (state >> 33) as u8;
+        }
+        let bits: Vec<u8> = (0..pk.len() * 8)
+            .map(|i| (pk[i >> 3] >> (i & 7)) & 1)
+            .collect();
+        for start in [0usize, 1, 7, 8, 63, 64, 512] {
+            for len in [0usize, 1, 7, 8, 499, 512] {
+                let end = (start + len).min(pk.len() * 8);
+                let expect: u64 = bits[start..end].iter().map(|&b| u64::from(b)).sum();
+                assert_eq!(
+                    s4_popcount_bits(&pk, start, end),
+                    expect,
+                    "start={start} end={end}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn lf_bucket_lut_matches_partition_point_lookup() {
+        let mut cases: Vec<Vec<u64>> = Vec::new();
+        let mut skewed = vec![0u64; 1024];
+        for (i, c) in skewed.iter_mut().enumerate() {
+            *c = match i % 7 {
+                0 => 0,
+                1 => 1,
+                2 => 2,
+                3 => 17,
+                4 => 1000,
+                5 => 5,
+                _ => 3,
+            };
+        }
+        cases.push(skewed);
+        let mut wide = vec![0u64; 300];
+        wide[0] = 5000;
+        wide[150] = 2_000_000;
+        wide[299] = 1;
+        cases.push(wide);
+        for counts in cases {
+            let n: u64 = counts.iter().sum();
+            let mut c_table = vec![0u64; counts.len() + 1];
+            for s in 0..counts.len() {
+                c_table[s + 1] = c_table[s] + counts[s];
+            }
+            let (lut, shift) = lf_c_bucket_lut(&c_table, n);
+            assert!(lut.len() <= (1usize << S4_LF_LUT_BITS) + 2);
+            let step = (n / 250_000).max(1);
+            let mut lf = 0u64;
+            while lf < n {
+                let expect = c_table.partition_point(|&c| c <= lf) as u32 - 1;
+                assert_eq!(
+                    lf_symbol_of(&c_table, &lut, shift, lf).unwrap(),
+                    expect,
+                    "lf={lf} n={n}"
+                );
+                lf += step;
+            }
+            for &c in &c_table {
+                for probe in [c.saturating_sub(1), c] {
+                    if probe < n {
+                        let expect = c_table.partition_point(|&x| x <= probe) as u32 - 1;
+                        assert_eq!(
+                            lf_symbol_of(&c_table, &lut, shift, probe).unwrap(),
+                            expect,
+                            "probe={probe} n={n}"
+                        );
+                    }
+                }
+            }
+            let e = lf_symbol_of(&c_table, &lut, shift, n)
+                .unwrap_err()
+                .to_string();
+            assert!(e.contains("TOKEN_INDEX_C_TABLE_MISMATCH"), "{e}");
+        }
+    }
+
+    #[test]
+    fn s4_resident_charge_stays_within_stage_credit_for_the_full_worker_dial() {
+        for sigma in [256u32, 100_280] {
+            for workers in [1usize, 8, 16, 32, 64, 256] {
+                let charge = s4_resident_charge_bytes(workers, sigma as usize);
+                assert!(
+                    charge <= crate::bounded::S4_RSS_CREDIT,
+                    "sigma={sigma} workers={workers} charge={charge}"
+                );
+            }
+        }
+        // The stripe plan never produces an interior boundary off RANK_BLOCK
+        // and stays bounded by the worker dial for a 100 GB symbol count.
+        let bounds = s4_stripe_bounds(24_559_852_098, s4_default_stripe_syms(24_559_852_098, 16));
+        assert!(bounds.len() <= 34, "stripes={}", bounds.len());
+        assert_eq!(*bounds.first().unwrap(), 0);
+        assert_eq!(*bounds.last().unwrap(), 24_559_852_098);
+        for w in bounds.windows(2) {
+            assert!(w[1] > w[0]);
+            if w[1] < 24_559_852_098 {
+                assert_eq!(w[1] % RANK_BLOCK, 0);
+            }
+        }
+    }
+
+    #[test]
+    fn streaming_wavelet_stripe_plan_matches_reference_bytes_and_carry() {
+        for alpha in [BYTE_ALPHABET, TOKEN_ALPHABET] {
+            let mut s: Vec<u32> = Vec::new();
+            let mut doc_tokens: Vec<u32> = Vec::new();
+            let mut state = 0x1234_5678u32;
+            for _ in 0..70 {
+                doc_tokens.push(32u32);
+                for _ in 0..32 {
+                    state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+                    let sym = if state % 3 == 0 {
+                        (state >> 8) % 100
+                    } else {
+                        (state >> 8) % 8
+                    };
+                    s.push(sym.min(alpha.content_max));
+                }
+                s.push(alpha.sep_id);
+            }
+            s.push(alpha.term_id);
+            let tape = SymbolTape::from_symbols(alpha, s, Some(&doc_tokens)).unwrap();
+            let n = tape.symbol_count;
+            assert!(n > 2048, "n={n}");
+            let sa_q = naive_sa_q(&tape);
+            let q = tape.index_order_tape();
+            let mut bwt = vec![0u32; n as usize];
+            for r in 0..n as usize {
+                let p = sa_q[r] as usize;
+                let prev = if p == 0 { n as usize - 1 } else { p - 1 };
+                bwt[r] = q[prev];
+            }
+            let sigma = alpha.sigma as usize;
+            let mut counts = vec![0u64; sigma];
+            for &sym in &bwt {
+                counts[sym as usize] += 1;
+            }
+            let mut c_table = vec![0u64; sigma + 1];
+            for si in 0..sigma {
+                c_table[si + 1] = c_table[si] + counts[si];
+            }
+            let width = packed_symbol_width(alpha.word_bits);
+            let dir = tempfile::tempdir().unwrap();
+            let bwt_path = dir.path().join("bwt0.pak");
+            {
+                let mut w = PackedTape::create(&bwt_path, u64::from(alpha.sigma), width, n).unwrap();
+                for &sym in &bwt {
+                    w.push(sym).unwrap();
+                }
+                w.finish().unwrap();
+            }
+            for (tag, range_ranks) in [("whole", 0u64), ("r512", 512u64), ("r300", 300u64)] {
+                let ranges: Vec<(u64, u64)> = if range_ranks == 0 || range_ranks >= n {
+                    vec![(0, n)]
+                } else {
+                    let mut v = Vec::new();
+                    let mut lo = 0u64;
+                    while lo < n {
+                        let hi = (lo + range_ranks).min(n);
+                        v.push((lo, hi));
+                        lo = hi;
+                    }
+                    v
+                };
+                let (reference, ref_carry, ref_chunks) =
+                    WaveletGlobal::build(&bwt, alpha, &ranges).unwrap();
+                let ref_member = reference.to_member();
+                for stripe_syms in [512u64, 1024, 2048] {
+                    let s4dir = dir.path().join(format!("s4_{tag}_{stripe_syms}"));
+                    fs::create_dir_all(&s4dir).unwrap();
+                    let out_path = s4dir.join("wavelet.bin");
+                    let bwt_copy = s4dir.join("bwt0.pak");
+                    fs::copy(&bwt_path, &bwt_copy).unwrap();
+                    assert!(s4_stripe_bounds(n, stripe_syms).len() >= 3);
+                    let tape_in = PackedTape::open(&bwt_copy, None).unwrap();
+                    let (wref, carry, chunks) = build_wavelet_streaming_impl(
+                        tape_in,
+                        alpha,
+                        &ranges,
+                        &s4dir,
+                        &out_path,
+                        &c_table,
+                        stripe_syms,
+                    )
+                    .unwrap();
+                    let member = fs::read(&out_path).unwrap();
+                    assert_eq!(
+                        member, ref_member,
+                        "member mismatch {tag} stripe={stripe_syms} {}",
+                        alpha.name
+                    );
+                    assert_eq!(
+                        carry, ref_carry,
+                        "carry mismatch {tag} stripe={stripe_syms} {}",
+                        alpha.name
+                    );
+                    assert_eq!(chunks, ref_chunks);
+                    assert_eq!(wref.bytes, member.len() as u64);
+                    let decoded =
+                        inverse_wavelet_decode_to_bwt(&wref, &c_table, &s4dir, 4).unwrap();
+                    let got = fs::read(&decoded).unwrap();
+                    let mut expect = Vec::new();
+                    expect.extend_from_slice(&got[..PACKED_HEADER_BYTES as usize]);
+                    for &sym in &bwt {
+                        let b = (sym as u64).to_le_bytes();
+                        expect.extend_from_slice(&b[..width as usize]);
+                    }
+                    assert_eq!(
+                        got, expect,
+                        "inverse mismatch {tag} stripe={stripe_syms} {}",
+                        alpha.name
+                    );
+                }
+            }
+        }
     }
 }

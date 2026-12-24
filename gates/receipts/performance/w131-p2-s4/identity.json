@@ -1,0 +1,25 @@
+{
+ "base_commit": "40860372125016c22e762ff108d3eaebfcc21c07",
+ "branch": "pi-subagents/worker-Lane-W131-P2-S4-streaming-wavelet-LF-BWT-self-check-optimization-parallel-with-l-ae55f4da-0c75726-4594-s0-t0",
+ "design_doc": "docs/bounded-100gb-xstk2-design-w123.md sections 9-12",
+ "lane": "W131-P2",
+ "no_100gb_build_or_tokenization": true,
+ "no_push_merge": true,
+ "one_global_term_sep_no_shards": true,
+ "p5_profiler_guidance": "parent-provided P5 attribution: A10 S4 1527.1s = wavelet build 819s (53.5%) + inverse decode 461s (30.2%) + LF build 20s + LF walk 227s (15%), ~0.99-1.00 core occupancy",
+ "plan_doc": "docs/token-path-perf-plan.md",
+ "product_files_changed": {
+  "xsa/src/symbol_expansion.rs": {
+   "numstat": "1018 added / 292 removed",
+   "sha256": "2f69966a3cdf8d05edd933bad390c5744dde84e12873e8c76222d32f74be6eb7"
+  },
+  "xsa/src/token_build.rs": {
+   "numstat": "4 added / 0 removed",
+   "sha256": "2230b694cb86c5fc06fea70e0c9dc5b55eede36006065197bd4e18282e3a01f2"
+  }
+ },
+ "release_binary_sha256": "87f65ca08df0583479a1a7551a9346ea1833ec5077d3dcdd85050199979e6d14",
+ "schema": "sxgc-w131-p2-s4-identity-v1",
+ "w130_gate_paths_untouched": true,
+ "worktree": "/home/erikg/worktrees/sxgc/pi-worktree-0c757265-d270-442a-b546-2a59d573a94f-s0-0"
+}

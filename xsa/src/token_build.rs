@@ -1776,6 +1776,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
          exec_range_ranks={} pfp_levels={} expansion_total_ms={expansion_total_ms:.2} \
          expansion_ms={:.2} verification_ms={:.2} pack_ms={pack_ms:.2} \
          index_validation_ms={index_validation_ms:.2} tokenize_ms={tokenize_ms:.2} \
+         s4_wavelet_ms={:.2} s4_decode_ms={:.2} s4_lf_ms={:.2} \
          tier1_open_ms={tier1_open_ms:.1} loadavg={} input_mode={} policy={} \
          direct_suffix_oracle_in_builder=false",
         out_path_str,
@@ -1794,6 +1795,9 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         exp_stats.pfp_levels,
         exp_stats.expansion_wall_ms,
         exp_stats.verification_wall_ms,
+        exp_stats.s4_wavelet_ms,
+        exp_stats.s4_decode_ms,
+        exp_stats.s4_lf_ms,
         loadavg(),
         input_mode_str,
         policy_name,
