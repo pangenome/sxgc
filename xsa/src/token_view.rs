@@ -17,15 +17,17 @@ use crate::docstarts::{DocStarts, M15};
 use crate::qlite::{Index, Reader};
 use crate::tier1::{Tier1, Tier1Status};
 use crate::token_build::{ensure_local_path, load_manifest_json, manifest_bound_path};
-use crate::xstk2::{Xstk2Index, Xstk2Occurrence};
+use crate::xstk2::{Xstk2DocRow, Xstk2Index, Xstk2Occurrence};
 use crate::token_tokenizer::{validate_content_token_ids, BuiltinTokenizer, DirectDocsMap, TokenizedDocument};
 use anyhow::{anyhow, bail, ensure, Context, Result};
+use rayon::prelude::*;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::FileExt;
+use std::sync::Arc;
 use std::time::Instant;
 
 pub(crate) const SEP_TOKEN: u32 = 100_278;
@@ -38,6 +40,10 @@ const MAX_PATTERN_TOKENS: usize = 65_536;
 /// Same threshold as `xsa query`: small intervals are located serially; wide
 /// intervals use the parallel locate kernel with identical row-order results.
 const PARALLEL_LOCATE_MIN: u64 = 4096;
+/// Bounded direct-span document cache: at most this many tokenized content
+/// tokens are retained (one tokenized doc = 4 B id + 16 B span); eviction is
+/// LRU. Cache state never changes query answers or span validation.
+const SPAN_CACHE_MAX_TOKENS: u64 = 32 * 1024 * 1024;
 
 const USAGE: &str = "xsa token-view (--container C --tokenizer-sidecar MANIFEST | --token-index OUT.xstk2 [--tokenizer-sidecar MANIFEST]) --patterns FILE \
 [--op next-token|count|query|branch] [--patterns-format lines|jsonl] [--jsonl] \
@@ -919,14 +925,83 @@ fn open_fd_count() -> u64 {
 
 // ------------------------------------------------------- token-index source
 
+/// Bounded LRU cache of tokenized documents for direct byte-span resolution.
+/// Keyed by immutable `doc_id`; entries are shared `Arc`s so parallel workers
+/// never clone token/span vectors. Eviction is deterministic by last-use
+/// order and bounded by token count; a document larger than the whole
+/// budget is not cached.
+struct SpanDocCache {
+    entries: HashMap<u64, Arc<TokenizedDocument>>,
+    order: VecDeque<u64>,
+    total_tokens: u64,
+    max_tokens: u64,
+}
+
+impl SpanDocCache {
+    fn new(max_tokens: u64) -> Self {
+        Self {
+            entries: HashMap::new(),
+            order: VecDeque::new(),
+            total_tokens: 0,
+            max_tokens,
+        }
+    }
+
+    fn get(&mut self, doc_id: u64) -> Option<Arc<TokenizedDocument>> {
+        let tok = self.entries.get(&doc_id)?.clone();
+        if let Some(pos) = self.order.iter().position(|&d| d == doc_id) {
+            self.order.remove(pos);
+        }
+        self.order.push_back(doc_id);
+        Some(tok)
+    }
+
+    fn insert(&mut self, doc_id: u64, doc: Arc<TokenizedDocument>) {
+        let tokens = doc.ids.len() as u64;
+        if tokens > self.max_tokens {
+            return;
+        }
+        if let Some(old) = self.entries.insert(doc_id, doc) {
+            self.total_tokens -= old.ids.len() as u64;
+            if let Some(pos) = self.order.iter().position(|&d| d == doc_id) {
+                self.order.remove(pos);
+            }
+        }
+        self.order.push_back(doc_id);
+        self.total_tokens += tokens;
+        while self.total_tokens > self.max_tokens {
+            let Some(oldest) = self.order.pop_front() else {
+                break;
+            };
+            if let Some(old) = self.entries.remove(&oldest) {
+                self.total_tokens -= old.ids.len() as u64;
+            }
+        }
+    }
+}
+
 struct DirectSpanMapper {
     raw_file: File,
     raw_path: String,
     docs_map: DirectDocsMap,
     tokenizer: BuiltinTokenizer,
-    cache: Option<(u64, TokenizedDocument)>,
+    cache: SpanDocCache,
     docs_tokenized: u64,
     tokens_read: u64,
+}
+
+/// Outcome of resolving all occurrences of one document group. `Err` carries
+/// the occurrence index of the first failure in that group so callers can
+/// report the same first failing occurrence as the serial path.
+enum DocGroupOutcome {
+    Ok {
+        doc: TokenizedDocument,
+        spans: Vec<(usize, (u64, u64))>,
+    },
+    Err {
+        at: usize,
+        err: anyhow::Error,
+    },
 }
 
 impl DirectSpanMapper {
@@ -1055,7 +1130,7 @@ impl DirectSpanMapper {
             raw_path: raw_canon.to_string_lossy().into_owned(),
             docs_map,
             tokenizer,
-            cache: None,
+            cache: SpanDocCache::new(SPAN_CACHE_MAX_TOKENS),
             docs_tokenized: 0,
             tokens_read: 0,
         })
@@ -1084,40 +1159,49 @@ impl DirectSpanMapper {
         Ok(buf)
     }
 
-    fn map_occurrence(
-        &mut self,
-        index: &Xstk2Index,
-        pattern: &[u32],
-        occ: &Xstk2Occurrence,
-    ) -> Result<(u64, u64)> {
-        let doc_row = index.doc_row(occ.doc_id)?;
-        let di = occ.doc_id as usize;
+    fn doc_bounds(&self, doc_id: u64) -> Result<(u64, u64)> {
+        let di = doc_id as usize;
         let doc_start = *self
             .docs_map
             .content_start
             .get(di)
-            .ok_or_else(|| anyhow!("TOKEN_INDEX_QUERY_INCONSISTENT: doc {} outside docs map", occ.doc_id))?;
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_QUERY_INCONSISTENT: doc {} outside docs map", doc_id))?;
         let doc_end = *self
             .docs_map
             .content_end
             .get(di)
-            .ok_or_else(|| anyhow!("TOKEN_INDEX_QUERY_INCONSISTENT: doc {} outside docs map", occ.doc_id))?;
-        if self.cache.as_ref().map(|(d, _)| *d) != Some(occ.doc_id) {
-            let buf = self.read_doc_bytes(doc_start, doc_end)?;
-            let tok = self.tokenizer.tokenize_bytes(&buf)?;
-            validate_content_token_ids(&tok.ids)?;
-            ensure!(
-                tok.ids.len() as u64 == u64::from(doc_row.token_count),
-                "TOKEN_INDEX_DIRECT_SPAN_MISMATCH: doc {} tokenizer produced {} tokens, docs table says {}",
-                occ.doc_id,
-                tok.ids.len(),
-                doc_row.token_count
-            );
-            self.docs_tokenized += 1;
-            self.tokens_read += tok.ids.len() as u64;
-            self.cache = Some((occ.doc_id, tok));
-        }
-        let (_, tok) = self.cache.as_ref().expect("cached doc");
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_QUERY_INCONSISTENT: doc {} outside docs map", doc_id))?;
+        Ok((doc_start, doc_end))
+    }
+
+    fn tokenize_doc(
+        &self,
+        doc_id: u64,
+        doc_row: &Xstk2DocRow,
+        doc_start: u64,
+        doc_end: u64,
+    ) -> Result<TokenizedDocument> {
+        let buf = self.read_doc_bytes(doc_start, doc_end)?;
+        let tok = self.tokenizer.tokenize_bytes(&buf)?;
+        validate_content_token_ids(&tok.ids)?;
+        ensure!(
+            tok.ids.len() as u64 == u64::from(doc_row.token_count),
+            "TOKEN_INDEX_DIRECT_SPAN_MISMATCH: doc {} tokenizer produced {} tokens, docs table says {}",
+            doc_id,
+            tok.ids.len(),
+            doc_row.token_count
+        );
+        Ok(tok)
+    }
+
+    fn map_occurrence_in_doc(
+        pattern: &[u32],
+        occ: &Xstk2Occurrence,
+        tok: &TokenizedDocument,
+        doc_row: &Xstk2DocRow,
+        doc_start: u64,
+        doc_end: u64,
+    ) -> Result<(u64, u64)> {
         let depth = pattern.len() as u64;
         ensure!(
             occ.token_index_local < u64::from(doc_row.token_count)
@@ -1171,6 +1255,149 @@ impl DirectSpanMapper {
         }
         Ok((pos, end))
     }
+
+    fn map_doc_occurrences(
+        pattern: &[u32],
+        occurrences: &[Xstk2Occurrence],
+        idxs: &[usize],
+        tok: &TokenizedDocument,
+        doc_row: &Xstk2DocRow,
+        doc_start: u64,
+        doc_end: u64,
+    ) -> (Vec<(usize, (u64, u64))>, Option<(usize, anyhow::Error)>) {
+        let mut out = Vec::with_capacity(idxs.len());
+        for &i in idxs {
+            match Self::map_occurrence_in_doc(pattern, &occurrences[i], tok, doc_row, doc_start, doc_end) {
+                Ok(span) => out.push((i, span)),
+                Err(err) => return (out, Some((i, err))),
+            }
+        }
+        (out, None)
+    }
+
+    fn resolve_miss(
+        &self,
+        index: &Xstk2Index,
+        pattern: &[u32],
+        occurrences: &[Xstk2Occurrence],
+        doc_id: u64,
+        idxs: &[usize],
+    ) -> DocGroupOutcome {
+        let first = idxs[0];
+        let doc_row = match index.doc_row(doc_id) {
+            Ok(r) => r,
+            Err(err) => return DocGroupOutcome::Err { at: first, err },
+        };
+        let (doc_start, doc_end) = match self.doc_bounds(doc_id) {
+            Ok(v) => v,
+            Err(err) => return DocGroupOutcome::Err { at: first, err },
+        };
+        let doc = match self.tokenize_doc(doc_id, &doc_row, doc_start, doc_end) {
+            Ok(doc) => doc,
+            Err(err) => return DocGroupOutcome::Err { at: first, err },
+        };
+        let (spans, failed) =
+            Self::map_doc_occurrences(pattern, occurrences, idxs, &doc, &doc_row, doc_start, doc_end);
+        if let Some((at, err)) = failed {
+            return DocGroupOutcome::Err { at, err };
+        }
+        DocGroupOutcome::Ok { doc, spans }
+    }
+
+    /// Resolve byte spans for every located occurrence. Occurrences are grouped
+    /// by document so each document is tokenized once per call; the bounded
+    /// cross-call cache reuses recent documents, and independent documents are
+    /// re-tokenized in parallel up to the configured `-j` worker count. Every
+    /// occurrence is still validated against the exact tokenizer ids, token
+    /// counts, next symbol and byte span contract; errors select the same first
+    /// failing occurrence as the serial row order.
+    fn resolve_occurrences(
+        &mut self,
+        index: &Xstk2Index,
+        pattern: &[u32],
+        occurrences: &[Xstk2Occurrence],
+        threads: usize,
+    ) -> Result<Vec<(u64, u64)>> {
+        if occurrences.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut groups: HashMap<u64, Vec<usize>> = HashMap::new();
+        let mut group_order: Vec<u64> = Vec::new();
+        for (i, occ) in occurrences.iter().enumerate() {
+            if !groups.contains_key(&occ.doc_id) {
+                group_order.push(occ.doc_id);
+            }
+            groups.entry(occ.doc_id).or_default().push(i);
+        }
+        let mut hits: Vec<(u64, Arc<TokenizedDocument>, Vec<usize>)> = Vec::new();
+        let mut misses: Vec<(u64, Vec<usize>)> = Vec::new();
+        for doc_id in group_order {
+            let idxs = groups.remove(&doc_id).expect("grouped doc");
+            match self.cache.get(doc_id) {
+                Some(tok) => hits.push((doc_id, tok, idxs)),
+                None => misses.push((doc_id, idxs)),
+            }
+        }
+        let mut resolved: Vec<Option<(u64, u64)>> = vec![None; occurrences.len()];
+        let mut errors: Vec<(usize, anyhow::Error)> = Vec::new();
+        for (doc_id, tok, idxs) in hits {
+            let first = idxs[0];
+            let doc_row = match index.doc_row(doc_id) {
+                Ok(r) => r,
+                Err(err) => {
+                    errors.push((first, err));
+                    continue;
+                }
+            };
+            let (doc_start, doc_end) = match self.doc_bounds(doc_id) {
+                Ok(v) => v,
+                Err(err) => {
+                    errors.push((first, err));
+                    continue;
+                }
+            };
+            let (spans, failed) =
+                Self::map_doc_occurrences(pattern, occurrences, &idxs, &tok, &doc_row, doc_start, doc_end);
+            for (i, span) in spans {
+                resolved[i] = Some(span);
+            }
+            if let Some((at, err)) = failed {
+                errors.push((at, err));
+            }
+        }
+        let outcomes: Vec<(u64, DocGroupOutcome)> = {
+            let mapper: &DirectSpanMapper = &*self;
+            let resolve = |(doc_id, idxs): &(u64, Vec<usize>)| {
+                let outcome = mapper.resolve_miss(index, pattern, occurrences, *doc_id, idxs);
+                (*doc_id, outcome)
+            };
+            if threads > 1 {
+                misses.par_iter().map(resolve).collect()
+            } else {
+                misses.iter().map(resolve).collect()
+            }
+        };
+        for (doc_id, outcome) in outcomes {
+            match outcome {
+                DocGroupOutcome::Ok { doc, spans } => {
+                    self.docs_tokenized += 1;
+                    self.tokens_read += doc.ids.len() as u64;
+                    self.cache.insert(doc_id, Arc::new(doc));
+                    for (i, span) in spans {
+                        resolved[i] = Some(span);
+                    }
+                }
+                DocGroupOutcome::Err { at, err } => errors.push((at, err)),
+            }
+        }
+        if let Some((_, err)) = errors.into_iter().min_by_key(|(at, _)| *at) {
+            return Err(err);
+        }
+        Ok(resolved
+            .into_iter()
+            .map(|span| span.expect("every located occurrence resolved"))
+            .collect())
+    }
 }
 
 enum SpanSource {
@@ -1201,6 +1428,7 @@ fn query_token_pattern_index(
     op: &str,
     exact_budget: u64,
     collect_limit: Option<u64>,
+    threads: usize,
 ) -> Result<TokenStats> {
     let t_query = Instant::now();
     let depth = pattern.len() as u64;
@@ -1232,17 +1460,17 @@ fn query_token_pattern_index(
         max_token_lf_steps = loc.max_token_lf_steps;
         sa_samples_used = loc.sa_samples_used;
         wavelet_rank_steps += loc.wavelet_rank_steps;
-        for occ in &loc.occurrences {
-            ensure!(
-                occ.next_symbol != TERM_TOKEN,
-                "TOKEN_INDEX_QUERY_INCONSISTENT: TERM next symbol in occurrence"
-            );
-            ensure!(
-                (occ.next_symbol == SEP_TOKEN) == occ.end_is_doc_end,
-                "TOKEN_INDEX_QUERY_INCONSISTENT: next symbol disagrees with end_is_doc_end"
-            );
-            let (pos, end) = match &mut *span_source {
-                SpanSource::Tier1(tier1) => {
+        match &mut *span_source {
+            SpanSource::Tier1(tier1) => {
+                for occ in &loc.occurrences {
+                    ensure!(
+                        occ.next_symbol != TERM_TOKEN,
+                        "TOKEN_INDEX_QUERY_INCONSISTENT: TERM next symbol in occurrence"
+                    );
+                    ensure!(
+                        (occ.next_symbol == SEP_TOKEN) == occ.end_is_doc_end,
+                        "TOKEN_INDEX_QUERY_INCONSISTENT: next symbol disagrees with end_is_doc_end"
+                    );
                     let info = tier1.doc_info(occ.doc_id)?;
                     ensure!(
                         occ.token_index_local < u64::from(info.token_count)
@@ -1290,19 +1518,39 @@ fn query_token_pattern_index(
                         ids.as_slice() == pattern,
                         "TOKEN_INDEX_QUERY_INCONSISTENT: Tier-1 token ids at global {g} disagree with pattern"
                     );
-                    (pos, end)
+                    occurrences.push(Occurrence {
+                        pos,
+                        end,
+                        doc_id: occ.doc_id,
+                        token_global_index: occ.token_global_index,
+                        token_index_local: occ.token_index_local,
+                        next_symbol: occ.next_symbol,
+                        end_is_doc_end: occ.end_is_doc_end,
+                    });
                 }
-                SpanSource::Direct(direct) => direct.map_occurrence(index, pattern, occ)?,
-            };
-            occurrences.push(Occurrence {
-                pos,
-                end,
-                doc_id: occ.doc_id,
-                token_global_index: occ.token_global_index,
-                token_index_local: occ.token_index_local,
-                next_symbol: occ.next_symbol,
-                end_is_doc_end: occ.end_is_doc_end,
-            });
+            }
+            SpanSource::Direct(direct) => {
+                let spans = direct.resolve_occurrences(index, pattern, &loc.occurrences, threads)?;
+                for (occ, (pos, end)) in loc.occurrences.iter().zip(spans.into_iter()) {
+                    ensure!(
+                        occ.next_symbol != TERM_TOKEN,
+                        "TOKEN_INDEX_QUERY_INCONSISTENT: TERM next symbol in occurrence"
+                    );
+                    ensure!(
+                        (occ.next_symbol == SEP_TOKEN) == occ.end_is_doc_end,
+                        "TOKEN_INDEX_QUERY_INCONSISTENT: next symbol disagrees with end_is_doc_end"
+                    );
+                    occurrences.push(Occurrence {
+                        pos,
+                        end,
+                        doc_id: occ.doc_id,
+                        token_global_index: occ.token_global_index,
+                        token_index_local: occ.token_index_local,
+                        next_symbol: occ.next_symbol,
+                        end_is_doc_end: occ.end_is_doc_end,
+                    });
+                }
+            }
         }
     }
     let index_info = IndexQueryInfo {
@@ -1519,6 +1767,7 @@ fn command_token_index(
                 &a.op,
                 a.exact_budget,
                 collect_limit,
+                a.threads,
             )
             .with_context(|| format!("token-view: pattern_id {pid}"))?;
             if pass == 0 {
@@ -1867,6 +2116,100 @@ mod tests {
         assert!(validate_pattern(&[SEP_TOKEN], vs).is_err());
         assert!(validate_pattern(&[TERM_TOKEN], vs).is_err());
         assert!(validate_pattern(&[100_278], vs).is_err());
+    }
+
+    fn doc_tok(ids: &[u32]) -> TokenizedDocument {
+        TokenizedDocument {
+            ids: ids.to_vec(),
+            byte_spans: ids
+                .iter()
+                .map(|_| crate::token_tokenizer::TokenByteSpan { start: 0, end: 1 })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn span_doc_cache_is_bounded_lru_and_never_stores_oversized_docs() {
+        let mut cache = SpanDocCache::new(10);
+        assert!(cache.get(1).is_none());
+        cache.insert(1, Arc::new(doc_tok(&[1; 4])));
+        cache.insert(2, Arc::new(doc_tok(&[1; 4])));
+        cache.insert(3, Arc::new(doc_tok(&[1; 4])));
+        assert_eq!(cache.entries.len(), 2);
+        assert_eq!(cache.total_tokens, 8);
+        assert!(cache.get(1).is_none());
+        // Touch 2 so 3 becomes the least-recently used entry.
+        assert!(cache.get(2).is_some());
+        cache.insert(4, Arc::new(doc_tok(&[1; 4])));
+        assert!(cache.get(3).is_none());
+        assert!(cache.get(2).is_some());
+        assert!(cache.get(4).is_some());
+        assert_eq!(cache.total_tokens, 8);
+        // A document larger than the whole cache budget is never retained.
+        cache.insert(5, Arc::new(doc_tok(&[1; 11])));
+        assert!(!cache.entries.contains_key(&5));
+        assert_eq!(cache.total_tokens, 8);
+        assert!(cache.total_tokens <= cache.max_tokens);
+    }
+
+    #[test]
+    fn map_occurrence_in_doc_maps_exact_span_and_refuses_mismatch() {
+        let pattern = [8u32];
+        let mut tok = TokenizedDocument {
+            ids: vec![7, 8, 9],
+            byte_spans: vec![
+                crate::token_tokenizer::TokenByteSpan { start: 0, end: 2 },
+                crate::token_tokenizer::TokenByteSpan { start: 2, end: 5 },
+                crate::token_tokenizer::TokenByteSpan { start: 5, end: 6 },
+            ],
+        };
+        let row = Xstk2DocRow {
+            token_first_global: 100,
+            token_count: 3,
+            empty: false,
+            content_start: 0,
+            content_end: 0,
+            sep_pos: 0,
+        };
+        let occ = Xstk2Occurrence {
+            row: 0,
+            doc_id: 0,
+            token_index_local: 1,
+            token_global_index: 101,
+            next_symbol: 9,
+            end_is_doc_end: false,
+        };
+        let span = DirectSpanMapper::map_occurrence_in_doc(&pattern, &occ, &tok, &row, 1000, 1006)
+            .unwrap();
+        assert_eq!(span, (1002, 1005));
+
+        let pattern_doc_end = [9u32];
+        let occ_doc_end = Xstk2Occurrence {
+            token_index_local: 2,
+            token_global_index: 102,
+            next_symbol: SEP_TOKEN,
+            end_is_doc_end: true,
+            ..occ.clone()
+        };
+        let span_end =
+            DirectSpanMapper::map_occurrence_in_doc(&pattern_doc_end, &occ_doc_end, &tok, &row, 1000, 1006)
+                .unwrap();
+        assert_eq!(span_end, (1005, 1006));
+
+        let bad_next = Xstk2Occurrence {
+            next_symbol: 7,
+            ..occ.clone()
+        };
+        let e = DirectSpanMapper::map_occurrence_in_doc(&pattern, &bad_next, &tok, &row, 1000, 1006)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("next symbol disagrees with direct tokenization"), "{e}");
+
+        tok.ids[1] = 42;
+        let e = DirectSpanMapper::map_occurrence_in_doc(&pattern, &occ, &tok, &row, 1000, 1006)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("direct tokenizer ids at global 101 disagree with pattern"), "{e}");
     }
 
     #[test]

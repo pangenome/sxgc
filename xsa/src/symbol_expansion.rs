@@ -1770,6 +1770,29 @@ impl WaveletGlobal {
         out
     }
 
+    /// Count set bits of one wavelet level in bit range `[start, end)`.
+    /// `RANK_BLOCK` is 512 bits (64 bytes), so every block start is 8-byte
+    /// aligned and the packed extent is padded to 8-byte words; whole words
+    /// are counted with `count_ones` and only the final partial word is masked.
+    fn count_ones_range(packed: &[u8], start: u64, end: u64) -> u64 {
+        let mut ones = 0u64;
+        let mut pos = start;
+        while pos + 64 <= end {
+            let at = (pos >> 3) as usize;
+            let word = u64::from_le_bytes(packed[at..at + 8].try_into().unwrap());
+            ones += u64::from(word.count_ones());
+            pos += 64;
+        }
+        if pos < end {
+            let at = (pos >> 3) as usize;
+            let word = u64::from_le_bytes(packed[at..at + 8].try_into().unwrap());
+            let rem = (end - pos) as u32;
+            let mask = if rem >= 64 { u64::MAX } else { (1u64 << rem) - 1 };
+            ones += u64::from((word & mask).count_ones());
+        }
+        ones
+    }
+
     pub fn validate_invariants(&self, bad: &mut u64, checks: &mut u64) -> Result<()> {
         *bad = 0;
         *checks = 0;
@@ -1790,11 +1813,7 @@ impl WaveletGlobal {
                 }
                 let start = b * RANK_BLOCK;
                 let end = (start + RANK_BLOCK).min(self.n);
-                let mut ones = 0u64;
-                for p in start..end {
-                    ones += u64::from(self.bit_at_level(lv, p));
-                }
-                cum += ones;
+                cum += Self::count_ones_range(&self.packed[lv], start, end);
                 *checks += 1;
             }
             if self.zeros[lv] != self.n - cum {
@@ -5296,6 +5315,63 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(e.contains("TOKEN_INDEX_WAVELET_INVALID"), "{e}");
+    }
+
+    #[test]
+    fn wavelet_count_ones_range_and_invariants_detect_corruption_exactly() {
+        // Compare the word-popcount range counter with the naive per-bit
+        // definition over full blocks plus a partial final block.
+        let n = 1100u64;
+        let nbytes = ((n + 7) / 8) as usize;
+        let padded = ((nbytes + 7) / 8) * 8;
+        let mut packed = vec![0u8; padded];
+        let mut x = 0x1234_5678_9abc_def0u64;
+        for p in 0..n {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            if x & 1 != 0 {
+                packed[(p >> 3) as usize] |= 1u8 << (p & 7);
+            }
+        }
+        for b in 0..((n + RANK_BLOCK - 1) / RANK_BLOCK) {
+            let start = b * RANK_BLOCK;
+            let end = (start + RANK_BLOCK).min(n);
+            let mut naive = 0u64;
+            for p in start..end {
+                naive += u64::from((packed[(p >> 3) as usize] >> (p & 7)) & 1);
+            }
+            assert_eq!(WaveletGlobal::count_ones_range(&packed, start, end), naive);
+        }
+        // A valid wavelet passes validation; a corrupted rank block or a
+        // nonzero padding bit beyond n is still detected.
+        let bwt: Vec<u32> = (0..n)
+            .map(|i| {
+                let v = (i * 7 + i / 11) % 1000;
+                if (i % 13) == 0 {
+                    TOKEN_ALPHABET.sep_id
+                } else {
+                    v as u32
+                }
+            })
+            .collect();
+        let mut w = WaveletGlobal::build(&bwt, TOKEN_ALPHABET, &[(0, n)])
+            .unwrap()
+            .0;
+        let (mut bad, mut checks) = (0u64, 0u64);
+        w.validate_invariants(&mut bad, &mut checks).unwrap();
+        assert_eq!(bad, 0);
+        assert_eq!(checks, w.nblocks * u64::from(w.levels));
+        let saved = w.rb[0][1];
+        w.rb[0][1] = saved + 1;
+        w.validate_invariants(&mut bad, &mut checks).unwrap();
+        assert!(bad > 0);
+        w.rb[0][1] = saved;
+        let last = (n / 8) as usize;
+        assert_ne!(n % 8, 0);
+        w.packed[0][last] |= 0x80;
+        w.validate_invariants(&mut bad, &mut checks).unwrap();
+        assert!(bad > 0);
     }
 
     #[test]

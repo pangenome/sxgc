@@ -1,0 +1,15 @@
+{
+ "container": "/mnt/nvme2n1/erikg/w126/a10/out/a10.xstk2",
+ "container_sha256": "cf0e8553ae6e18bef78a61a2eb4de5c51baf99c1ef628960f9abcc0884e9f4ee",
+ "dominant_phase": "wavelet validate_invariants per-bit scan (28,313.8 ms = 74.8% of open)",
+ "note": "A10 Xstk2Index::open phase profile from an instrumented build of base 40860372 with temporary eprintln timers (reverted; no product change); same base binary open also measured 46.82 s wall / 36.57 s user / 6.46 s sys / 6,735,172 kB max RSS on the same read-only W126 A10 container.",
+ "p5_guidance": "P5 profiler: accepted A10 86-pattern direct --op query is 1291.8 s wall with 1244.9 s (96.4%) single-core doc re-tokenization; 18,287 rows use 9,062 unique docs while 15,148 doc events were re-tokenized.",
+ "phases_ms": {
+  "__PROFILE_HASH_MS": 4493.5,
+  "__PROFILE_HIST_MS": 37.1,
+  "__PROFILE_OPEN_TOTAL_MS": 37827.7,
+  "__PROFILE_WAVPARSE_MS": 31871.8,
+  "__PROFILE_WAVREAD_MS": 3557.9,
+  "__PROFILE_WAVVAL_MS": 28313.8
+ }
+}

@@ -1,0 +1,69 @@
+{
+ "accepted_pins_observed": {
+  "a10_logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+  "a3_logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+  "byte_pins_not_rerun": "no byte-path/build source changed; accepted byte SXI2 pins ee8d83b1/5aa10bac remain untouched (bounded scope)",
+  "m100_logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f"
+ },
+ "base_main": "40860372125016c22e762ff108d3eaebfcc21c07",
+ "base_main_short": "40860372",
+ "binary": {
+  "build": "cargo build --release --locked --offline --manifest-path xsa/Cargo.toml -p xsa",
+  "bytes": 84724192,
+  "path": "xsa/target/release/xsa",
+  "sha256": "f495463f3ddd1251dc38295da859006509a244d6bc4401efb95b055fa4d6fff6"
+ },
+ "changed_product_files": {
+  "xsa/src/symbol_expansion.rs": "8b2dd8c34cefaf2a4ed776b729b0721f69de5103d4b1c94315aefc2028a0975a",
+  "xsa/src/token_view.rs": "3cf62a6150137380eeac6ad2cd0b0470428485d5501d9f20e2388d5681dcc62e"
+ },
+ "guard": {
+  "by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "effective_forbidden": 0,
+  "note": "raw class-iii count 370 and every hit exact W101 baseline match; effective_forbidden 0 under existing narrow W104 operator-approved baseline exception; raw sha differs from W122 baseline only because changed source line shifts alter the raw report text",
+  "raw_report_sha256": "ae7d014e3f7801df13738a489d9929ea76ae82b9849cbd55f1f38555686aa8b3"
+ },
+ "lane": "W131-P4",
+ "live_gate": {
+  "W130_100gb_gate_touched": false,
+  "no_100gb_build_or_tokenization": true,
+  "pids_touched": []
+ },
+ "no_push_merge": true,
+ "read_only_inputs": {
+  "a10_container": {
+   "path": "/mnt/nvme2n1/erikg/w126/a10/out/a10.xstk2",
+   "sha256": "cf0e8553ae6e18bef78a61a2eb4de5c51baf99c1ef628960f9abcc0884e9f4ee"
+  },
+  "a10_raw": "/mnt/nvme2n1/erikg/pf-10gb.txt",
+  "a10_tier1_manifest": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+  "a3_container": {
+   "path": "/mnt/nvme2n1/erikg/w126/a3work/build_k0/a3.xstk2",
+   "sha256": "7113c9ac3e7c1c16739b68b731d92a95081b2531f37972729fe992fb132bf1b6"
+  },
+  "a3_raw": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+  "a3_tier1_manifest": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+  "m100_container": {
+   "path": "/mnt/nvme2n1/erikg/w126/mon100/out/i.xstk2",
+   "sha256": "681bcdc571fcbd84b592ecdc5f3eddba1e50bd8566ab4a25ff3a80490eef238b"
+  },
+  "m100_raw": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw"
+ },
+ "schema": "sxgc-w131-p4-token-query-open-receipt-v1",
+ "scratch": "/mnt/nvme2n1/erikg/w131-p4-scratch (nvme2 only; no /tmp, no filesystem-wide find /)",
+ "tests": {
+  "xsa/src/symbol_expansion.rs": [
+   "wavelet_count_ones_range_and_invariants_detect_corruption_exactly"
+  ],
+  "xsa/src/token_view.rs": [
+   "span_doc_cache_is_bounded_lru_and_never_stores_oversized_docs",
+   "map_occurrence_in_doc_maps_exact_span_and_refuses_mismatch"
+  ]
+ },
+ "worktree_isolated": true
+}
