@@ -1,0 +1,193 @@
+{
+ "schema": "sxgc-w131-p5-token-path-findings-v1",
+ "lane": "W131-P5",
+ "base_main": "40860372",
+ "product_source_changed": false,
+ "no_100gb_build_or_container": true,
+ "baseline_a10_w126": {
+  "wall_s": 6381.459,
+  "symbols": 2455979819,
+  "time_v": {"wall_s": 6382.0, "user_s": 32510.54, "sys_s": 3607.83, "cpu_pct": 565.0, "max_rss_kb": 18474972},
+  "tree_rss_peak_kb": 18707580,
+  "scratch_true_peak_bytes": 28307848586,
+  "out_bytes": 6230545696,
+  "stages_s": {
+   "S1_tokenize": 3575.503,
+   "S1_other_residual": 64.889,
+   "S2_pfp_tool_clock": 51.085,
+   "S2_parse_sections": 35.265,
+   "S2_lift_total": 15.82,
+   "S2_lift_expand": 13.577,
+   "S3_expand": 1117.064,
+   "S4_wavelet_lf_derived": 1527.081,
+   "S5_pack": 13.585,
+   "S6_validate": 32.252
+  },
+  "shares": {
+   "S1_tokenize": 0.5603,
+   "S3_expand": 0.1750,
+   "S4_wavelet_lf_derived": 0.2393
+  },
+  "ns_per_symbol": {
+   "S1_tokenize": 1455.8,
+   "S2_pfp_tool": 20.8,
+   "S3_expand": 454.8,
+   "S4_wavelet_lf": 621.8,
+   "S5_pack": 5.5,
+   "S6_validate": 13.1
+  },
+  "s4_substage_projection_from_100m_s": {
+   "S4_wavelet": 819.09,
+   "S4_inverse": 460.82,
+   "S4_lf_build": 20.28,
+   "S4_lf_walk": 226.88
+  },
+  "s2_p1_parse_s": {"section_sum": 34.728, "gather": 26.126942, "scan": 4.320736, "radix": 2.28538, "root": 1.019818, "name": 0.975233, "tail_bytes": 21299072720, "tied_occurrences": 72155105, "page_faults_maj": 177793},
+  "s2_p1_lift_s": {"total": 15.695, "expand_single_lane": 13.569, "sort": 0.91, "route": 0.32, "waves": 2, "slots_per_wave": 41253230, "extent": 79061732, "buckets": 76}
+ },
+ "query_baseline_a10_w126": {
+  "direct_query_wall_s": 1291.84,
+  "open_validation_s": 36.3068,
+  "span_source_open_s": 9.6596,
+  "query_total_s": 1244.924,
+  "retokenize_wall_share": 0.9637,
+  "direct_docs_tokenized": 15148,
+  "direct_tokens_read": 709087736,
+  "tokens_per_s": 569583.2,
+  "unique_docs_in_jsonl": 9062,
+  "rows_located": 18287,
+  "rows_per_unique_doc": 2.018,
+  "doc_grouping_savings_fraction": 0.4018,
+  "time_v": {"wall_s": 1291.84, "user_s": 1170.41, "sys_s": 120.89, "cpu_pct": 99.0},
+  "max_rss_kb": 8534748
+ },
+ "bounded_measurements": {
+  "build_100m_j16": {"wall_s": 67.3339, "s1_tokenize_s": 41.396, "s1_occupancy": 1.0, "s3_expand_s": 8.641, "s3_main_cpu_s": 466.5, "s3_main_occupancy": 55.37, "s3_os_threads_max": 258, "s4_wavelet_s": 8.056, "s4_inverse_s": 4.412, "s4_lf_walk_s": 2.264, "s4_occupancy": 0.99, "scratch_peak_bytes": 279752509, "tree_rss_kb": 784384},
+  "build_100m_j1": {"wall_s": 83.2848, "s1_tokenize_s": 45.269, "s1_occupancy": 1.0, "s3_expand_s": 19.32, "s3_main_cpu_s": 529.18, "s3_main_occupancy": 27.7, "s3_os_threads_max": 258, "s4_wavelet_s": 8.566, "s4_inverse_s": 4.78, "s4_lf_walk_s": 2.365, "s4_occupancy": 1.0},
+  "query_a10_bounded": {"wall_s": 70.2827, "open_validation_s": 41.991, "span_source_open_s": 11.253, "query_total_s": 16.029, "docs_tokenized": 90, "tokens_read": 3122651, "unique_docs": 79},
+  "query_100m_bounded": {"wall_s": 1.9292, "open_validation_s": 0.401, "query_total_s": 0.787, "docs_tokenized": 82, "tokens_read": 559167, "unique_docs": 71, "tokens_per_s": 710577.0}
+ },
+ "w128_lf_calibration": {
+  "default_24g_lf_traversal_s": 846.878151,
+  "default_24g_lf_misses": 2398418,
+  "credit8g_lf_traversal_s": 1325.391836,
+  "credit8g_lf_misses": 239964566,
+  "miss_delta": 237566148,
+  "traversal_wall_delta_s": 478.513685,
+  "us_per_cold_4k_miss": 2.014,
+  "product_100m_lf_walk_ns_per_step": 94.0
+ },
+ "ranked_opportunities": [
+  {
+   "rank": 1,
+   "owner": "P1",
+   "title": "Parallel S1 doc/chunk tokenization with ordered sink and exact digests",
+   "current_a10_s": 3575.503,
+   "current_share": 0.5603,
+   "projected_100gb_s": 35758,
+   "benefit": "8 workers ~4.5-4.7ks S1 at 100GB (~9x); projected build ~17.7h -> ~9.1h. Bounded 100MB S1 41.6s -> ~5-6s.",
+   "exactness": "One global TERM/SEP tape; exact 17-bit token_id_stream_sha256 and token_counts_sha256; docs/token_starts order; unchanged tokenize_bytes; bounded per-lane credit <=16GiB; ordered reorder window; no semantic shards."
+  },
+  {
+   "rank": 2,
+   "owner": "P2",
+   "title": "S4 wavelet build: fuse zero-count pass into previous pass; execution-only block-parallel pass2",
+   "current_a10_s_projected": 819.09,
+   "current_share_of_s4": 0.535,
+   "projected_100gb_s": 8191,
+   "benefit": "Eliminate ~half of 106 B/sym read and parallelize pass2: target 0.6-1.0ks at A10 (save 0.5-0.7ks; ~1.5-2h at 100GB).",
+   "exactness": "Byte-identical wavelet member/rank blocks/padding/C table/carry digests; internal chunks execution-only (global base/carry only, excluded from logical digest, never query-read); buffers charged to S4 16GiB credit; S4 scratch <=209.4GB cap."
+  },
+  {
+   "rank": 3,
+   "owner": "P3",
+   "title": "Bound/config rayon pool to -j workers (remove 258-thread spin and credit mismatch)",
+   "current_a10_s": 1117.064,
+   "current_share": 0.175,
+   "measured_100m_s3_main_cpu_s": {"j16": 466.5, "j1": 529.18},
+   "measured_os_threads_max": 258,
+   "benefit": "Cuts idle-spin CPU/contention (100MB S3 CPU ~500 -> <=~130 CPU-s at 16 threads), aligns pool with charged workers credit, reduces variance; wall win to be measured.",
+   "exactness": "Scheduling-only change; output/order/verification byte-identical; local ThreadPool or one-time global build; no cap relaxation; respect 1..=256 dial."
+  },
+  {
+   "rank": 4,
+   "owner": "P3",
+   "title": "S3 emit/prelude: compute q_reverse_digest in S1; pipeline/parallelize sequential leaf emit and positional BWT/sample writes; deeper execution-only splits",
+   "current_a10_s": 1117.064,
+   "current_share": 0.175,
+   "measured_100m_prelude_s": {"j16": 0.22, "j1": 0.247},
+   "benefit": "Remove 98GB backward Q digest read at 100GB (~150-200s), overlap sequential emit/hash/samples with parallel leaves; prelude ~2.6% of S3 at 100MB.",
+   "exactness": "Exact BWT/hash/SA samples/perm bitmap/strict-order check; q_reverse_digest identity Q[n-2..0]==S[0..n-2]; execution-only chunks do not alter range directory/digest; S3 32GiB credit and 240.62GB scratch peak (0.94x cap) preserved."
+  },
+  {
+   "rank": 5,
+   "owner": "P4",
+   "title": "Query span resolution: doc grouping + bounded multi-doc tokenized cache + parallel per-doc tokenization",
+   "current_a10_query_s": 1244.924,
+   "retokenize_wall_share": 0.9637,
+   "retokenize_events": 15148,
+   "unique_docs": 9062,
+   "benefit": "Doc grouping/cache removes >=40% of re-tokenization events on accepted 86-pattern JSONL; 8 bounded workers could cut remaining 4-8x; preserves exact query answers.",
+   "exactness": "Preserve v1 schema/accounting/range invariance/spans/refusals and exact JSONL order/limit/truncation; map same occurrence set then reorder internally; cache <=64GiB query credit; same tokenizer/span validation; no sidecar/shard/format change."
+  },
+  {
+   "rank": 6,
+   "owner": "P2",
+   "title": "S4 inverse wavelet decode + LF build fusion and block-parallel decode",
+   "current_a10_s_projected": 460.82,
+   "current_share_of_s4": 0.302,
+   "projected_100gb_s": 4609,
+   "benefit": "Drop 3N decoded intermediate read/write and LF conversion pass; parallelize inverse levels by stored rank blocks: target 0.1-0.2ks A10 (save 0.3-0.4ks; ~1h 100GB).",
+   "exactness": "Identical LF bytes/rank accounting/reverse-Q digest/cycle closure; keep exact LF self-check; buffers within S4 16GiB credit; lower S4 scratch peak; keep accepted A3/A10 certificates."
+  },
+  {
+   "rank": 7,
+   "owner": "P1/P4",
+   "title": "Serial tails: incremental S1 sequence hash, parallel Q.ids reverse write, parallel streaming open validation, incremental S5 output SHA-256",
+   "current_a10_s": {"s1_residual": 64.889, "s6_validate": 32.252},
+   "query_open_a10_s": {"next-token": 35.491, "direct_query": 36.307, "bounded": 40.0},
+   "benefit": "Removes S.pak re-read and serial Q reverse pass; open validation 36-40s -> ~10-15s A10 (~384s -> ~100-150s 100GB); incremental output hash saves 62GB re-read (~60s 100GB).",
+   "exactness": "Exact same SHA-256 digests/streams/refusal precedence/member SHA/padding; one retained wavelet copy and <=64GiB query credit; S5 incremental hash equals file hash; atomic publish/validation order unchanged; no mutation."
+  },
+  {
+   "rank": 8,
+   "owner": "P2",
+   "title": "LF walk: keep exact single-cycle check; warm/prefetch and fused LF build; no mlock",
+   "current_a10_s_projected": 226.88,
+   "current_share_of_s4": 0.149,
+   "projected_100gb_s_warm": 2269,
+   "100gb_miss_risk_s_at_1pct": 147359,
+   "benefit": "Warm sequential pass already gives ~94ns/step at 100MB; fusing LF build removes intermediate; prefetch may reduce 100GB eviction risk; exact certificate unchanged.",
+   "exactness": "Must preserve exact single-cycle/reverse-Q digest/closure verification; no verification drop; avoid mlock/unevictable 123GB; LF extent charged in scratch ledger; S4 16GiB credit."
+  },
+  {
+   "rank": 9,
+   "owner": "P3",
+   "title": "S2 P1-lift single-lane bucket expand and P1 gather/tail",
+   "current_a10_s": 51.085,
+   "current_share": 0.008,
+   "detail": {"p1_lift_expand_single_lane_s": 13.569, "p1_lift_total_s": 15.695, "p1_gather_s": 26.127, "tail_bytes": 21299072720, "tail_ceiling_bytes": 24000000000},
+   "benefit": "Parallel bucket expand with bounded per-lane buffers/deterministic merge saves ~12s A10 (~120s 100GB); tail ceiling is a fail-closed 100GB risk to measure.",
+   "exactness": "Exact inverse ranks/order/ties; bucket buffers charged; 24GB tail ceiling unchanged; S2 32GiB credit; low absolute wall benefit vs rank 1-4."
+  },
+  {
+   "rank": 10,
+   "owner": "P3/P4",
+   "title": "S5 pack",
+   "current_a10_s": 13.585,
+   "current_share": 0.0021,
+   "benefit": "Tiny; only incremental output SHA-256 already in rank 7; no whole-container rewrite needed.",
+   "exactness": "Preserve deterministic streaming layout/member hashes/logical digest/atomic publish."
+  }
+ ],
+ "guardrails": [
+  "Exact pins A3 69fb6de6..., A10 9b8e8748..., 100MB token 39bf09c4..., byte SXI2 ee8d83b1.../5aa10bac...",
+  "One global TERM/SEP, SEP == doc_count, one generic SymbolTape path; no codec chooser/scale threshold/env gate/second surface",
+  "No semantic shards: no 2^30/shard_dir/per-shard TERM/virtual_base/query aggregation; execution-only internal chunks carry global base/carry only and never enter logical digest or query",
+  "Caps unchanged: XSTK2 <=80GB, scratch <=256GB, stage credits <=32GiB, tree RSS <=256GiB, wall <=86400s, free >= (scratch+output)*1.10",
+  "Rayon pool must match workers charged in S3 credit; W127 S3 scratch 240.62GB (0.94x cap, 15.38GB headroom), S4 209.40GB",
+  "S2 tail ceiling 24GB; A10 tail 21.30GB leaves 2.7GB headroom; fail-closed refusal preserved",
+  "LF page-cache risk at 100GB: 122.8GB extent; 1% misses ~147ks; keep exact LF certificate and warm pass",
+  "No product source edit in this lane; no 100GB build/container/raw tokenization; no touch of live gate root/PIDs; no /tmp scratch"
+ ]
+}
