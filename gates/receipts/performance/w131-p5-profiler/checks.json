@@ -1,0 +1,19 @@
+{
+ "all_ok": true,
+ "checks": {
+  "a10_container_unchanged_by_queries": true,
+  "a10_readonly_logical_pin_exact": true,
+  "a3_logical_pin_exact": true,
+  "all_run_checks_ok": true,
+  "all_runs_rc_zero": true,
+  "assets_unchanged_after": true,
+  "m100_logical_pin_exact": true,
+  "no_100gb_build_or_container": true,
+  "no_product_source_edit": true,
+  "no_tmp_or_gate_root_used": true,
+  "s1_tokenize_single_core_observed": true,
+  "s3_rayon_pool_uncapped_by_j_observed": true,
+  "s4_single_core_observed": true
+ },
+ "schema": "sxgc-w131-p5-token-path-profiler-checks-v1"
+}
