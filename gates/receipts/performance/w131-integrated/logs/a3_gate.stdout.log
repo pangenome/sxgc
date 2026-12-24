@@ -1,0 +1,9 @@
+[18:09:18] xsa=/mnt/nvme2n1/erikg/w131-int-build/target/release/xsa sha256=2f981f827a0c1ea636f2d98296f9ed7302c8e3117025c303ca93686e21847cc0
+[18:09:33] build k0 ok bytes=2983904 wall=1.23 rss_kb=285828
+[18:09:35] build k262144 ok bytes=2984696 wall=1.23 rss_kb=287092
+[18:09:36] build k4096 ok bytes=3002392 wall=1.25 rss_kb=279488
+[18:09:40] build direct_validated ok bytes=2991472 wall=2.57
+[18:09:40] build tier1 ok bytes=2981072 wall=0.55
+[18:09:50] W104 A3 product gate mechanical PASS with guard blocker; whole-product guard forbidden=370 new XSTK2 module class-iii=0 registered refusal adapters=82
+[18:09:50] gate wall=32.33s; receipt=/mnt/nvme2n1/erikg/w131-int-work/a3gate/out
+A3_GATE_RC=0

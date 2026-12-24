@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w131-int-work/a3gate/work/bin/xstk2_container_lab make-invalid /mnt/nvme2n1/erikg/w131-int-work/a3gate/work/build_k0/a3.xstk2 /mnt/nvme2n1/erikg/w131-int-work/a3gate/work/invalid/footer_checksum_bad.xstk2 footer_checksum_bad
+rc=0 wall_s=0.004914
+--- stdout ---
+MADE_INVALID kind=footer_checksum_bad expect=TOKEN_INDEX_FOOTER_MISMATCH

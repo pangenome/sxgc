@@ -1,0 +1,510 @@
+{
+ "a3_gate": "/usr/bin/python3 gates/token_space_xstk2_w104.py /mnt/nvme2n1/erikg/w131-int-build/target/release/xsa --work-dir /mnt/nvme2n1/erikg/w131-int-work/a3gate/work --out-dir /mnt/nvme2n1/erikg/w131-int-work/a3gate/out",
+ "build": [
+  {
+   "binary_sha256": "2f981f827a0c1ea636f2d98296f9ed7302c8e3117025c303ca93686e21847cc0",
+   "cmd": [
+    "cargo",
+    "build",
+    "--release",
+    "--locked",
+    "--offline",
+    "--manifest-path",
+    "xsa/Cargo.toml",
+    "-j",
+    "32"
+   ],
+   "env": {
+    "CARGO_TARGET_DIR": "/mnt/nvme2n1/erikg/w131-int-build/target"
+   },
+   "name": "cargo_build_release_integrated",
+   "wall_s": 339.4
+  }
+ ],
+ "cargo_test": "cargo test --release --locked --offline --manifest-path xsa/Cargo.toml",
+ "measured": [
+  {
+   "loadavg": "105.44->102.29",
+   "name": "token_100mb_build",
+   "wall_s": 11.256
+  },
+  {
+   "name": "byte_100mb_build",
+   "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+   "wall_s": 21.81
+  },
+  {
+   "name": "byte_1gb_build",
+   "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+   "wall_s": 96.2
+  },
+  {
+   "command": [
+    "/mnt/nvme2n1/erikg/w131-int-build/target/release/xsa",
+    "token-build",
+    "--input-mode",
+    "builtin-tokenizer",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/pf-10gb.txt",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+    "-o",
+    "/mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2",
+    "-T",
+    "/mnt/nvme2n1/erikg/w131-int-work/a10/scratch",
+    "-j",
+    "16",
+    "--exec-range-ranks",
+    "0"
+   ],
+   "loadavg": [
+    112.89,
+    106.85,
+    105.04
+   ],
+   "name": "a10_single_build",
+   "record_json": "/mnt/nvme2n1/erikg/w131-int-receipt/a10_build_record.json",
+   "wall_s": 1184.738
+  }
+ ],
+ "post_a10": [
+  {
+   "cmd": [
+    "g++",
+    "-O3",
+    "-std=c++20",
+    "-Wno-deprecated-declarations",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d5edec68-e8dd-45ac-ab07-925e23ae15ae-s0-0/gates/xstk2_global_verify_streaming_w128.cpp",
+    "-lcrypto",
+    "-pthread",
+    "-o",
+    "/mnt/nvme2n1/erikg/w131-int-work/w128ver/a10/bin/xstk2_global_verify_streaming_w128"
+   ],
+   "loadavg_end": [
+    97.61,
+    93.77,
+    98.96
+   ],
+   "loadavg_start": [
+    96.8,
+    93.55,
+    98.91
+   ],
+   "name": "compile_streaming_verifier",
+   "rc": 0,
+   "stderr_tail": "",
+   "stdout": "",
+   "wall_s": 4.768
+  },
+  {
+   "certificate_compare": {
+    "w122_equal": true,
+    "w126_equal": true,
+    "w128_equal": true
+   },
+   "cmd": [
+    "/usr/bin/time",
+    "-v",
+    "/mnt/nvme2n1/erikg/w131-int-work/w128ver/a10/bin/xstk2_global_verify_streaming_w128",
+    "verify",
+    "/mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_ids_17bit.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_counts.u32",
+    "1606585",
+    "2454373233",
+    "--threads",
+    "32",
+    "--order",
+    "full",
+    "--sample-order",
+    "all",
+    "--credit-bytes",
+    "25769803776",
+    "--scratch-dir",
+    "/mnt/nvme2n1/erikg/w131-int-work/w128ver/a10/scratch",
+    "--json-out",
+    "/mnt/nvme2n1/erikg/w131-int-receipt/logs/post_a10/a10_stream_default.json"
+   ],
+   "loadavg_end": [
+    106.33,
+    107.25,
+    106.29
+   ],
+   "loadavg_start": [
+    97.61,
+    93.77,
+    98.96
+   ],
+   "name": "a10_w128_streaming_verifier",
+   "rc": 0,
+   "stderr_tail": "mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_ids_17bit.bin /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_counts.u32 1606585 2454373233 --threads 32 --order full --sample-order all --credit-bytes 25769803776 --scratch-dir /mnt/nvme2n1/erikg/w131-int-work/w128ver/a10/scratch --json-out /mnt/nvme2n1/erikg/w131-int-receipt/logs/post_a10/a10_stream_default.json\"\n\tUser time (seconds): 6846.51\n\tSystem time (seconds): 9688.40\n\tPercent of CPU this job got: 797%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 34:33.96\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 24959772\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 51659628\n\tVoluntary context switches: 41671\n\tInvoluntary context switches: 23982\n\tSwaps: 0\n\tFile system inputs: 10200264\n\tFile system outputs: 100733576\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+   "stdout": "{\"ok\": true,\"n\": 2455979819,\"doc_count\": 1606585,\"token_count\": 2454373233,\"policy_id\": 2,\"input_mode_id\": 2,\"logical_index_sha256\": \"9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f\",\"docs_tables\": {\"docs_match\": true, \"token_starts_match\": true, \"token_counts_sha256\": \"5c8c4f4bdeca008d8d971cd42b8a52e1dd9d0e8659216a5d9031ad775a90d9b1\"},\"c_table\": {\"sigma\": 100280, \"content\": 2454373233, \"sep\": 1606585, \"term\": 1, \"bwt_counts_match\": true},\"wavelet\": {\"levels\": 17, \"nbytes\": 306997478, \"nblocks\": 4796836, \"rank_blocks_checked\": 81546212, \"zeros\": [2383247747,2302977365,2192942271,2070378646,1974795422,1876086029,1741393323,1647525389,1245949901,1534200589,1409801459,1389029142,1221412171,1203382726,1238906052,1158051771,1157084628], \"ones\": [72732072,153002454,263037548,385601173,481184397,579893790,714586496,808454430,1210029918,921779230,1046178360,1066950677,1234567648,1252597093,1217073767,1297928048,1298895191], \"padding_ok\": true},\"bwt_inversion\": {\"sequence_sha256\": \"cf8535cab97c3bab6c6966381e138713220a3e08187591e523b897d99e01f93c\", \"sequence_matches_tier1_stream\": true, \"mismatches\": 0, \"symbols_checked\": 2455979818},\"lf\": {\"single_cycle\": true, \"steps\": 2455979819},\"sa_samples\": {\"count\": 38374685, \"checked_against_lf_cycle\": 38374685, \"all_consistent\": true},\"sample_order_certificate\": {\"pairs_checked\": 38374684, \"strictly_ordered\": true, \"total_lcp_symbols\": 134311905, \"max_lcp\": 26183, \"wall_s\": 11.493120},\"order_certificate\": {\"mode\": \"full\", \"pairs_checked\": 2455979818, \"strictly_ordered\": true, \"total_lcp_symbols\": 162358422735, \"max_lcp\": 154802, \"wall_s\": 595.690049},\"timings_s\": {\"docs_tables\": 0.012267, \"wavelet_check\": 0.532194, \"wavelet_decode\": 14.542063, \"lf_build\": 112.608274, \"lf_traversal\": 919.550809, \"tier1_stream_compare\": 72.958838, \"q_build\": 1.148746, \"total\": 2073.952153},\"threads\": 32,\"peak_rss_kb\": 24959772,\"streaming\": {\"schema\": \"sxgc-w128-streaming-verifier-v1\",\"credit_bytes\": 25769803776,\"credit_gib\": 24.000000,\"accounted_peak_bytes\": 25621829064,\"accounted_le_credit\": true,\"stage_credit_intent_le_32gib\": true,\"cache_block_bytes\": 4096,\"lf_row_bytes\": 4,\"pos_row_bytes\": 4,\"q_symbol_bytes\": 3,\"rank_buckets\": 74,\"rank_bucket_entry_bytes\": 8,\"rank_buckets_parallel\": 1,\"lf_block_cache\": {\"hits\": 2453581401, \"misses\": 2398418},\"q_block_cache\": {\"hits\": 333865115940, \"misses\": 1425058418},\"scratch_dir\": \"/mnt/nvme2n1/erikg/w131-int-work/w128ver/a10/scratch\",\"scratch_peak_bytes\": 36839697285,\"scratch_peak_gib\": 34.309642,\"peak_rss_bytes\": 25558806528,\"no_mmap_data\": true,\"mode\": \"streaming_external_multipass\"}}\n",
+   "wall_s": 2073.962
+  },
+  {
+   "cmd": [
+    "/usr/bin/time",
+    "-v",
+    "/mnt/nvme2n1/erikg/w131-int-build/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w131-int-work/query/probes_exact.ids",
+    "--op",
+    "query",
+    "--exact-budget",
+    "20000",
+    "-j",
+    "8",
+    "--limit",
+    "20000"
+   ],
+   "loadavg_end": [
+    102.97,
+    105.66,
+    105.8
+   ],
+   "loadavg_start": [
+    106.33,
+    107.25,
+    106.29
+   ],
+   "name": "a10_direct_query_86",
+   "open": {
+    "direct_binding": "true",
+    "docs": "1606585",
+    "execution_range_count": "0",
+    "format": "xstk2",
+    "global_terminator_count": "1",
+    "header_bytes": "560",
+    "header_version": "2",
+    "index_open_validation_ms": "10914.7",
+    "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+    "separator_count": "1606585",
+    "sidecar_validation_ms": "0.0",
+    "source": "token_index",
+    "span_source": "direct_tokenizer",
+    "startup_ms": "19821.8",
+    "symbols": "2455979819",
+    "tier1_manifest_sha256": "none",
+    "token_index": "/mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2",
+    "tokenizer_sha256": "unknown",
+    "tokens": "2454373233",
+    "vocab_size": "100278"
+   },
+   "rc": 0,
+   "records": 86,
+   "schema_accounting_errors": 0,
+   "stderr_tail": "m=0 sidecar_token_reads_sum=0 index_open_validation_ms=10914.7 rss_start_kb=6080 max_rss_kb=13885992 rss_end_kb=13145372 open_fds=5 span_source=direct_tokenizer direct_docs_tokenized=9138 direct_tokens_read=171279935\n\tCommand being timed: \"/mnt/nvme2n1/erikg/w131-int-build/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2 --patterns /mnt/nvme2n1/erikg/w131-int-work/query/probes_exact.ids --op query --exact-budget 20000 -j 8 --limit 20000\"\n\tUser time (seconds): 364.18\n\tSystem time (seconds): 25.70\n\tPercent of CPU this job got: 467%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 1:23.36\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 13885992\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 9209366\n\tVoluntary context switches: 8739\n\tInvoluntary context switches: 789\n\tSwaps: 0\n\tFile system inputs: 37872\n\tFile system outputs: 5432\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+   "stdout_jsonl": "/mnt/nvme2n1/erikg/w131-int-receipt/logs/post_a10/a10_direct_query_86.jsonl",
+   "time_v": {
+    "cpu_pct": 467.0,
+    "max_rss_kb": 13885992,
+    "sys_s": 25.7,
+    "user_s": 364.18,
+    "wall_s": 83.36
+   },
+   "wall_s": 83.366
+  },
+  {
+   "cmd": [
+    "/usr/bin/time",
+    "-v",
+    "/mnt/nvme2n1/erikg/w131-int-build/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2",
+    "--tokenizer-sidecar",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w131-int-work/query/probes_exact.ids",
+    "--op",
+    "query",
+    "--exact-budget",
+    "20000",
+    "-j",
+    "8",
+    "--limit",
+    "20000"
+   ],
+   "loadavg_end": [
+    97.7,
+    104.2,
+    105.31
+   ],
+   "loadavg_start": [
+    102.97,
+    105.66,
+    105.8
+   ],
+   "name": "a10_sidecar_query_86",
+   "open": {
+    "direct_binding": "true",
+    "docs": "1606585",
+    "execution_range_count": "0",
+    "format": "xstk2",
+    "global_terminator_count": "1",
+    "header_bytes": "560",
+    "header_version": "2",
+    "index_open_validation_ms": "10861.3",
+    "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+    "separator_count": "1606585",
+    "sidecar_validation_ms": "23210.4",
+    "source": "token_index",
+    "span_source": "tier1_sidecar",
+    "startup_ms": "23211.7",
+    "symbols": "2455979819",
+    "tier1_manifest_sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534",
+    "token_index": "/mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2",
+    "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300",
+    "tokens": "2454373233",
+    "vocab_size": "100278"
+   },
+   "rc": 0,
+   "records": 86,
+   "schema_accounting_errors": 0,
+   "stderr_tail": "_end_kb=7255360 open_fds=4 span_source=tier1_sidecar direct_docs_tokenized=0 direct_tokens_read=0\n\tCommand being timed: \"/mnt/nvme2n1/erikg/w131-int-build/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2 --tokenizer-sidecar /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json --patterns /mnt/nvme2n1/erikg/w131-int-work/query/probes_exact.ids --op query --exact-budget 20000 -j 8 --limit 20000\"\n\tUser time (seconds): 18.93\n\tSystem time (seconds): 8.15\n\tPercent of CPU this job got: 97%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:27.89\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 7248208\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 1812624\n\tVoluntary context switches: 23654\n\tInvoluntary context switches: 50\n\tSwaps: 0\n\tFile system inputs: 17730688\n\tFile system outputs: 5432\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+   "stdout_jsonl": "/mnt/nvme2n1/erikg/w131-int-receipt/logs/post_a10/a10_sidecar_query_86.jsonl",
+   "time_v": {
+    "cpu_pct": 97.0,
+    "max_rss_kb": 7248208,
+    "sys_s": 8.15,
+    "user_s": 18.93,
+    "wall_s": 27.89
+   },
+   "wall_s": 27.898
+  },
+  {
+   "cmd": [
+    "/usr/bin/time",
+    "-v",
+    "/mnt/nvme2n1/erikg/w131-int-build/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w131-int-work/query/probes_all.ids",
+    "--op",
+    "count",
+    "--exact-budget",
+    "20000",
+    "-j",
+    "8"
+   ],
+   "loadavg_end": [
+    97.71,
+    103.88,
+    105.18
+   ],
+   "loadavg_start": [
+    97.7,
+    104.2,
+    105.31
+   ],
+   "name": "a10_count_88",
+   "open": {
+    "direct_binding": "true",
+    "docs": "1606585",
+    "execution_range_count": "0",
+    "format": "xstk2",
+    "global_terminator_count": "1",
+    "header_bytes": "560",
+    "header_version": "2",
+    "index_open_validation_ms": "10610.3",
+    "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+    "separator_count": "1606585",
+    "sidecar_validation_ms": "0.0",
+    "source": "token_index",
+    "span_source": "none",
+    "startup_ms": "10611.3",
+    "symbols": "2455979819",
+    "tier1_manifest_sha256": "none",
+    "token_index": "/mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2",
+    "tokenizer_sha256": "unknown",
+    "tokens": "2454373233",
+    "vocab_size": "100278"
+   },
+   "rc": 0,
+   "records": 88,
+   "schema_accounting_errors": 0,
+   "stderr_tail": "ols_sum=27406 rows_located_sum=0 sidecar_rank_calls_sum=0 sidecar_token_reads_sum=0 index_open_validation_ms=10610.3 rss_start_kb=6020 max_rss_kb=6737248 rss_end_kb=6142104 open_fds=4 span_source=none direct_docs_tokenized=0 direct_tokens_read=0\n\tCommand being timed: \"/mnt/nvme2n1/erikg/w131-int-build/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2 --patterns /mnt/nvme2n1/erikg/w131-int-work/query/probes_all.ids --op count --exact-budget 20000 -j 8\"\n\tUser time (seconds): 6.20\n\tSystem time (seconds): 4.97\n\tPercent of CPU this job got: 100%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:11.18\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 6737248\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 1766575\n\tVoluntary context switches: 33\n\tInvoluntary context switches: 19\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 88\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+   "stdout_jsonl": "/mnt/nvme2n1/erikg/w131-int-receipt/logs/post_a10/a10_count_88.jsonl",
+   "time_v": {
+    "cpu_pct": 100.0,
+    "max_rss_kb": 6737248,
+    "sys_s": 4.97,
+    "user_s": 6.2,
+    "wall_s": 11.18
+   },
+   "wall_s": 11.185
+  },
+  {
+   "cmd": [
+    "/usr/bin/time",
+    "-v",
+    "/mnt/nvme2n1/erikg/w131-int-build/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w131-int-work/query/probes_all.ids",
+    "--op",
+    "next-token",
+    "--exact-budget",
+    "20000",
+    "-j",
+    "8",
+    "--repeat",
+    "2"
+   ],
+   "loadavg_end": [
+    98.3,
+    103.81,
+    105.15
+   ],
+   "loadavg_start": [
+    97.71,
+    103.88,
+    105.18
+   ],
+   "name": "a10_next_token_88",
+   "open": {
+    "direct_binding": "true",
+    "docs": "1606585",
+    "execution_range_count": "0",
+    "format": "xstk2",
+    "global_terminator_count": "1",
+    "header_bytes": "560",
+    "header_version": "2",
+    "index_open_validation_ms": "10331.2",
+    "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+    "separator_count": "1606585",
+    "sidecar_validation_ms": "0.0",
+    "source": "token_index",
+    "span_source": "none",
+    "startup_ms": "10332.2",
+    "symbols": "2455979819",
+    "tier1_manifest_sha256": "none",
+    "token_index": "/mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2",
+    "tokenizer_sha256": "unknown",
+    "tokens": "2454373233",
+    "vocab_size": "100278"
+   },
+   "rc": 0,
+   "records": 88,
+   "schema_accounting_errors": 0,
+   "stderr_tail": "ws_located_sum=0 sidecar_rank_calls_sum=0 sidecar_token_reads_sum=0 index_open_validation_ms=10331.2 rss_start_kb=6084 max_rss_kb=6738992 rss_end_kb=6142168 open_fds=4 span_source=none direct_docs_tokenized=0 direct_tokens_read=0\n\tCommand being timed: \"/mnt/nvme2n1/erikg/w131-int-build/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2 --patterns /mnt/nvme2n1/erikg/w131-int-work/query/probes_all.ids --op next-token --exact-budget 20000 -j 8 --repeat 2\"\n\tUser time (seconds): 5.91\n\tSystem time (seconds): 5.01\n\tPercent of CPU this job got: 99%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:10.92\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 6738992\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 1766570\n\tVoluntary context switches: 38\n\tInvoluntary context switches: 34\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 624\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+   "stdout_jsonl": "/mnt/nvme2n1/erikg/w131-int-receipt/logs/post_a10/a10_next_token_88.jsonl",
+   "time_v": {
+    "cpu_pct": 99.0,
+    "max_rss_kb": 6738992,
+    "sys_s": 5.01,
+    "user_s": 5.91,
+    "wall_s": 10.92
+   },
+   "wall_s": 10.929
+  },
+  {
+   "cmd": [
+    "/usr/bin/time",
+    "-v",
+    "/mnt/nvme2n1/erikg/w131-int-build/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w131-int-work/query/probes_all.ids",
+    "--op",
+    "branch",
+    "--exact-budget",
+    "20000",
+    "-j",
+    "8",
+    "-k",
+    "4"
+   ],
+   "loadavg_end": [
+    98.64,
+    103.72,
+    105.1
+   ],
+   "loadavg_start": [
+    98.3,
+    103.81,
+    105.15
+   ],
+   "name": "a10_branch_88",
+   "open": {
+    "direct_binding": "true",
+    "docs": "1606585",
+    "execution_range_count": "0",
+    "format": "xstk2",
+    "global_terminator_count": "1",
+    "header_bytes": "560",
+    "header_version": "2",
+    "index_open_validation_ms": "10425.5",
+    "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+    "separator_count": "1606585",
+    "sidecar_validation_ms": "0.0",
+    "source": "token_index",
+    "span_source": "none",
+    "startup_ms": "10426.5",
+    "symbols": "2455979819",
+    "tier1_manifest_sha256": "none",
+    "token_index": "/mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2",
+    "tokenizer_sha256": "unknown",
+    "tokens": "2454373233",
+    "vocab_size": "100278"
+   },
+   "rc": 0,
+   "records": 88,
+   "schema_accounting_errors": 0,
+   "stderr_tail": "um=27406 rows_located_sum=0 sidecar_rank_calls_sum=0 sidecar_token_reads_sum=0 index_open_validation_ms=10425.5 rss_start_kb=6048 max_rss_kb=6739020 rss_end_kb=6142324 open_fds=4 span_source=none direct_docs_tokenized=0 direct_tokens_read=0\n\tCommand being timed: \"/mnt/nvme2n1/erikg/w131-int-build/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2 --patterns /mnt/nvme2n1/erikg/w131-int-work/query/probes_all.ids --op branch --exact-budget 20000 -j 8 -k 4\"\n\tUser time (seconds): 6.01\n\tSystem time (seconds): 4.98\n\tPercent of CPU this job got: 99%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:10.99\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 6739020\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 1766573\n\tVoluntary context switches: 33\n\tInvoluntary context switches: 40\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 96\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+   "stdout_jsonl": "/mnt/nvme2n1/erikg/w131-int-receipt/logs/post_a10/a10_branch_88.jsonl",
+   "time_v": {
+    "cpu_pct": 99.0,
+    "max_rss_kb": 6739020,
+    "sys_s": 4.98,
+    "user_s": 6.01,
+    "wall_s": 10.99
+   },
+   "wall_s": 10.998
+  },
+  {
+   "cmd": [
+    "python3",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d5edec68-e8dd-45ac-ab07-925e23ae15ae-s0-0/gates/path_unification_guard.py",
+    "--root",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d5edec68-e8dd-45ac-ab07-925e23ae15ae-s0-0",
+    "--report",
+    "--extra-register",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d5edec68-e8dd-45ac-ab07-925e23ae15ae-s0-0/gates/receipts/architecture-b/token-space-index/format-guard-w101/format_rules_register.json",
+    "--extra-register",
+    "/home/erikg/worktrees/sxgc/pi-worktree-d5edec68-e8dd-45ac-ab07-925e23ae15ae-s0-0/gates/receipts/architecture-b/token-space-index/product-xstk2-w104/format_rules_register_w104.json",
+    "--json",
+    "/mnt/nvme2n1/erikg/w131-int-receipt/logs/post_a10/guard_report_raw.json"
+   ],
+   "loadavg_end": [
+    96.25,
+    102.57,
+    104.67
+   ],
+   "loadavg_start": [
+    97.32,
+    102.89,
+    104.78
+   ],
+   "name": "path_unification_guard_report",
+   "rc": 0,
+   "stderr_tail": "",
+   "stdout": "{\n  \"by_class\": {\n    \"i\": 126,\n    \"ii\": 146,\n    \"iii\": 370,\n    \"unregistered\": 0\n  },\n  \"env_names_seen\": [\n    \"BIN_LEAF_STAGE\",\n    \"BIN_LEAF_STAGE_BYTES\",\n    \"BIN_LEAF_STAGE_FORCE\",\n    \"BIN_LEAF_STAGE_SEGS\",\n    \"BIN_PERIOD_PROBE\",\n    \"BOUNDARY_CONCAT_LANES\",\n    \"BOUNDARY_FAST_EDGES\",\n    \"BOUNDARY_FUSED\",\n    \"BOUNDARY_LOCAL_WIRES\",\n    \"BOUNDARY_LOCAL_WIRES_DEBUG\",\n    \"BOUNDARY_M20_SIDEBAND\",\n    \"BOUNDARY_RANGE_LANES\",\n    \"BOUNDARY_STREAM_ASSEMBLE\",\n    \"BOUNDARY_WRITE_SECTION\",\n    \"CHI_TRANSDUCER_SHADOW\",\n    \"CHUNK_POS_MODE\",\n    \"CROSS_NO_POOL\",\n    \"CROSS_POOL_SLOTS\",\n    \"CROSS_POS_MODE\",\n    \"CROSS_V2_PIECE_WINDOW\",\n    \"CROSS_V2_PRODUCERS\",\n    \"CROSS_V2_SPOOL_BYTES\",\n    \"HOME\",\n    \"LCP_BLOCK_DUMP\",\n    \"M1_DBG\",\n    \"ONE_EXPANSION_FUSED_BOUNDARY_INJECT\",\n    \"ONE_EXPANSION_FUSED_MULTIRANGE\",\n    \"ONE_EXPANSION_FUSED_OVERSIZE\",\n    \"ONE_EXPANSION_PROTOTYPE\",\n    \"ONE_EXPANSION_RANGE_ID\",\n    \"ONE_EXPANSION_VERIFY_WIRES\",\n    \"PFCK_SPACING\",\n    \"PFP_COMPRESSED_CHI_CHUNKS\",\n    \"PFP_ORACLE_COLUMNS\",\n    \"PFP_ORACLE_RAW\",\n    \"PFP_PAGED_ROUTE_DIRECTORY\",\n    \"PFP_PARALLEL_ROUTE_REFINE\",\n    \"PFP_REPAIR_LEDGER\",\n    \"PFP_ROUTE_CONSTRUCTION_CREDIT\",\n    \"PFP_ROUTE_CONSTRUCTION_FRONTIER\",\n    \"PFP_ROUTE_CONSTRUCTION_PAGES\",\n    \"PFP_ROUTE_CONSTRUCTION_WORK_CREDIT\",\n    \"PFP_ROUTE_CREDIT\",\n    \"PFP_ROUTE_DIRECTORY_CREDIT\",\n    \"PFP_ROUTE_DIRECTORY_PAGES\",\n    \"PFP_ROUTE_DIRECTORY_PLAN_CACHE\",\n    \"PFP_ROUTE_EXTENT_CREDIT\",\n    \"PFP_ROUTE_LOOKAHEAD\",\n    \"PFP_ROUTE_LOOKAHEAD_BINS\",\n    \"PFP_ROUTE_LOOKAHEAD_GENERATIONS\",\n    \"PFP_ROUTE_POOL\",\n    \"PFP_SRDIR_CACHE_PAGES\",\n    \"PFP_SRDIR_CREDIT\",\n    \"PFP_WIDE_LANE_ACCOUNTING\",\n    \"RANGE_NATIVE_ALT_TARGET_DEN\",\n    \"RANGE_NATIVE_ALT_TARGET_NUM\",\n    \"RANGE_NATIVE_EXPAND_LANES\",\n    \"RANGE_NATIVE_JOB_ALIGNED_GROUPS\",\n    \"RANGE_NATIVE_PLAN_TARGET\",\n    \"RANGE_NATIVE_POSTINGS\",\n    \"RN_APPLY_RAW_N\",\n    \"RN_SMALL_RUNS\",\n    \"SXGC_RAW_NAMES\",\n    \"W78B_A3_MANIFEST\",\n    \"W78B_EVIDENCE_OUT\",\n    \"W78B_TOKENIZER_CONFIG\",\n    \"W78B_TOKENIZER_JSON\",\n    \"XDG_CACHE_HOME\",\n    \"XSA_BRANCH_GATHER\",\n    \"XSA_CHECKPOINT_JOURNAL\",\n    \"XSA_CHI_UNION_CHUNK_VALUES\",\n    \"XSA_CHI_UNION_RANGES\",\n    \"XSA_CONSULT_STRICT\",\n    \"XSA_CTX_MERGE_IN\",\n    \"XSA_CTX_ROWS\",\n    \"XSA_CTX_SIDEBAND\",\n    \"XSA_CTX_SIDEBAND_FD\",\n    \"XSA_CTX_TAIL\",\n    \"XSA_DOCSTARTS_DIE_CASE\",\n    \"XSA_FINISH_CACHE_JOURNAL\",\n    \"XSA_FINISH_CHI_BUCKETS\",\n    \"XSA_FINISH_CHI_DUMP\",\n    \"XSA_FINISH_CLAIMS_DIR\",\n    \"XSA_FINISH_CORPUS_WINDOW_BYTES\",\n    \"XSA_FINISH_HYGIENE\",\n    \"XSA_FINISH_PENDING_PROBE\",\n    \"XSA_FINISH_PREFETCH\",\n    \"XSA_FINISH_PREFETCH_ASSIST\",\n    \"XSA_FINISH_RSS_READINESS_ONLY\",\n    \"XSA_FINISH_SPOOL\",\n    \"XSA_KILL_AT\",\n    \"XSA_LCE_VERIFY\",\n    \"XSA_M20_LOOKUPS\",\n    \"XSA_PFP_CUT_INSIDE_RUN\",\n    \"XSA_PFP_FRAGMENT_WRITER\",\n    \"XSA_PFP_KEEP_COLUMNS\",\n    \"XSA_PFP_ROW_FUNNEL\",\n    \"XSA_PFP_SIDEBAND\",\n    \"XSA_PFP_SUFFIX_CHECK\",\n    \"XSA_PFP_TOOLS\",\n    \"XSA_RANGE_DIRECT_M1_TMP\",\n    \"XSA_RANGE_FRAGMENT_SESSION\",\n    \"XSA_SA_STRIDE\",\n    \"XSA_SCRATCH_AUDIT\",\n    \"XSA_SUBDIV_POSITION_BUDGET_BYTES\",\n    \"XSA_TEST_RC\",\n    \"XSA_TEST_STAGE\",\n    \"XSA_TEST_STOP_DIR\",\n    \"XSA_TYPED_MAX_LIVE_SEGMENTS\",\n    \"XSA_WAVE_KEY_BYTES\"\n  ],\n  \"forbidden\": [\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_BRANCH_GATHER\",\n      \"file\": \"xsa/src/branches.inc.rs\",\n      \"line\": 583,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"let gather_ab = std::env::var(\\\"XSA_BRANCH_GATHER\\\").ok().as_deref() == Some(\\\"1\\\");\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp/columns.rs\",\n      \"line\": 8,\n      \"pattern\": \"legacy_columns\",\n      \"register_id\": \"EX-F13-LEGACY-COLUMNS\",\n      \"text\": \"pub const IDS_MAGIC: &[u8; 8] = b\\\"XSCIDS01\\\";\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp/columns.rs\",\n      \"line\": 10,\n      \"pattern\": \"legacy_columns\",\n      \"register_id\": \"EX-F13-LEGACY-COLUMNS\",\n      \"text\": \"pub const INV_MAGIC: &[u8; 8] = b\\\"XSCINV01\\\";\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp/columns.rs\",\n      \"line\": 38,\n      \"pattern\": \"legacy_columns\",\n      \"register_id\": \"EX-F13-LEGACY-COLUMNS\",\n      \"text\": \"\\\"PFP_COLUMN_REFUSED name=parse.u64 field=format_magic expected=XSCIDS01 legacy_u64_tape=retired\\\"));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp/columns.rs\",\n      \"line\": 77,\n      \"pattern\": \"legacy_columns\",\n      \"register_id\": \"EX-F13-LEGACY-COLUMNS\",\n      \"text\": \"\\\"PFP_COLUMN_REFUSED name=inverse field=format_magic expected=XSCINV01 legacy_u64_inverse=retired\\\"));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp/columns.rs\",\n      \"line\": 98,\n      \"pattern\": \"legacy_columns\",\n      \"register_id\": \"EX-F13-LEGACY-COLUMNS\",\n      \"text\": \"pub fn refuse_legacy_columns(cols: &Path) -> Result<(), String> {\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"PFP_ORACLE_RAW\",\n      \"file\": \"xsa/src/build_pfp/forward.rs\",\n      \"line\": 284,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"let raw = std::env::var_os(\\\"PFP_ORACLE_RAW\\\").unwrap();\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"PFP_ORACLE_COLUMNS\",\n      \"file\": \"xsa/src/build_pfp/forward.rs\",\n      \"line\": 285,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"let cols = std::env::var_os(\\\"PFP_ORACLE_COLUMNS\\\").unwrap();\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_M20_LOOKUPS\",\n      \"file\": \"xsa/src/build_pfp/m20.rs\",\n      \"line\": 23,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F11-M20-LOOKUPS\",\n      \"text\": \"match std::env::var_os(\\\"XSA_M20_LOOKUPS\\\")\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp/m20.rs\",\n      \"line\": 23,\n      \"pattern\": \"alternate_algorithm\",\n      \"register_id\": \"EX-F11-M20-LOOKUPS\",\n      \"text\": \"match std::env::var_os(\\\"XSA_M20_LOOKUPS\\\")\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp/m20.rs\",\n      \"line\": 33,\n      \"pattern\": \"alternate_algorithm\",\n      \"register_id\": \"EX-F11-M20-LOOKUPS\",\n      \"text\": \"\\\"XSA_M20_LOOKUPS expects direct, profile, bucket, carry or sideband\\\",\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp/m20.rs\",\n      \"line\": 330,\n      \"pattern\": \"internal_env\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"return Err(io::Error::other(\\\"carry: row count does not match XSA_CTX_ROWS\\\"));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_CTX_SIDEBAND_FD\",\n      \"file\": \"xsa/src/build_pfp/m20.rs\",\n      \"line\": 485,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"let side_file = match std::env::var_os(\\\"XSA_CTX_SIDEBAND_FD\\\") {\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 41,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"xsa build --agc ARCHIVE -o INDEX [-T DIR] [-j N] [-m SIZE] [--shards N] [-v]\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 56,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"flag.  Explicit legacy controls (--shards/--scanners/\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 57,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F7-TYPED-NAMING\",\n      \"text\": \"--consumers, --naming=typed, XSA_M20_LOOKUPS) are refused\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 57,\n      \"pattern\": \"alternate_algorithm\",\n      \"register_id\": \"EX-F11-M20-LOOKUPS\",\n      \"text\": \"--consumers, --naming=typed, XSA_M20_LOOKUPS) are refused\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 59,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F8-LEGACY-ROUTE\",\n      \"text\": \"compatibility adapters retain the legacy row pipe.\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 98,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F7-TYPED-NAMING\",\n      \"text\": \"--naming=typed        retired legacy row-pipe naming for RAW builds (refused by\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 102,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F6-HASH-SPLIT\",\n      \"text\": \"--naming=hash-split   experimental byte-phrase naming; ID recursion is unchanged\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 103,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"--consumers C         retired legacy row-pipe control for RAW builds (refused by\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 105,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"--scanners K          retired legacy row-pipe control for RAW builds (refused by\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 107,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"--shards N            retired legacy row/shard control for RAW builds (refused by\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 109,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"--range-summaries     retired legacy row/shard control for RAW builds (refused by\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 112,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"(1..=256, C <= N, default: N); requires --shards N > 1;\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 114,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"--shard-memory SIZE   for --shards above 1: the memory share of ONE shard\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 118,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"-K, --bands N         DEPRECATED spelling of --shards; accepted, and warns once\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_SA_STRIDE\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 186,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F5-SA-STRIDE\",\n      \"text\": \"let Some(text) = std::env::var_os(\\\"XSA_SA_STRIDE\\\") else {\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_SA_STRIDE\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 186,\n      \"pattern\": \"internal_env\",\n      \"register_id\": \"EX-F5-SA-STRIDE\",\n      \"text\": \"let Some(text) = std::env::var_os(\\\"XSA_SA_STRIDE\\\") else {\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 193,\n      \"pattern\": \"internal_env\",\n      \"register_id\": \"EX-F5-SA-STRIDE\",\n      \"text\": \"\\\"XSA_SA_STRIDE must be a decimal exponent in {SA_STRIDE_MIN}..={SA_STRIDE_MAX} \\\\\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 415,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F8-LEGACY-ROUTE\",\n      \"text\": \"if !raw_source { return Ok((BuildRoute::Legacy, \\\"source_not_raw\\\")); }\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 417,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"return Err(Fail::Run(\\\"raw builds run the unconditional range-native fast stack; --shards/--bands selects the retired legacy row pipe\\\".into()));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 420,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"return Err(Fail::Run(\\\"raw builds run the unconditional range-native fast stack; --range-summaries selects the retired legacy row pipe\\\".into()));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 423,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"return Err(Fail::Run(\\\"raw builds run the unconditional range-native fast stack; --scanners selects the retired legacy row pipe\\\".into()));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 426,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"return Err(Fail::Run(\\\"raw builds run the unconditional range-native fast stack; --consumers selects the retired legacy row pipe\\\".into()));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 429,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F8-LEGACY-ROUTE\",\n      \"text\": \"return Err(Fail::Run(\\\"raw builds run the unconditional range-native fast stack; explicit XSA_M20_LOOKUPS selects the retired legacy row pipe\\\".into()));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 429,\n      \"pattern\": \"alternate_algorithm\",\n      \"register_id\": \"EX-F11-M20-LOOKUPS\",\n      \"text\": \"return Err(Fail::Run(\\\"raw builds run the unconditional range-native fast stack; explicit XSA_M20_LOOKUPS selects the retired legacy row pipe\\\".into()));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 431,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F7-TYPED-NAMING\",\n      \"text\": \"if a.naming == Naming::Typed {\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 432,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F7-TYPED-NAMING\",\n      \"text\": \"return Err(Fail::Run(\\\"raw builds run the unconditional range-native fast stack; --naming=typed selects the retired legacy row pipe\\\".into()));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1062,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F6-HASH-SPLIT\",\n      \"text\": \"Some(\\\"hash-split\\\") => Naming::HashSplit,\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1063,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F7-TYPED-NAMING\",\n      \"text\": \"Some(\\\"typed\\\") => Naming::Typed,\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1077,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"\\\"--shards\\\" | \\\"-K\\\" | \\\"--bands\\\" => {\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1078,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"if name != \\\"--shards\\\" {\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1079,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"deprecated_spelling(\\\"--bands/-K is now --shards\\\");\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1081,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"let v = value(\\\"--shards\\\")?;\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1083,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"let n = v.trim().parse::<i64>().map_err(|_| usage(format!(\\\"argument --shards: invalid int value: '{v}'\\\")))?;\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1085,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"return Err(usage(format!(\\\"argument --shards: {n} is not 1..={MAX_SHARDS} shards\\\")));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1118,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F7-TYPED-NAMING\",\n      \"text\": \"if naming == Naming::Typed {\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1120,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F7-TYPED-NAMING\",\n      \"text\": \"if present { return Err(usage(format!(\\\"--naming=typed requires --pfp RAW and cannot be used with {flag}\\\"))); }\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1122,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F7-TYPED-NAMING\",\n      \"text\": \"} else if typed_scratch.is_some() { return Err(usage(\\\"--typed-scratch requires --naming=typed\\\".into())); }\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1214,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"return Err(usage(\\\"--consumers selects the unsharded stream; omit it with --shards > 1\\\".into()));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1217,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"return Err(usage(\\\"--shard-concurrency/--shard-memory require --shards N > 1\\\".into()));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1225,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"\\\"--range-summaries requires --shards N > 1: a single shard has no cross-range carry to build\\\"\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1231,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"\\\"--range-summaries is only for the --shards N > 1 row-split route; it cannot be combined with --consumers or --scanners\\\"\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1388,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F6-HASH-SPLIT\",\n      \"text\": \"|| commands[index].get(1).is_some_and(|s| s == \\\"--naming=hash-split\\\"))\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1565,\n      \"pattern\": \"legacy_columns\",\n      \"register_id\": \"EX-F13-LEGACY-COLUMNS\",\n      \"text\": \"(\\\"tape_format\\\".into(), \\\"XSCIDS01\\\".into()),\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1566,\n      \"pattern\": \"legacy_columns\",\n      \"register_id\": \"EX-F13-LEGACY-COLUMNS\",\n      \"text\": \"(\\\"inverse_format\\\".into(), \\\"XSCINV01\\\".into()),\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 1778,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"\\\"the row producer split the stream into {} shard(s) over {total} rows, but --shards {bands} asks for \\\\\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 2993,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"return Err(Fail::Usage(format!(\\\"--shard-concurrency {asked} is not 1..={bands} (shards in flight cannot exceed the --shards split)\\\")));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 3129,\n      \"pattern\": \"internal_env\",\n      \"register_id\": \"EX-F5-SA-STRIDE\",\n      \"text\": \"\\\"build --pfp: m11 sampled-SA stride 1/{} (XSA_SA_STRIDE={sa_stride})\\\",\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_CTX_ROWS\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 3307,\n      \"pattern\": \"internal_env\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"let mut ctx_env = vec![(\\\"XSA_CTX_ROWS\\\", format!(\\\"{first_row}:{}\\\", first_row + count).into())];\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 3310,\n      \"pattern\": \"alternate_algorithm\",\n      \"register_id\": \"EX-F11-M20-LOOKUPS\",\n      \"text\": \"ctx_env.push((\\\"XSA_M20_LOOKUPS\\\", \\\"sideband\\\".into()));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_SA_STRIDE\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 3350,\n      \"pattern\": \"internal_env\",\n      \"register_id\": \"EX-F5-SA-STRIDE\",\n      \"text\": \"env: vec![(\\\"XSA_SA_STRIDE\\\", sa_stride.to_string().into())],\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_M20_LOOKUPS\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 3977,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F11-M20-LOOKUPS\",\n      \"text\": \"let mode_requested = std::env::var_os(\\\"XSA_M20_LOOKUPS\\\").is_some();\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 3977,\n      \"pattern\": \"alternate_algorithm\",\n      \"register_id\": \"EX-F11-M20-LOOKUPS\",\n      \"text\": \"let mode_requested = std::env::var_os(\\\"XSA_M20_LOOKUPS\\\").is_some();\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 3988,\n      \"pattern\": \"alternate_algorithm\",\n      \"register_id\": \"EX-F11-M20-LOOKUPS\",\n      \"text\": \"return Err(Fail::Usage(\\\"XSA_M20_LOOKUPS=profile/bucket requires the single pipe (no consumers, scanners or shards)\\\".into()));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 3993,\n      \"pattern\": \"alternate_algorithm\",\n      \"register_id\": \"EX-F11-M20-LOOKUPS\",\n      \"text\": \"return Err(Fail::Usage(\\\"XSA_M20_LOOKUPS=carry requires shard ranges (no consumers or scanners)\\\".into()));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 3997,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F9-SHARDS-BANDS\",\n      \"text\": \"return Err(Fail::Usage(\\\"XSA_M20_LOOKUPS=sideband requires --shards N > 1 (no consumers or scanners)\\\".into()));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 3997,\n      \"pattern\": \"alternate_algorithm\",\n      \"register_id\": \"EX-F11-M20-LOOKUPS\",\n      \"text\": \"return Err(Fail::Usage(\\\"XSA_M20_LOOKUPS=sideband requires --shards N > 1 (no consumers or scanners)\\\".into()));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_PFP_TOOLS\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 4086,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"let tools = match std::env::var_os(\\\"XSA_PFP_TOOLS\\\") {\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_PFP_TOOLS\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 4086,\n      \"pattern\": \"internal_env\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"let tools = match std::env::var_os(\\\"XSA_PFP_TOOLS\\\") {\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_PFP_KEEP_COLUMNS\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 4127,\n      \"pattern\": \"internal_env\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"std::env::set_var(\\\"XSA_PFP_KEEP_COLUMNS\\\", \\\"1\\\");\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_CHECKPOINT_JOURNAL\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 4138,\n      \"pattern\": \"internal_env\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"std::env::set_var(\\\"XSA_CHECKPOINT_JOURNAL\\\", &journal_at);\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 4140,\n      \"pattern\": \"legacy_columns\",\n      \"register_id\": \"EX-F13-LEGACY-COLUMNS\",\n      \"text\": \"columns::refuse_legacy_columns(&cols)?;\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 4168,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F7-TYPED-NAMING\",\n      \"text\": \"let typed = a.naming == Naming::Typed;\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 4196,\n      \"pattern\": \"legacy_columns\",\n      \"register_id\": \"EX-F13-LEGACY-COLUMNS\",\n      \"text\": \"(\\\"tape_format\\\".into(), \\\"XSCIDS01\\\".into()),\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 4199,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F6-HASH-SPLIT\",\n      \"text\": \"Naming::HashSplit => vec![\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 4201,\n      \"pattern\": \"legacy_columns\",\n      \"register_id\": \"EX-F13-LEGACY-COLUMNS\",\n      \"text\": \"(\\\"tape_format\\\".into(), \\\"XSCIDS01\\\".into()),\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 4204,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F7-TYPED-NAMING\",\n      \"text\": \"Naming::Typed => vec![(\\\"naming\\\".into(), \\\"typed\\\".into()), (\\\"typed_sha256\\\".into(), sha256_file(&typed_bin)?)],\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 4216,\n      \"pattern\": \"legacy_columns\",\n      \"register_id\": \"EX-F13-LEGACY-COLUMNS\",\n      \"text\": \"(\\\"tape_format\\\".to_string(), \\\"XSCIDS01\\\".to_string()),\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 4217,\n      \"pattern\": \"legacy_columns\",\n      \"register_id\": \"EX-F13-LEGACY-COLUMNS\",\n      \"text\": \"(\\\"inverse_format\\\".to_string(), \\\"XSCINV01\\\".to_string()),\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 4334,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F6-HASH-SPLIT\",\n      \"text\": \"if a.naming == Naming::HashSplit { cmd.push(\\\"--naming=hash-split\\\".into()); }\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_PFP_CUT_INSIDE_RUN\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 4510,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"if std::env::var(\\\"XSA_PFP_CUT_INSIDE_RUN\\\").as_deref() == Ok(\\\"1\\\") {\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_PFP_CUT_INSIDE_RUN\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 4510,\n      \"pattern\": \"internal_env\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"if std::env::var(\\\"XSA_PFP_CUT_INSIDE_RUN\\\").as_deref() == Ok(\\\"1\\\") {\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 4535,\n      \"pattern\": \"legacy_route\",\n      \"register_id\": \"EX-F8-LEGACY-ROUTE\",\n      \"text\": \"let unit = emit_params.iter().find(|(k,_)| k == \\\"unit\\\").map(|(_,v)| v.as_str()).unwrap_or(\\\"legacy-container\\\");\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_CTX_ROWS\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 5216,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"let range = std::env::var(\\\"XSA_CTX_ROWS\\\").ok();\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_CTX_ROWS\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 5216,\n      \"pattern\": \"internal_env\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"let range = std::env::var(\\\"XSA_CTX_ROWS\\\").ok();\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 5217,\n      \"pattern\": \"internal_env\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"let bad = |v: &str| io::Error::new(io::ErrorKind::InvalidData, format!(\\\"XSA_CTX_ROWS={v}\\\"));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_CTX_TAIL\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 5245,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"let tail_contract = std::env::var(\\\"XSA_CTX_TAIL\\\").ok();\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_CTX_TAIL\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 5245,\n      \"pattern\": \"internal_env\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"let tail_contract = std::env::var(\\\"XSA_CTX_TAIL\\\").ok();\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 5251,\n      \"pattern\": \"internal_env\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"\\\"stream-context: unsupported XSA_CTX_TAIL {other} (expected {TAIL_CONTRACT_V2})\\\"\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 5258,\n      \"pattern\": \"internal_env\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"\\\"stream-context: XSA_CTX_TAIL {TAIL_CONTRACT_V2} requires XSA_CTX_ROWS\\\"\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": null,\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 5263,\n      \"pattern\": \"internal_env\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"\\\"stream-context: XSA_CTX_TAIL {TAIL_CONTRACT_V2} supports only direct/sideband lookups\\\"\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_CTX_SIDEBAND_FD\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 5291,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"let fd_env = std::env::var_os(\\\"XSA_CTX_SIDEBAND_FD\\\");\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_CTX_SIDEBAND\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 5292,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"let path = std::env::var_os(\\\"XSA_CTX_SIDEBAND\\\")\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_PFP_SIDEBAND\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 5293,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \".or_else(|| std::env::var_os(\\\"XSA_PFP_SIDEBAND\\\"));\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_CTX_MERGE_IN\",\n      \"file\": \"xsa/src/build_pfp.rs\",\n      \"line\": 5366,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"match std::env::var_os(\\\"XSA_CTX_MERGE_IN\\\") {\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XDG_CACHE_HOME\",\n      \"file\": \"xsa/src/bundle.rs\",\n      \"line\": 36,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"let base = std::env::var_os(\\\"XDG_CACHE_HOME\\\").map(PathBuf::from)\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"HOME\",\n      \"file\": \"xsa/src/bundle.rs\",\n      \"line\": 37,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \".or_else(|| std::env::var_os(\\\"HOME\\\").map(|p| PathBuf::from(p).join(\\\".cache\\\")))\"\n    },\n    {\n      \"classification\": \"iii\",\n      \"env_name\": \"XSA_WAVE_KEY_BYTES\",\n      \"file\": \"xsa/src/chain.rs\",\n      \"line\": 826,\n      \"pattern\": \"env_toggle\",\n      \"register_id\": \"EX-F4-ENV-DEFAULT\",\n      \"text\": \"if let Some(value) = std::env::var_os(\\\"XSA_WAVE_KEY_BYTES\\\") {\"\n    }\n  ],\n  \"forbidden_count\": 370,\n  \"hits_total\": 642,\n  \"patterns\": {\n    \"alphabet_size_branch\": {\n      \"count\": 0,\n      \"description\": \"branch on alphabet size/identity\",\n      \"truncated\": false\n    },\n    \"alternate_algorithm\": {\n      \"count\": 69,\n      \"description\": \"alternate construction writer / lookup mode / repair ledger / env prototype\",\n      \"truncated\": false\n    },\n    \"chi_backing\": {\n      \"count\": 54,\n      \"description\": \"chi witness backing/immediate-bitmap vs bucket/external selection\",\n      \"truncated\": false\n    },\n    \"compat_alias\": {\n      \"count\": 5,\n      \"description\": \"compatibility CLI alias or explicit writer selection flag\",\n      \"truncated\": false\n    },\n    \"env_toggle\": {\n      \"count\": 149,\n      \"description\": \"environment-variable control/escape hatch\",\n      \"truncated\": false\n    },\n    \"fallback_path\": {\n      \"count\": 56,\n      \"description\": \"retained/oversize/fused/direct-m1 fallback or schedule branch\",\n      \"truncated\": false\n    },\n    \"geometry_threshold\": {\n      \"count\": 20,\n      \"description\": \"corpus-size/affinity build geometry threshold\",\n      \"truncated\": false\n    },\n    \"input_mode_adapter\": {\n      \"count\": 53,\n      \"description\": \"front-end input-mode adapter\",\n      \"truncated\": false\n    },\n    \"internal_env\": {\n      \"count\": 49,\n      \"description\": \"internal/operator build environment control\",\n      \"truncated\": false\n    },\n    \"legacy_columns\": {\n      \"count\": 26,\n      \"description\": \"legacy column/tape format refusal/permission\",\n      \"truncated\": false\n    },\n    \"legacy_route\": {\n      \"count\": 69,\n      \"description\": \"legacy/compatibility build route, naming mode or retired flag\",\n      \"truncated\": false\n    },\n    \"legacy_sharded_xstk1\": {\n      \"count\": 2,\n      \"description\": \"sharded XSTK1 format magic/codec as target (must be refused/historical)\",\n      \"truncated\": false\n    },\n    \"lift_census\": {\n      \"count\": 9,\n      \"description\": \"PFP recursive census / lift-vs-direct decision\",\n      \"truncated\": false\n    },\n    \"logical_ordering_threshold\": {\n      \"count\": 1,\n      \"description\": \"alternative ordering threshold in the logical/index/format layer\",\n      \"truncated\": false\n    },\n    \"per_shard_term\": {\n      \"count\": 3,\n      \"description\": \"per-shard terminator/TERM count instead of one global TERM at complete-corpus end\",\n      \"truncated\": false\n    },\n    \"query_source_adapter\": {\n      \"count\": 43,\n      \"description\": \"artifact/query source adapter\",\n      \"truncated\": false\n    },\n    \"semantic_shard_cap\": {\n      \"count\": 1,\n      \"description\": \"2^30 semantic shard cap as index/format/query boundary or algorithm selector\",\n      \"truncated\": false\n    },\n    \"shard_aggregation\": {\n      \"count\": 0,\n      \"description\": \"query-time per-shard aggregation in the query/logical layer\",\n      \"truncated\": false\n    },\n    \"shard_cap\": {\n      \"count\": 17,\n      \"description\": \"2^30 per-shard symbol cap\",\n      \"truncated\": false\n    },\n    \"shard_dir_virtual_base\": {\n      \"count\": 12,\n      \"description\": \"per-shard directory / virtual base / shard plan in the logical/index/format layer\",\n      \"truncated\": false\n    },\n    \"tape_size_threshold\": {\n      \"count\": 4,\n      \"description\": \"hard-coded tape-size / corpus-size threshold\",\n      \"truncated\": false\n    },\n    \"token_direct_sa\": {\n      \"count\": 0,\n      \"description\": \"token direct SA-IS/BWT/wavelet/C/SA-sample construction kernel\",\n      \"truncated\": false\n    }\n  },\n  \"scanned_extensions\": [\n    \".rs\",\n    \".cpp\",\n    \".hpp\",\n    \".h\"\n  ],\n  \"scanned_files\": 192,\n  \"scanned_roots\": [\n    \"xsa/src\",\n    \"xsa/runtime\"\n  ],\n  \"schema\": \"sxgc-path-unification-guard-w101-v1\",\n  \"unregistered\": [],\n  \"unregistered_count\": 0\n}\n",
+   "wall_s": 3.156
+  }
+ ],
+ "schema": "sxgc-w131-integrated-commands-v1"
+}

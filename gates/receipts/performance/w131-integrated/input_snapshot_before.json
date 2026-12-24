@@ -1,0 +1,133 @@
+{
+ "paths": {
+  "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map/seps.bin": {
+   "bytes": 68344,
+   "exists": true,
+   "ino": 32235650653,
+   "mtime_ns": 1795566504933959451,
+   "sha256": "63bb635e128e00d06037eaef5ce9e83d343cc622509b155d010789e4a20654ac"
+  },
+  "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw": {
+   "bytes": 100000503,
+   "exists": true,
+   "ino": 31161011494,
+   "mtime_ns": 1795566504850959456
+  },
+  "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map/seps.bin": {
+   "bytes": 683256,
+   "exists": true,
+   "ino": 22627803552,
+   "mtime_ns": 1795579988207022489,
+   "sha256": "98b15b62d092a44044a0ce3b9895d648a1681f392cfff22cbfe348fa6f874f04"
+  },
+  "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw": {
+   "bytes": 1000000665,
+   "exists": true,
+   "ino": 21478095570,
+   "mtime_ns": 1795579987769022519
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json": {
+   "bytes": 24681,
+   "exists": true,
+   "ino": 33287658061,
+   "mtime_ns": 1797433863670967465,
+   "sha256": "1da7abfcc10f21796b3598dd651bc32b58745523147b6c89990bbcf6ff05dac7"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json": {
+   "bytes": 8153,
+   "exists": true,
+   "ino": 8153602954,
+   "mtime_ns": 1797375054857839546,
+   "sha256": "9f36f27a27cfa08fb4b8e4df562fb7273dfa9b205a4938816dedc3cc30cb53a7"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_counts.u32": {
+   "bytes": 6426340,
+   "exists": true,
+   "ino": 24724341713,
+   "mtime_ns": 1797352956439752573
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_ids_17bit.bin": {
+   "bytes": 5215543121,
+   "exists": true,
+   "ino": 24724341712,
+   "mtime_ns": 1797352956439752573
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json": {
+   "bytes": 11791,
+   "exists": true,
+   "ino": 24724341716,
+   "mtime_ns": 1797352956501752339,
+   "sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json": {
+   "bytes": 6152,
+   "exists": true,
+   "ino": 21479691118,
+   "mtime_ns": 1797351369357766063,
+   "sha256": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec"
+  },
+  "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json": {
+   "bytes": 7137558,
+   "exists": true,
+   "ino": 10832844836,
+   "mtime_ns": 1796223072131470197
+  },
+  "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json": {
+   "bytes": 332,
+   "exists": true,
+   "ino": 10832844849,
+   "mtime_ns": 1796223072051470448,
+   "sha256": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a"
+  },
+  "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/MANIFEST.json": {
+   "bytes": 20722,
+   "exists": true,
+   "ino": 32213719236,
+   "mtime_ns": 1796849974619932708,
+   "sha256": "e60129889d22c7c677547fa8a11be4c5c3e29ce13153eaeb71ecba08b39ebfa7"
+  },
+  "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/meta.bin": {
+   "bytes": 54624880,
+   "exists": true,
+   "ino": 32213719235,
+   "mtime_ns": 1796849974519933263
+  },
+  "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/seps.bin": {
+   "bytes": 6627212,
+   "exists": true,
+   "ino": 32213719233,
+   "mtime_ns": 1796849973106941107
+  },
+  "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/titles.bin": {
+   "bytes": 27657503,
+   "exists": true,
+   "ino": 32213719234,
+   "mtime_ns": 1796849973555938613
+  },
+  "/mnt/nvme2n1/erikg/pf-10gb.txt": {
+   "bytes": 10000000000,
+   "exists": true,
+   "ino": 31764165843,
+   "mtime_ns": 1792357584906949472
+  },
+  "/mnt/nvme2n1/erikg/w126/a10/out/a10.xstk2": {
+   "bytes": 6230545696,
+   "exists": true,
+   "ino": 33292023515,
+   "mtime_ns": 1797962207880336529
+  },
+  "/mnt/nvme2n1/erikg/w126/a3work/build_k0/a3.xstk2": {
+   "bytes": 2983904,
+   "exists": true,
+   "ino": 29123121829,
+   "mtime_ns": 1797955836195833565
+  },
+  "/mnt/nvme2n1/erikg/w126/mon100/out/i.xstk2": {
+   "bytes": 62395272,
+   "exists": true,
+   "ino": 19345484903,
+   "mtime_ns": 1797955291074539899
+  }
+ },
+ "schema": "sxgc-w131-integrated-input-snapshot-v1"
+}

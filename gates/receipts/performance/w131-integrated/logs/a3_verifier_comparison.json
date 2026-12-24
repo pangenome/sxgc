@@ -1,0 +1,202 @@
+{
+ "a3_streaming_verifier_certificate": {
+  "certificate_equal_accepted_w128_receipt": {
+   "diffs": [],
+   "dynamic_fields_ignored": [
+    "peak_rss_kb",
+    "streaming",
+    "threads",
+    "timings_s",
+    "sample_order_certificate.wall_s",
+    "order_certificate.wall_s"
+   ],
+   "fields_compared": [
+    "bwt_inversion",
+    "c_table",
+    "doc_count",
+    "docs_tables",
+    "input_mode_id",
+    "lf",
+    "logical_index_sha256",
+    "n",
+    "ok",
+    "order_certificate",
+    "policy_id",
+    "sa_samples",
+    "sample_order_certificate",
+    "token_count",
+    "wavelet"
+   ],
+   "shared_fields_equal": true
+  },
+  "certificate_equal_w119_reference": {
+   "diffs": [],
+   "dynamic_fields_ignored": [
+    "peak_rss_kb",
+    "streaming",
+    "threads",
+    "timings_s",
+    "sample_order_certificate.wall_s",
+    "order_certificate.wall_s"
+   ],
+   "fields_compared": [
+    "bwt_inversion",
+    "c_table",
+    "doc_count",
+    "docs_tables",
+    "input_mode_id",
+    "lf",
+    "logical_index_sha256",
+    "n",
+    "ok",
+    "order_certificate",
+    "policy_id",
+    "sa_samples",
+    "sample_order_certificate",
+    "token_count",
+    "wavelet"
+   ],
+   "shared_fields_equal": true
+  },
+  "doc_count": 2209,
+  "lf": {
+   "single_cycle": true,
+   "steps": 835804
+  },
+  "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+  "logical_matches_pin": true,
+  "n": 835804,
+  "ok": true,
+  "q_dump_equals_a3_tape_Q": true,
+  "q_dump_equals_w119_reference": true,
+  "q_dump_sha256": "ad955c333243c476e35f45e144f039177f673d036c47e99526b80cd738b011e5",
+  "sa_dump_equals_w104_direct_sa_oracle": true,
+  "sa_dump_equals_w119_reference": true,
+  "sa_dump_sha256": "b5cb0f356af098d5c5a9e4b8f3ef8e74dd0d30237cc432da22b4c9bd8743f5c4",
+  "sa_samples": {
+   "all_consistent": true,
+   "checked_against_lf_cycle": 13060,
+   "count": 13060
+  },
+  "sequence_matches_pin": true,
+  "sequence_matches_tier1_stream": true,
+  "sequence_sha256": "7424bb34830a3cfe5b20ccc41692ebe9927d0b69b5f5da5d50c01e40b07abd54",
+  "symbols_checked": 835803,
+  "token_count": 833594,
+  "wavelet_ones": [
+   43033,
+   79826,
+   140111,
+   190243,
+   221035,
+   242351,
+   287122,
+   305811,
+   421900,
+   335719,
+   353991,
+   361079,
+   398632,
+   434335,
+   418684,
+   435755,
+   456479
+  ],
+  "wavelet_zeros": [
+   792771,
+   755978,
+   695693,
+   645561,
+   614769,
+   593453,
+   548682,
+   529993,
+   413904,
+   500085,
+   481813,
+   474725,
+   437172,
+   401469,
+   417120,
+   400049,
+   379325
+  ]
+ },
+ "commands": [
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w131-int-work/w128ver/a3/bin/xstk2_global_verify_streaming_w128",
+    "verify",
+    "/mnt/nvme2n1/erikg/w131-int-work/a3gate/work/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin",
+    "/mnt/nvme2n1/erikg/w131-int-work/w128ver/a3/a3_counts.u32",
+    "2209",
+    "833594",
+    "--threads",
+    "8",
+    "--order",
+    "full",
+    "--sample-order",
+    "all",
+    "--scratch-dir",
+    "/mnt/nvme2n1/erikg/w131-int-work/w128ver/a3/scratch",
+    "--json-out",
+    "/mnt/nvme2n1/erikg/w131-int-work/w128ver/a3/a3_verifier_streaming.json",
+    "--dump-sa",
+    "/mnt/nvme2n1/erikg/w131-int-work/w128ver/a3/a3_stream_sa.u32",
+    "--dump-q",
+    "/mnt/nvme2n1/erikg/w131-int-work/w128ver/a3/a3_stream_q.u32"
+   ],
+   "loadavg_end": [
+    105.65,
+    102.15,
+    103.48
+   ],
+   "loadavg_start": [
+    105.65,
+    102.15,
+    103.48
+   ],
+   "rc": 0,
+   "stderr": "[verify-w128] n=835804 docs=2209 tokens=833594 policy=1 input_mode=2 credit=25769803776 threads=8 scratch=/mnt/nvme2n1/erikg/w131-int-work/w128ver/a3/scratch\n[verify-w128] wavelet invariants ok: levels=17 rank_blocks=27761 wall=0.00200817s\n[verify-w128] wavelet decode -> BWT wall=0.112188s rss_kb=12684 scratch_live=2507412\n[verify-w128] LF built wall=0.0519129s rss_kb=14448 scratch_live=2507412\n[verify-w128] LF cache slots=613 bytes=2515776 (cache_block=4096)\n[verify-w128] LF traversal S/pos/samples wall=0.122767s sample_checked=13060 seq_sha256=7424bb34830a3cfe5b20ccc41692ebe9927d0b69b5f5da5d50c01e40b07abd54 lf_cache_hits=836007 lf_cache_misses=613 buckets=1 entry_bytes=8 rss_kb=23728 scratch_peak=11701256\n[verify-w128] S == Tier1 stream+SEP+TERM checked=835803 wall=0.0289662s\n[verify-w128] Q per-thread caches: threads=8 total_alloc=20126208 slots/thread=613 q_blocks=613 rss_kb=27532\n[verify-w128] sample-order pairs=13059 bad=0 total_lcp=8200 max_lcp=18 wall=0.0090902s\n[verify-w128] full-adjacent pairs=835803 bad=0 total_lcp=17741186 max_lcp=1291 wall=0.0430746s\n",
+   "wall_s": 0.46
+  },
+  {
+   "cmd": [
+    "/mnt/nvme2n1/erikg/w131-int-work/w128ver/a3/bin/xstk2_global_verify_w119",
+    "verify",
+    "/mnt/nvme2n1/erikg/w131-int-work/a3gate/work/build_k0/a3.xstk2",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin",
+    "/mnt/nvme2n1/erikg/w131-int-work/w128ver/a3/a3_counts.u32",
+    "2209",
+    "833594",
+    "--threads",
+    "8",
+    "--order",
+    "full",
+    "--sample-order",
+    "all",
+    "--json-out",
+    "/mnt/nvme2n1/erikg/w131-int-work/w128ver/a3/a3_verifier_w119_reference.json",
+    "--dump-sa",
+    "/mnt/nvme2n1/erikg/w131-int-work/w128ver/a3/a3_ref_sa.u32",
+    "--dump-q",
+    "/mnt/nvme2n1/erikg/w131-int-work/w128ver/a3/a3_ref_q.u32"
+   ],
+   "loadavg_end": [
+    105.65,
+    102.15,
+    103.48
+   ],
+   "loadavg_start": [
+    105.65,
+    102.15,
+    103.48
+   ],
+   "rc": 0,
+   "stderr": "[verify] n=835804 docs=2209 tokens=833594 policy=1 input_mode=2\n[verify] wavelet invariants ok: levels=17 rank_blocks=27761 wall=0.0027515s\n[verify] wavelet decode -> BWT wall=0.0665436s rss_kb=12488\n[verify] LF built wall=0.0274743s rss_kb=18576\n[verify] LF traversal S/pos/samples wall=0.0352509s sample_checked=13060 seq_sha256=7424bb34830a3cfe5b20ccc41692ebe9927d0b69b5f5da5d50c01e40b07abd54\n[verify] S == Tier1 stream+SEP+TERM checked=835803 wall=0.000837838s\n[verify] sample-order pairs=13059 bad=0 total_lcp=8200 max_lcp=18 wall=0.000532828s\n[verify] full-adjacent pairs=835803 bad=0 total_lcp=17741186 max_lcp=1291 wall=0.0046209s\n",
+   "wall_s": 0.151
+  }
+ ],
+ "container_sha256": "532e5b0163d04e75ac21ca96c6181c88eccc62f95f3783b5e52784bf0d9f5939"
+}

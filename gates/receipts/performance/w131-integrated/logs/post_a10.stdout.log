@@ -1,0 +1,17 @@
+{
+ "checks_total": 48,
+ "checks_failed": [
+  "a10_sidecar_counters_positive"
+ ],
+ "a10_build_wall_s": 1184.738,
+ "a10_logical": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+ "a10_w128_equal": [
+  true,
+  true,
+  true
+ ],
+ "a10_query_wall_s": 83.366,
+ "a10_open_ms": 10610.3,
+ "guard_effective": 0,
+ "mutation_changed": 0
+}

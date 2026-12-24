@@ -1,0 +1,118 @@
+{
+ "base_main": "f9d1930d",
+ "branch": "pi-subagents/worker-Lane-W131-INT-integrate-the-four-W131-token-path-optimization-branches-and-run-c-b7c9dac6-d5edec6-2500-s0-t0",
+ "design_doc": "docs/bounded-100gb-xstk2-design-w123.md",
+ "docs_one_day_roadmap_untouched": true,
+ "integration_source_commits": [
+  {
+   "cherry_picked": "1ae3a2e3",
+   "files": [
+    "xsa/src/bounded.rs",
+    "xsa/src/token_build.rs",
+    "xsa/src/token_tokenizer.rs"
+   ],
+   "lane": "W131-P1-code",
+   "original": "2e8a68d0"
+  },
+  {
+   "cherry_picked": "21c81154",
+   "files": [
+    "gates/receipts/performance/w131-p1-tokenizer/"
+   ],
+   "lane": "W131-P1-receipt",
+   "original": "d0ac9c63"
+  },
+  {
+   "cherry_picked": "e11d3efb",
+   "files": [
+    "xsa/src/symbol_expansion.rs",
+    "xsa/src/token_build.rs",
+    "gates/receipts/performance/w131-p2-s4/"
+   ],
+   "lane": "W131-P2",
+   "original": "4cdf669f"
+  },
+  {
+   "cherry_picked": "70b0d8e4",
+   "files": [
+    "xsa/src/symbol_expansion.rs",
+    "xsa/runtime/pfp/parse.cpp",
+    "xsa/runtime/pfp/lift.cpp",
+    "xsa/runtime/pfp/lift_buckets.hpp",
+    "xsa/tests/pfp_lift.py",
+    "gates/receipts/performance/w131-p3-expansion/"
+   ],
+   "lane": "W131-P3",
+   "original": "f5848d82"
+  },
+  {
+   "cherry_picked": "5182d700",
+   "files": [
+    "xsa/src/symbol_expansion.rs",
+    "xsa/src/token_view.rs",
+    "gates/receipts/performance/w131-p4-query/"
+   ],
+   "lane": "W131-P4",
+   "original": "6c291541"
+  }
+ ],
+ "lane": "W131-INT",
+ "merge_conflicts": [],
+ "no_100gb_build_or_tokenization": true,
+ "no_push_merge": true,
+ "one_global_term_sep_no_shards": true,
+ "plan_base": "40860372125016c22e762ff108d3eaebfcc21c07",
+ "plan_doc": "docs/token-path-perf-plan.md",
+ "product_files_changed_from_f9d1930d": {
+  "xsa/runtime/pfp/lift.cpp": {
+   "bytes": 28307,
+   "sha256": "387f20be224cc7212c94be68c3bc3238c716e945be0437bc3ec67756af56adfe"
+  },
+  "xsa/runtime/pfp/lift_buckets.hpp": {
+   "bytes": 5514,
+   "sha256": "0b0aebaef50a8aab34898822a794512590acae255574f8920e78600a80e435e9"
+  },
+  "xsa/runtime/pfp/parse.cpp": {
+   "bytes": 46801,
+   "sha256": "393c02592b4665a407ec0eb6914032f558fccab497cbe1ed5fb74cd22179684c"
+  },
+  "xsa/src/bounded.rs": {
+   "bytes": 49901,
+   "sha256": "bf6120068c7f191fe8622956f096fe40d20ec2368753ef92552dd06a984b9a41"
+  },
+  "xsa/src/symbol_expansion.rs": {
+   "bytes": 214712,
+   "sha256": "9d919fe06540c303f6b50b61e74ad5df81f33bc61353f2e3e077bf7c4094bf50"
+  },
+  "xsa/src/token_build.rs": {
+   "bytes": 93050,
+   "sha256": "b592b09032b1f7664ef0534bee4ed38998cf4485aff46b54ed1f285cfaa95865"
+  },
+  "xsa/src/token_tokenizer.rs": {
+   "bytes": 157500,
+   "sha256": "bff7c179569c7d1fd33ca505ae64a1b7a4eaa821b0135e235a2cbb0eaf0fbebf"
+  },
+  "xsa/src/token_view.rs": {
+   "bytes": 84191,
+   "sha256": "3cf62a6150137380eeac6ad2cd0b0470428485d5501d9f20e2388d5681dcc62e"
+  },
+  "xsa/tests/pfp_lift.py": {
+   "bytes": 9992,
+   "sha256": "0c644c9b15fc3419099905dde327989e5856e7ef9823ba83e8a50f0382bdbffe"
+  }
+ },
+ "release_binary_sha256": "2f981f827a0c1ea636f2d98296f9ed7302c8e3117025c303ca93686e21847cc0",
+ "release_pins": {
+  "a10_logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+  "a10_out_bytes": 6230545696,
+  "a10_sequence_sha256": "cf8535cab97c3bab6c6966381e138713220a3e08187591e523b897d99e01f93c",
+  "a3_logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+  "a3_sequence_sha256": "7424bb34830a3cfe5b20ccc41692ebe9927d0b69b5f5da5d50c01e40b07abd54",
+  "byte_100mb_sxi2_sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+  "byte_1gb_sxi2_sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+  "token_100mb_logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f"
+ },
+ "schema": "sxgc-w131-integrated-identity-v1",
+ "w130_gate_paths_untouched": true,
+ "worktree": "/home/erikg/worktrees/sxgc/pi-worktree-d5edec68-e8dd-45ac-ab07-925e23ae15ae-s0-0"
+}
