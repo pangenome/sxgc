@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w131-p1-a3gate/work/bin/xstk2_container_lab make-invalid /mnt/nvme2n1/erikg/w131-p1-a3gate/work/build_k0/a3.xstk2 /mnt/nvme2n1/erikg/w131-p1-a3gate/work/invalid/sxi2_magic.xstk2 sxi2_magic
+rc=0 wall_s=0.002846
+--- stdout ---
+MADE_INVALID kind=sxi2_magic expect=TOKEN_INDEX_FORMAT_REFUSED

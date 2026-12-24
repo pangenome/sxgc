@@ -1,0 +1,20 @@
+{
+ "base_main": "40860372",
+ "binary_bytes": 84732640,
+ "binary_path": "/home/erikg/worktrees/sxgc/pi-worktree-a105e20b-e4f4-44a3-a680-87bed7f59285-s0-0/xsa/target/release/xsa",
+ "binary_sha256": "4e4e5c9800868db3de15ea7628283a6ffcf172d3d239fcc9bb5991b46d5c2724",
+ "changed_gate_files": [],
+ "changed_product_files": [
+  "xsa/src/bounded.rs",
+  "xsa/src/token_build.rs",
+  "xsa/src/token_tokenizer.rs"
+ ],
+ "code_commit": "2e8a68d0",
+ "docs_roadmap_edited": false,
+ "git_head_at_receipt": "2e8a68d0bc4ab4fa7c06c89c58825705d46eafea",
+ "git_status_porcelain": "?? gates/receipts/performance/\n",
+ "lane": "W131-P1",
+ "note": "isolated worktree, one writer; nvme2 scratch under /mnt/nvme2n1/erikg/w131-p1-*; no /tmp; no 100GB build/container/raw tokenization; no push/merge; live 100GB gate root /mnt/nvme2n1/erikg/xstk2-100gb-gate* and PIDs 180045/183453/183455 untouched",
+ "receipt_path": "gates/receipts/performance/w131-p1-tokenizer/",
+ "schema": "sxgc-w131-p1-tokenizer-identity-v1"
+}

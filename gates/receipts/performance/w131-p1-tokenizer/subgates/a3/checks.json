@@ -1,0 +1,406 @@
+{
+ "acceptance_claimed": false,
+ "checks": {
+  "deterministic_rebuild": {
+   "byte_identical": true,
+   "k0_sha256_first": "98e2b2d6c13c4c010af8b788ed001203baf0904269f3a0c65d4b2543202ad6ad",
+   "k0_sha256_rebuild": "98e2b2d6c13c4c010af8b788ed001203baf0904269f3a0c65d4b2543202ad6ad",
+   "rebuild_wall_s": 1.77
+  },
+  "guard": {
+   "build_pfp_target_census_threshold_removed": true,
+   "modified_file_residual_class_iii_count": 88,
+   "new_xstk2_module_class_iii_count": 0,
+   "new_xstk2_module_registered_refusal_adapters": 82,
+   "new_xstk2_module_unregistered": 0,
+   "product_wide_tape_size_threshold_residual_hits": [
+    {
+     "classification": "ii",
+     "env_name": null,
+     "file": "xsa/src/build_pfp.rs",
+     "line": 4410,
+     "pattern": "tape_size_threshold",
+     "register_id": "EX-T3-VOCAB-BUCKETS",
+     "text": "let bucket_vocab = !typed && (a.bucket_vocab || (n >= (8u64 << 30) && bucket_fits));"
+    },
+    {
+     "classification": "ii",
+     "env_name": null,
+     "file": "xsa/src/build_pfp.rs",
+     "line": 4416,
+     "pattern": "tape_size_threshold",
+     "register_id": "EX-T3-VOCAB-BUCKETS",
+     "text": "} else if !a.bucket_vocab && n >= (8u64 << 30) {"
+    },
+    {
+     "classification": "ii",
+     "env_name": null,
+     "file": "xsa/src/scratchgov.rs",
+     "line": 333,
+     "pattern": "tape_size_threshold",
+     "register_id": "EX-T3-VOCAB-BUCKETS",
+     "text": "std::cmp::max(8u64 << 30, knob_arm / 20)"
+    },
+    {
+     "classification": "iii",
+     "env_name": null,
+     "file": "xsa/runtime/bit6/sxi_format.hpp",
+     "line": 26,
+     "pattern": "tape_size_threshold",
+     "register_id": "EX-F3-ALPHABET-BRANCH",
+     "text": "while(n>=16){"
+    }
+   ],
+   "receipt_claims_accepted": false,
+   "whole_product_blocker": true,
+   "whole_product_by_class": {
+    "i": 126,
+    "ii": 146,
+    "iii": 370,
+    "unregistered": 0
+   },
+   "whole_product_forbidden_count": 370
+  },
+  "independent_full_order_oracle_all_N": {
+   "N": 835804,
+   "oracle_max_rss_kb": 19860,
+   "oracle_wall_s": 0.16,
+   "permutation_all_positions": true,
+   "sha256": "b5cb0f356af098d5c5a9e4b8f3ef8e74dd0d30237cc432da22b4c9bd8743f5c4",
+   "warning": "direct suffix oracle is verification-only; never called by the product builder"
+  },
+  "no_mutation": {
+   "frozen_asset_hashes_unchanged": true,
+   "frozen_asset_stat_snapshot_unchanged": true,
+   "paths": [
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+    "/home/erikg/emender/docs/paper/architecture_b/canonical_oracle_vectors_v1.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "/home/erikg/worktrees/sxgc/pi-worktree-a105e20b-e4f4-44a3-a680-87bed7f59285-s0-0/gates/receipts/architecture-b/a3_framing_probe_v1.json",
+    "/home/erikg/worktrees/sxgc/pi-worktree-a105e20b-e4f4-44a3-a680-87bed7f59285-s0-0/gates/receipts/architecture-b/a10_depth_sample_v1.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.bwt.wavelet.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.sa.samples.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.token_chi.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map/seps.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_boundary_bits.bin",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_documents.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_external_docid_map.json",
+    "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin"
+   ],
+   "snapshot_path_count": 30
+  },
+  "product_xstk2_container": {
+   "all_policies_valid": true,
+   "direct_sidecar_free_validated_tier1_logical_equal": true,
+   "exec_range_dir_present_at_k262144_k4096_absent_at_k0": true,
+   "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+   "logical_index_sha256_all_range_policies_equal": true,
+   "logical_members": {
+    "2": "7921aeeeaec8a4a3edce3c3cef005b62addd2b011f0e649418d6244c1cab704a",
+    "3": "863a467ccfef447bbe79169683e7b48e73cf186e62c4bf9f176b9b24d5e4eda2",
+    "32": "773ae578ab7788a0398a3b218b0be3b70e49ac31d19cc6440337f889418dfeea",
+    "33": "cd871dfca3dd9c1853bc739711a3d18f911929df68784bd3ccbc576fa4586bda",
+    "34": "3d202f3c9215cca5fd172ecf8084e7c2e83239e2bb2046ee15d6eb6d6a65d342"
+   },
+   "logical_members_equal_independent_oracle_writer": true,
+   "oracle_writer_members": {
+    "2": "7921aeeeaec8a4a3edce3c3cef005b62addd2b011f0e649418d6244c1cab704a",
+    "3": "863a467ccfef447bbe79169683e7b48e73cf186e62c4bf9f176b9b24d5e4eda2",
+    "32": "773ae578ab7788a0398a3b218b0be3b70e49ac31d19cc6440337f889418dfeea",
+    "33": "cd871dfca3dd9c1853bc739711a3d18f911929df68784bd3ccbc576fa4586bda",
+    "34": "3d202f3c9215cca5fd172ecf8084e7c2e83239e2bb2046ee15d6eb6d6a65d342"
+   },
+   "range_policy_members_identical": true,
+   "span_binding_248B_direct_absent_tier1": true
+  },
+  "product_xstk2_query": {
+   "accepted_a3_tier1_span_equality_direct_vs_sidecar": true,
+   "direct_sidecar_counter_contract": true,
+   "frozen_tier2_38_exact_all_policies": true,
+   "frozen_tier2_38_mismatches_by_policy": {
+    "k0": 0,
+    "k262144": 0,
+    "k4096": 0
+   },
+   "independent_direct_scan_oracle_exact_all_ops": {
+    "branch": true,
+    "count": true,
+    "next-token": true,
+    "query": true
+   },
+   "independent_direct_scan_oracle_query_occurrence_multiset_exact": {
+    "query": true
+   },
+   "independent_direct_scan_oracle_query_order_note": "product query walks one global SA-order interval; direct-scan oracle walks document order; exact token-level occurrence multiset equality is the contract",
+   "jsonl_batch_deterministic_equals_lines": true,
+   "range_policy_normalized_jsonl_identical": {
+    "branch": true,
+    "count": true,
+    "next-token": true,
+    "query": true
+   },
+   "schema_accounting_sep_no_term_checked_records": 456
+  },
+  "refusals": {
+   "all_pass": true,
+   "results": {
+    "c_table_bad": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_C_TABLE_MISMATCH",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_C_TABLE_MISMATCH: C table disagrees with global BWT frequencies",
+     "stdout_empty": true
+    },
+    "codec2": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_UNSUPPORTED_MEMBER",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_UNSUPPORTED_MEMBER: global_suffix_codec_id=2 is a candidate not enabled",
+     "stdout_empty": true
+    },
+    "direct_identity_mismatch": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_IDENTITY_MISMATCH",
+     "rc": 1,
+     "stdout_empty": true
+    },
+    "docs_tiling_bad": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_GLOBAL_TABLE_INVALID",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_GLOBAL_TABLE_INVALID: docs token_first not tiled",
+     "stdout_empty": true
+    },
+    "exact_budget": {
+     "code_present": true,
+     "expected_code": "EXACT_BUDGET_EXCEEDED",
+     "rc": 1,
+     "stdout_empty": true
+    },
+    "flags1": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_VERSION_UNSUPPORTED",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_VERSION_UNSUPPORTED: flags must be 0 in v2",
+     "stdout_empty": true
+    },
+    "footer_checksum_bad": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_FOOTER_MISMATCH",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_FOOTER_MISMATCH: payload checksum over member receipts mismatch",
+     "stdout_empty": true
+    },
+    "header_bytes_bad": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_VERSION_UNSUPPORTED",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_VERSION_UNSUPPORTED: header_bytes must be 560",
+     "stdout_empty": true
+    },
+    "invalid_out_of_vocab": {
+     "code_present": true,
+     "expected_code": "INVALID_PATTERN",
+     "rc": 1,
+     "stdout_empty": true
+    },
+    "invalid_sep_pattern": {
+     "code_present": true,
+     "expected_code": "INVALID_PATTERN",
+     "rc": 1,
+     "stdout_empty": true
+    },
+    "invalid_term_pattern": {
+     "code_present": true,
+     "expected_code": "INVALID_PATTERN",
+     "rc": 1,
+     "stdout_empty": true
+    },
+    "legacy_member_id16": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN: legacy sharded member id range 16..31 refused",
+     "stdout_empty": true
+    },
+    "logical_digest_bad": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_LOGICAL_DIGEST_MISMATCH",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_LOGICAL_DIGEST_MISMATCH: computed logical_index_sha256 disagrees with header",
+     "stdout_empty": true
+    },
+    "manifest_identity_bad": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_IDENTITY_MISMATCH",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_IDENTITY_MISMATCH: manifest identity_hashes.tokenizer_sha256 disagrees with header",
+     "stdout_empty": true
+    },
+    "manifest_shard_field": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN: forbidden sharded manifest field shard_count",
+     "stdout_empty": true
+    },
+    "member_sha_bad": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_MEMBER_SHA_MISMATCH",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_MEMBER_SHA_MISMATCH: member sha256 mismatch id 33",
+     "stdout_empty": true
+    },
+    "range_dir_bad": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_RANGE_DIR_INVALID",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_RANGE_DIR_INVALID: range row flags/reserved nonzero",
+     "stdout_empty": true
+    },
+    "sa_sample_bad": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_SA_SAMPLE_OUT_OF_RANGE",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_SA_SAMPLE_OUT_OF_RANGE: SA sample >= symbol_count",
+     "stdout_empty": true
+    },
+    "sep_count_bad": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_SEP_POLICY_INVALID",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_SEP_POLICY_INVALID: separator_count must equal doc_count",
+     "stdout_empty": true
+    },
+    "shard_dir_magic": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN: historical sharded XSTK1 member magic refused",
+     "stdout_empty": true
+    },
+    "source_conflict": {
+     "code_present": true,
+     "expected_code": "TOKEN_VIEW_SOURCE_CONFLICT",
+     "rc": 1,
+     "stdout_empty": true
+    },
+    "source_required": {
+     "code_present": true,
+     "expected_code": "TOKEN_VIEW_SOURCE_REQUIRED",
+     "rc": 1,
+     "stdout_empty": true
+    },
+    "span_short_bad": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_UNSUPPORTED_MEMBER",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_UNSUPPORTED_MEMBER: span_binding member too short",
+     "stdout_empty": true
+    },
+    "span_source_required": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_SPAN_SOURCE_REQUIRED",
+     "rc": 1,
+     "stdout_empty": true
+    },
+    "sxi2_container_path": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_FORMAT_REFUSED",
+     "rc": 1,
+     "stdout_empty": true
+    },
+    "sxi2_magic": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_FORMAT_REFUSED",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_FORMAT_REFUSED: /mnt/nvme2n1/erikg/w131-p1-a3gate/work/invalid/sxi2_magic.xstk2 is an SXI2 byte container, not an XSTK2 global token index",
+     "stdout_empty": true
+    },
+    "symbol_count_bad": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_GLOBAL_TABLE_INVALID",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_GLOBAL_TABLE_INVALID: symbol_count != token_count + doc_count + 1",
+     "stdout_empty": true
+    },
+    "term_count2": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_TERM_POLICY_INVALID",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_TERM_POLICY_INVALID: global_terminator_count must be exactly 1",
+     "stdout_empty": true
+    },
+    "token_starts_bad": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_GLOBAL_TABLE_INVALID",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_GLOBAL_TABLE_INVALID: virtual_start_global != token_first_global + doc_id",
+     "stdout_empty": true
+    },
+    "truncated_head": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_TRUNCATED",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_TRUNCATED: container shorter than 560 B header",
+     "stdout_empty": true
+    },
+    "unknown_member6": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_UNSUPPORTED_MEMBER",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_UNSUPPORTED_MEMBER: unknown member id 6",
+     "stdout_empty": true
+    },
+    "version1": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_SHARDED_XSTK1_REFUSED",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_SHARDED_XSTK1_REFUSED: format_version 1 is sharded XSTK1; refused",
+     "stdout_empty": true
+    },
+    "version3": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_VERSION_UNSUPPORTED",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_VERSION_UNSUPPORTED: format_version must be 2",
+     "stdout_empty": true
+    },
+    "wavelet_bad": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_WAVELET_INVALID",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_WAVELET_INVALID: wavelet invariants failed (1 bad)",
+     "stdout_empty": true
+    },
+    "xstk1_magic": {
+     "code_present": true,
+     "expected_code": "TOKEN_INDEX_SHARDED_XSTK1_REFUSED",
+     "rc": 1,
+     "stderr_tail": "xsa: error: token-view: TOKEN_INDEX_SHARDED_XSTK1_REFUSED: legacy sharded XSTK1 magic refused; no read/migration/fallback",
+     "stdout_empty": true
+    }
+   }
+  }
+ },
+ "gate_pass_mechanical": true,
+ "gate_status": "mechanical_checks_pass_with_whole_product_guard_blocker",
+ "schema": "sxgc-w104-product-xstk2-a3-gate-checks-v1"
+}

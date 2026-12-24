@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-a105e20b-e4f4-44a3-a680-87bed7f59285-s0-0/xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w131-p1-a3gate/work/invalid/legacy_member_id16.xstk2 --patterns /mnt/nvme2n1/erikg/w131-p1-a3gate/work/one.pat --op next-token
+rc=1 wall_s=0.003353
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN: legacy sharded member id range 16..31 refused

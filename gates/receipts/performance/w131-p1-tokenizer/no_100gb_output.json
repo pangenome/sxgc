@@ -1,0 +1,14 @@
+{
+ "lane": "W131-P1",
+ "largest_output_bytes": 6230545696,
+ "largest_output_path": "/mnt/nvme2n1/erikg/w131-p1-a10/out/a10.xstk2",
+ "largest_raw_tokenized_bytes": 10000000000,
+ "no_100gb_build_or_container": true,
+ "no_100gb_gate_touch": true,
+ "no_100gb_raw_tokenization": true,
+ "no_g4_pile_serving_scale_claim": true,
+ "no_tier2_mutation": true,
+ "note": "the only large token container is the single A10 10 GB direct mode-2 build (raw /mnt/nvme2n1/erikg/pf-10gb.txt); no 100 GB build/container/raw tokenization; live gate root /mnt/nvme2n1/erikg/xstk2-100gb-gate* and PIDs 180045/183453/183455 untouched",
+ "schema": "sxgc-w131-p1-no-100gb-output-v1",
+ "tier2_role": "oracle_only"
+}

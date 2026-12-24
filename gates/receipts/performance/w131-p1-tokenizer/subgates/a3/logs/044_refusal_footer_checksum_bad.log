@@ -1,0 +1,4 @@
+$ /home/erikg/worktrees/sxgc/pi-worktree-a105e20b-e4f4-44a3-a680-87bed7f59285-s0-0/xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w131-p1-a3gate/work/invalid/footer_checksum_bad.xstk2 --patterns /mnt/nvme2n1/erikg/w131-p1-a3gate/work/one.pat --op next-token
+rc=1 wall_s=0.002508
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_FOOTER_MISMATCH: payload checksum over member receipts mismatch

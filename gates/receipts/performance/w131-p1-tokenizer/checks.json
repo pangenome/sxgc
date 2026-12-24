@@ -1,0 +1,168 @@
+{
+ "a10_single_build": {
+  "build_record": "regression/a10_build/build_record.json",
+  "cap_breach": {
+   "at_s": null,
+   "breached": false,
+   "killed_pids": [],
+   "reason": null
+  },
+  "caps_ok": true,
+  "expansion_total_ms": 2804312.71,
+  "index_validation_ms": 37452.95,
+  "loadavg_end": [
+   137.54,
+   114.29,
+   109.76
+  ],
+  "loadavg_start": [
+   124.58,
+   112.17,
+   111.47
+  ],
+  "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+  "matches_pin": true,
+  "out_bytes": 6230545696,
+  "out_sha256": "148c322b1d7ae5d6539266295225bc9c364e91a8f820e3dbea7d8034b6e56836",
+  "out_sha256_note": "container sha differs from W122/W126 because the manifest embeds build identity/timing; the logical_index_sha256 pin is exact",
+  "pack_ms": 15610.51,
+  "query_battery_note": "W131-P1 is the S1 front-end lane; the A10 86-probe query battery (W125 gate) was not rerun to stay within one A10-scale run; A3 gate verified all four query ops, schema/accounting, spans, range invariance and refusals with this binary; the A10 build's streaming open validation ran on the published container (index_validation_ms 37452.95). Query code paths are untouched by this lane.",
+  "query_battery_rerun": false,
+  "rc": 0,
+  "scratch_ok": true,
+  "tokenize_ms": 283935.77,
+  "tree_rss_peak_kb": 19816824,
+  "true_scratch_peak_bytes": 28307848586,
+  "wall_s": 3212.43
+ },
+ "a3_gate": {
+  "accepted_a3_tier1_span_equality_direct_vs_sidecar": true,
+  "deterministic_rebuild_byte_identical": true,
+  "direct_sidecar_counter_contract": true,
+  "direct_sidecar_free_validated_tier1_logical_equal": true,
+  "exec_range_dir_present_k262144_k4096_absent_k0": true,
+  "frozen_tier2_38_exact_all_policies": true,
+  "frozen_tier2_38_mismatches_by_policy": {
+   "k0": 0,
+   "k262144": 0,
+   "k4096": 0
+  },
+  "gate": "gates/token_space_xstk2_w104.py",
+  "gate_pass_mechanical": true,
+  "guard_blocker_note": "gate status mechanical PASS with the pre-existing whole-product guard blocker (raw class-iii 370) recorded; XSTK2/new module class-iii 0, effective forbidden 0 under the existing narrow W104 exception (guard_effective.json)",
+  "independent_direct_scan_oracle_exact_all_ops": {
+   "branch": true,
+   "count": true,
+   "next-token": true,
+   "query": true
+  },
+  "independent_direct_scan_oracle_query_occurrence_multiset_exact": {
+   "query": true
+  },
+  "independent_full_order_oracle_all_N": true,
+  "jsonl_batch_deterministic_equals_lines": true,
+  "logical_index_sha256_all_range_policies_equal": true,
+  "logical_members_equal_independent_oracle_writer": true,
+  "no_mutation": {
+   "frozen_asset_hashes_unchanged": true,
+   "frozen_asset_stat_snapshot_unchanged": true
+  },
+  "range_policy_normalized_jsonl_identical": {
+   "branch": true,
+   "count": true,
+   "next-token": true,
+   "query": true
+  },
+  "receipt": "subgates/a3/checks.json",
+  "refusals_all_pass": true,
+  "schema_accounting_sep_no_term_checked_records": 456
+ },
+ "acceptance_claimed": false,
+ "bounded_benchmarks_only": {
+  "no_100gb_build": true,
+  "no_100gb_raw_tokenization": true,
+  "runs": [
+   "A3 product build (-j 8) + A3 gate (subgates/a3)",
+   "100MB direct token build (-j 16)",
+   "100MB byte SXI2 pin",
+   "1GB byte SXI2 pin",
+   "single A10 10GB direct token build (-j 16)"
+  ]
+ },
+ "cargo_tests": {
+  "failed": 5,
+  "ignored": 2,
+  "new_failures": 0,
+  "new_tests": 10,
+  "passed": 173,
+  "same_pre_existing_failures": true,
+  "summary": "test result: FAILED. 173 passed; 5 failed; 2 ignored; 0 measured; 0 filtered out; finished in 4.26s",
+  "w126_baseline": "163 passed; 5 failed; 2 ignored"
+ },
+ "exactness_pins": {
+  "a10_logical_index_sha256": {
+   "match": true,
+   "pin": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+   "value": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f"
+  },
+  "a3_logical_index_sha256": {
+   "match": true,
+   "pin": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+   "value": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca"
+  },
+  "byte_sxi2_100mb": {
+   "bytes": 91598584,
+   "match": true,
+   "pin": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+   "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c"
+  },
+  "byte_sxi2_1gb": {
+   "bytes": 846903896,
+   "match": true,
+   "pin": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+   "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b"
+  },
+  "one_global_term_sep_no_shards": {
+   "checked_by": "A3 gate container checks (exec_range_dir absent at k0, one global TERM, SEP after every doc including empty)",
+   "execution_range_count": 0,
+   "global_terminator_count": 1,
+   "separator_count": 1606585
+  },
+  "token_100mb_logical_index_sha256": {
+   "match": true,
+   "pin": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+   "value": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f"
+  }
+ },
+ "guard": {
+  "effective": "guard_effective.json",
+  "effective_forbidden": 0,
+  "effective_status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION",
+  "new_token_xstk2_module_class_iii": 0,
+  "raw_by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "raw_report": "guard_report_raw.json",
+  "unmatched_new_or_changed_class_iii": 0
+ },
+ "lane": "W131-P1",
+ "no_cap_relaxation": true,
+ "no_hidden_env_gate_or_second_surface": true,
+ "s1_frontend_tests": {
+  "packed17_hasher_block_staging_matches_bytewise_stream_digest": "pass: 64-byte staged SHA-256 updates equal bytewise 17-bit LSB-first stream digest",
+  "packed_tape_push_all_is_byte_identical_to_push": "pass: bulk symbol packing byte-identical to per-symbol push (400,003 symbols)",
+  "parallel_direct_frontend_digests_equal_sequential_if_tokenizer_present": "pass: parallel 4-lane direct front-end produces identical token_id_stream_sha256, token_counts_sha256 and sequence_sha256 to the sequential sink on 24 synthetic UTF-8 docs with the bound tokenizer",
+  "parallel_frontend_emits_exact_ordinal_order_with_bounded_window": "pass: exact ordinal emission (0..n), bounded window bytes/docs, bounded in-flight doc bytes, buffered ids within declared credit",
+  "parallel_frontend_enforces_window_id_credit_by_name": "pass: TOKEN_INDEX_RSS_CREDIT_REFUSED when buffered token IDs exceed declared window credit",
+  "parallel_frontend_lane_setup_failure_is_returned": "pass: lane construction failure returned",
+  "parallel_frontend_propagates_emit_failure_and_stops": "pass: sink error stops emission at the failing ordinal",
+  "parallel_frontend_reports_earliest_ordinal_failure": "pass: deterministic earliest-ordinal refusal (doc 7 vs doc 19)",
+  "product_tape_sink_streams_packed_tape_q_and_docs_spool": "regression pass (digest/rows/spool unchanged)",
+  "s1_parallel_plan_charges_lanes_and_window_within_credit": "pass: A10/100GB/A3-shaped plans within S1_RSS_CREDIT, lane reduction for large documents, named refusal past the declared document bound",
+  "tokenizer_lanes_match_parent_and_each_other_if_assets_present": "pass: lane clones produce identical ids/spans to parent and each other; invalid UTF-8 refused by name"
+ },
+ "schema": "sxgc-w131-p1-tokenizer-checks-v1"
+}

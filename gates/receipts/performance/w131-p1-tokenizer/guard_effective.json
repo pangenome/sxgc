@@ -1,0 +1,82 @@
+{
+ "baseline_exception_verification": {
+  "baseline_report_matches_unchanged": true,
+  "exact_pre_existing_baseline_matches": 370,
+  "new_token_xstk2_module_class_iii": 0,
+  "new_token_xstk2_module_unregistered": 0,
+  "raw_class_iii": 370,
+  "token_module_class_iii_hits": [
+   {
+    "file": "xsa/src/token_tokenizer.rs",
+    "line": 2930,
+    "note": "W78B test-fixture env toggles, exact W101 baseline matches, untouched by W131-P1",
+    "pattern": "env_toggle",
+    "pre_existing": true,
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "file": "xsa/src/token_tokenizer.rs",
+    "line": 2933,
+    "note": "W78B test-fixture env toggles, exact W101 baseline matches, untouched by W131-P1",
+    "pattern": "env_toggle",
+    "pre_existing": true,
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "file": "xsa/src/token_tokenizer.rs",
+    "line": 2944,
+    "note": "W78B test-fixture env toggles, exact W101 baseline matches, untouched by W131-P1",
+    "pattern": "env_toggle",
+    "pre_existing": true,
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "file": "xsa/src/token_tokenizer.rs",
+    "line": 3759,
+    "note": "W78B test-fixture env toggles, exact W101 baseline matches, untouched by W131-P1",
+    "pattern": "env_toggle",
+    "pre_existing": true,
+    "register_id": "EX-F4-ENV-DEFAULT"
+   }
+  ],
+  "unmatched_new_or_changed_class_iii": 0
+ },
+ "baseline_report": {
+  "class_iii": 560,
+  "path": "gates/receipts/architecture-b/token-space-index/format-guard-w101/guard_report.json",
+  "sha256": "5622f85f7befc61610080afd112461743846486e9ca05f2ca20ae67b179b5b31"
+ },
+ "effective_forbidden": 0,
+ "effective_status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION",
+ "lane": "W131-P1",
+ "notes": [
+  "Raw guard report preserved unchanged and honest (not filtered/edited).",
+  "Raw by_class identical to W120/W121/W122/W124/W125/W126 baseline: i126/ii146/iii370/unregistered0.",
+  "Every raw class-iii hit is an exact W101 baseline match (file+pattern+text); unmatched=0; new token/XSTK2 module class-iii=0; no new waiver.",
+  "W131-P1 adds no env gate, no hidden flag, no second tokenizer surface, no codec chooser, no fallback; guard class counts unchanged."
+ ],
+ "operator_approval": {
+  "approval_reference": "operator authorization in chat, session turn after W104 guard explanation",
+  "approval_statement": "I authorize it",
+  "approved": true,
+  "path": "gates/receipts/architecture-b/token-space-index/w104_guard_baseline_exception_approval.json",
+  "scope": "narrow_w104_a3_baseline_exception_no_blanket_waiver",
+  "sha256": "1ea28727cb0e8d0cea9bb9dd5d299288b8d9bb1318154e0c7cd5d440874138a4"
+ },
+ "problems": [],
+ "raw_guard_report": {
+  "by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "hits_total": 642,
+  "path": "gates/receipts/performance/w131-p1-tokenizer/guard_report_raw.json",
+  "raw_forbidden": 370,
+  "scanned_files": 192,
+  "sha256": "245cee168bb1bf060f483d3dee608e25299b64ed92b0a9119fda9435abe1dee1",
+  "unregistered": 0
+ },
+ "schema": "sxgc-w131-p1-guard-effective-v1"
+}

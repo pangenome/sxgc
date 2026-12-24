@@ -1,0 +1,69 @@
+{
+ "accepted_caps_unchanged": {
+  "a10_gate_caps": {
+   "peak_build_rss_max_bytes": 137438953472,
+   "scratch_max_bytes": 32000000000,
+   "wall_max_s": 21600,
+   "xstk2_max_bytes": 8000000000
+  },
+  "s1_rss_credit_bytes": 17179869184,
+  "scratch_order_metadata_max_bytes": 256000000000,
+  "stage_rss_credit_max_bytes": 34359738368,
+  "tree_rss_max_bytes": 274877906944,
+  "wall_max_s": 86400,
+  "xstk2_output_max_bytes": 80000000000
+ },
+ "cap_relaxation": false,
+ "guard_evidence": "guard_effective.json (raw 370 class-iii preserved, 370/370 exact W101 baseline matches, unmatched 0, new token/XSTK2 module class-iii 0, effective forbidden 0 under the existing narrow W104 exception)",
+ "lane": "W131-P1",
+ "refusal_names": {
+  "TOKEN_INDEX_RSS_CREDIT_REFUSED": "existing name reused: (a) S1 parallel lane/window credit + one largest-document transient > S1_RSS_CREDIT 16 GiB before allocation; (b) live buffered window token IDs exceed the declared window token-ID credit (denser than the declared 2 B/byte bound)"
+ },
+ "s1_parallel_credit_model": {
+  "bounded_max_doc_bytes": "A document must fit the in-flight byte budget (64 B/byte transient charge), so the admissible document bound is derived from S1_RSS_CREDIT: refused by name for documents whose 64 B/byte charge leaves no room (e.g. 400 MB document refused at 8 lanes).",
+  "charge_before_allocation": "plan_s1_parallel is evaluated after the docs-map scan (exact max_doc_bytes and total content bytes) and before any per-lane tokenizer clone, window admission or document buffer is allocated; the plan is logged on TOKEN_BUILD_S1_LANES.",
+  "constants": {
+   "S1_LANE_DOC_CREDIT_PER_BYTE": 64,
+   "S1_LANE_TOKENIZER_CREDIT_BYTES": 33554432,
+   "S1_WINDOW_ID_CREDIT_PER_BYTE": 2,
+   "S1_WINDOW_MAX_DOCS": 1048576,
+   "S1_WINDOW_MIN_BYTES": 33554432,
+   "S1_WINDOW_ROW_CREDIT_BYTES": 128
+  },
+  "formula": "fixed(lanes) = lanes*32MiB + 2*window_bytes + 128*window_docs; window_bytes = min(max(4*max_doc_bytes*lanes, 32MiB), total_bytes); window_docs = min(1_048_576, max(4*lanes, window_bytes/4096)); feasible iff fixed(lanes) + 64*max_doc_bytes <= S1_RSS_CREDIT; lanes reduced (never the credit) until feasible; refuse by name when 1 lane is infeasible; in_flight_doc_budget_bytes = (S1_RSS_CREDIT - fixed)/64.",
+  "measured_vs_declared": {
+   "a10_max_buffered_bytes": {
+    "declared_window_id_credit": 1074493568,
+    "observed": 539703588
+   },
+   "a10_max_in_flight_doc_bytes": {
+    "declared_budget": 242995560,
+    "observed": 24868099
+   },
+   "doc_transient_bytes_per_byte": {
+    "declared": 64,
+    "measured": 47.3
+   },
+   "tokenizer_clone_rss_mib": {
+    "declared": 32,
+    "measured": 13.0
+   }
+  },
+  "no_env_gate": "lanes come only from the existing -j flag; no environment variable, no hidden flag, no second tokenizer surface, no fallback; the sequential path is the same function with lanes=1.",
+  "per_lane_state": "each lane owns one cloned pinned tokenizers 0.22.2 Tokenizer (measured +13.0 MiB RSS, declared 32 MiB; its internal BPE cache starts fresh and is bounded by the crate's 10k-word cache) and one reused document buffer bounded by max_doc_bytes; immutable identity and byte tables are shared by reference.",
+  "queue_bounds": "lookahead window bounded by window_bytes (admitted-not-emitted corpus bytes) and window_docs (admitted rows); in-flight tokenizing bytes bounded by in_flight_doc_budget_bytes; out-of-order buffered token IDs bounded by window_id_credit_bytes and enforced fail-closed at runtime (TOKEN_INDEX_RSS_CREDIT_REFUSED).",
+  "source": "xsa/src/bounded.rs (constants + plan_s1_parallel) and xsa/src/token_build.rs (tokenize_documents_ordered)"
+ },
+ "schema": "sxgc-w131-p1-caps-and-failclosed-v1",
+ "unit_test_evidence": {
+  "cargo_test_release": {
+   "failed": 5,
+   "ignored": 2,
+   "log": "logs/cargo_test_release.log",
+   "new_failures": 0,
+   "passed": 173,
+   "same_pre_existing_failures": true,
+   "summary": "test result: FAILED. 173 passed; 5 failed; 2 ignored; 0 measured; 0 filtered out; finished in 4.26s"
+  }
+ }
+}
