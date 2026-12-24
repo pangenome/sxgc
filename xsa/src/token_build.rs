@@ -9,7 +9,7 @@
 //! direct-SA path, no per-shard terminator, no codec chooser and no fallback.
 //! Historical sharded XSTK1 files are refused by the reader by name.
 
-use crate::bounded::{DocsSpoolWriter, PackedTape, PackedTapeWriter};
+use crate::bounded::{DocsSpoolWriter, PackedTape, PackedTapeWriter, S1ParallelPlan};
 use crate::docstarts::{DocStarts, M15};
 use crate::qlite::Reader;
 use crate::symbol_expansion::{
@@ -19,7 +19,7 @@ use crate::symbol_expansion::{
 use crate::tier1::Tier1;
 use crate::token_tokenizer::{
     validate_content_token_ids, validate_manifest_tokenizer_binding, BuiltinTokenizer,
-    DirectDocsMap, ModeAValidationEvidence, Packed17BitHasher,
+    BuiltinTokenizerLane, DirectDocsMap, ModeAValidationEvidence, Packed17BitHasher,
 };
 use crate::xstk2::{
     bytes32_to_hex, hex_to_bytes32, policy_id_from_name, write_xstk2_file, SpanBindingInput,
@@ -29,10 +29,12 @@ use crate::xstk2::{
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use serde_json::{json, Map, Value};
 use sha2::Digest;
+use std::collections::BTreeMap;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::os::unix::fs::FileExt;
 use std::path::{Path, PathBuf};
+use std::sync::{Condvar, Mutex};
 use std::time::Instant;
 
 const USAGE: &str = "xsa token-build (--input-mode tier1-sidecar --tokenizer-sidecar MANIFEST | \
@@ -405,10 +407,12 @@ fn open_tier1(
     )
 }
 
-fn read_raw_doc(file: &File, start: u64, end: u64) -> Result<Vec<u8>> {
+/// Read a document content interval into a lane-reused buffer.
+fn read_raw_doc_into(file: &File, start: u64, end: u64, buf: &mut Vec<u8>) -> Result<()> {
     ensure!(end >= start, "TOKEN_INDEX_QUERY_INCONSISTENT: reversed doc interval");
     let len = (end - start) as usize;
-    let mut buf = vec![0u8; len];
+    buf.clear();
+    buf.resize(len, 0);
     let mut off = start;
     let mut done = 0usize;
     while done < len {
@@ -422,7 +426,291 @@ fn read_raw_doc(file: &File, start: u64, end: u64) -> Result<Vec<u8>> {
         done += n;
         off += n as u64;
     }
-    Ok(buf)
+    Ok(())
+}
+
+/// Charged S1 lane plan for a direct build: exact largest document interval
+/// and total content bytes from the docs map, charged against `S1_RSS_CREDIT`
+/// before any lane tokenizer clone or window buffer is allocated.
+fn s1_parallel_plan(docs_map: &DirectDocsMap, threads: usize) -> Result<S1ParallelPlan> {
+    let mut max_doc_bytes = 0u64;
+    let mut total_bytes = 0u64;
+    for d in 0..docs_map.doc_count as usize {
+        let len = docs_map.content_end[d].saturating_sub(docs_map.content_start[d]);
+        max_doc_bytes = max_doc_bytes.max(len);
+        total_bytes = total_bytes.saturating_add(len);
+    }
+    crate::bounded::plan_s1_parallel(max_doc_bytes, total_bytes, threads as u64)
+}
+
+/// Observed S1 parallel front-end bounds (bounded-window evidence).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct S1FrontEndStats {
+    lanes: usize,
+    emitted_docs: u64,
+    max_window_bytes: u64,
+    max_window_docs: u64,
+    max_buffered_docs: u64,
+    max_buffered_bytes: u64,
+    max_in_flight_doc_bytes: u64,
+}
+
+/// Shared state of the bounded S1 front-end window.
+struct S1FrontEndState {
+    /// Admitted, not yet dispatched documents keyed `(doc_bytes, doc_id)`: the
+    /// dispatcher takes the largest document that fits the in-flight byte
+    /// budget (LPT), so a single huge document never stalls the tail.
+    candidates: BTreeMap<(u64, u64), ()>,
+    /// Admitted-not-emitted document bytes and count: the bounded lookahead.
+    window_bytes: u64,
+    window_docs: u64,
+    /// Corpus bytes of documents currently tokenizing, bounded by
+    /// `plan.in_flight_doc_budget_bytes`.
+    in_flight_doc_bytes: u64,
+    next_admit: u64,
+    results: BTreeMap<u64, Vec<u32>>,
+    buffered_docs: u64,
+    buffered_bytes: u64,
+    /// Smallest-ordinal document failure (deterministic first refusal).
+    error: Option<(u64, anyhow::Error)>,
+    /// Lane construction failure (no document ordinal).
+    fatal: Option<anyhow::Error>,
+    cancelled: bool,
+    stats: S1FrontEndStats,
+}
+
+impl Default for S1FrontEndState {
+    fn default() -> Self {
+        Self {
+            candidates: BTreeMap::new(),
+            window_bytes: 0,
+            window_docs: 0,
+            in_flight_doc_bytes: 0,
+            next_admit: 0,
+            results: BTreeMap::new(),
+            buffered_docs: 0,
+            buffered_bytes: 0,
+            error: None,
+            fatal: None,
+            cancelled: false,
+            stats: S1FrontEndStats::default(),
+        }
+    }
+}
+
+/// Bounded parallel S1 tokenization front-end in one code path: `plan.lanes`
+/// worker threads each own an independent tokenizer lane (`make_lane`) and one
+/// reused document buffer; the calling thread admits documents into a bounded
+/// lookahead window (`plan.window_bytes`, `plan.window_docs`), dispatches the
+/// largest in-window document first, and emits completed token-ID vectors to
+/// `emit` strictly in ascending document ordinal order.  Buffered out-of-order
+/// results are bounded by the window; in-flight document transients are bounded
+/// by the per-lane charge already checked against `S1_RSS_CREDIT`.  The first
+/// failing document by ordinal is the deterministic refusal returned.
+fn tokenize_documents_ordered<L, M, T, E>(
+    plan: &S1ParallelPlan,
+    raw_file: &File,
+    docs_map: &DirectDocsMap,
+    make_lane: M,
+    tokenize: T,
+    mut emit: E,
+) -> Result<S1FrontEndStats>
+where
+    L: Send,
+    M: Fn() -> Result<L> + Sync,
+    T: Fn(&L, &[u8]) -> Result<Vec<u32>> + Sync,
+    E: FnMut(u64, &[u32]) -> Result<()>,
+{
+    let n_docs = docs_map.doc_count;
+    let lanes = plan.lanes.max(1) as usize;
+    let doc_len = |d: u64| docs_map.content_end[d as usize] - docs_map.content_start[d as usize];
+    let state = Mutex::new(S1FrontEndState::default());
+    let work_cv = Condvar::new();
+    let result_cv = Condvar::new();
+
+    let outcome: Result<()> = std::thread::scope(|scope| {
+        for _ in 0..lanes {
+            scope.spawn(|| {
+                let lane = match make_lane() {
+                    Ok(l) => l,
+                    Err(e) => {
+                        let mut st = state.lock().unwrap();
+                        if st.fatal.is_none() {
+                            st.fatal = Some(e);
+                        }
+                        result_cv.notify_all();
+                        work_cv.notify_all();
+                        return;
+                    }
+                };
+                let mut buf: Vec<u8> = Vec::new();
+                loop {
+                    let doc_id = {
+                        let mut st = state.lock().unwrap();
+                        loop {
+                            if st.cancelled {
+                                return;
+                            }
+                            // Largest admitted document that fits the remaining
+                            // in-flight byte budget; the plan guarantees the
+                            // budget covers `max_doc_bytes`, so with nothing in
+                            // flight the largest candidate always fits.
+                            let budget_left = plan
+                                .in_flight_doc_budget_bytes
+                                .saturating_sub(st.in_flight_doc_bytes);
+                            let pick = st
+                                .candidates
+                                .range(..=(budget_left, u64::MAX))
+                                .next_back()
+                                .map(|(k, _)| *k);
+                            if let Some(key) = pick {
+                                st.candidates.remove(&key);
+                                st.in_flight_doc_bytes += key.0;
+                                st.stats.max_in_flight_doc_bytes =
+                                    st.stats.max_in_flight_doc_bytes.max(st.in_flight_doc_bytes);
+                                break key.1;
+                            }
+                            if st.next_admit >= n_docs && st.window_docs == 0 {
+                                return;
+                            }
+                            st = work_cv.wait(st).unwrap();
+                        }
+                    };
+                    let res = read_raw_doc_into(
+                        raw_file,
+                        docs_map.content_start[doc_id as usize],
+                        docs_map.content_end[doc_id as usize],
+                        &mut buf,
+                    )
+                    .and_then(|()| tokenize(&lane, &buf));
+                    let mut st = state.lock().unwrap();
+                    if st.cancelled {
+                        return;
+                    }
+                    let doc_bytes = doc_len(doc_id);
+                    st.in_flight_doc_bytes -= doc_bytes;
+                    match res {
+                        Ok(ids) => {
+                            let bytes = (ids.len() as u64).saturating_mul(4);
+                            if st.buffered_bytes + bytes > plan.window_id_credit_bytes {
+                                // Declared window token-ID credit exceeded: fail
+                                // closed at this document's ordinal rather than
+                                // buffering past the charged bound.
+                                let e = anyhow!(
+                                    "TOKEN_INDEX_RSS_CREDIT_REFUSED: S1 window buffered token IDs {} + {} B > declared window credit {} B (doc {doc_id} density above the declared bound)",
+                                    st.buffered_bytes,
+                                    bytes,
+                                    plan.window_id_credit_bytes
+                                );
+                                let earlier = st.error.as_ref().map_or(false, |(eid, _)| *eid <= doc_id);
+                                if !earlier {
+                                    st.error = Some((doc_id, e));
+                                }
+                            } else {
+                                st.buffered_docs += 1;
+                                st.buffered_bytes += bytes;
+                                st.stats.max_buffered_docs = st.stats.max_buffered_docs.max(st.buffered_docs);
+                                st.stats.max_buffered_bytes = st.stats.max_buffered_bytes.max(st.buffered_bytes);
+                                st.results.insert(doc_id, ids);
+                            }
+                        }
+                        Err(e) => {
+                            let earlier = st.error.as_ref().map_or(false, |(eid, _)| *eid <= doc_id);
+                            if !earlier {
+                                st.error = Some((doc_id, e));
+                            }
+                        }
+                    }
+                    work_cv.notify_all();
+                    result_cv.notify_all();
+                }
+            });
+        }
+
+        // Emitter: bounded admission + strict ordinal drain into `emit`.
+        let mut next_emit = 0u64;
+        loop {
+            let (doc_id, ids) = {
+                let mut st = state.lock().unwrap();
+                if st.error.is_none() && st.fatal.is_none() {
+                    while st.next_admit < n_docs && st.window_docs < plan.window_docs {
+                        let len = doc_len(st.next_admit);
+                        if st.window_docs > 0 && st.window_bytes + len > plan.window_bytes {
+                            break;
+                        }
+                        let id = st.next_admit;
+                        st.candidates.insert((len, id), ());
+                        st.window_bytes += len;
+                        st.window_docs += 1;
+                        st.next_admit += 1;
+                        st.stats.max_window_bytes = st.stats.max_window_bytes.max(st.window_bytes);
+                        st.stats.max_window_docs = st.stats.max_window_docs.max(st.window_docs);
+                    }
+                    work_cv.notify_all();
+                }
+                loop {
+                    if let Some(e) = st.fatal.take() {
+                        st.cancelled = true;
+                        work_cv.notify_all();
+                        return Err(e);
+                    }
+                    if let Some((eid, _)) = &st.error {
+                        if *eid == next_emit {
+                            let (_, e) = st.error.take().unwrap();
+                            st.cancelled = true;
+                            work_cv.notify_all();
+                            return Err(e);
+                        }
+                    }
+                    if next_emit >= n_docs {
+                        st.cancelled = true;
+                        work_cv.notify_all();
+                        return Ok(());
+                    }
+                    if let Some(ids) = st.results.remove(&next_emit) {
+                        let len = doc_len(next_emit);
+                        st.window_bytes -= len;
+                        st.window_docs -= 1;
+                        st.buffered_docs -= 1;
+                        st.buffered_bytes -= (ids.len() as u64).saturating_mul(4);
+                        break (next_emit, ids);
+                    }
+                    st = result_cv.wait(st).unwrap();
+                }
+            };
+            if let Err(e) = emit(doc_id, &ids) {
+                let mut st = state.lock().unwrap();
+                st.cancelled = true;
+                work_cv.notify_all();
+                return Err(e);
+            }
+            next_emit += 1;
+        }
+    });
+    outcome?;
+    let mut stats = state.into_inner().unwrap().stats;
+    stats.lanes = lanes;
+    stats.emitted_docs = n_docs;
+    Ok(stats)
+}
+
+/// The product sidecar-free direct front-end: parallel document tokenization
+/// with per-lane pinned-tokenizer clones, emitted in exact document order.
+fn tokenize_direct_parallel(
+    raw_file: &File,
+    docs_map: &DirectDocsMap,
+    builtin: &BuiltinTokenizer,
+    plan: &S1ParallelPlan,
+    emit: impl FnMut(u64, &[u32]) -> Result<()>,
+) -> Result<S1FrontEndStats> {
+    tokenize_documents_ordered(
+        plan,
+        raw_file,
+        docs_map,
+        || Ok(builtin.lane()),
+        |lane: &BuiltinTokenizerLane<'_>, buf: &[u8]| Ok(lane.tokenize_bytes(buf)?.ids),
+        emit,
+    )
 }
 
 
@@ -987,19 +1275,52 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             direct_rederive = true;
             tier1_opt = Some(tier1);
         } else {
-            // Sidecar-free direct tokenization into one packed global SymbolTape.
-            let mut raw_file = File::open(&raw_canon)
+            // Sidecar-free direct tokenization into one packed global SymbolTape
+            // through the bounded parallel S1 front-end (per-lane pinned
+            // tokenizer clones; exact ordinal emission order).
+            let raw_file = File::open(&raw_canon)
                 .with_context(|| format!("raw corpus: open {}", raw_canon.display()))?;
             let mut sink = ProductTapeSink::create(&scratch.dir)?;
+            let plan = s1_parallel_plan(&docs_map, a.threads)?;
+            eprintln!(
+                "TOKEN_BUILD_S1_LANES lanes={} requested_lanes={} max_doc_bytes={} window_bytes={} \
+                 window_docs={} in_flight_doc_budget_bytes={} window_id_credit_bytes={} \
+                 declared_credit_bytes={} s1_rss_credit_bytes={} \
+                 lane_tokenizer_credit_bytes={} lane_doc_credit_per_byte={} parallel=true",
+                plan.lanes,
+                plan.requested_lanes,
+                plan.max_doc_bytes,
+                plan.window_bytes,
+                plan.window_docs,
+                plan.in_flight_doc_budget_bytes,
+                plan.window_id_credit_bytes,
+                plan.declared_credit_bytes,
+                crate::bounded::S1_RSS_CREDIT,
+                crate::bounded::S1_LANE_TOKENIZER_CREDIT_BYTES,
+                crate::bounded::S1_LANE_DOC_CREDIT_PER_BYTE,
+            );
             let t_tok = Instant::now();
-            for doc_id in 0..n_docs {
-                let start = docs_map.content_start[doc_id as usize];
-                let end = docs_map.content_end[doc_id as usize];
-                let buf = read_raw_doc(&raw_file, start, end)?;
-                let tokenized = builtin.tokenize_bytes(&buf)?;
-                sink.push_doc(&tokenized.ids, None)?;
-            }
+            let s1_stats = tokenize_direct_parallel(&raw_file, &docs_map, &builtin, &plan, |_doc_id, ids| {
+                sink.push_doc(ids, None).map(|_| ())
+            })?;
             tokenize_ms = t_tok.elapsed().as_secs_f64() * 1e3;
+            ensure!(
+                sink.doc_count == n_docs,
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: parallel S1 emitted {} docs != docs-map {n_docs}",
+                sink.doc_count
+            );
+            eprintln!(
+                "TOKEN_BUILD_S1_STATS lanes={} emitted_docs={} max_window_bytes={} max_window_docs={} \
+                 max_buffered_docs={} max_buffered_bytes={} max_in_flight_doc_bytes={} \
+                 tokenize_ms={tokenize_ms:.2} parallel=true",
+                s1_stats.lanes,
+                s1_stats.emitted_docs,
+                s1_stats.max_window_bytes,
+                s1_stats.max_window_docs,
+                s1_stats.max_buffered_docs,
+                s1_stats.max_buffered_bytes,
+                s1_stats.max_in_flight_doc_bytes,
+            );
             let final_tokens = sink.running_tokens;
             let parts = sink.finish(&scratch.dir)?;
             direct_stream_sha = Some(parts.token_id_stream_sha256.clone());
@@ -1493,6 +1814,273 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    /// Synthetic corpus + docs map for the ordered front-end tests: document
+    /// `i` has `lens[i]` bytes of deterministic content.
+    fn synthetic_docs(lens: &[usize]) -> (tempfile::TempDir, PathBuf, DirectDocsMap) {
+        let dir = tempfile::tempdir().unwrap();
+        let raw = dir.path().join("raw");
+        let mut bytes = Vec::new();
+        let mut starts = Vec::new();
+        let mut ends = Vec::new();
+        for (i, &len) in lens.iter().enumerate() {
+            starts.push(bytes.len() as u64);
+            for j in 0..len {
+                bytes.push(((i + j) % 251) as u8);
+            }
+            ends.push(bytes.len() as u64);
+        }
+        std::fs::write(&raw, &bytes).unwrap();
+        let map = DirectDocsMap {
+            seps_path: "synthetic".to_string(),
+            seps_bytes: 0,
+            seps_sha256: "0".repeat(64),
+            meta_path: None,
+            meta_bytes: None,
+            meta_sha256: None,
+            policy: "xsep_v1_flags1_last_partial_tail".to_string(),
+            doc_count: lens.len() as u64,
+            text_len: bytes.len() as u64,
+            content_start: starts,
+            content_end: ends,
+            separator_count: lens.len() as u64,
+            last_partial_tail: true,
+        };
+        (dir, raw, map)
+    }
+
+    #[test]
+    fn parallel_frontend_emits_exact_ordinal_order_with_bounded_window() {
+        let mut lens: Vec<usize> = vec![0, 5, 3, 64, 4096, 17, 1];
+        lens.extend((0..150).map(|i| 1 + (i * 37) % 513));
+        lens.push(60_000);
+        let (_dir, raw, map) = synthetic_docs(&lens);
+        let raw_file = File::open(&raw).unwrap();
+        let total: u64 = lens.iter().map(|&l| l as u64).sum();
+        let max_doc = *lens.iter().max().unwrap() as u64;
+        let charged = crate::bounded::plan_s1_parallel(max_doc, total, 4).unwrap();
+        // Imposed small window (3 docs) exercises rolling admission and bounds.
+        let plan = S1ParallelPlan {
+            lanes: 4,
+            requested_lanes: 4,
+            max_doc_bytes: max_doc,
+            window_bytes: 2 * max_doc,
+            window_docs: 3,
+            in_flight_doc_budget_bytes: max_doc * 4,
+            window_id_credit_bytes: 4 * 2 * max_doc,
+            declared_credit_bytes: charged.declared_credit_bytes,
+        };
+        let in_flight = AtomicU64::new(0);
+        let max_in_flight = AtomicU64::new(0);
+        let mut emitted: Vec<(u64, Vec<u32>)> = Vec::new();
+        let stats = tokenize_documents_ordered(
+            &plan,
+            &raw_file,
+            &map,
+            || Ok(()),
+            |(), buf: &[u8]| {
+                let cur = in_flight.fetch_add(buf.len() as u64, Ordering::SeqCst)
+                    + buf.len() as u64;
+                max_in_flight.fetch_max(cur, Ordering::SeqCst);
+                in_flight.fetch_sub(buf.len() as u64, Ordering::SeqCst);
+                Ok(buf.iter().map(|&b| u32::from(b)).collect())
+            },
+            |doc_id, ids| {
+                emitted.push((doc_id, ids.to_vec()));
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(stats.lanes, 4);
+        assert_eq!(stats.emitted_docs, map.doc_count);
+        assert_eq!(emitted.len(), lens.len());
+        for (i, (doc_id, ids)) in emitted.iter().enumerate() {
+            assert_eq!(*doc_id, i as u64, "emission must be strictly ordinal");
+            let want: Vec<u32> = (0..lens[i]).map(|j| u32::from(((i + j) % 251) as u8)).collect();
+            assert_eq!(ids, &want, "doc {i} ids");
+        }
+        assert!(stats.max_window_bytes <= plan.window_bytes, "{}", stats.max_window_bytes);
+        assert!(stats.max_window_docs <= plan.window_docs, "{}", stats.max_window_docs);
+        assert_eq!(stats.max_window_docs, plan.window_docs);
+        assert!(stats.max_buffered_docs <= plan.window_docs);
+        assert!(stats.max_buffered_bytes <= plan.window_id_credit_bytes);
+        assert!(max_in_flight.load(Ordering::SeqCst) <= plan.in_flight_doc_budget_bytes);
+        assert!(stats.max_in_flight_doc_bytes <= plan.in_flight_doc_budget_bytes);
+        assert!(stats.max_in_flight_doc_bytes >= max_doc);
+    }
+
+    #[test]
+    fn parallel_frontend_enforces_window_id_credit_by_name() {
+        let lens = vec![64usize; 40];
+        let (_dir, raw, map) = synthetic_docs(&lens);
+        let raw_file = File::open(&raw).unwrap();
+        let charged = crate::bounded::plan_s1_parallel(64, 64 * 40, 4).unwrap();
+        // Deliberately tiny window token-ID credit: 1 doc's worst-case ids at
+        // 4 B/token exceeds it after the first buffered document.
+        let plan = S1ParallelPlan {
+            lanes: 4,
+            requested_lanes: 4,
+            max_doc_bytes: 64,
+            window_bytes: 64 * 8,
+            window_docs: 8,
+            in_flight_doc_budget_bytes: 64 * 4,
+            window_id_credit_bytes: 64 * 4 + 4,
+            declared_credit_bytes: charged.declared_credit_bytes,
+        };
+        let e = tokenize_documents_ordered(
+            &plan,
+            &raw_file,
+            &map,
+            || Ok(()),
+            |(), buf: &[u8]| Ok((0..buf.len() * 4).map(|i| i as u32).collect()),
+            |_doc_id, _ids| Ok(()),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("TOKEN_INDEX_RSS_CREDIT_REFUSED"), "{e}");
+        assert!(e.contains("S1 window buffered token IDs"), "{e}");
+    }
+
+    #[test]
+    fn parallel_frontend_reports_earliest_ordinal_failure() {
+        let lens = vec![10usize; 30];
+        let (_dir, raw, map) = synthetic_docs(&lens);
+        let mut bytes = std::fs::read(&raw).unwrap();
+        bytes[map.content_start[7] as usize + 3] = 0xEE;
+        bytes[map.content_start[19] as usize + 4] = 0xED;
+        std::fs::write(&raw, &bytes).unwrap();
+        let raw_file = File::open(&raw).unwrap();
+        let mut plan = crate::bounded::plan_s1_parallel(10, 300, 4).unwrap();
+        // The fake tokenizer emits one 4-byte ID per byte: charge the worst-case
+        // window token-ID bound so the test exercises the ordering/error path.
+        plan.window_id_credit_bytes = 4 * 300;
+        let mut emitted = 0u64;
+        let e = tokenize_documents_ordered(
+            &plan,
+            &raw_file,
+            &map,
+            || Ok(()),
+            |(), buf: &[u8]| {
+                if buf.contains(&0xEE) {
+                    bail!("FAKE_EARLIER_REFUSAL: 0xee");
+                }
+                if buf.contains(&0xED) {
+                    bail!("FAKE_LATER_REFUSAL: 0xed");
+                }
+                Ok(buf.iter().map(|&b| u32::from(b)).collect())
+            },
+            |_doc_id, _ids| {
+                emitted += 1;
+                Ok(())
+            },
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("FAKE_EARLIER_REFUSAL"), "{e}");
+        assert!(emitted <= 7, "emitted={emitted}");
+    }
+
+    #[test]
+    fn parallel_frontend_propagates_emit_failure_and_stops() {
+        let lens = vec![8usize; 20];
+        let (_dir, raw, map) = synthetic_docs(&lens);
+        let raw_file = File::open(&raw).unwrap();
+        let mut plan = crate::bounded::plan_s1_parallel(8, 160, 4).unwrap();
+        plan.window_id_credit_bytes = 4 * 160;
+        let emitted = AtomicU64::new(0);
+        let e = tokenize_documents_ordered(
+            &plan,
+            &raw_file,
+            &map,
+            || Ok(()),
+            |(), buf: &[u8]| Ok(buf.iter().map(|&b| u32::from(b)).collect()),
+            |doc_id, _ids| {
+                if doc_id == 3 {
+                    bail!("FAKE_EMIT_FAILURE");
+                }
+                emitted.fetch_add(1, Ordering::SeqCst);
+                Ok(())
+            },
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("FAKE_EMIT_FAILURE"), "{e}");
+        assert_eq!(emitted.load(Ordering::SeqCst), 3);
+    }
+
+    #[test]
+    fn parallel_frontend_lane_setup_failure_is_returned() {
+        let lens = vec![8usize; 8];
+        let (_dir, raw, map) = synthetic_docs(&lens);
+        let raw_file = File::open(&raw).unwrap();
+        let plan = crate::bounded::plan_s1_parallel(8, 64, 2).unwrap();
+        let e = tokenize_documents_ordered::<(), _, _, _>(
+            &plan,
+            &raw_file,
+            &map,
+            || bail!("FAKE_LANE_SETUP_FAILURE"),
+            |(), buf: &[u8]| Ok(buf.iter().map(|&b| u32::from(b)).collect()),
+            |_doc_id, _ids| Ok(()),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("FAKE_LANE_SETUP_FAILURE"), "{e}");
+    }
+
+    #[test]
+    fn parallel_direct_frontend_digests_equal_sequential_if_tokenizer_present() {
+        let tok = PathBuf::from("/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json");
+        let cfg = PathBuf::from("/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json");
+        if !tok.exists() || !cfg.exists() {
+            return;
+        }
+        let builtin = BuiltinTokenizer::open(&tok, &cfg).unwrap();
+        let texts: Vec<String> = (0..24)
+            .map(|i| match i % 5 {
+                0 => String::new(),
+                1 => format!("The quick brown fox jumps over the lazy dog. {i}\n"),
+                2 => format!("café — naïve; αβγδ {i}\n").repeat(1 + i % 3),
+                3 => "a '.'.join(str(x) for x in range(10))\n".repeat(4 + i),
+                _ => format!("  leading spaces\t\ttabs and\n\nnewlines {i} ").repeat(2),
+            })
+            .collect();
+        let lens: Vec<usize> = texts.iter().map(|t| t.len()).collect();
+        let (dir, raw, map) = synthetic_docs(&lens);
+        let mut bytes = Vec::new();
+        for t in &texts {
+            bytes.extend_from_slice(t.as_bytes());
+        }
+        std::fs::write(&raw, &bytes).unwrap();
+        // Sequential reference sink.
+        let seq_dir = dir.path().join("seq");
+        std::fs::create_dir_all(&seq_dir).unwrap();
+        let mut sink_seq = ProductTapeSink::create(&seq_dir).unwrap();
+        for t in &texts {
+            let tokenized = builtin.tokenize_bytes(t.as_bytes()).unwrap();
+            sink_seq.push_doc(&tokenized.ids, None).unwrap();
+        }
+        let seq = sink_seq.finish(&seq_dir).unwrap();
+        // Bounded parallel direct front-end, 4 lanes.
+        let par_dir = dir.path().join("par");
+        std::fs::create_dir_all(&par_dir).unwrap();
+        let mut sink_par = ProductTapeSink::create(&par_dir).unwrap();
+        let plan = s1_parallel_plan(&map, 4).unwrap();
+        let raw_file = File::open(&raw).unwrap();
+        let stats = tokenize_direct_parallel(&raw_file, &map, &builtin, &plan, |_doc_id, ids| {
+            sink_par.push_doc(ids, None).map(|_| ())
+        })
+        .unwrap();
+        assert_eq!(stats.emitted_docs, texts.len() as u64);
+        assert!(stats.max_window_bytes <= plan.window_bytes);
+        assert!(stats.max_window_docs <= plan.window_docs);
+        let par = sink_par.finish(&par_dir).unwrap();
+        assert_eq!(par.token_count, seq.token_count);
+        assert_eq!(par.doc_count, seq.doc_count);
+        assert_eq!(par.token_id_stream_sha256, seq.token_id_stream_sha256);
+        assert_eq!(par.token_counts_sha256, seq.token_counts_sha256);
+        assert_eq!(par.sequence_sha256, seq.sequence_sha256);
+    }
 
     #[test]
     fn product_tape_sink_streams_packed_tape_q_and_docs_spool() {
