@@ -1,0 +1,26 @@
+TOKEN_VIEW_OPEN source=token_index token_index=/mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2 format=xstk2 header_version=2 header_bytes=560 logical_index_sha256=9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f docs=1606585 tokens=2454373233 symbols=2455979819 separator_count=1606585 global_terminator_count=1 execution_range_count=0 tier1_manifest_sha256=none tokenizer_sha256=unknown vocab_size=100278 sidecar_validation_ms=0.0 index_open_validation_ms=12439.1 startup_ms=23704.3 direct_binding=true span_source=direct_tokenizer
+TOKEN_VIEW_INDEX_QUERY pattern_id=0 op=query global_index_queries=1 global_interval_rows=51 global_interval=2141096469:2141096520 distinct_symbols=7 wavelet_rank_steps=208998 sa_samples_used=51 token_lf_steps=4075 max_token_lf_steps=439 rows_located=51 support=51 sidecar_rank_calls=0 sidecar_token_reads=0 query_us_cold=44751 query_us_warm=44751 range_dir_consulted=false span_source=direct_tokenizer
+TOKEN_VIEW_STATS source=token_index patterns=1 repeat=1 query_total_ms=44.75 global_index_queries_sum=1 global_interval_rows_sum=51 wavelet_rank_steps_sum=208998 token_lf_steps_sum=4075 histogram_symbols_sum=7 rows_located_sum=51 sidecar_rank_calls_sum=0 sidecar_token_reads_sum=0 index_open_validation_ms=12439.1 rss_start_kb=5884 max_rss_kb=6735148 rss_end_kb=6276672 open_fds=7 span_source=direct_tokenizer direct_docs_tokenized=45 direct_tokens_read=64898
+	Command being timed: "/home/erikg/sxgc/xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2 --patterns /mnt/nvme2n1/erikg/xstk2-1gb-w131/out/query/smoke_one.ids --op query --exact-budget 20000 -j 8 --limit 20000"
+	User time (seconds): 15.09
+	System time (seconds): 8.07
+	Percent of CPU this job got: 95%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:24.36
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 6735148
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1813255
+	Voluntary context switches: 39670
+	Involuntary context switches: 47
+	Swaps: 0
+	File system inputs: 31819936
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

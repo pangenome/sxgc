@@ -1,0 +1,26 @@
+TOKEN_VIEW_OPEN source=token_index token_index=/mnt/nvme2n1/erikg/w131-int-work/100m/out/t.xstk2 format=xstk2 header_version=2 header_bytes=560 logical_index_sha256=39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f docs=16556 tokens=24253686 symbols=24270243 separator_count=16556 global_terminator_count=1 execution_range_count=0 tier1_manifest_sha256=none tokenizer_sha256=unknown vocab_size=100278 sidecar_validation_ms=0.0 index_open_validation_ms=139.4 startup_ms=762.4 direct_binding=true span_source=direct_tokenizer
+TOKEN_VIEW_INDEX_QUERY pattern_id=0 op=query global_index_queries=1 global_interval_rows=0 global_interval=0:0 distinct_symbols=0 wavelet_rank_steps=170 sa_samples_used=0 token_lf_steps=0 max_token_lf_steps=0 rows_located=0 support=0 sidecar_rank_calls=0 sidecar_token_reads=0 query_us_cold=21 query_us_warm=21 range_dir_consulted=false span_source=direct_tokenizer
+TOKEN_VIEW_STATS source=token_index patterns=1 repeat=1 query_total_ms=0.02 global_index_queries_sum=1 global_interval_rows_sum=0 wavelet_rank_steps_sum=170 token_lf_steps_sum=0 histogram_symbols_sum=0 rows_located_sum=0 sidecar_rank_calls_sum=0 sidecar_token_reads_sum=0 index_open_validation_ms=139.4 rss_start_kb=5976 max_rss_kb=194172 rss_end_kb=161876 open_fds=7 span_source=direct_tokenizer direct_docs_tokenized=0 direct_tokens_read=0
+	Command being timed: "/home/erikg/sxgc/xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w131-int-work/100m/out/t.xstk2 --patterns /mnt/nvme2n1/erikg/xstk2-1gb-w131/out/query/smoke_one.ids --op query --exact-budget 20000 -j 8 --limit 20000"
+	User time (seconds): 0.57
+	System time (seconds): 0.20
+	Percent of CPU this job got: 97%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.79
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 194172
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 50490
+	Voluntary context switches: 482
+	Involuntary context switches: 3
+	Swaps: 0
+	File system inputs: 317328
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

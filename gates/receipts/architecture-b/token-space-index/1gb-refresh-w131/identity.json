@@ -1,0 +1,31 @@
+{
+ "binary_sha256": "1c199efae761acfe5ea69071637867d6103ad7aaba66135c119c18cb9204043b",
+ "caveats": [
+  "New container SHA differs from old 1GB container because manifest/direct_binding binds current W131 tokenizer source hash; logical index is exact equal.",
+  "Old 1GB asset /mnt/nvme2n1/erikg/w131-p3-run/final_1g/out.xstk2 is unchanged and must not be mutated.",
+  "Direct-span --op query reads the bound raw/map/tokenizer read-only at /mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw and .../map; keep those paths accessible and read-only.",
+  "1GB policy xsep_v1_flags1_last_partial_tail (prefix corpus), raw 1,000,000,665 B, docs 165,626, tokens 243,864,412, N 244,030,039.",
+  "For 1GB canonical 122-pattern count, 116 patterns have raw_support<=20000; query smoke used those 116. Patterns above exact-budget would require a higher exact-budget or separate handling.",
+  "Development-only asset; no production/serving/scale/G4/Pile/Tier2-100GB claim."
+ ],
+ "direct_query_supported_current_binary": true,
+ "docs": 165626,
+ "four_scale_direct_query_smoke": "100MB current-binary direct query rc0 (0.79s); 1GB new direct query rc0 (16.95s); 10GB A10 current-binary direct query rc0 (24.36s); 100GB W131 current-binary direct query rc0 (469.4s)",
+ "lane": "W131-1GB-REFRESH",
+ "logical_index_sha256": "bd051d5aa95b6093c7c584fd65d264e2e8aafe234ae9277a3df42d994a736ae5",
+ "new_container": "/mnt/nvme2n1/erikg/xstk2-1gb-w131/out/1gb.xstk2",
+ "new_container_bytes": 619998856,
+ "new_container_sha256": "9636ce9afaf2ceb3497a0db7ab9aa32b44ee7c9ce1f96e07e201cd918ea445fb",
+ "old_asset": {
+  "bytes": 619998856,
+  "mtime_ns": 1798130594393550145,
+  "path": "/mnt/nvme2n1/erikg/w131-p3-run/final_1g/out.xstk2",
+  "sha256": "8adf24dac9db5826962cf625ad811d2bb222602f4b5a6d4ec727c8e040dcc620"
+ },
+ "old_asset_unchanged": true,
+ "old_logical_index_sha256": "bd051d5aa95b6093c7c584fd65d264e2e8aafe234ae9277a3df42d994a736ae5",
+ "old_new_count_semantic_equal_excluding_query_us_timings": true,
+ "schema": "sxgc-w131-1gb-refresh-identity-v1",
+ "symbols": 244030039,
+ "tokens": 243864412
+}
