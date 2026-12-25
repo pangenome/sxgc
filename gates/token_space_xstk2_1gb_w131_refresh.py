@@ -62,7 +62,7 @@ def main() -> int:
     scratch = GATE_ROOT / "scratch-build"
     if not args.reuse_existing and (out.exists() or Path(str(out) + ".partial").exists()):
         raise SystemExit(f"refusing existing output {out}")
-    if scratch.exists() and any(scratch.iterdir()):
+    if not args.reuse_existing and scratch.exists() and any(scratch.iterdir()):
         raise SystemExit(f"refusing non-empty scratch {scratch}")
     scratch.mkdir(parents=True, exist_ok=True)
     state = {"schema": "sxgc-w131-1gb-refresh-state-v1", "lane": "W131-1GB-REFRESH",
