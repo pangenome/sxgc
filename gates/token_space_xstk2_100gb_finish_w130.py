@@ -246,9 +246,9 @@ def run_oracle_queries(container: Path, counts_file: Path, cinfo: dict, xsa_bin:
 
 
 def main() -> int:
-    global LOCK, STATE
+    global LOCK, STATE, GATE_ROOT
     ap = argparse.ArgumentParser()
-    ap.add_argument("--gate-root", type=Path, default=GATE_ROOT)
+    ap.add_argument("--gate-root", type=Path, default=Path("/mnt/nvme2n1/erikg/xstk2-100gb-gate"))
     args = ap.parse_args()
     GATE_ROOT = args.gate_root
     g.GATE_ROOT = GATE_ROOT
