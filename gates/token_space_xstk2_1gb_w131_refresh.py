@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import argparse
 import os
 import shutil
 import sys
@@ -49,6 +50,9 @@ def run_mon(cmd, name, stdout_path, caps):
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--reuse-existing", action="store_true", help="reuse an existing exact new 1GB build and rerun postchecks")
+    args = ap.parse_args()
     GATE_ROOT.mkdir(parents=True, exist_ok=True)
     (GATE_ROOT / "out").mkdir(exist_ok=True)
     (GATE_ROOT / "logs/build").mkdir(parents=True, exist_ok=True)
@@ -68,14 +72,20 @@ def main() -> int:
              "old_asset_before": old_stat, "caps": CAPS, "loadavg": g.loadavg()}
     (GATE_ROOT / "state.json").write_text(json.dumps(state, indent=1) + "\n")
     try:
-        cmd = [str(XSA), "token-build", "--input-mode", "builtin-tokenizer",
-               "--tokenizer", str(TOKENIZER), "--tokenizer-config", str(TOKENIZER_CONFIG),
-               "--corpus", str(RAW), "--docs-map", str(MAP),
-               "-o", str(out), "-T", str(scratch), "-j", "16", "--exec-range-ranks", "0"]
-        rec = wbr.run_build(cmd, out_path=out, scratch_dir=scratch,
-                            logs_dir=GATE_ROOT / "logs/build", tag="w131_1gb_build",
-                            caps=CAPS, poll_s=1.0)
-        (GATE_ROOT / "build_record.json").write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n")
+        if args.reuse_existing:
+            if not out.exists() or not (GATE_ROOT / "build_record.json").exists():
+                raise RuntimeError("--reuse-existing requires existing output and build_record.json")
+            rec = json.loads((GATE_ROOT / "build_record.json").read_text())
+            rec["reused_existing_exact_build"] = True
+        else:
+            cmd = [str(XSA), "token-build", "--input-mode", "builtin-tokenizer",
+                   "--tokenizer", str(TOKENIZER), "--tokenizer-config", str(TOKENIZER_CONFIG),
+                   "--corpus", str(RAW), "--docs-map", str(MAP),
+                   "-o", str(out), "-T", str(scratch), "-j", "16", "--exec-range-ranks", "0"]
+            rec = wbr.run_build(cmd, out_path=out, scratch_dir=scratch,
+                                logs_dir=GATE_ROOT / "logs/build", tag="w131_1gb_build",
+                                caps=CAPS, poll_s=1.0)
+            (GATE_ROOT / "build_record.json").write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n")
         if rec["rc"] != 0 or not rec["caps_ok"] or rec["cap_breach"].get("breached"):
             raise RuntimeError(f"build failed rc={rec['rc']} caps={rec['caps_ok']} breach={rec['cap_breach']}")
         stats = rec.get("journal", {}).get("stats", {})
@@ -110,6 +120,8 @@ def main() -> int:
                          "--exact-budget", "20000", "-j", "8"], "new_count", new_count, caps_q)
         old_records = [json.loads(l) for l in old_count.read_text().splitlines() if l.strip()]
         new_records = [json.loads(l) for l in new_count.read_text().splitlines() if l.strip()]
+        def semantic(r):
+            return {k: v for k, v in r.items() if not k.startswith("query_us_")}
         old_stderr = Path(r_old["stderr_log"]).read_text(errors="replace")
         new_stderr = Path(r_new["stderr_log"]).read_text(errors="replace")
         exact_pats = [rec["pattern"] for rec in new_records if int(rec.get("raw_support", 10**18)) <= 20000]
@@ -128,7 +140,7 @@ def main() -> int:
             "old_asset_unchanged": old_after == old_stat,
             "old_count_rc0": r_old["rc"] == 0 and not r_old["cap_breach"]["breached"],
             "new_count_rc0": r_new["rc"] == 0 and not r_new["cap_breach"]["breached"],
-            "count_records_equal": old_records == new_records,
+            "count_records_equal": [semantic(r) for r in old_records] == [semantic(r) for r in new_records],
             "new_query_rc0": r_query["rc"] == 0 and not r_query["cap_breach"]["breached"],
             "new_query_direct_span": "span_source=direct_tokenizer" in q_stderr,
             "new_query_records": len(q_records),
