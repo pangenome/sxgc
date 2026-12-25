@@ -60,7 +60,7 @@ def main() -> int:
                 "sha256": sha(OLD)}
     out = GATE_ROOT / "out/1gb.xstk2"
     scratch = GATE_ROOT / "scratch-build"
-    if out.exists() or Path(str(out) + ".partial").exists():
+    if not args.reuse_existing and (out.exists() or Path(str(out) + ".partial").exists()):
         raise SystemExit(f"refusing existing output {out}")
     if scratch.exists() and any(scratch.iterdir()):
         raise SystemExit(f"refusing non-empty scratch {scratch}")
