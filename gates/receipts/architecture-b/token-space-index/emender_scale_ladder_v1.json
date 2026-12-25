@@ -1,0 +1,85 @@
+{
+ "created_utc": "2026-12-25T21:18:41Z",
+ "emender": "4d58aa68c4e0ebba4f97feae7640aa40766011e55a9c1301e518ecc8a9fa9af4",
+ "inputs": "100MB / 1GB fresh W131 / 10GB / 100GB W131, canonical122 patterns ids d3139b30\u2026, exact-budget20000 -j8; read-only; all logical pins verified; no mutation",
+ "ladder_report": {
+  "path": "ladder_report.json",
+  "sha256_prefix": "9bfbe13d"
+ },
+ "next": "Emender ready for next host/utility experiment design; operator direction needed for scope.",
+ "notes": [
+  "Support and SEP totals scale ~10x per 10x raw; nonzero patterns saturate near78/122 by10-100GB; FORK rises13->22->42->47; max branch/hist grows4649->17823->43311->61924.",
+  "Nonzero support 100MB->1GB~10.61x; 1GB->10GB~10.00x; 10GB->100GB~9.97x.",
+  "Exact-query eligible under budget falls119->116->116->112 as larger scales cross support>20000.",
+  "100GB index ops ~106-113s dominated by open validation; query ~506.5s; max query RSS93.4GiB.",
+  "Four-scale ladder is development-only; no host/utility/serving/scale/Tier2/G4/Pile claim; read-only assets unchanged."
+ ],
+ "result_doc": {
+  "path": "docs/paper/RESULT_XSTK2_SCALE_LADDER_V1.md",
+  "sha256_prefix": "8650ff42"
+ },
+ "scales": {
+  "100gb": {
+   "exact_query_eligible": 112,
+   "forced": 31,
+   "fork": 47,
+   "index_ops_max_rss_gib": 63.7,
+   "index_ops_wall_s": "106-113",
+   "max_hist_branch": 61924,
+   "nonzero_patterns": 78,
+   "off_corpus": 44,
+   "query_max_rss_gib": 93.4,
+   "query_wall_s": 506.5,
+   "sep_total": 545713,
+   "support_total": 145685502
+  },
+  "100mb": {
+   "exact_query_eligible": 119,
+   "forced": 27,
+   "fork": 13,
+   "index_ops_max_rss_mb": "~74",
+   "index_ops_wall_s": "~0.15",
+   "max_hist_branch": 4649,
+   "nonzero_patterns": 40,
+   "off_corpus": 82,
+   "query_max_rss_gib": 1.43,
+   "query_wall_s": 13.7,
+   "sep_total": 548,
+   "support_total": 137717
+  },
+  "10gb": {
+   "exact_query_eligible": 116,
+   "forced": 35,
+   "fork": 42,
+   "index_ops_max_rss_gib": 6.4,
+   "index_ops_wall_s": "~11",
+   "max_hist_branch": 43311,
+   "nonzero_patterns": 77,
+   "off_corpus": 45,
+   "query_max_rss_gib": 15.3,
+   "query_wall_s": 174.7,
+   "sep_total": 53959,
+   "support_total": 14618051
+  },
+  "1gb": {
+   "exact_query_eligible": 116,
+   "forced": 37,
+   "fork": 22,
+   "index_ops_max_rss_mb": "~660",
+   "index_ops_wall_s": "~1.2",
+   "max_hist_branch": 17823,
+   "nonzero_patterns": 59,
+   "off_corpus": 63,
+   "query_max_rss_gib": 3.19,
+   "query_wall_s": 16.9,
+   "sep_total": 5491,
+   "support_total": 1461915
+  }
+ },
+ "schema": "sxgc-emender-xstk2-four-scale-ladder-result-v1",
+ "source": "Emender DM / Emender main commit 16a314af6",
+ "submission_receipt": {
+  "path": "submission_receipt.json",
+  "sha256_prefix": "cd8f5b19"
+ }
+}
