@@ -1,0 +1,21 @@
+{
+ "authorized_scope": {
+  "binary_sha256": "1c199efae761acfe5ea69071637867d6103ad7aaba66135c119c18cb9204043b",
+  "exactness_check_vs_w130_logical": "12928f050edffa9493339f4c05999333ce1d6993e829f2eb908496b4dac73802",
+  "fresh_100gb_w131_build": true,
+  "hard_caps": {
+   "peak_build_rss_max_bytes": 274877906944,
+   "scratch_order_metadata_max_bytes": 512000000000,
+   "wall_time_kill_disabled": true,
+   "xstk2_storage_max_bytes": 80000000000
+  },
+  "main_commit": "4cbb11c9",
+  "no_production_serving_scale_g4_pile_claim": true,
+  "no_verifier_oracle_launched_in_this_script": true,
+  "output_root": "/mnt/nvme2n1/erikg/xstk2-100gb-w131"
+ },
+ "created_utc": "2026-12-25T14:12:37Z",
+ "note": "Operator authorized fresh W131 100GB build immediately after Emender accepted W130 development-only gate; this is a new build under the recorded hard caps; any acceptance/production claim requires separate review.",
+ "operator_statement": "authorized. don't wait! do W131!",
+ "schema": "sxgc-token-space-index-operator-go-ahead-w131-100gb-build-v1"
+}
