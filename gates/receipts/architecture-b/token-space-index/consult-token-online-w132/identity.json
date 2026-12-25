@@ -1,0 +1,30 @@
+{
+ "consult_md_sha256": "6beb6c6177d77bf1286060046ca070e2353827df8a38fe6d296964d5d07c2760",
+ "contract": "CONSULT.md token XSTK2 section + docs/consult-token-interface.md",
+ "git_head": "a9c6d0d15d471fb78a980166697a23028af67b19",
+ "implementation_files": [
+  "xsa/src/consult_token.rs",
+  "xsa/src/consult.inc.rs",
+  "xsa/src/xstk2.rs",
+  "xsa/src/main.rs",
+  "xsa/tests/consult_token.py"
+ ],
+ "lane": "W132-CONSULT-TOKEN",
+ "notes": [
+  "No new xsa subcommand; XSTK2 dispatch on existing consult",
+  "Byte SXI2 consult v3/v4 byte outputs preserved identical",
+  "Token rows version5 with u32 symbols and SEP included, TERM never",
+  "Online --serve is token XSTK2 XTQC1 pointer session; byte online remains branches --serve",
+  "No Tier1/Tier2/raw/map mutation; no serving/scale/G4 claim"
+ ],
+ "product_binary": "/home/erikg/sxgc/xsa/target/release/xsa",
+ "product_binary_sha256": "36455073190eb4aaf4bf15d7695f4b89e776796316ada8d9502a138528080605",
+ "schema": "sxgc-consult-token-online-w132-identity-v1",
+ "tests": {
+  "byte_v3_v4_identical_vs_w130_binary": true,
+  "consult_token_py": "pass",
+  "online_100mb_1gb_smoke": "pass",
+  "qlite_consult_tests": "7/8 pass (1 pre-existing baseline failure; no new failure)",
+  "xstk2_rust_tests": "2/2 pass"
+ }
+}
