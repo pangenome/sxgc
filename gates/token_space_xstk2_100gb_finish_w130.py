@@ -307,7 +307,7 @@ def main() -> int:
                           "--work-dir", str(a3_work), "--out-dir", str(a3_out)],
                          name="a3_gate_finish", logs_dir=GATE_ROOT / "logs", timeout=3600)
         a3_checks = json.loads((a3_out / "checks.json").read_text()) if (a3_out / "checks.json").exists() else {}
-        a3_logical = a3_checks.get("product_xstk2_container", {}).get("logical_index_sha256")
+        a3_logical = a3_checks.get("checks", {}).get("product_xstk2_container", {}).get("logical_index_sha256")
         if not a3_checks.get("gate_pass_mechanical") or a3_logical != "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca":
             raise RuntimeError(f"A3 gate failed mechanical={a3_checks.get('gate_pass_mechanical')} logical={a3_logical}")
         checks["a3_gate"] = {"run": r_a3, "mechanical_ok": True, "logical": a3_logical,
