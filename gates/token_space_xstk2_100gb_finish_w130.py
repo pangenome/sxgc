@@ -170,7 +170,13 @@ def run_oracle_queries(container: Path, counts_file: Path, cinfo: dict, xsa_bin:
              "wall_max_s": NO_WALL_KILL}
     qnt = qcnt = qbr = qq = None
     for op, pf in (("next-token", pat_all), ("count", pat_all), ("branch", pat_all), ("query", pat_exact)):
-        cmd = [str(xsa_bin), "token-view", "--token-index", str(container),
+        # The direct-span --op query path verifies the container's direct_binding
+        # implementation source hash; W130's container was built by archived W130
+        # binary 53a17c35 (pre-W131 tokenizer source change), so use that archived
+        # binary for span query.  Index-only next-token/count/branch use post-W131
+        # main binary.  This is fail-closed binding behavior, not a workaround.
+        op_bin = W130_BIN if op == "query" else xsa_bin
+        cmd = [str(op_bin), "token-view", "--token-index", str(container),
                "--patterns", str(pf), "--op", op, "--exact-budget", "20000", "-j", "8"]
         if op == "next-token":
             cmd += ["--repeat", "2"]
@@ -183,7 +189,7 @@ def run_oracle_queries(container: Path, counts_file: Path, cinfo: dict, xsa_bin:
             outj.unlink()
         r = g.run_monitored(cmd, name=f"query_{op}", logs_dir=GATE_ROOT / "logs/query",
                             stdout_path=outj, caps=qcaps)
-        r["binary_sha256"] = g.sha256_file(xsa_bin)
+        r["binary_sha256"] = g.sha256_file(op_bin)
         recs = [json.loads(ln) for ln in outj.read_text().splitlines() if ln.strip()]
         if r["rc"] != 0 or r["cap_breach"]["breached"] or len(recs) != (122 if op != "query" else len(exact_pats)):
             raise RuntimeError(f"product query {op} failed rc={r['rc']} n={len(recs)} cap={r['cap_breach']}")
@@ -246,13 +252,16 @@ def run_oracle_queries(container: Path, counts_file: Path, cinfo: dict, xsa_bin:
             "oracle_jsonl_sha256": g.sha256_file(oracle_jsonl),
             "query_metrics": query_metrics,
             "query_binary": str(xsa_bin), "query_binary_sha256": g.sha256_file(xsa_bin),
+            "span_query_binary": str(W130_BIN), "span_query_binary_sha256": W130_BIN_SHA,
             "oracle_parity": {"next_token_bad": bad_nt, "count_bad": bad_cnt,
                               "branch_bad": bad_br, "query_bad": bad_q,
                               "patterns": len(orecs), "query_exact_patterns": len(exact_pats)},
             "note": ("direct mode-2 --op query spans are schema/accounting/support/histogram "
                      "checked vs sidecar-free oracle; no independent 100GB span oracle; "
-                     "post-W131 main binary used for product queries; build/verify used "
-                     "archived W130 binary 53a17c35 (honest timeline in identity.json)")}
+                     "next-token/count/branch used post-W131 main binary; direct-span --op query "
+                     "used archived W130 binary 53a17c35 because W130 container direct_binding binds "
+                     "pre-W131 tokenizer source hash and post-W131 binary correctly refuses it; "
+                     "build/verify used archived W130 binary 53a17c35 (honest timeline in identity.json)")}
 
 
 def main() -> int:
@@ -430,6 +439,7 @@ def main() -> int:
             GATE_ROOT / "oracle_run_attempt1_failure.json": RECEIPT_DIR / "oracle_run_attempt1_failure.json",
             GATE_ROOT / "failure_oracle_attempt1.json": RECEIPT_DIR / "failure_oracle_attempt1.json",
             GATE_ROOT / "failure_finish.json": RECEIPT_DIR / "finish_attempt1_meta_key_failure.json",
+            GATE_ROOT / "failure_finish_attempt2_span_query_binding.json": RECEIPT_DIR / "finish_attempt2_span_query_binding_failure.json",
             GATE_ROOT / "oracle_queries.json": RECEIPT_DIR / "oracle_queries.json",
             GATE_ROOT / "out/oracle_100gb.jsonl": RECEIPT_DIR / "oracle_100gb.jsonl",
             GATE_ROOT / "out/oracle_100gb_meta.json": RECEIPT_DIR / "oracle_100gb_meta.json",
@@ -476,6 +486,7 @@ def main() -> int:
             "operator_wall_extension_sha256": g.sha256_file(EXTENSION),
             "w130_build_verify_binary_sha256": W130_BIN_SHA,
             "post_w131_main_query_refusal_binary_sha256": g.sha256_file(MAIN_BIN),
+            "w130_build_verify_span_query_binary_sha256": W130_BIN_SHA,
             "verifier_binary_sha256": checks["preflight"]["checks"]["verifier_binary"]["sha256"],
             "verifier_source_sha256": g.VERIFIER_SRC_SHA,
             "oracle_script_sha256": g.ORACLE_SRC_SHA,
@@ -489,8 +500,11 @@ def main() -> int:
                 "Build and streaming verify completed on archived W130 binary 53a17c35 before "
                 "the oracle tree-RSS hard-cap stop. Operator then directed syncing W131 optimized "
                 "code to origin/main (merge 3c8a887d); local release rebuilt (main binary sha recorded "
-                "above) and used for oracle/query/refusal/A3/guard finish checks. Build/verify "
-                "provenance is preserved; no hidden cap relaxation."),
+                "above) and used for index-only query/refusal/A3/guard finish checks. Direct-span --op "
+                "query uses archived W130 binary 53a17c35 because W130 container direct_binding binds "
+                "pre-W131 tokenizer source hash; post-W131 binary correctly refused it with "
+                "TOKEN_INDEX_TOKENIZER_HASH_MISMATCH (preserved in failure_finish_attempt2_span_query_binding.json). "
+                "Build/verify provenance is preserved; no hidden cap relaxation."),
             "loadavg_at_finish": g.loadavg(),
         }
         g.write_json(RECEIPT_DIR / "identity.json", identity)
@@ -527,7 +541,7 @@ def main() -> int:
             f"- **Build:** rc=0 wall={checks['build']['wall_s']} s out={checks['build']['out_bytes']} B scratch_peak={checks['build']['scratch_peak_bytes']} B caps_ok={checks['build']['caps_ok']} (binary `53a17c35…`).",
             f"- **Verify:** rc=0 wall={vres['run']['wall_s']} s certificate ok={vres['certificate']['ok']} sequence_sha256=`{vres['certificate']['bwt_inversion_sequence_sha256']}`; peaks={vres['run'].get('peaks')}.",
             f"- **Oracle:** wall={oq['oracle_run']['wall_s']} s workers={ORACLE_WORKERS} chunks={ORACLE_CHUNKS} (96-worker cap stop preserved; 256 GiB hard cap unchanged); parity={oq['oracle_parity']}; meta tokens=`{om['token_count']}` stream_sha=`{om['token_id_stream_sha256']}` counts_sha=`{om['token_counts_sha256']}`.",
-            f"- **Product queries:** post-W131 main binary `{g.sha256_file(MAIN_BIN)}`; exact oracle parity 122/122 next-token/count/branch and exact-query subset; direct mode-2 span schema/accounting/support/histogram checked.",
+            f"- **Product queries:** index-only next-token/count/branch on post-W131 main binary `{g.sha256_file(MAIN_BIN)}`; direct-span `--op query` on archived W130 binary `{W130_BIN_SHA}` because direct_binding binds the pre-W131 tokenizer source hash (post-W131 binary fail-closed `TOKEN_INDEX_TOKENIZER_HASH_MISMATCH` recorded); exact oracle parity 122/122 and exact-query subset span schema/accounting/support/histogram checked.",
             "- **Timeline/source note:** build and streaming verify completed on archived W130 binary `53a17c35…`; after the mandatory oracle first attempt stopped at the unchanged 256 GiB tree-RSS hard cap by 743,211,008 B, operator directed syncing W131 optimized code to origin/main (`3c8a887d`); rebuilt local main binary was used for oracle/query/refusal/A3/guard finish checks. No cap relaxed; no canonical read-only asset changed (`no_mutation`).",
             "- **Honest limits:** `--skip-tier1-compare` used because no 100GB Tier-1 stream exists; paired with mandatory sidecar-free oracle digest equality; no independent 100GB span oracle; direct `--op query` cost recorded; no 100GB Tier2/G4/Pile/serving/scale claim.",
         ]
