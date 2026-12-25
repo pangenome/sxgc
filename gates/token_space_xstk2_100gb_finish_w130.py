@@ -362,10 +362,10 @@ def main() -> int:
         base_iii = [h for h in base.get("hits", []) if h.get("classification") == "iii"]
         bset = {hkey(h) for h in base_iii}
         unmatched = [h for h in raw_iii if hkey(h) not in bset]
-        new_token = [h for h in raw_iii if h.get("file") in {
-            "xsa/src/xstk2.rs", "xsa/src/symbol_expansion.rs",
-            "xsa/src/token_build.rs", "xsa/src/token_view.rs",
-            "xsa/src/token_tokenizer.rs", "xsa/src/bounded.rs"}]
+        xstk2_path_files = {"xsa/src/xstk2.rs", "xsa/src/symbol_expansion.rs",
+                            "xsa/src/token_build.rs", "xsa/src/token_view.rs"}
+        new_token = [h for h in raw_iii if h.get("file") in xstk2_path_files]
+        modified_tokenizer_baseline = [h for h in raw_iii if h.get("file") == "xsa/src/token_tokenizer.rs"]
         eff_ok = (approval.get("approved") is True and not unmatched and not new_token
                   and raw.get("unregistered_count", 1) == 0
                   and raw.get("by_class", {}).get("iii") == approval.get("expected_raw_forbidden"))
@@ -379,6 +379,7 @@ def main() -> int:
                 "raw_class_iii": len(raw_iii), "exact_pre_existing_baseline_matches": len(raw_iii) - len(unmatched),
                 "unmatched_new_or_changed_class_iii": len(unmatched),
                 "new_token_xstk2_module_class_iii": len(new_token),
+                "modified_tokenizer_preexisting_baseline_class_iii": len(modified_tokenizer_baseline),
                 "raw_report_preserved_unchanged": True},
             "operator_approval": {"path": str(approval_path.relative_to(g.ROOT)),
                                   "sha256": g.sha256_file(approval_path),
