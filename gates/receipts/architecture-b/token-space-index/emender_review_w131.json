@@ -1,0 +1,62 @@
+{
+  "accepted_limits": [
+    "no fresh 17.7h independent verifier rerun",
+    "no oracle rerun",
+    "equivalence established via exact logical/member/stream/count equality to accepted W130 plus exact query parity",
+    "recorded honestly",
+    "development-only",
+    "no production/serving/scale/G4/Pile/Tier2-100GB claim",
+    "no follow-on build authorized"
+  ],
+  "confirmed": {
+    "build_binary_sha256": "1c199efae761acfe5ea69071637867d6103ad7aaba66135c119c18cb9204043b",
+    "build_speedup_vs_w130": 4.63,
+    "build_wall_s": 15743.366,
+    "container_difference": "manifest/direct-binding tokenizer source hash only",
+    "container_sha256": "5201b9ab4a82dcf12321c81b39d33b30caaa1eba5cbd189935c70ae540d72943",
+    "direct_span_query_uses_w131_binary": true,
+    "doc_count": 16119767,
+    "logical_exact_equal_independently_verified_w130": true,
+    "logical_index_sha256": "12928f050edffa9493339f4c05999333ce1d6993e829f2eb908496b4dac73802",
+    "main_commit": "3c8a887d",
+    "no_cap_breach": true,
+    "no_tier1_tier2_raw_map_mutation": true,
+    "output_bytes": 62178216096,
+    "query_parity": {
+      "branch_bad": 0,
+      "count_bad": 0,
+      "next_token_bad": 0,
+      "patterns": 122,
+      "query_bad": 0,
+      "query_exact_patterns": 112
+    },
+    "query_speedup_vs_w130": 11.37,
+    "query_wall_s": {
+      "branch": 106.8,
+      "count": 112.6,
+      "next_token": 113.4,
+      "query": 469.4
+    },
+    "rss_cap_gib": 256,
+    "rss_gib": 134.15,
+    "scratch_cap_bytes": 512000000000,
+    "scratch_peak_bytes": 265728492708,
+    "source_hash_matches": true,
+    "symbol_count": 24511432687,
+    "token_count": 24495312919,
+    "token_counts_sha256": "e37036f266e4b460fc8f33931a1c15065955b2354af228e7ffd11cdae1aae55b",
+    "token_id_stream_sha256": "41f9c78da019df5db27cf9d1944f14c19b66db0abb07fda9dba01074237f54d6"
+  },
+  "created_utc": "2026-12-25T18:53:01Z",
+  "decision": "ACCEPT as development-only W131 fast rebuild/query validation under operator authorization and hard caps.",
+  "emender": "4d58aa68c4e0ebba4f97feae7640aa40766011e55a9c1301e518ecc8a9fa9af4",
+  "receipt": "gates/receipts/architecture-b/token-space-index/100gb-build-w131/",
+  "receipt_sha256": {
+    "MANIFEST.sha256": "94ade664e40102d13c9715d0b18e14a85eb70397cd99c7296f89750e4f34551d",
+    "README.md": "fe655c926914002f60d73ea3c366a2848d4929eeaeed389136d84a0557995359",
+    "metrics.json": "fe251c7368ed393a22e0a81ca453dcdd30a010385705e7a7aad779cc420aa29e"
+  },
+  "reviewed_commit": "0e770f1c",
+  "schema": "sxgc-token-space-index-emender-review-w131-v1",
+  "status": "w131_fresh_100gb_build_and_fast_query_validation_accepted_development_only; no_production_serving_scale_g4_pile_tier2_100gb_claim; no_follow_on_build_authorized"
+}
