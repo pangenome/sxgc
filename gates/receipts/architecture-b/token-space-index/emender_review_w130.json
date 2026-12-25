@@ -1,0 +1,78 @@
+{
+  "accepted_limits_and_conditions": [
+    "--skip-tier1-compare paired with mandatory sidecar-free oracle digest equality (no 100GB Tier1 stream)",
+    "no independent 100GB span oracle",
+    "direct --op query on W130 container requires archived W130 binary 53a17c35 because post-W131 binary 1c199efa fails closed TOKEN_INDEX_TOKENIZER_HASH_MISMATCH from direct_binding tokenizer source-hash change",
+    "index-only next-token/count/branch on post-W131 main works and matched",
+    "source transition disclosed",
+    "W130 container not claimed compatible with post-W131 direct-span queries",
+    "any future rebuild/rebind/production integration is separate authorization",
+    "100GB gate accepted development-only; no 100GB Tier2/G4/Pile/serving/scale claim",
+    "no follow-on build authorized"
+  ],
+  "confirmed": {
+    "a3_gate_logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+    "attempt1_oracle_cap_kill_preserved": true,
+    "build": {
+      "rc": 0,
+      "rss_kb": 148515896,
+      "scratch_cap_amended_bytes": 512000000000,
+      "scratch_peak_bytes": 282522383873,
+      "wall_s": 72889.672
+    },
+    "container_bytes": 62178216096,
+    "container_sha256": "9f5b96e5a4ff8711cabfc10cb65383db28d4d7e045453cdd90d527edc0383ac7",
+    "doc_count": 16119767,
+    "finish_failures_preserved": true,
+    "global_64bit": true,
+    "guard_baseline_exception": "narrow W104 exception",
+    "guard_effective_forbidden": 0,
+    "guard_raw_forbidden": 370,
+    "logical_index_sha256": "12928f050edffa9493339f4c05999333ce1d6993e829f2eb908496b4dac73802",
+    "no_mutation": true,
+    "no_tier1_tier2_raw_map_mutation": true,
+    "one_global_term": true,
+    "oracle": {
+      "stream_and_count_digests_exact": true,
+      "wall_s": 2079.7,
+      "workers": 64
+    },
+    "product_parity": {
+      "branch_bad": 0,
+      "count_bad": 0,
+      "next_token_bad": 0,
+      "patterns": 122,
+      "query_bad": 0,
+      "query_exact_patterns": 112
+    },
+    "refusals_all_pass": true,
+    "separator_count": 16119767,
+    "shards": 0,
+    "symbol_count": 24511432687,
+    "tier2_read_only": true,
+    "token_count": 24495312919,
+    "verifier": {
+      "credit_bytes": 25769803776,
+      "full_order": true,
+      "lf_single_cycle": true,
+      "rc": 0,
+      "sa_samples_checked": true,
+      "temporary_scratch_bytes": 392182922992,
+      "temporary_scratch_cap_bytes": 429496729600,
+      "wall_s": 63582
+    }
+  },
+  "created_utc": "2026-12-25T13:57:50Z",
+  "decision": "ACCEPT as development-only 100GB global XSTK2 gate validation under recorded operator amendments (wall-time kill disabled; build scratch cap amended 512GB) and disclosed binary/source-transition timeline. No production/serving/scale/G4/Pile/Tier2-100GB claim; no follow-on build authorized.",
+  "emender": "4d58aa68c4e0ebba4f97feae7640aa40766011e55a9c1301e518ecc8a9fa9af4",
+  "receipt": "gates/receipts/architecture-b/token-space-index/100gb-gate-w130/",
+  "receipt_sha256": {
+    "MANIFEST.sha256": "2a774eaae8e76c2aecdfc374300871682422eef29ff88debdc086017c2694ba7",
+    "README.md": "773494b59cbb5b76837e9b5134c349b61dd7e906963c04599cc42ff31b4808f1",
+    "checks.json": "28a49aa555d2141485412784a6bb66b3a7c4298b6109dd095736035f2857685f",
+    "metrics.json": "9110741d465c9b9faa1b3eb8ea8e27fd40f9a7183dfd75a7d7d81a25988dff7d"
+  },
+  "reviewed_commit": "e5430193",
+  "schema": "sxgc-token-space-index-emender-review-w130-v1",
+  "status": "w130_actual_100gb_global_xstk2_gate_accepted_development_only; no_production_serving_scale_g4_pile_tier2_100gb_claim; no_follow_on_build_authorized"
+}
