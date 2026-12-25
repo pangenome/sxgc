@@ -108,35 +108,45 @@ def preflight_rerun_checks() -> dict:
             }}
 
 
-def run_oracle_queries(container: Path, counts_file: Path, cinfo: dict, xsa_bin: Path) -> dict:
+def run_oracle_queries(container: Path, counts_file: Path, cinfo: dict, xsa_bin: Path,
+                       reuse_oracle: bool = False) -> dict:
     out_dir = GATE_ROOT / "out"
     oracle_jsonl = out_dir / "oracle_100gb.jsonl"
     oracle_meta = out_dir / "oracle_100gb_meta.json"
-    if oracle_jsonl.exists():
-        oracle_jsonl.unlink()
-    if oracle_meta.exists():
-        oracle_meta.unlink()
-    r_or = g.run_monitored([
+    if reuse_oracle:
+        r_or = json.loads((GATE_ROOT / "oracle_run.json").read_text())
+        if r_or.get("rc") != 0 or r_or.get("cap_breach", {}).get("breached"):
+            raise RuntimeError(f"cannot reuse oracle: prior run rc={r_or.get('rc')} breach={r_or.get('cap_breach')}")
+        if not oracle_jsonl.is_file() or not oracle_meta.is_file():
+            raise RuntimeError("cannot reuse oracle: oracle output/meta missing")
+        r_or["reused_successful_oracle_after_meta_key_bugfix"] = True
+    else:
+        if oracle_jsonl.exists():
+            oracle_jsonl.unlink()
+        if oracle_meta.exists():
+            oracle_meta.unlink()
+        r_or = g.run_monitored([
         str(g.PINNED_PY), str(g.ORACLE), "--corpus", str(g.RAW), "--docs-map", str(g.MAP),
         "--tokenizer", str(g.TOKENIZER), "--tokenizer-config", str(g.TOKENIZER_CONFIG),
         "--patterns", str(g.ORACLE_IDS), "--out", str(oracle_jsonl),
         "--meta-out", str(oracle_meta), "--workers", str(ORACLE_WORKERS),
         "--chunks", str(ORACLE_CHUNKS), "--hash-raw",
     ], name="oracle_100gb", logs_dir=GATE_ROOT / "logs/oracle",
-       caps={"proc_rss_max_bytes": RSS_CAP, "tree_rss_max_bytes": RSS_CAP,
-             "wall_max_s": NO_WALL_KILL}, poll_s=2.0)
-    r_or["workers"] = ORACLE_WORKERS
-    r_or["chunks"] = ORACLE_CHUNKS
-    r_or["planned_workers"] = 96
-    r_or["worker_reduction_reason"] = (
-        "96-worker tree RSS 275,621,117,952 B exceeded unchanged 256 GiB hard cap "
-        "274,877,906,944 B by 743,211,008 B at 159.25 s; 64 workers retained under "
-        "the same hard cap (no relaxation)")
-    g.write_json(GATE_ROOT / "oracle_run.json", r_or)
+           caps={"proc_rss_max_bytes": RSS_CAP, "tree_rss_max_bytes": RSS_CAP,
+                 "wall_max_s": NO_WALL_KILL}, poll_s=2.0)
+        r_or["workers"] = ORACLE_WORKERS
+        r_or["chunks"] = ORACLE_CHUNKS
+        r_or["planned_workers"] = 96
+        r_or["worker_reduction_reason"] = (
+            "96-worker tree RSS 275,621,117,952 B exceeded unchanged 256 GiB hard cap "
+            "274,877,906,944 B by 743,211,008 B at 159.25 s; 64 workers retained under "
+            "the same hard cap (no relaxation)")
+        g.write_json(GATE_ROOT / "oracle_run.json", r_or)
     if r_or["rc"] != 0 or r_or["cap_breach"]["breached"]:
         raise RuntimeError(f"oracle failed rc={r_or['rc']} breach={r_or['cap_breach']}")
     ometa = json.loads(oracle_meta.read_text())
-    if (int(ometa["doc_count"]) != g.DOC_COUNT
+    ometa_docs = int(ometa.get("docs_map", {}).get("doc_count", ometa.get("doc_count", -1)))
+    if (ometa_docs != g.DOC_COUNT or int(ometa.get("docs_processed", -1)) != g.DOC_COUNT
             or int(ometa["token_count"]) != cinfo["header"]["token_count"]
             or ometa["token_id_stream_sha256"] != cinfo["identity"]["token_id_stream_sha256"]
             or ometa["token_counts_sha256"] != cinfo["identity"]["token_counts_sha256"]
@@ -249,6 +259,8 @@ def main() -> int:
     global LOCK, STATE, GATE_ROOT
     ap = argparse.ArgumentParser()
     ap.add_argument("--gate-root", type=Path, default=Path("/mnt/nvme2n1/erikg/xstk2-100gb-gate"))
+    ap.add_argument("--reuse-oracle", action="store_true",
+                    help="reuse validated already-complete oracle run/output under the same hard cap")
     args = ap.parse_args()
     GATE_ROOT = args.gate_root
     g.GATE_ROOT = GATE_ROOT
@@ -287,7 +299,7 @@ def main() -> int:
         cinfo = {"header": pb["header"], "identity": pb["identity"], "counts_sha256": pb["counts_sha256"]}
         out = GATE_ROOT / "out/pile-head100.xstk2"
         counts_file = GATE_ROOT / "out/container_token_counts.u32"
-        oq = run_oracle_queries(out, counts_file, cinfo, MAIN_BIN)
+        oq = run_oracle_queries(out, counts_file, cinfo, MAIN_BIN, reuse_oracle=args.reuse_oracle)
         g.write_json(GATE_ROOT / "oracle_queries.json", oq)
         log(f"oracle/queries done oracle_wall={oq['oracle_run']['wall_s']} parity={oq['oracle_parity']} "
             f"query_binary={oq['query_binary_sha256']}")
@@ -417,6 +429,7 @@ def main() -> int:
             GATE_ROOT / "oracle_run.json": RECEIPT_DIR / "oracle_run.json",
             GATE_ROOT / "oracle_run_attempt1_failure.json": RECEIPT_DIR / "oracle_run_attempt1_failure.json",
             GATE_ROOT / "failure_oracle_attempt1.json": RECEIPT_DIR / "failure_oracle_attempt1.json",
+            GATE_ROOT / "failure_finish.json": RECEIPT_DIR / "finish_attempt1_meta_key_failure.json",
             GATE_ROOT / "oracle_queries.json": RECEIPT_DIR / "oracle_queries.json",
             GATE_ROOT / "out/oracle_100gb.jsonl": RECEIPT_DIR / "oracle_100gb.jsonl",
             GATE_ROOT / "out/oracle_100gb_meta.json": RECEIPT_DIR / "oracle_100gb_meta.json",
