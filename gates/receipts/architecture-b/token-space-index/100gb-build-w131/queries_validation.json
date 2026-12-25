@@ -1,0 +1,44 @@
+{
+ "all_ok": true,
+ "binary_sha256": "1c199efae761acfe5ea69071637867d6103ad7aaba66135c119c18cb9204043b",
+ "container_sha256": "5201b9ab4a82dcf12321c81b39d33b30caaa1eba5cbd189935c70ae540d72943",
+ "parity": {
+  "branch_bad": 0,
+  "count_bad": 0,
+  "next_token_bad": 0,
+  "patterns": 122,
+  "query_bad": 0,
+  "query_exact_patterns": 112
+ },
+ "queries": {
+  "branch": {
+   "max_rss_kb": 66334308,
+   "records": 122,
+   "sha256": "c5e3fdf95821f1e153bda2fcac188c34d8e9836222a55c0ffb3223c1a0f7b0eb",
+   "tree_rss_kb": 66335804,
+   "wall_s": 106.76
+  },
+  "count": {
+   "max_rss_kb": 66579140,
+   "records": 122,
+   "sha256": "dd239e2159e688685d6873316da358392f432e2eb62fd1c33599235514a0a288",
+   "tree_rss_kb": 66580632,
+   "wall_s": 112.601
+  },
+  "next-token": {
+   "max_rss_kb": 66502880,
+   "records": 122,
+   "sha256": "688d0d0deaaefe8a68d54d7191e6f484591959f1e53d46816ef239383be87279",
+   "tree_rss_kb": 66504372,
+   "wall_s": 113.406
+  },
+  "query": {
+   "max_rss_kb": 97593920,
+   "records": 112,
+   "sha256": "b2ffb65b75fe61af0f083e097791681394778034d1fe8fd4021b2550262e9263",
+   "tree_rss_kb": 97595412,
+   "wall_s": 469.437
+  }
+ },
+ "schema": "sxgc-w131-100gb-query-validation-result-v1"
+}

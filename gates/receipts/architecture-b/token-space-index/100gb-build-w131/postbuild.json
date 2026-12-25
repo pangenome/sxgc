@@ -1,0 +1,127 @@
+{
+ "all_exact": true,
+ "build": {
+  "cap_breach": {
+   "at_s": null,
+   "breached": false,
+   "killed_pids": [],
+   "reason": null
+  },
+  "caps_eval": {
+   "build_wall_limit_s": 1000000000,
+   "build_wall_ok": true,
+   "build_wall_s": 15743.366,
+   "peak_build_max_proc_rss_bytes": 144037371904,
+   "peak_build_rss_limit_bytes": 274877906944,
+   "peak_build_rss_ok": true,
+   "peak_build_tree_pss_bytes": 144033895424,
+   "peak_build_tree_rss_bytes": 144038899712,
+   "scratch_accounting": "corrected_union_of_dir_walk_open_fds_and_mapped_extents",
+   "scratch_dir_walk_peak_bytes": 265370268951,
+   "scratch_final_bytes": 61919490002,
+   "scratch_limit_bytes": 512000000000,
+   "scratch_ok": true,
+   "scratch_peak_bytes": 265728492708,
+   "scratch_reported_ledger_peak_bytes": 44524986738,
+   "scratch_unlinked_or_mapped_peak_bytes": 73534298093,
+   "xstk2_storage_bytes": 62178216096,
+   "xstk2_storage_limit_bytes": 80000000000,
+   "xstk2_storage_ok": true
+  },
+  "caps_ok": true,
+  "loadavg_end": [
+   109.32,
+   115.83,
+   121.81
+  ],
+  "loadavg_start": [
+   116.74,
+   110.31,
+   115.87
+  ],
+  "monitor_peaks": {
+   "main_pss_kb": 109,
+   "main_rss_kb": 1492,
+   "max_concurrent_procs": 3,
+   "max_proc_rss_kb": 140661496,
+   "out_partial_bytes": 62178216096,
+   "scratch_bytes": 265728492708,
+   "scratch_dir_walk_bytes": 265370268951,
+   "scratch_unlinked_or_mapped_bytes": 73534298093,
+   "tree_pss_kb": 140658101,
+   "tree_rss_kb": 140662988
+  },
+  "out_bytes": 62178216096,
+  "out_sha256": "5201b9ab4a82dcf12321c81b39d33b30caaa1eba5cbd189935c70ae540d72943",
+  "rc": 0,
+  "scratch_dir_walk_peak_bytes": 265370268951,
+  "scratch_peak_bytes": 265728492708,
+  "scratch_unlinked_or_mapped_peak_bytes": 73534298093,
+  "time_v": {
+   "cpu_pct": 616.0,
+   "max_rss_kb": 140669088,
+   "sys_s": 9879.36,
+   "user_s": 87251.23,
+   "wall_s": 15743.0
+  },
+  "wall_s": 15743.366
+ },
+ "checks": {
+  "doc_count_exact": true,
+  "logical_index_exact_vs_w130": true,
+  "output_under_cap": true,
+  "rss_under_cap": true,
+  "scratch_under_cap": true,
+  "symbol_count_exact": true,
+  "token_count_exact": true,
+  "token_counts_exact_vs_w130": true,
+  "token_id_stream_exact_vs_w130": true
+ },
+ "container_bytes": 62178216096,
+ "container_sha256": "5201b9ab4a82dcf12321c81b39d33b30caaa1eba5cbd189935c70ae540d72943",
+ "counts_sha256": "e37036f266e4b460fc8f33931a1c15065955b2354af228e7ffd11cdae1aae55b",
+ "header": {
+  "dir_offset": 62178215520,
+  "doc_count": 16119767,
+  "execution_range_count": 0,
+  "file_bytes": 62178216096,
+  "format_version": 2,
+  "global_terminator_count": 1,
+  "header_bytes": 560,
+  "input_mode_id": 2,
+  "manifest_bytes": 6767,
+  "manifest_offset": 560,
+  "manifest_sha256": "b8e5fb6e6ac60729e7a2cf7ca1725b0718074edb7684dd2f12ee4e5899640f0f",
+  "member_count": 7,
+  "member_entry_bytes": 72,
+  "policy_id": 2,
+  "separator_count": 16119767,
+  "symbol_count": 24511432687,
+  "token_count": 24495312919,
+  "vocab_size": 100278
+ },
+ "identity": {
+  "container_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "docs_sha256": "affd57149bc4c96902aa6b0bccb769120add32ddaf426110646bb3bea64c0e52",
+  "logical_index_sha256": "12928f050edffa9493339f4c05999333ce1d6993e829f2eb908496b4dac73802",
+  "m15_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "meta_sha256": "ae89d3d8d231040a61594488157dbb29e033950a0e88db7fd788f862b71de135",
+  "raw_sha256": "de79fe96057b604a71513770111f246ab0e936d3cf56415bcc5a43bba60bbbfd",
+  "seps_sha256": "daab7cf7ab5772b3ef56ca32fe6428a8df5759ec962069aefb8325cda283f4d4",
+  "tier1_manifest_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "token_counts_sha256": "e37036f266e4b460fc8f33931a1c15065955b2354af228e7ffd11cdae1aae55b",
+  "token_id_stream_sha256": "41f9c78da019df5db27cf9d1944f14c19b66db0abb07fda9dba01074237f54d6",
+  "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300"
+ },
+ "manifest_logical_index_sha256": "12928f050edffa9493339f4c05999333ce1d6993e829f2eb908496b4dac73802",
+ "statvfs_after": {
+  "avail_bytes": 4867908485120,
+  "existing_ancestor": "/mnt/nvme2n1/erikg/xstk2-100gb-w131",
+  "f_bavail": 1188454220,
+  "f_bsize": 4096,
+  "f_frsize": 4096,
+  "path": "/mnt/nvme2n1/erikg/xstk2-100gb-w131",
+  "total_bytes": 15360854417408,
+  "use_pct": 68.31
+ }
+}

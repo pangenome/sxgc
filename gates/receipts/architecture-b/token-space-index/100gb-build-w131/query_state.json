@@ -1,0 +1,18 @@
+{
+ "schema": "sxgc-w131-100gb-query-validation-v1",
+ "lane": "W131-100GB",
+ "phase": "complete",
+ "status": "completed",
+ "started_utc": "2026-12-25T18:37:31Z",
+ "binary_sha256": "1c199efae761acfe5ea69071637867d6103ad7aaba66135c119c18cb9204043b",
+ "container_sha256": "5201b9ab4a82dcf12321c81b39d33b30caaa1eba5cbd189935c70ae540d72943",
+ "parity": {
+  "next_token_bad": 0,
+  "count_bad": 0,
+  "branch_bad": 0,
+  "query_bad": 0,
+  "patterns": 122,
+  "query_exact_patterns": 112
+ },
+ "updated_utc": "2026-12-25T18:52:20Z"
+}

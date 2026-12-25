@@ -1,0 +1,42 @@
+{
+ "build_wall_s": 15743.366,
+ "caps": {
+  "build_wall_max_s": 1000000000,
+  "peak_build_rss_max_bytes": 274877906944,
+  "scratch_order_metadata_max_bytes": 512000000000,
+  "xstk2_storage_max_bytes": 80000000000
+ },
+ "checks": {
+  "doc_count_exact": true,
+  "logical_index_exact_vs_w130": true,
+  "output_under_cap": true,
+  "rss_under_cap": true,
+  "scratch_under_cap": true,
+  "symbol_count_exact": true,
+  "token_count_exact": true,
+  "token_counts_exact_vs_w130": true,
+  "token_id_stream_exact_vs_w130": true
+ },
+ "container_bytes": 62178216096,
+ "container_sha256": "5201b9ab4a82dcf12321c81b39d33b30caaa1eba5cbd189935c70ae540d72943",
+ "gate_root": "/mnt/nvme2n1/erikg/xstk2-100gb-w131",
+ "lane": "W131-100GB",
+ "loadavg": [
+  106.54,
+  113.82,
+  120.77
+ ],
+ "logical_index_sha256": "12928f050edffa9493339f4c05999333ce1d6993e829f2eb908496b4dac73802",
+ "out_bytes": 62178216096,
+ "phase": "complete",
+ "pid": 1119359,
+ "schema": "sxgc-w131-100gb-build-state-v1",
+ "scratch_peak_bytes": 265728492708,
+ "started_utc": "2026-12-25T14:12:56Z",
+ "status": "completed",
+ "symbols": 24511432687,
+ "tokens": 24495312919,
+ "tree_rss_kb": 140662988,
+ "updated_utc": "2026-12-25T18:36:57Z",
+ "wall_time_kill_disabled_by_operator": true
+}

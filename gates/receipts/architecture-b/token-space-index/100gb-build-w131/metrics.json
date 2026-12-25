@@ -1,0 +1,106 @@
+{
+ "all_exact": true,
+ "build": {
+  "cap_breach": {
+   "at_s": null,
+   "breached": false,
+   "killed_pids": [],
+   "reason": null
+  },
+  "caps_ok": true,
+  "loadavg_end": [
+   109.32,
+   115.83,
+   121.81
+  ],
+  "loadavg_start": [
+   116.74,
+   110.31,
+   115.87
+  ],
+  "max_proc_rss_kb": 140661496,
+  "out_bytes": 62178216096,
+  "out_sha256": "5201b9ab4a82dcf12321c81b39d33b30caaa1eba5cbd189935c70ae540d72943",
+  "rc": 0,
+  "scratch_dir_walk_peak_bytes": 265370268951,
+  "scratch_peak_bytes": 265728492708,
+  "scratch_unlinked_or_mapped_peak_bytes": 73534298093,
+  "time_v": {
+   "cpu_pct": 616.0,
+   "max_rss_kb": 140669088,
+   "sys_s": 9879.36,
+   "user_s": 87251.23,
+   "wall_s": 15743.0
+  },
+  "tree_rss_gib": 134.15,
+  "wall_s": 15743.366
+ },
+ "honest_limits": [
+  "no fresh independent 17.7h verifier rerun on W131 container; exact same logical index/members as W130 verified container",
+  "no oracle rerun; W130 oracle exact token stream/count digests equal",
+  "query/open on new container used W131 binary because direct binding matches new tokenizer source hash",
+  "development-only build; no production/serving/scale/G4/Pile/Tier2-100GB claim"
+ ],
+ "lane": "W131-100GB",
+ "parity": {
+  "branch_bad": 0,
+  "count_bad": 0,
+  "next_token_bad": 0,
+  "patterns": 122,
+  "query_bad": 0,
+  "query_exact_patterns": 112
+ },
+ "postbuild_checks": {
+  "doc_count_exact": true,
+  "logical_index_exact_vs_w130": true,
+  "output_under_cap": true,
+  "rss_under_cap": true,
+  "scratch_under_cap": true,
+  "symbol_count_exact": true,
+  "token_count_exact": true,
+  "token_counts_exact_vs_w130": true,
+  "token_id_stream_exact_vs_w130": true
+ },
+ "queries": {
+  "branch": {
+   "max_rss_kb": 66334308,
+   "records": 122,
+   "sha256": "c5e3fdf95821f1e153bda2fcac188c34d8e9836222a55c0ffb3223c1a0f7b0eb",
+   "tree_rss_kb": 66335804,
+   "wall_s": 106.76
+  },
+  "count": {
+   "max_rss_kb": 66579140,
+   "records": 122,
+   "sha256": "dd239e2159e688685d6873316da358392f432e2eb62fd1c33599235514a0a288",
+   "tree_rss_kb": 66580632,
+   "wall_s": 112.601
+  },
+  "next-token": {
+   "max_rss_kb": 66502880,
+   "records": 122,
+   "sha256": "688d0d0deaaefe8a68d54d7191e6f484591959f1e53d46816ef239383be87279",
+   "tree_rss_kb": 66504372,
+   "wall_s": 113.406
+  },
+  "query": {
+   "max_rss_kb": 97593920,
+   "records": 112,
+   "sha256": "b2ffb65b75fe61af0f083e097791681394778034d1fe8fd4021b2550262e9263",
+   "tree_rss_kb": 97595412,
+   "wall_s": 469.437
+  }
+ },
+ "query_w130_comparison": {
+  "query_wall_s": 5338.7,
+  "speedup": 11.37,
+  "w131_query_wall_s": 469.437
+ },
+ "schema": "sxgc-w131-100gb-build-metrics-v1",
+ "w130_comparison": {
+  "rss_gib": 141.6,
+  "scratch_peak_bytes": 282522383873,
+  "speedup": 4.63,
+  "wall_s": 72889.672
+ }
+}

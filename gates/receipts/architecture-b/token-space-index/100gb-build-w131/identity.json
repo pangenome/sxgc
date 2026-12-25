@@ -1,0 +1,43 @@
+{
+ "binary_sha256": "1c199efae761acfe5ea69071637867d6103ad7aaba66135c119c18cb9204043b",
+ "caps": {
+  "build_wall_max_s": 1000000000,
+  "peak_build_rss_max_bytes": 274877906944,
+  "scratch_order_metadata_max_bytes": 512000000000,
+  "xstk2_storage_max_bytes": 80000000000
+ },
+ "container_bytes": 62178216096,
+ "container_path": "/mnt/nvme2n1/erikg/xstk2-100gb-w131/out/pile-head100.xstk2",
+ "container_sha256": "5201b9ab4a82dcf12321c81b39d33b30caaa1eba5cbd189935c70ae540d72943",
+ "doc_count": 16119767,
+ "docs_map": "/mnt/nvme2n1/erikg/pilemap100",
+ "git_head_at_build": "627da7c2e2b354447589aab7643bcf42ffae42b6",
+ "lane": "W131-100GB",
+ "loadavg_end": [
+  109.32,
+  115.83,
+  121.81
+ ],
+ "loadavg_start": [
+  116.74,
+  110.31,
+  115.87
+ ],
+ "logical_index_sha256": "12928f050edffa9493339f4c05999333ce1d6993e829f2eb908496b4dac73802",
+ "operator_authorization": "gates/receipts/architecture-b/token-space-index/operator_go_ahead_w131_100gb_build.json",
+ "operator_statement": "authorized. don't wait! do W131!",
+ "oracle_note": "No oracle rerun; W130 sidecar-free oracle already independently established raw/map/tokenizer token stream/count digests exact equal both containers. W131 product queries matched that oracle 122/122 and 112/112.",
+ "raw_bytes": 100000000000,
+ "raw_path": "/mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt",
+ "schema": "sxgc-w131-100gb-build-identity-v1",
+ "source_transition_note": "W130 container built pre-W131; W131 main 3c8a887d+ merged, local release 1c199efa rebuilt; fresh W131 container manifest/direct_binding binds new tokenizer source hash, so container sha differs while logical object is byte-identical. No W130 container asset mutated.",
+ "symbol_count": 24511432687,
+ "token_count": 24495312919,
+ "token_counts_sha256": "e37036f266e4b460fc8f33931a1c15065955b2354af228e7ffd11cdae1aae55b",
+ "token_id_stream_sha256": "41f9c78da019df5db27cf9d1944f14c19b66db0abb07fda9dba01074237f54d6",
+ "tokenizer": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+ "tokenizer_config": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+ "verifier_note": "No new independent verifier run on W131 container (17.7h separate verifier); logical index/members and token stream/count digests exact equal W130 container already independently verified. Honest limit: no fresh W131 verifier certificate.",
+ "w130_verified_logical_exact": true,
+ "w130_verified_logical_pin": "12928f050edffa9493339f4c05999333ce1d6993e829f2eb908496b4dac73802"
+}
