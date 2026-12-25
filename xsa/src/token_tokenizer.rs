@@ -1276,6 +1276,26 @@ impl BuiltinTokenizer {
     /// `add_special_tokens=false`; normalization `none`; every token byte
     /// string must tile the document bytes exactly (byte-roundtrip proof).
     pub fn tokenize_bytes(&self, doc_bytes: &[u8]) -> Result<TokenizedDocument> {
+        self.tokenize_bytes_with(&self.tokenizer, doc_bytes)
+    }
+
+    /// One independent S1 parallel lane: the pinned crate `Tokenizer` is cloned
+    /// (its internal BPE cache starts fresh and stays bounded per lane) while
+    /// the immutable identity and byte tables are shared by reference.  The
+    /// tokenization code path is `tokenize_bytes_with`, the same one the
+    /// sequential front-end uses, so lane and parent produce identical IDs.
+    pub fn lane(&self) -> BuiltinTokenizerLane<'_> {
+        BuiltinTokenizerLane {
+            tokenizer: self.tokenizer.clone(),
+            parent: self,
+        }
+    }
+
+    fn tokenize_bytes_with(
+        &self,
+        tokenizer: &Tokenizer,
+        doc_bytes: &[u8],
+    ) -> Result<TokenizedDocument> {
         // The accepted reference tokenizer API takes UTF-8 text; invalid
         // UTF-8 bytes fail closed rather than being silently normalized.
         let text = std::str::from_utf8(doc_bytes).map_err(|e| {
@@ -1287,7 +1307,7 @@ impl BuiltinTokenizer {
                 ),
             )
         })?;
-        let encoding = self.tokenizer.encode(text, false).map_err(|e| {
+        let encoding = tokenizer.encode(text, false).map_err(|e| {
             refuse(
                 REFUSAL_TOKENIZER_POLICY_REFUSED,
                 format!("tokenizers encode failed: {e}"),
@@ -1344,6 +1364,21 @@ impl BuiltinTokenizer {
             ids: out_ids,
             byte_spans: spans,
         })
+    }
+}
+
+/// One independent S1 parallel tokenization lane: an owned clone of the pinned
+/// crate `Tokenizer` (fresh bounded BPE cache) over the shared immutable
+/// identity and byte tables of the opened `BuiltinTokenizer`.
+pub struct BuiltinTokenizerLane<'a> {
+    tokenizer: Tokenizer,
+    parent: &'a BuiltinTokenizer,
+}
+
+impl BuiltinTokenizerLane<'_> {
+    /// Tokenize one document exactly like `BuiltinTokenizer::tokenize_bytes`.
+    pub fn tokenize_bytes(&self, doc_bytes: &[u8]) -> Result<TokenizedDocument> {
+        self.parent.tokenize_bytes_with(&self.tokenizer, doc_bytes)
     }
 }
 
@@ -1806,11 +1841,15 @@ impl DirectDocsMap {
 
 /// Incremental 17-bit LSB-first packed token-ID stream hasher matching the
 /// Tier-1 `token_id_stream` encoding exactly (17*k bit offset, LSB-first).
+/// Emitted bytes are staged in a fixed 64-byte block so one SHA-256 update
+/// covers many token IDs without changing the byte sequence or digest.
 pub(crate) struct Packed17BitHasher {
     hasher: Sha256,
     acc: u64,
     bits_in_acc: u32,
     bytes_flushed: u64,
+    block: [u8; 64],
+    block_len: usize,
 }
 
 impl Packed17BitHasher {
@@ -1820,6 +1859,26 @@ impl Packed17BitHasher {
             acc: 0,
             bits_in_acc: 0,
             bytes_flushed: 0,
+            block: [0u8; 64],
+            block_len: 0,
+        }
+    }
+
+    #[inline]
+    fn emit(&mut self, byte: u8) {
+        self.block[self.block_len] = byte;
+        self.block_len += 1;
+        self.bytes_flushed += 1;
+        if self.block_len == self.block.len() {
+            self.hasher.update(self.block);
+            self.block_len = 0;
+        }
+    }
+
+    fn flush_block(&mut self) {
+        if self.block_len > 0 {
+            self.hasher.update(&self.block[..self.block_len]);
+            self.block_len = 0;
         }
     }
 
@@ -1833,8 +1892,7 @@ impl Packed17BitHasher {
         self.acc |= u64::from(id) << self.bits_in_acc;
         self.bits_in_acc += TOKEN_WIDTH_BITS;
         while self.bits_in_acc >= 8 {
-            self.hasher.update([(self.acc & 0xff) as u8]);
-            self.bytes_flushed += 1;
+            self.emit((self.acc & 0xff) as u8);
             self.acc >>= 8;
             self.bits_in_acc -= 8;
         }
@@ -1843,11 +1901,11 @@ impl Packed17BitHasher {
 
     pub(crate) fn finish(mut self) -> String {
         if self.bits_in_acc > 0 {
-            self.hasher.update([(self.acc & 0xff) as u8]);
-            self.bytes_flushed += 1;
+            self.emit((self.acc & 0xff) as u8);
             self.acc = 0;
             self.bits_in_acc = 0;
         }
+        self.flush_block();
         hex(&self.hasher.finalize())
     }
 }
@@ -3755,5 +3813,77 @@ mod tests {
         std::fs::write(&out_path, serde_json::to_vec_pretty(&report).unwrap())
             .unwrap_or_else(|e| panic!("write evidence {out_path}: {e}"));
         eprintln!("wrote evidence report {out_path}");
+    }
+
+    #[test]
+    fn packed17_hasher_block_staging_matches_bytewise_stream_digest() {
+        // Reference: emit the 17-bit LSB-first byte stream one sha256 update
+        // per byte, exactly the accepted Tier-1 encoding.
+        let ids: Vec<u32> = (0..1000u32)
+            .map(|i| match i % 7 {
+                0 => 0,
+                1 => CONTENT_MAX_ID,
+                2 => 42,
+                _ => (i * 7919) % VOCAB_SIZE,
+            })
+            .collect();
+        let mut hasher = Packed17BitHasher::new();
+        for &id in &ids {
+            hasher.push(id).unwrap();
+        }
+        let got = hasher.finish();
+        let mut h = Sha256::new();
+        let mut acc: u64 = 0;
+        let mut bits: u32 = 0;
+        for &id in &ids {
+            acc |= u64::from(id) << bits;
+            bits += TOKEN_WIDTH_BITS;
+            while bits >= 8 {
+                h.update([(acc & 0xff) as u8]);
+                acc >>= 8;
+                bits -= 8;
+            }
+        }
+        if bits > 0 {
+            h.update([(acc & 0xff) as u8]);
+        }
+        let want = hex(&h.finalize());
+        assert_eq!(got, want);
+        // Invalid IDs still refuse by name.
+        let mut bad = Packed17BitHasher::new();
+        let e = bad.push(SEP_ID).unwrap_err().to_string();
+        assert!(e.contains(REFUSAL_INVALID_TOKEN_ID), "{e}");
+    }
+
+    #[test]
+    fn tokenizer_lanes_match_parent_and_each_other_if_assets_present() {
+        let Some((tok_path, cfg_path)) = accepted_paths() else {
+            eprintln!("skip: accepted tokenizer assets unavailable");
+            return;
+        };
+        let builtin = BuiltinTokenizer::open(&tok_path, &cfg_path).expect("open builtin tokenizer");
+        let lane_a = builtin.lane();
+        let lane_b = builtin.lane();
+        let docs: Vec<&str> = vec![
+            "",
+            "The quick brown fox jumps over the lazy dog.\n",
+            "café — naïve; αβγδ\n",
+            "  spaces\t\ttabs and\n\nnewlines ",
+            "a '.'.join(str(x) for x in range(10))\n",
+        ];
+        for doc in docs {
+            let parent = builtin.tokenize_bytes(doc.as_bytes()).expect("parent");
+            let a = lane_a.tokenize_bytes(doc.as_bytes()).expect("lane a");
+            let b = lane_b.tokenize_bytes(doc.as_bytes()).expect("lane b");
+            assert_eq!(a.ids, parent.ids, "lane ids diverge from parent");
+            assert_eq!(a.byte_spans, parent.byte_spans, "lane spans diverge");
+            assert_eq!(b.ids, parent.ids, "second lane ids diverge");
+        }
+        // Invalid UTF-8 fails closed on a lane with the same named refusal.
+        let e = lane_a
+            .tokenize_bytes(b"\xff\xfe")
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains(REFUSAL_TOKENIZER_POLICY_REFUSED), "{e}");
     }
 }

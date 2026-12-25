@@ -1,0 +1,51 @@
+{
+ "a10_count_vs_base_binary_count": {
+  "baseline_records": 86,
+  "normalized_equal": true,
+  "opt_records": 86
+ },
+ "a10_direct_vs_w122_accepted": {
+  "accounting_errors_opt": 0,
+  "baseline_jsonl": "/home/erikg/worktrees/sxgc/pi-worktree-9e648438-1b2f-4af0-bd37-018dffc9aad7-s0-0/gates/receipts/architecture-b/token-space-index/a10-global-xstk2-gate-w122/query/k0_direct_mode2_query.jsonl",
+  "baseline_records": 86,
+  "normalized_equal": true,
+  "normalized_sha256_baseline": "e9afcb8752f0862712d81ad67f2391531585974653cd6e6be67a58d9ac460192",
+  "normalized_sha256_opt": "e9afcb8752f0862712d81ad67f2391531585974653cd6e6be67a58d9ac460192",
+  "occurrences_equal": true,
+  "opt_records": 86,
+  "schema_errors_opt": 0
+ },
+ "a10_sidecar_vs_w122_accepted": {
+  "accounting_errors_opt": 0,
+  "baseline_jsonl": "/home/erikg/worktrees/sxgc/pi-worktree-9e648438-1b2f-4af0-bd37-018dffc9aad7-s0-0/gates/receipts/architecture-b/token-space-index/a10-global-xstk2-gate-w122/query/k0_direct_mode2_query_tier1_sidecar.jsonl",
+  "baseline_records": 86,
+  "normalized_equal": true,
+  "normalized_sha256_baseline": "0d3164a8f706dfca320b24ad3c1a111e58a7f23c480656e666729b4043de92e5",
+  "normalized_sha256_opt": "0d3164a8f706dfca320b24ad3c1a111e58a7f23c480656e666729b4043de92e5",
+  "occurrences_equal": true,
+  "opt_records": 86,
+  "schema_errors_opt": 0
+ },
+ "a3_direct_vs_base_binary": {
+  "accounting_errors_opt": 0,
+  "baseline_jsonl": "/mnt/nvme2n1/erikg/w131-p4-scratch/a3_xsa-baseline.jsonl",
+  "baseline_records": 36,
+  "normalized_equal": true,
+  "normalized_sha256_baseline": "1f8e21e873379acaca269f7010f642644db42a0ef484776cc78e33c40ddd2ac6",
+  "normalized_sha256_opt": "1f8e21e873379acaca269f7010f642644db42a0ef484776cc78e33c40ddd2ac6",
+  "occurrences_equal": true,
+  "opt_records": 36,
+  "schema_errors_opt": 0
+ },
+ "m100_direct_vs_base_binary": {
+  "accounting_errors_opt": 0,
+  "baseline_jsonl": "/mnt/nvme2n1/erikg/w131-p4-scratch/m100_bench_xsa-baseline.jsonl",
+  "baseline_records": 11,
+  "normalized_equal": true,
+  "normalized_sha256_baseline": "6110361f5c6ed4179c34bd76a44ff44ee9513ce9cdbfba147cce72a947e00d25",
+  "normalized_sha256_opt": "6110361f5c6ed4179c34bd76a44ff44ee9513ce9cdbfba147cce72a947e00d25",
+  "occurrences_equal": true,
+  "opt_records": 11,
+  "schema_errors_opt": 0
+ }
+}

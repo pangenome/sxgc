@@ -1,0 +1,5498 @@
+{
+ "blocker": "whole-product path-unification guard forbidden_count > 0 due to pre-existing non-XSTK2 byte-path/legacy/env/CRC hits; no broad byte change is authorized in W104; XSTK2 new modules have no class-iii hits beyond declared literal refusal adapters, and this receipt does NOT claim accepted",
+ "build_pfp_target_census_threshold": {
+  "note": "build_pfp.rs rank_tape alphabet/n>=16 threshold removed; residual product tape_size_threshold hits are pre-existing non-ordering byte-format/env exceptions (including xsa/runtime/bit6/sxi_format.hpp CRC byte loop) and remain blockers",
+  "remaining_alphabet_or_n16_hits": [],
+  "remaining_tape_size_threshold_hits_product_wide": [
+   {
+    "classification": "ii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4410,
+    "pattern": "tape_size_threshold",
+    "register_id": "EX-T3-VOCAB-BUCKETS",
+    "text": "let bucket_vocab = !typed && (a.bucket_vocab || (n >= (8u64 << 30) && bucket_fits));"
+   },
+   {
+    "classification": "ii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4416,
+    "pattern": "tape_size_threshold",
+    "register_id": "EX-T3-VOCAB-BUCKETS",
+    "text": "} else if !a.bucket_vocab && n >= (8u64 << 30) {"
+   },
+   {
+    "classification": "ii",
+    "env_name": null,
+    "file": "xsa/src/scratchgov.rs",
+    "line": 333,
+    "pattern": "tape_size_threshold",
+    "register_id": "EX-T3-VOCAB-BUCKETS",
+    "text": "std::cmp::max(8u64 << 30, knob_arm / 20)"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/sxi_format.hpp",
+    "line": 26,
+    "pattern": "tape_size_threshold",
+    "register_id": "EX-F3-ALPHABET-BRANCH",
+    "text": "while(n>=16){"
+   }
+  ],
+  "removed": true
+ },
+ "modified_files_residual": {
+  "class_iii_hits": [
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 41,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "xsa build --agc ARCHIVE -o INDEX [-T DIR] [-j N] [-m SIZE] [--shards N] [-v]"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 56,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "flag.  Explicit legacy controls (--shards/--scanners/"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 57,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "--consumers, --naming=typed, XSA_M20_LOOKUPS) are refused"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 57,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "--consumers, --naming=typed, XSA_M20_LOOKUPS) are refused"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 59,
+    "pattern": "legacy_route",
+    "register_id": "EX-F8-LEGACY-ROUTE",
+    "text": "compatibility adapters retain the legacy row pipe."
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 98,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "--naming=typed        retired legacy row-pipe naming for RAW builds (refused by"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 102,
+    "pattern": "legacy_route",
+    "register_id": "EX-F6-HASH-SPLIT",
+    "text": "--naming=hash-split   experimental byte-phrase naming; ID recursion is unchanged"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 103,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "--consumers C         retired legacy row-pipe control for RAW builds (refused by"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 105,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "--scanners K          retired legacy row-pipe control for RAW builds (refused by"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 107,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "--shards N            retired legacy row/shard control for RAW builds (refused by"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 109,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "--range-summaries     retired legacy row/shard control for RAW builds (refused by"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 112,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "(1..=256, C <= N, default: N); requires --shards N > 1;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 114,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "--shard-memory SIZE   for --shards above 1: the memory share of ONE shard"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 118,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "-K, --bands N         DEPRECATED spelling of --shards; accepted, and warns once"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_SA_STRIDE",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 186,
+    "pattern": "env_toggle",
+    "register_id": "EX-F5-SA-STRIDE",
+    "text": "let Some(text) = std::env::var_os(\"XSA_SA_STRIDE\") else {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_SA_STRIDE",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 186,
+    "pattern": "internal_env",
+    "register_id": "EX-F5-SA-STRIDE",
+    "text": "let Some(text) = std::env::var_os(\"XSA_SA_STRIDE\") else {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 193,
+    "pattern": "internal_env",
+    "register_id": "EX-F5-SA-STRIDE",
+    "text": "\"XSA_SA_STRIDE must be a decimal exponent in {SA_STRIDE_MIN}..={SA_STRIDE_MAX} \\"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 415,
+    "pattern": "legacy_route",
+    "register_id": "EX-F8-LEGACY-ROUTE",
+    "text": "if !raw_source { return Ok((BuildRoute::Legacy, \"source_not_raw\")); }"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 417,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(Fail::Run(\"raw builds run the unconditional range-native fast stack; --shards/--bands selects the retired legacy row pipe\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 420,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(Fail::Run(\"raw builds run the unconditional range-native fast stack; --range-summaries selects the retired legacy row pipe\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 423,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(Fail::Run(\"raw builds run the unconditional range-native fast stack; --scanners selects the retired legacy row pipe\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 426,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(Fail::Run(\"raw builds run the unconditional range-native fast stack; --consumers selects the retired legacy row pipe\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 429,
+    "pattern": "legacy_route",
+    "register_id": "EX-F8-LEGACY-ROUTE",
+    "text": "return Err(Fail::Run(\"raw builds run the unconditional range-native fast stack; explicit XSA_M20_LOOKUPS selects the retired legacy row pipe\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 429,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "return Err(Fail::Run(\"raw builds run the unconditional range-native fast stack; explicit XSA_M20_LOOKUPS selects the retired legacy row pipe\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 431,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "if a.naming == Naming::Typed {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 432,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "return Err(Fail::Run(\"raw builds run the unconditional range-native fast stack; --naming=typed selects the retired legacy row pipe\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1062,
+    "pattern": "legacy_route",
+    "register_id": "EX-F6-HASH-SPLIT",
+    "text": "Some(\"hash-split\") => Naming::HashSplit,"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1063,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "Some(\"typed\") => Naming::Typed,"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1077,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"--shards\" | \"-K\" | \"--bands\" => {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1078,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "if name != \"--shards\" {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1079,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "deprecated_spelling(\"--bands/-K is now --shards\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1081,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "let v = value(\"--shards\")?;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1083,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "let n = v.trim().parse::<i64>().map_err(|_| usage(format!(\"argument --shards: invalid int value: '{v}'\")))?;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1085,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(usage(format!(\"argument --shards: {n} is not 1..={MAX_SHARDS} shards\")));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1118,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "if naming == Naming::Typed {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1120,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "if present { return Err(usage(format!(\"--naming=typed requires --pfp RAW and cannot be used with {flag}\"))); }"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1122,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "} else if typed_scratch.is_some() { return Err(usage(\"--typed-scratch requires --naming=typed\".into())); }"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1214,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(usage(\"--consumers selects the unsharded stream; omit it with --shards > 1\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1217,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(usage(\"--shard-concurrency/--shard-memory require --shards N > 1\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1225,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"--range-summaries requires --shards N > 1: a single shard has no cross-range carry to build\""
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1231,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"--range-summaries is only for the --shards N > 1 row-split route; it cannot be combined with --consumers or --scanners\""
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1388,
+    "pattern": "legacy_route",
+    "register_id": "EX-F6-HASH-SPLIT",
+    "text": "|| commands[index].get(1).is_some_and(|s| s == \"--naming=hash-split\"))"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1565,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "(\"tape_format\".into(), \"XSCIDS01\".into()),"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1566,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "(\"inverse_format\".into(), \"XSCINV01\".into()),"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1778,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"the row producer split the stream into {} shard(s) over {total} rows, but --shards {bands} asks for \\"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 2993,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(Fail::Usage(format!(\"--shard-concurrency {asked} is not 1..={bands} (shards in flight cannot exceed the --shards split)\")));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3129,
+    "pattern": "internal_env",
+    "register_id": "EX-F5-SA-STRIDE",
+    "text": "\"build --pfp: m11 sampled-SA stride 1/{} (XSA_SA_STRIDE={sa_stride})\","
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_ROWS",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3307,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let mut ctx_env = vec![(\"XSA_CTX_ROWS\", format!(\"{first_row}:{}\", first_row + count).into())];"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3310,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "ctx_env.push((\"XSA_M20_LOOKUPS\", \"sideband\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_SA_STRIDE",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3350,
+    "pattern": "internal_env",
+    "register_id": "EX-F5-SA-STRIDE",
+    "text": "env: vec![(\"XSA_SA_STRIDE\", sa_stride.to_string().into())],"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_M20_LOOKUPS",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3977,
+    "pattern": "env_toggle",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "let mode_requested = std::env::var_os(\"XSA_M20_LOOKUPS\").is_some();"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3977,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "let mode_requested = std::env::var_os(\"XSA_M20_LOOKUPS\").is_some();"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3988,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "return Err(Fail::Usage(\"XSA_M20_LOOKUPS=profile/bucket requires the single pipe (no consumers, scanners or shards)\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3993,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "return Err(Fail::Usage(\"XSA_M20_LOOKUPS=carry requires shard ranges (no consumers or scanners)\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3997,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(Fail::Usage(\"XSA_M20_LOOKUPS=sideband requires --shards N > 1 (no consumers or scanners)\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3997,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "return Err(Fail::Usage(\"XSA_M20_LOOKUPS=sideband requires --shards N > 1 (no consumers or scanners)\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_TOOLS",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4086,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let tools = match std::env::var_os(\"XSA_PFP_TOOLS\") {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_TOOLS",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4086,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let tools = match std::env::var_os(\"XSA_PFP_TOOLS\") {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_KEEP_COLUMNS",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4127,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "std::env::set_var(\"XSA_PFP_KEEP_COLUMNS\", \"1\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CHECKPOINT_JOURNAL",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4138,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "std::env::set_var(\"XSA_CHECKPOINT_JOURNAL\", &journal_at);"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4140,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "columns::refuse_legacy_columns(&cols)?;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4168,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "let typed = a.naming == Naming::Typed;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4196,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "(\"tape_format\".into(), \"XSCIDS01\".into()),"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4199,
+    "pattern": "legacy_route",
+    "register_id": "EX-F6-HASH-SPLIT",
+    "text": "Naming::HashSplit => vec!["
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4201,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "(\"tape_format\".into(), \"XSCIDS01\".into()),"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4204,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "Naming::Typed => vec![(\"naming\".into(), \"typed\".into()), (\"typed_sha256\".into(), sha256_file(&typed_bin)?)],"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4216,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "(\"tape_format\".to_string(), \"XSCIDS01\".to_string()),"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4217,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "(\"inverse_format\".to_string(), \"XSCINV01\".to_string()),"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4334,
+    "pattern": "legacy_route",
+    "register_id": "EX-F6-HASH-SPLIT",
+    "text": "if a.naming == Naming::HashSplit { cmd.push(\"--naming=hash-split\".into()); }"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_CUT_INSIDE_RUN",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4510,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if std::env::var(\"XSA_PFP_CUT_INSIDE_RUN\").as_deref() == Ok(\"1\") {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_CUT_INSIDE_RUN",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4510,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if std::env::var(\"XSA_PFP_CUT_INSIDE_RUN\").as_deref() == Ok(\"1\") {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4535,
+    "pattern": "legacy_route",
+    "register_id": "EX-F8-LEGACY-ROUTE",
+    "text": "let unit = emit_params.iter().find(|(k,_)| k == \"unit\").map(|(_,v)| v.as_str()).unwrap_or(\"legacy-container\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_ROWS",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5216,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let range = std::env::var(\"XSA_CTX_ROWS\").ok();"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_ROWS",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5216,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let range = std::env::var(\"XSA_CTX_ROWS\").ok();"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5217,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let bad = |v: &str| io::Error::new(io::ErrorKind::InvalidData, format!(\"XSA_CTX_ROWS={v}\"));"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_TAIL",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5245,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let tail_contract = std::env::var(\"XSA_CTX_TAIL\").ok();"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_TAIL",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5245,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let tail_contract = std::env::var(\"XSA_CTX_TAIL\").ok();"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5251,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "\"stream-context: unsupported XSA_CTX_TAIL {other} (expected {TAIL_CONTRACT_V2})\""
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5258,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "\"stream-context: XSA_CTX_TAIL {TAIL_CONTRACT_V2} requires XSA_CTX_ROWS\""
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5263,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "\"stream-context: XSA_CTX_TAIL {TAIL_CONTRACT_V2} supports only direct/sideband lookups\""
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_SIDEBAND_FD",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5291,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let fd_env = std::env::var_os(\"XSA_CTX_SIDEBAND_FD\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_SIDEBAND",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5292,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let path = std::env::var_os(\"XSA_CTX_SIDEBAND\")"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_SIDEBAND",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5293,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": ".or_else(|| std::env::var_os(\"XSA_PFP_SIDEBAND\"));"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_MERGE_IN",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5366,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "match std::env::var_os(\"XSA_CTX_MERGE_IN\") {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "W78B_TOKENIZER_JSON",
+    "file": "xsa/src/token_tokenizer.rs",
+    "line": 2930,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let tok = std::env::var(\"W78B_TOKENIZER_JSON\").unwrap_or_else(|_| {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "W78B_TOKENIZER_CONFIG",
+    "file": "xsa/src/token_tokenizer.rs",
+    "line": 2933,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let cfg = std::env::var(\"W78B_TOKENIZER_CONFIG\").unwrap_or_else(|_| {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "W78B_A3_MANIFEST",
+    "file": "xsa/src/token_tokenizer.rs",
+    "line": 2944,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "PathBuf::from(std::env::var(\"W78B_A3_MANIFEST\").unwrap_or_else(|_| {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "W78B_EVIDENCE_OUT",
+    "file": "xsa/src/token_tokenizer.rs",
+    "line": 3759,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let Ok(out_path) = std::env::var(\"W78B_EVIDENCE_OUT\") else {"
+   }
+  ],
+  "files": [
+   "xsa/src/token_tokenizer.rs",
+   "xsa/src/build_pfp.rs"
+  ],
+  "note": "token_tokenizer.rs retains 4 pre-existing test-harness env_toggle hits identical to W101 baseline; build_pfp.rs retains pre-existing byte-path controls"
+ },
+ "new_xstk2_modules": {
+  "classification_i_refusal_adapters": 82,
+  "classification_iii": [],
+  "files": [
+   "xsa/src/xstk2.rs",
+   "xsa/src/symbol_expansion.rs",
+   "xsa/src/token_build.rs",
+   "xsa/src/token_view.rs"
+  ],
+  "hits_total": 82,
+  "unregistered": []
+ },
+ "schema": "sxgc-w104-product-guard-evidence-v1",
+ "whole_product_guard": {
+  "baseline_w101": {
+   "by_class": {
+    "i": 130,
+    "ii": 147,
+    "iii": 560,
+    "unregistered": 0
+   },
+   "forbidden_count": 560,
+   "hits_total": 837,
+   "scanned_files": 191,
+   "source": "/home/erikg/worktrees/sxgc/pi-worktree-a105e20b-e4f4-44a3-a680-87bed7f59285-s0-0/gates/receipts/architecture-b/token-space-index/format-guard-w101/guard_report.json"
+  },
+  "by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "forbidden_count": 370,
+  "hits_total": 642,
+  "residual_forbidden_grouped": [
+   {
+    "classification": "iii",
+    "count": 45,
+    "examples": [
+     {
+      "line": 41,
+      "text": "xsa build --agc ARCHIVE -o INDEX [-T DIR] [-j N] [-m SIZE] [--shards N] [-v]"
+     },
+     {
+      "line": 56,
+      "text": "flag.  Explicit legacy controls (--shards/--scanners/"
+     },
+     {
+      "line": 57,
+      "text": "--consumers, --naming=typed, XSA_M20_LOOKUPS) are refused"
+     }
+    ],
+    "file": "xsa/src/build_pfp.rs",
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS"
+   },
+   {
+    "classification": "iii",
+    "count": 26,
+    "examples": [
+     {
+      "line": 48,
+      "text": "using rowfinish::RepairLedgerMode;"
+     },
+     {
+      "line": 6502,
+      "text": "RepairLedgerMode ledger_mode = RepairLedgerMode::Off;"
+     },
+     {
+      "line": 6514,
+      "text": "RepairLedgerMode lm = RepairLedgerMode::Off)"
+     }
+    ],
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER"
+   },
+   {
+    "classification": "iii",
+    "count": 25,
+    "examples": [
+     {
+      "line": 4697,
+      "text": "const char* fast_env = std::getenv(\"BOUNDARY_FAST_EDGES\");"
+     },
+     {
+      "line": 5932,
+      "text": "const char* ov = std::getenv(\"ONE_EXPANSION_VERIFY_WIRES\");"
+     },
+     {
+      "line": 6076,
+      "text": "const char* oe_verify_env = std::getenv(\"ONE_EXPANSION_VERIFY_WIRES\");"
+     }
+    ],
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 18,
+    "examples": [
+     {
+      "line": 4697,
+      "text": "const char* fast_env = std::getenv(\"BOUNDARY_FAST_EDGES\");"
+     },
+     {
+      "line": 4700,
+      "text": "\"BOUNDARY_FAST_EDGES is only for ordinary fresh/continued job edges\");"
+     },
+     {
+      "line": 5932,
+      "text": "const char* ov = std::getenv(\"ONE_EXPANSION_VERIFY_WIRES\");"
+     }
+    ],
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 18,
+    "examples": [
+     {
+      "line": 826,
+      "text": "if let Some(value) = std::env::var_os(\"XSA_WAVE_KEY_BYTES\") {"
+     },
+     {
+      "line": 1181,
+      "text": "let pos_budget_bytes = std::env::var(\"XSA_SUBDIV_POSITION_BUDGET_BYTES\").ok()"
+     },
+     {
+      "line": 1282,
+      "text": "audit: std::env::var(\"XSA_SCRATCH_AUDIT\").map(|v| v == \"1\").unwrap_or(false),"
+     }
+    ],
+    "file": "xsa/src/chain.rs",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 15,
+    "examples": [
+     {
+      "line": 677,
+      "text": "if (const char* wb = std::getenv(\"XSA_FINISH_CORPUS_WINDOW_BYTES\")) {"
+     },
+     {
+      "line": 1017,
+      "text": "const char* e = std::getenv(\"XSA_FINISH_CACHE_JOURNAL\");"
+     },
+     {
+      "line": 1053,
+      "text": "const char* e = std::getenv(\"XSA_FINISH_HYGIENE\");"
+     }
+    ],
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 15,
+    "examples": [
+     {
+      "line": 5483,
+      "text": "static bool fused_oversize_range_supported(const finiteemit::Emit& emit, u64 slots,"
+     },
+     {
+      "line": 9034,
+      "text": "const bool fused_single = one_expansion::env_enabled(\"ONE_EXPANSION_FUSED_OVERSIZE\") && K == 1;"
+     },
+     {
+      "line": 9035,
+      "text": "const bool fused_multi = one_expansion::env_enabled(\"ONE_EXPANSION_FUSED_MULTIRANGE\") &&"
+     }
+    ],
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "pattern": "fallback_path",
+    "register_id": "EX-F10-FUSED-PROTOS"
+   },
+   {
+    "classification": "iii",
+    "count": 15,
+    "examples": [
+     {
+      "line": 186,
+      "text": "let Some(text) = std::env::var_os(\"XSA_SA_STRIDE\") else {"
+     },
+     {
+      "line": 193,
+      "text": "\"XSA_SA_STRIDE must be a decimal exponent in {SA_STRIDE_MIN}..={SA_STRIDE_MAX} \\"
+     },
+     {
+      "line": 3129,
+      "text": "\"build --pfp: m11 sampled-SA stride 1/{} (XSA_SA_STRIDE={sa_stride})\","
+     }
+    ],
+    "file": "xsa/src/build_pfp.rs",
+    "pattern": "internal_env",
+    "register_id": "EX-F5-SA-STRIDE"
+   },
+   {
+    "classification": "iii",
+    "count": 12,
+    "examples": [
+     {
+      "line": 499,
+      "text": "if (const char* oe_env = std::getenv(\"ONE_EXPANSION_PROTOTYPE\")) {"
+     },
+     {
+      "line": 547,
+      "text": "if (const char* forced = std::getenv(\"RANGE_NATIVE_PLAN_TARGET\")) {"
+     },
+     {
+      "line": 576,
+      "text": "const char* postings_env = std::getenv(\"RANGE_NATIVE_POSTINGS\");"
+     }
+    ],
+    "file": "xsa/runtime/pfp/range_native.cpp",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 11,
+    "examples": [
+     {
+      "line": 42,
+      "text": "enum class RepairLedgerMode { Off, Memory, Compact };"
+     },
+     {
+      "line": 44,
+      "text": "inline const char* repair_ledger_mode_name(RepairLedgerMode m) {"
+     },
+     {
+      "line": 46,
+      "text": "case RepairLedgerMode::Off: return \"off\";"
+     }
+    ],
+    "file": "xsa/runtime/bit6/repair_ledger.hpp",
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER"
+   },
+   {
+    "classification": "iii",
+    "count": 10,
+    "examples": [
+     {
+      "line": 186,
+      "text": "let Some(text) = std::env::var_os(\"XSA_SA_STRIDE\") else {"
+     },
+     {
+      "line": 3977,
+      "text": "let mode_requested = std::env::var_os(\"XSA_M20_LOOKUPS\").is_some();"
+     },
+     {
+      "line": 4086,
+      "text": "let tools = match std::env::var_os(\"XSA_PFP_TOOLS\") {"
+     }
+    ],
+    "file": "xsa/src/build_pfp.rs",
+    "pattern": "env_toggle",
+    "register_id": "EX-F5-SA-STRIDE"
+   },
+   {
+    "classification": "iii",
+    "count": 9,
+    "examples": [
+     {
+      "line": 1015,
+      "text": "\"corpusv2: the manifest of {} has no source_access.shards_dir; pass --shards DIR\","
+     },
+     {
+      "line": 1280,
+      "text": "\"xsa corpus --v2-meta --shards {} --out {}{}{}\","
+     },
+     {
+      "line": 1955,
+      "text": "\"--shards\" if i + 1 < args.len() => {"
+     }
+    ],
+    "file": "xsa/src/corpusv2.rs",
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS"
+   },
+   {
+    "classification": "iii",
+    "count": 8,
+    "examples": [
+     {
+      "line": 1122,
+      "text": "let shard_dir = PathBuf::from(&a.shards);"
+     },
+     {
+      "line": 1123,
+      "text": "let shards = shard_list(&shard_dir);"
+     },
+     {
+      "line": 1128,
+      "text": "let sums = read_sha256sums(&shard_dir);"
+     }
+    ],
+    "file": "xsa/src/pilemap.rs",
+    "pattern": "shard_dir_virtual_base",
+    "register_id": "EX-W101-SHARD-DIR-VIRTUAL-BASE"
+   },
+   {
+    "classification": "iii",
+    "count": 7,
+    "examples": [
+     {
+      "line": 1109,
+      "text": "const bool oe_proto = chi_only && std::getenv(\"ONE_EXPANSION_RANGE_ID\") != nullptr;"
+     },
+     {
+      "line": 1114,
+      "text": "const char* fw = std::getenv(\"XSA_PFP_FRAGMENT_WRITER\");"
+     },
+     {
+      "line": 1146,
+      "text": "{ const char* fw = std::getenv(\"XSA_PFP_FRAGMENT_WRITER\");"
+     }
+    ],
+    "file": "xsa/runtime/bit6/stream_finish.hpp",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 7,
+    "examples": [
+     {
+      "line": 499,
+      "text": "const char* s=std::getenv(\"PFP_PARALLEL_ROUTE_REFINE\");"
+     },
+     {
+      "line": 646,
+      "text": "if(const char* s=std::getenv(\"PFP_ROUTE_LOOKAHEAD\"))lookahead_control(\"lookahead\",s,L,PARALLEL_LOOKAHEAD_MAX);"
+     },
+     {
+      "line": 647,
+      "text": "if(const char* g=std::getenv(\"PFP_ROUTE_LOOKAHEAD_GENERATIONS\"))lookahead_control(\"lookahead_generations\",g,G,PARALLEL_LOOKAHEAD_GENERATIONS);"
+     }
+    ],
+    "file": "xsa/runtime/rolling/finite_route64.hpp",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 7,
+    "examples": [
+     {
+      "line": 57,
+      "text": "--consumers, --naming=typed, XSA_M20_LOOKUPS) are refused"
+     },
+     {
+      "line": 429,
+      "text": "return Err(Fail::Run(\"raw builds run the unconditional range-native fast stack; explicit XSA_M20_LOOKUPS selects the retired legacy row pipe\".into()));"
+     },
+     {
+      "line": 3310,
+      "text": "ctx_env.push((\"XSA_M20_LOOKUPS\", \"sideband\".into()));"
+     }
+    ],
+    "file": "xsa/src/build_pfp.rs",
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS"
+   },
+   {
+    "classification": "iii",
+    "count": 7,
+    "examples": [
+     {
+      "line": 1565,
+      "text": "(\"tape_format\".into(), \"XSCIDS01\".into()),"
+     },
+     {
+      "line": 1566,
+      "text": "(\"inverse_format\".into(), \"XSCINV01\".into()),"
+     },
+     {
+      "line": 4140,
+      "text": "columns::refuse_legacy_columns(&cols)?;"
+     }
+    ],
+    "file": "xsa/src/build_pfp.rs",
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS"
+   },
+   {
+    "classification": "iii",
+    "count": 6,
+    "examples": [
+     {
+      "line": 2130,
+      "text": "const char* lookup_mode=std::getenv(\"XSA_M20_LOOKUPS\");"
+     },
+     {
+      "line": 2132,
+      "text": "const char* sideband_env=std::getenv(\"XSA_PFP_SIDEBAND\");"
+     },
+     {
+      "line": 2157,
+      "text": "const char* funnel_env=std::getenv(\"XSA_PFP_ROW_FUNNEL\");"
+     }
+    ],
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "pattern": "env_toggle",
+    "register_id": "EX-F11-M20-LOOKUPS"
+   },
+   {
+    "classification": "iii",
+    "count": 5,
+    "examples": [
+     {
+      "line": 303,
+      "text": "const char* e = std::getenv(\"BIN_LEAF_STAGE_FORCE\");"
+     },
+     {
+      "line": 308,
+      "text": "const char* off = std::getenv(\"BIN_LEAF_STAGE\");"
+     },
+     {
+      "line": 310,
+      "text": "const char* e = std::getenv(\"BIN_LEAF_STAGE_BYTES\");"
+     }
+    ],
+    "file": "xsa/runtime/bit6/binbwt_slice.h",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 5,
+    "examples": [
+     {
+      "line": 587,
+      "text": "{\"XSA_CTX_ROWS\", rows_arg},"
+     },
+     {
+      "line": 588,
+      "text": "{\"XSA_CTX_TAIL\", \"xsa-range-tail-v2\"},"
+     },
+     {
+      "line": 592,
+      "text": "{\"XSA_CTX_ROWS\", rows_arg},"
+     }
+    ],
+    "file": "xsa/runtime/pfp/job_order_pipeline.hpp",
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 5,
+    "examples": [
+     {
+      "line": 8,
+      "text": "pub const IDS_MAGIC: &[u8; 8] = b\"XSCIDS01\";"
+     },
+     {
+      "line": 10,
+      "text": "pub const INV_MAGIC: &[u8; 8] = b\"XSCINV01\";"
+     },
+     {
+      "line": 38,
+      "text": "\"PFP_COLUMN_REFUSED name=parse.u64 field=format_magic expected=XSCIDS01 legacy_u64_tape=retired\"));"
+     }
+    ],
+    "file": "xsa/src/build_pfp/columns.rs",
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS"
+   },
+   {
+    "classification": "iii",
+    "count": 5,
+    "examples": [
+     {
+      "line": 170,
+      "text": "\"--shards\" if i + 1 < args.len() => {"
+     },
+     {
+      "line": 225,
+      "text": "\"--shards\" if i + 1 < args.len() => {"
+     },
+     {
+      "line": 254,
+      "text": "\"xsa corpus --pile-map --out <dir> [--pile FILE] [--shards DIR] [--limit-bytes N]\\n\\"
+     }
+    ],
+    "file": "xsa/src/corpus.rs",
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS"
+   },
+   {
+    "classification": "iii",
+    "count": 4,
+    "examples": [
+     {
+      "line": 2175,
+      "text": "const char* inside=std::getenv(\"XSA_PFP_CUT_INSIDE_RUN\");"
+     },
+     {
+      "line": 2177,
+      "text": "\"XSA_PFP_ROW_FUNNEL=parallel does not support XSA_PFP_CUT_INSIDE_RUN (the control path refuses this cut)\");"
+     },
+     {
+      "line": 2220,
+      "text": "{ const char* keep=std::getenv(\"XSA_PFP_KEEP_COLUMNS\"); if (!keep || *keep!='1')"
+     }
+    ],
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 4,
+    "examples": [
+     {
+      "line": 180,
+      "text": "if (const char* s = std::getenv(\"PFP_ROUTE_CONSTRUCTION_PAGES\")) {"
+     },
+     {
+      "line": 183,
+      "text": "if (const char* s = std::getenv(\"PFP_ROUTE_CONSTRUCTION_CREDIT\")) {"
+     },
+     {
+      "line": 186,
+      "text": "if (const char* s = std::getenv(\"PFP_ROUTE_CONSTRUCTION_WORK_CREDIT\")) {"
+     }
+    ],
+    "file": "xsa/runtime/rolling/paged_construction_route.hpp",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 4,
+    "examples": [
+     {
+      "line": 133,
+      "text": "const char* s = std::getenv(\"PFP_PAGED_ROUTE_DIRECTORY\");"
+     },
+     {
+      "line": 142,
+      "text": "if (const char* s = std::getenv(\"PFP_ROUTE_DIRECTORY_PAGES\"))"
+     },
+     {
+      "line": 144,
+      "text": "if (const char* s = std::getenv(\"PFP_ROUTE_DIRECTORY_CREDIT\")) {"
+     }
+    ],
+    "file": "xsa/runtime/rolling/paged_route_directory.hpp",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 4,
+    "examples": [
+     {
+      "line": 2930,
+      "text": "let tok = std::env::var(\"W78B_TOKENIZER_JSON\").unwrap_or_else(|_| {"
+     },
+     {
+      "line": 2933,
+      "text": "let cfg = std::env::var(\"W78B_TOKENIZER_CONFIG\").unwrap_or_else(|_| {"
+     },
+     {
+      "line": 2944,
+      "text": "PathBuf::from(std::env::var(\"W78B_A3_MANIFEST\").unwrap_or_else(|_| {"
+     }
+    ],
+    "file": "xsa/src/token_tokenizer.rs",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 3,
+    "examples": [
+     {
+      "line": 55,
+      "text": "\"ID parse.u64 format: expected XSCIDS01 packed header (legacy u64 tape refused)\");"
+     },
+     {
+      "line": 60,
+      "text": "\"ID inverse format: expected XSCINV01 packed header (legacy u64 inverse refused)\");"
+     },
+     {
+      "line": 167,
+      "text": "\"lower parse.u64 format: expected XSCIDS01 packed header (legacy u64 tape refused)\");"
+     }
+    ],
+    "file": "xsa/runtime/pfp/lift.cpp",
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS"
+   },
+   {
+    "classification": "iii",
+    "count": 3,
+    "examples": [
+     {
+      "line": 2103,
+      "text": "\" [XSA_M20_LOOKUPS=sideband XSA_PFP_SIDEBAND=PATH])\");"
+     },
+     {
+      "line": 2130,
+      "text": "const char* lookup_mode=std::getenv(\"XSA_M20_LOOKUPS\");"
+     },
+     {
+      "line": 2139,
+      "text": "check(sideband_mode && !sideband_base.empty(),\"single-stream sideband needs XSA_M20_LOOKUPS=sideband and XSA_PFP_SIDEBAND=PATH\");"
+     }
+    ],
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS"
+   },
+   {
+    "classification": "iii",
+    "count": 3,
+    "examples": [
+     {
+      "line": 51,
+      "text": "const char* s=std::getenv(\"PFP_WIDE_LANE_ACCOUNTING\");"
+     },
+     {
+      "line": 61,
+      "text": "const char* fused_m=std::getenv(\"ONE_EXPANSION_FUSED_MULTIRANGE\");"
+     },
+     {
+      "line": 62,
+      "text": "const char* fused_o=std::getenv(\"ONE_EXPANSION_FUSED_OVERSIZE\");"
+     }
+    ],
+    "file": "xsa/runtime/rolling/wide_lane_accounting.hpp",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 237,
+      "text": "const char* v = std::getenv(name);"
+     },
+     {
+      "line": 260,
+      "text": "const char* e = std::getenv(\"PFP_COMPRESSED_CHI_CHUNKS\");"
+     }
+    ],
+    "file": "xsa/runtime/bit6/chi_witness_chunks.hpp",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 4329,
+      "text": "const char* e = getenv(\"XSA_SA_STRIDE\");"
+     },
+     {
+      "line": 4335,
+      "text": "\"XSA_SA_STRIDE must be a decimal exponent in [\" + std::to_string(PF_SA_STRIDE_MIN) +"
+     }
+    ],
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "pattern": "internal_env",
+    "register_id": "EX-F5-SA-STRIDE"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 21,
+      "text": "constexpr char IDS_MAGIC[9]  = \"XSCIDS01\";"
+     },
+     {
+      "line": 22,
+      "text": "constexpr char INV_MAGIC[9]  = \"XSCINV01\";"
+     }
+    ],
+    "file": "xsa/runtime/pfp/columns.hpp",
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 589,
+      "text": "{\"XSA_M20_LOOKUPS\", \"sideband\"},"
+     },
+     {
+      "line": 594,
+      "text": "{\"XSA_M20_LOOKUPS\", \"direct\"}};"
+     }
+    ],
+    "file": "xsa/runtime/pfp/job_order_pipeline.hpp",
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 769,
+      "text": "bool split=argc==7 && std::string_view(argv[1])==\"--naming=hash-split\";"
+     },
+     {
+      "line": 770,
+      "text": "check(argc==6 || ids || split,\"usage: pfp_parse [ids|--naming=hash-split] INPUT EMPTY_DIR WORKERS SORT_BYTES SCRATCH_BYTES\");"
+     }
+    ],
+    "file": "xsa/runtime/pfp/parse.cpp",
+    "pattern": "legacy_route",
+    "register_id": "EX-F6-HASH-SPLIT"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 514,
+      "text": "\"PFP parse.u64 format: expected XSCIDS01 packed header (legacy u64 tape refused)\");"
+     },
+     {
+      "line": 522,
+      "text": "\"PFP inverse format: expected XSCINV01 packed header (legacy u64 inverse refused)\");"
+     }
+    ],
+    "file": "xsa/runtime/pfp/range_native.cpp",
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 2199,
+      "text": "check(xsacol::parse_ids_header(pth,m,k,pw),\"PFP parse.u64 format: expected XSCIDS01 packed header (legacy u64 tape refused)\");"
+     },
+     {
+      "line": 2205,
+      "text": "check(xsacol::parse_inv_header(ith,im,iw),\"PFP inverse format: expected XSCINV01 packed header (legacy u64 inverse refused)\");"
+     }
+    ],
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 1434,
+      "text": "if (const char* c = std::getenv(\"PFP_SRDIR_CACHE_PAGES\")) {"
+     },
+     {
+      "line": 1437,
+      "text": "if (const char* c = std::getenv(\"PFP_SRDIR_CREDIT\")) {"
+     }
+    ],
+    "file": "xsa/runtime/rolling/lexical_superband.hpp",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 212,
+      "text": "need(xsacol::parse_ids_header(h,im,ik,iw),\"PFP parse.u64 format: expected XSCIDS01 packed header (legacy u64 tape refused)\");"
+     },
+     {
+      "line": 422,
+      "text": "need(xsacol::parse_inv_header(ih,im,iw) && im==m && isize==xsacol::HEADER+im*U(iw),\"PFP inverse format: expected XSCINV01 packed header (legacy u64 inverse refused)\");"
+     }
+    ],
+    "file": "xsa/runtime/rolling/raw_rank_view64.hpp",
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 61,
+      "text": "const char* fused_m=std::getenv(\"ONE_EXPANSION_FUSED_MULTIRANGE\");"
+     },
+     {
+      "line": 62,
+      "text": "const char* fused_o=std::getenv(\"ONE_EXPANSION_FUSED_OVERSIZE\");"
+     }
+    ],
+    "file": "xsa/runtime/rolling/wide_lane_accounting.hpp",
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F10-FUSED-PROTOS"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 2510,
+      "text": "else if (a == \"--bands\") bandsDir = nxt();"
+     },
+     {
+      "line": 2528,
+      "text": "die(\"--corpus, --out-prefix and --bands are required\");"
+     }
+    ],
+    "file": "xsa/runtime/tools/binbwt/pfp_sort.cpp",
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 284,
+      "text": "let raw = std::env::var_os(\"PFP_ORACLE_RAW\").unwrap();"
+     },
+     {
+      "line": 285,
+      "text": "let cols = std::env::var_os(\"PFP_ORACLE_COLUMNS\").unwrap();"
+     }
+    ],
+    "file": "xsa/src/build_pfp/forward.rs",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 23,
+      "text": "match std::env::var_os(\"XSA_M20_LOOKUPS\")"
+     },
+     {
+      "line": 33,
+      "text": "\"XSA_M20_LOOKUPS expects direct, profile, bucket, carry or sideband\","
+     }
+    ],
+    "file": "xsa/src/build_pfp/m20.rs",
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 23,
+      "text": "match std::env::var_os(\"XSA_M20_LOOKUPS\")"
+     },
+     {
+      "line": 485,
+      "text": "let side_file = match std::env::var_os(\"XSA_CTX_SIDEBAND_FD\") {"
+     }
+    ],
+    "file": "xsa/src/build_pfp/m20.rs",
+    "pattern": "env_toggle",
+    "register_id": "EX-F11-M20-LOOKUPS"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 36,
+      "text": "let base = std::env::var_os(\"XDG_CACHE_HOME\").map(PathBuf::from)"
+     },
+     {
+      "line": 37,
+      "text": ".or_else(|| std::env::var_os(\"HOME\").map(|p| PathBuf::from(p).join(\".cache\")))"
+     }
+    ],
+    "file": "xsa/src/bundle.rs",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 4833,
+      "text": "\"--bands\" => a.bands = val(\"--bands\"),"
+     },
+     {
+      "line": 4861,
+      "text": "\"usage: xsa ctx-tap --bands <dir> --corpus <file> --out <payload> --n <rows> \\"
+     }
+    ],
+    "file": "xsa/src/ctx.rs",
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 1490,
+      "text": "\"xsa corpus --pile-map --pile {} --shards {} --out {}{}\","
+     },
+     {
+      "line": 1591,
+      "text": "PathBuf::from(v[\"shards_dir\"].as_str().unwrap_or_else(|| die(\"MANIFEST.json has no shards_dir; pass --shards\")))"
+     }
+    ],
+    "file": "xsa/src/pilemap.rs",
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS"
+   },
+   {
+    "classification": "iii",
+    "count": 2,
+    "examples": [
+     {
+      "line": 54,
+      "text": "match std::env::var(\"XSA_KILL_AT\") {"
+     },
+     {
+      "line": 665,
+      "text": "let plan=format!(\"PLAN n={n} corpus_sha256={corpus} remap_sha256={remap_sha} rows_per_band={} parallel_bands={} waves={} sorter_sha={} merger_sha={} finish_sha={} driver_sha={} con"
+     }
+    ],
+    "file": "xsa/src/recovery.rs",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 220,
+      "text": "if std::env::var(\"SXGC_RAW_NAMES\").is_ok() {"
+     }
+    ],
+    "file": "xsa/runtime/agc2flat/src/main.rs",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 578,
+      "text": "unsigned wbits = 0;   // packed-WM mode (open_ro_auto on a PWM1 file); 0 = legacy u64 column"
+     }
+    ],
+    "file": "xsa/runtime/bit6/cross_lcp_merge.cpp",
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 84,
+      "text": "if(const char* path=::getenv(\"XSA_CHECKPOINT_JOURNAL\")) {"
+     }
+    ],
+    "file": "xsa/runtime/bit6/durable_piece.h",
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 84,
+      "text": "const char* path=getenv(\"XSA_CHECKPOINT_JOURNAL\");if(!path)return;"
+     }
+    ],
+    "file": "xsa/runtime/bit6/finish_spool.h",
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 62,
+      "text": "const char* e = std::getenv(name);"
+     }
+    ],
+    "file": "xsa/runtime/bit6/one_expansion_capsule.hpp",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 57,
+      "text": "const char* e = std::getenv(\"PFP_REPAIR_LEDGER\");"
+     }
+    ],
+    "file": "xsa/runtime/bit6/repair_ledger.hpp",
+    "pattern": "env_toggle",
+    "register_id": "EX-F12-REPAIR-LEDGER"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 1099,
+      "text": "(void)repair_ledger_mode(); // refuse stale PFP_REPAIR_LEDGER values by name"
+     }
+    ],
+    "file": "xsa/runtime/bit6/stream_finish.hpp",
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 26,
+      "text": "while(n>=16){"
+     }
+    ],
+    "file": "xsa/runtime/bit6/sxi_format.hpp",
+    "pattern": "logical_ordering_threshold",
+    "register_id": "EX-W101-SEMANTIC-2-30-SHARD-CAP"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 26,
+      "text": "while(n>=16){"
+     }
+    ],
+    "file": "xsa/runtime/bit6/sxi_format.hpp",
+    "pattern": "tape_size_threshold",
+    "register_id": "EX-F3-ALPHABET-BRANCH"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 915,
+      "text": "const char* ov = std::getenv(\"ONE_EXPANSION_VERIFY_WIRES\");"
+     }
+    ],
+    "file": "xsa/runtime/pfp/job_order_pipeline.hpp",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 450,
+      "text": "\"pfp_parse ids input format: expected XSCIDS01 packed header (legacy u64 tape refused)\");"
+     }
+    ],
+    "file": "xsa/runtime/pfp/parse.cpp",
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 43,
+      "text": "const char* s=std::getenv(\"XSA_TYPED_MAX_LIVE_SEGMENTS\");"
+     }
+    ],
+    "file": "xsa/runtime/pfp/typed/typed_tape.cpp",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 580,
+      "text": "static bool suffix_check(){static const bool on=[](){const char* s=std::getenv(\"XSA_PFP_SUFFIX_CHECK\");return s&&*s=='1';}();return on;}"
+     }
+    ],
+    "file": "xsa/runtime/rolling/finite_emit64.hpp",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 69,
+      "text": "\"parse64 input format: expected XSCIDS01 packed header (legacy u64 tape refused)\");"
+     }
+    ],
+    "file": "xsa/runtime/rolling/parse64.cpp",
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 10,
+      "text": "const char* s = std::getenv(key);"
+     }
+    ],
+    "file": "xsa/runtime/shape_residency.hpp",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 583,
+      "text": "let gather_ab = std::env::var(\"XSA_BRANCH_GATHER\").ok().as_deref() == Some(\"1\");"
+     }
+    ],
+    "file": "xsa/src/branches.inc.rs",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 330,
+      "text": "return Err(io::Error::other(\"carry: row count does not match XSA_CTX_ROWS\"));"
+     }
+    ],
+    "file": "xsa/src/build_pfp/m20.rs",
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 1799,
+      "text": "command.env(\"XSA_CHECKPOINT_JOURNAL\", scratch.join(\"checkpoint.journal\"));"
+     }
+    ],
+    "file": "xsa/src/chain.rs",
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 3136,
+      "text": "\"--bands\".into(), s(&bands_dir.to_string_lossy()),"
+     }
+    ],
+    "file": "xsa/src/chain.rs",
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 1334,
+      "text": "let mut strict = std::env::var(\"XSA_CONSULT_STRICT\").ok().as_deref() == Some(\"1\");"
+     }
+    ],
+    "file": "xsa/src/consult.inc.rs",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 1500,
+      "text": "if std::env::var(\"XSA_DOCSTARTS_DIE_CASE\").as_deref() == Ok(case) {"
+     }
+    ],
+    "file": "xsa/src/docstarts.rs",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 850,
+      "text": "let path = match std::env::var(\"LCP_BLOCK_DUMP\") {"
+     }
+    ],
+    "file": "xsa/src/lcpruns.rs",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 425,
+      "text": "eprintln!(\"  xsa corpus --pile-map --out DIR [--pile FILE] [--shards DIR] [--limit-bytes N]\");"
+     }
+    ],
+    "file": "xsa/src/main.rs",
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 1387,
+      "text": "let piece_window = std::env::var(\"CROSS_V2_PIECE_WINDOW\").ok()"
+     }
+    ],
+    "file": "xsa/src/plan.rs",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 2316,
+      "text": "let dbg = std::env::var(\"M1_DBG\").ok().and_then(|v| v.parse::<u64>().ok()) == Some(b);"
+     }
+    ],
+    "file": "xsa/src/qlite.rs",
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 915,
+      "text": "cmd.env_remove(\"XSA_M20_LOOKUPS\");"
+     }
+    ],
+    "file": "xsa/src/range_fragment.rs",
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 553,
+      "text": ".env(\"XSA_M20_LOOKUPS\", \"direct\")"
+     }
+    ],
+    "file": "xsa/src/range_native.rs",
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS"
+   },
+   {
+    "classification": "iii",
+    "count": 1,
+    "examples": [
+     {
+      "line": 552,
+      "text": ".env(\"XSA_CTX_ROWS\", format!(\"{}:{}\", gp.first_row, gp.first_row + gp.rows))"
+     }
+    ],
+    "file": "xsa/src/range_native.rs",
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT"
+   }
+  ],
+  "residual_forbidden_hits_exact": [
+   {
+    "classification": "iii",
+    "env_name": "XSA_BRANCH_GATHER",
+    "file": "xsa/src/branches.inc.rs",
+    "line": 583,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let gather_ab = std::env::var(\"XSA_BRANCH_GATHER\").ok().as_deref() == Some(\"1\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp/columns.rs",
+    "line": 8,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "pub const IDS_MAGIC: &[u8; 8] = b\"XSCIDS01\";"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp/columns.rs",
+    "line": 10,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "pub const INV_MAGIC: &[u8; 8] = b\"XSCINV01\";"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp/columns.rs",
+    "line": 38,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "\"PFP_COLUMN_REFUSED name=parse.u64 field=format_magic expected=XSCIDS01 legacy_u64_tape=retired\"));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp/columns.rs",
+    "line": 77,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "\"PFP_COLUMN_REFUSED name=inverse field=format_magic expected=XSCINV01 legacy_u64_inverse=retired\"));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp/columns.rs",
+    "line": 98,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "pub fn refuse_legacy_columns(cols: &Path) -> Result<(), String> {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_ORACLE_RAW",
+    "file": "xsa/src/build_pfp/forward.rs",
+    "line": 284,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let raw = std::env::var_os(\"PFP_ORACLE_RAW\").unwrap();"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_ORACLE_COLUMNS",
+    "file": "xsa/src/build_pfp/forward.rs",
+    "line": 285,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let cols = std::env::var_os(\"PFP_ORACLE_COLUMNS\").unwrap();"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_M20_LOOKUPS",
+    "file": "xsa/src/build_pfp/m20.rs",
+    "line": 23,
+    "pattern": "env_toggle",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "match std::env::var_os(\"XSA_M20_LOOKUPS\")"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp/m20.rs",
+    "line": 23,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "match std::env::var_os(\"XSA_M20_LOOKUPS\")"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp/m20.rs",
+    "line": 33,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "\"XSA_M20_LOOKUPS expects direct, profile, bucket, carry or sideband\","
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp/m20.rs",
+    "line": 330,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "return Err(io::Error::other(\"carry: row count does not match XSA_CTX_ROWS\"));"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_SIDEBAND_FD",
+    "file": "xsa/src/build_pfp/m20.rs",
+    "line": 485,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let side_file = match std::env::var_os(\"XSA_CTX_SIDEBAND_FD\") {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 41,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "xsa build --agc ARCHIVE -o INDEX [-T DIR] [-j N] [-m SIZE] [--shards N] [-v]"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 56,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "flag.  Explicit legacy controls (--shards/--scanners/"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 57,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "--consumers, --naming=typed, XSA_M20_LOOKUPS) are refused"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 57,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "--consumers, --naming=typed, XSA_M20_LOOKUPS) are refused"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 59,
+    "pattern": "legacy_route",
+    "register_id": "EX-F8-LEGACY-ROUTE",
+    "text": "compatibility adapters retain the legacy row pipe."
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 98,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "--naming=typed        retired legacy row-pipe naming for RAW builds (refused by"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 102,
+    "pattern": "legacy_route",
+    "register_id": "EX-F6-HASH-SPLIT",
+    "text": "--naming=hash-split   experimental byte-phrase naming; ID recursion is unchanged"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 103,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "--consumers C         retired legacy row-pipe control for RAW builds (refused by"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 105,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "--scanners K          retired legacy row-pipe control for RAW builds (refused by"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 107,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "--shards N            retired legacy row/shard control for RAW builds (refused by"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 109,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "--range-summaries     retired legacy row/shard control for RAW builds (refused by"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 112,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "(1..=256, C <= N, default: N); requires --shards N > 1;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 114,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "--shard-memory SIZE   for --shards above 1: the memory share of ONE shard"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 118,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "-K, --bands N         DEPRECATED spelling of --shards; accepted, and warns once"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_SA_STRIDE",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 186,
+    "pattern": "env_toggle",
+    "register_id": "EX-F5-SA-STRIDE",
+    "text": "let Some(text) = std::env::var_os(\"XSA_SA_STRIDE\") else {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_SA_STRIDE",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 186,
+    "pattern": "internal_env",
+    "register_id": "EX-F5-SA-STRIDE",
+    "text": "let Some(text) = std::env::var_os(\"XSA_SA_STRIDE\") else {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 193,
+    "pattern": "internal_env",
+    "register_id": "EX-F5-SA-STRIDE",
+    "text": "\"XSA_SA_STRIDE must be a decimal exponent in {SA_STRIDE_MIN}..={SA_STRIDE_MAX} \\"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 415,
+    "pattern": "legacy_route",
+    "register_id": "EX-F8-LEGACY-ROUTE",
+    "text": "if !raw_source { return Ok((BuildRoute::Legacy, \"source_not_raw\")); }"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 417,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(Fail::Run(\"raw builds run the unconditional range-native fast stack; --shards/--bands selects the retired legacy row pipe\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 420,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(Fail::Run(\"raw builds run the unconditional range-native fast stack; --range-summaries selects the retired legacy row pipe\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 423,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(Fail::Run(\"raw builds run the unconditional range-native fast stack; --scanners selects the retired legacy row pipe\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 426,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(Fail::Run(\"raw builds run the unconditional range-native fast stack; --consumers selects the retired legacy row pipe\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 429,
+    "pattern": "legacy_route",
+    "register_id": "EX-F8-LEGACY-ROUTE",
+    "text": "return Err(Fail::Run(\"raw builds run the unconditional range-native fast stack; explicit XSA_M20_LOOKUPS selects the retired legacy row pipe\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 429,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "return Err(Fail::Run(\"raw builds run the unconditional range-native fast stack; explicit XSA_M20_LOOKUPS selects the retired legacy row pipe\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 431,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "if a.naming == Naming::Typed {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 432,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "return Err(Fail::Run(\"raw builds run the unconditional range-native fast stack; --naming=typed selects the retired legacy row pipe\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1062,
+    "pattern": "legacy_route",
+    "register_id": "EX-F6-HASH-SPLIT",
+    "text": "Some(\"hash-split\") => Naming::HashSplit,"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1063,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "Some(\"typed\") => Naming::Typed,"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1077,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"--shards\" | \"-K\" | \"--bands\" => {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1078,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "if name != \"--shards\" {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1079,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "deprecated_spelling(\"--bands/-K is now --shards\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1081,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "let v = value(\"--shards\")?;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1083,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "let n = v.trim().parse::<i64>().map_err(|_| usage(format!(\"argument --shards: invalid int value: '{v}'\")))?;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1085,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(usage(format!(\"argument --shards: {n} is not 1..={MAX_SHARDS} shards\")));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1118,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "if naming == Naming::Typed {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1120,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "if present { return Err(usage(format!(\"--naming=typed requires --pfp RAW and cannot be used with {flag}\"))); }"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1122,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "} else if typed_scratch.is_some() { return Err(usage(\"--typed-scratch requires --naming=typed\".into())); }"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1214,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(usage(\"--consumers selects the unsharded stream; omit it with --shards > 1\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1217,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(usage(\"--shard-concurrency/--shard-memory require --shards N > 1\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1225,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"--range-summaries requires --shards N > 1: a single shard has no cross-range carry to build\""
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1231,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"--range-summaries is only for the --shards N > 1 row-split route; it cannot be combined with --consumers or --scanners\""
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1388,
+    "pattern": "legacy_route",
+    "register_id": "EX-F6-HASH-SPLIT",
+    "text": "|| commands[index].get(1).is_some_and(|s| s == \"--naming=hash-split\"))"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1565,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "(\"tape_format\".into(), \"XSCIDS01\".into()),"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1566,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "(\"inverse_format\".into(), \"XSCINV01\".into()),"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 1778,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"the row producer split the stream into {} shard(s) over {total} rows, but --shards {bands} asks for \\"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 2993,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(Fail::Usage(format!(\"--shard-concurrency {asked} is not 1..={bands} (shards in flight cannot exceed the --shards split)\")));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3129,
+    "pattern": "internal_env",
+    "register_id": "EX-F5-SA-STRIDE",
+    "text": "\"build --pfp: m11 sampled-SA stride 1/{} (XSA_SA_STRIDE={sa_stride})\","
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_ROWS",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3307,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let mut ctx_env = vec![(\"XSA_CTX_ROWS\", format!(\"{first_row}:{}\", first_row + count).into())];"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3310,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "ctx_env.push((\"XSA_M20_LOOKUPS\", \"sideband\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_SA_STRIDE",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3350,
+    "pattern": "internal_env",
+    "register_id": "EX-F5-SA-STRIDE",
+    "text": "env: vec![(\"XSA_SA_STRIDE\", sa_stride.to_string().into())],"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_M20_LOOKUPS",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3977,
+    "pattern": "env_toggle",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "let mode_requested = std::env::var_os(\"XSA_M20_LOOKUPS\").is_some();"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3977,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "let mode_requested = std::env::var_os(\"XSA_M20_LOOKUPS\").is_some();"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3988,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "return Err(Fail::Usage(\"XSA_M20_LOOKUPS=profile/bucket requires the single pipe (no consumers, scanners or shards)\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3993,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "return Err(Fail::Usage(\"XSA_M20_LOOKUPS=carry requires shard ranges (no consumers or scanners)\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3997,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "return Err(Fail::Usage(\"XSA_M20_LOOKUPS=sideband requires --shards N > 1 (no consumers or scanners)\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 3997,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "return Err(Fail::Usage(\"XSA_M20_LOOKUPS=sideband requires --shards N > 1 (no consumers or scanners)\".into()));"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_TOOLS",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4086,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let tools = match std::env::var_os(\"XSA_PFP_TOOLS\") {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_TOOLS",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4086,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let tools = match std::env::var_os(\"XSA_PFP_TOOLS\") {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_KEEP_COLUMNS",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4127,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "std::env::set_var(\"XSA_PFP_KEEP_COLUMNS\", \"1\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CHECKPOINT_JOURNAL",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4138,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "std::env::set_var(\"XSA_CHECKPOINT_JOURNAL\", &journal_at);"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4140,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "columns::refuse_legacy_columns(&cols)?;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4168,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "let typed = a.naming == Naming::Typed;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4196,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "(\"tape_format\".into(), \"XSCIDS01\".into()),"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4199,
+    "pattern": "legacy_route",
+    "register_id": "EX-F6-HASH-SPLIT",
+    "text": "Naming::HashSplit => vec!["
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4201,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "(\"tape_format\".into(), \"XSCIDS01\".into()),"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4204,
+    "pattern": "legacy_route",
+    "register_id": "EX-F7-TYPED-NAMING",
+    "text": "Naming::Typed => vec![(\"naming\".into(), \"typed\".into()), (\"typed_sha256\".into(), sha256_file(&typed_bin)?)],"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4216,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "(\"tape_format\".to_string(), \"XSCIDS01\".to_string()),"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4217,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "(\"inverse_format\".to_string(), \"XSCINV01\".to_string()),"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4334,
+    "pattern": "legacy_route",
+    "register_id": "EX-F6-HASH-SPLIT",
+    "text": "if a.naming == Naming::HashSplit { cmd.push(\"--naming=hash-split\".into()); }"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_CUT_INSIDE_RUN",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4510,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if std::env::var(\"XSA_PFP_CUT_INSIDE_RUN\").as_deref() == Ok(\"1\") {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_CUT_INSIDE_RUN",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4510,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if std::env::var(\"XSA_PFP_CUT_INSIDE_RUN\").as_deref() == Ok(\"1\") {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 4535,
+    "pattern": "legacy_route",
+    "register_id": "EX-F8-LEGACY-ROUTE",
+    "text": "let unit = emit_params.iter().find(|(k,_)| k == \"unit\").map(|(_,v)| v.as_str()).unwrap_or(\"legacy-container\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_ROWS",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5216,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let range = std::env::var(\"XSA_CTX_ROWS\").ok();"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_ROWS",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5216,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let range = std::env::var(\"XSA_CTX_ROWS\").ok();"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5217,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let bad = |v: &str| io::Error::new(io::ErrorKind::InvalidData, format!(\"XSA_CTX_ROWS={v}\"));"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_TAIL",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5245,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let tail_contract = std::env::var(\"XSA_CTX_TAIL\").ok();"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_TAIL",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5245,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let tail_contract = std::env::var(\"XSA_CTX_TAIL\").ok();"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5251,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "\"stream-context: unsupported XSA_CTX_TAIL {other} (expected {TAIL_CONTRACT_V2})\""
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5258,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "\"stream-context: XSA_CTX_TAIL {TAIL_CONTRACT_V2} requires XSA_CTX_ROWS\""
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5263,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "\"stream-context: XSA_CTX_TAIL {TAIL_CONTRACT_V2} supports only direct/sideband lookups\""
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_SIDEBAND_FD",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5291,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let fd_env = std::env::var_os(\"XSA_CTX_SIDEBAND_FD\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_SIDEBAND",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5292,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let path = std::env::var_os(\"XSA_CTX_SIDEBAND\")"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_SIDEBAND",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5293,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": ".or_else(|| std::env::var_os(\"XSA_PFP_SIDEBAND\"));"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_MERGE_IN",
+    "file": "xsa/src/build_pfp.rs",
+    "line": 5366,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "match std::env::var_os(\"XSA_CTX_MERGE_IN\") {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XDG_CACHE_HOME",
+    "file": "xsa/src/bundle.rs",
+    "line": 36,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let base = std::env::var_os(\"XDG_CACHE_HOME\").map(PathBuf::from)"
+   },
+   {
+    "classification": "iii",
+    "env_name": "HOME",
+    "file": "xsa/src/bundle.rs",
+    "line": 37,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": ".or_else(|| std::env::var_os(\"HOME\").map(|p| PathBuf::from(p).join(\".cache\")))"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_WAVE_KEY_BYTES",
+    "file": "xsa/src/chain.rs",
+    "line": 826,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if let Some(value) = std::env::var_os(\"XSA_WAVE_KEY_BYTES\") {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_SUBDIV_POSITION_BUDGET_BYTES",
+    "file": "xsa/src/chain.rs",
+    "line": 1181,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let pos_budget_bytes = std::env::var(\"XSA_SUBDIV_POSITION_BUDGET_BYTES\").ok()"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_SCRATCH_AUDIT",
+    "file": "xsa/src/chain.rs",
+    "line": 1282,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "audit: std::env::var(\"XSA_SCRATCH_AUDIT\").map(|v| v == \"1\").unwrap_or(false),"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CHECKPOINT_JOURNAL",
+    "file": "xsa/src/chain.rs",
+    "line": 1799,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "command.env(\"XSA_CHECKPOINT_JOURNAL\", scratch.join(\"checkpoint.journal\"));"
+   },
+   {
+    "classification": "iii",
+    "env_name": "CROSS_V2_PRODUCERS",
+    "file": "xsa/src/chain.rs",
+    "line": 2231,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if let Ok(v) = std::env::var(\"CROSS_V2_PRODUCERS\") {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "CROSS_V2_SPOOL_BYTES",
+    "file": "xsa/src/chain.rs",
+    "line": 2236,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if std::env::var_os(\"CROSS_V2_SPOOL_BYTES\").is_some() {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/chain.rs",
+    "line": 2435,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if let Some(value) = std::env::var_os(knob) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "CHUNK_POS_MODE",
+    "file": "xsa/src/chain.rs",
+    "line": 2444,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if std::env::var_os(\"CHUNK_POS_MODE\").is_some() || std::env::var_os(\"CROSS_POS_MODE\").is_some() {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "CHUNK_POS_MODE",
+    "file": "xsa/src/chain.rs",
+    "line": 2449,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if std::env::var_os(\"CHUNK_POS_MODE\").is_none() {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "CROSS_POS_MODE",
+    "file": "xsa/src/chain.rs",
+    "line": 2453,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if std::env::var_os(\"CROSS_POS_MODE\").is_none() && std::env::var_os(\"CROSS_NO_SXP4\").is_none() {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "CROSS_V2_PIECE_WINDOW",
+    "file": "xsa/src/chain.rs",
+    "line": 2747,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let v2_window = std::env::var(\"CROSS_V2_PIECE_WINDOW\").unwrap_or_else(|_| \"1100\".to_string());"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_LCE_VERIFY",
+    "file": "xsa/src/chain.rs",
+    "line": 2758,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let lce_verify = std::env::var(\"XSA_LCE_VERIFY\").map(|v| v == \"1\").unwrap_or(false);"
+   },
+   {
+    "classification": "iii",
+    "env_name": "CROSS_POOL_SLOTS",
+    "file": "xsa/src/chain.rs",
+    "line": 2823,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let pool_slots = if let Some(v) = std::env::var_os(\"CROSS_POOL_SLOTS\") {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "CROSS_NO_POOL",
+    "file": "xsa/src/chain.rs",
+    "line": 2843,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if std::env::var_os(\"CROSS_NO_POOL\").is_some() {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/chain.rs",
+    "line": 2850,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if let Some(v) = std::env::var_os(inert) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/chain.rs",
+    "line": 3136,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"--bands\".into(), s(&bands_dir.to_string_lossy()),"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_FINISH_SPOOL",
+    "file": "xsa/src/chain.rs",
+    "line": 3489,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let spool_arm = std::env::var(\"XSA_FINISH_SPOOL\").as_deref() == Ok(\"1\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_TEST_STAGE",
+    "file": "xsa/src/chain.rs",
+    "line": 3592,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let Ok(stage) = std::env::var(\"XSA_TEST_STAGE\") else { return };"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_TEST_RC",
+    "file": "xsa/src/chain.rs",
+    "line": 3595,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let rc = std::env::var(\"XSA_TEST_RC\").ok().and_then(|rc| rc.parse().ok()).unwrap_or(7);"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_TEST_STOP_DIR",
+    "file": "xsa/src/chain.rs",
+    "line": 3598,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let dir = PathBuf::from(std::env::var(\"XSA_TEST_STOP_DIR\").expect(\"XSA_TEST_STOP_DIR\"));"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CONSULT_STRICT",
+    "file": "xsa/src/consult.inc.rs",
+    "line": 1334,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let mut strict = std::env::var(\"XSA_CONSULT_STRICT\").ok().as_deref() == Some(\"1\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/corpus.rs",
+    "line": 170,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"--shards\" if i + 1 < args.len() => {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/corpus.rs",
+    "line": 225,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"--shards\" if i + 1 < args.len() => {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/corpus.rs",
+    "line": 254,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"xsa corpus --pile-map --out <dir> [--pile FILE] [--shards DIR] [--limit-bytes N]\\n\\"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/corpus.rs",
+    "line": 267,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "xsa corpus --pile-verify --map <dir> [--pile FILE] [--shards DIR] [--samples N]\\n\\"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/corpus.rs",
+    "line": 297,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "[--shards DIR] [--limit-bytes N]` builds the document map for the concatenated"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/corpusv2.rs",
+    "line": 1015,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"corpusv2: the manifest of {} has no source_access.shards_dir; pass --shards DIR\","
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/corpusv2.rs",
+    "line": 1280,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"xsa corpus --v2-meta --shards {} --out {}{}{}\","
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/corpusv2.rs",
+    "line": 1955,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"--shards\" if i + 1 < args.len() => {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/corpusv2.rs",
+    "line": 1988,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "shards: shards.unwrap_or_else(|| die(\"corpus --v2-meta: --shards DIR is required\")),"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/corpusv2.rs",
+    "line": 2008,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"--shards\" if i + 1 < args.len() => {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/corpusv2.rs",
+    "line": 2085,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"--shards\" if i + 1 < args.len() => {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/corpusv2.rs",
+    "line": 2156,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"xsa corpus --v2-meta --shards DIR --out PREFIX [--limit-bytes N] [--order FILE | --order-seed S]"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/corpusv2.rs",
+    "line": 2167,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "xsa corpus --v2-materialize --prefix P [--shards DIR] [--jobs J]"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/corpusv2.rs",
+    "line": 2176,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "xsa corpus --v2-verify --prefix P [--shards DIR] [--samples N] [--reference P1]"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/ctx.rs",
+    "line": 4833,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"--bands\" => a.bands = val(\"--bands\"),"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/ctx.rs",
+    "line": 4861,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"usage: xsa ctx-tap --bands <dir> --corpus <file> --out <payload> --n <rows> \\"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_DOCSTARTS_DIE_CASE",
+    "file": "xsa/src/docstarts.rs",
+    "line": 1500,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if std::env::var(\"XSA_DOCSTARTS_DIE_CASE\").as_deref() == Ok(case) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "LCP_BLOCK_DUMP",
+    "file": "xsa/src/lcpruns.rs",
+    "line": 850,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let path = match std::env::var(\"LCP_BLOCK_DUMP\") {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/main.rs",
+    "line": 425,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "eprintln!(\"  xsa corpus --pile-map --out DIR [--pile FILE] [--shards DIR] [--limit-bytes N]\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/pilemap.rs",
+    "line": 1122,
+    "pattern": "shard_dir_virtual_base",
+    "register_id": "EX-W101-SHARD-DIR-VIRTUAL-BASE",
+    "text": "let shard_dir = PathBuf::from(&a.shards);"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/pilemap.rs",
+    "line": 1123,
+    "pattern": "shard_dir_virtual_base",
+    "register_id": "EX-W101-SHARD-DIR-VIRTUAL-BASE",
+    "text": "let shards = shard_list(&shard_dir);"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/pilemap.rs",
+    "line": 1128,
+    "pattern": "shard_dir_virtual_base",
+    "register_id": "EX-W101-SHARD-DIR-VIRTUAL-BASE",
+    "text": "let sums = read_sha256sums(&shard_dir);"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/pilemap.rs",
+    "line": 1132,
+    "pattern": "shard_dir_virtual_base",
+    "register_id": "EX-W101-SHARD-DIR-VIRTUAL-BASE",
+    "text": "shard_dir.display()"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/pilemap.rs",
+    "line": 1465,
+    "pattern": "shard_dir_virtual_base",
+    "register_id": "EX-W101-SHARD-DIR-VIRTUAL-BASE",
+    "text": "\"shards_dir\": shard_dir.display().to_string(),"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/pilemap.rs",
+    "line": 1490,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "\"xsa corpus --pile-map --pile {} --shards {} --out {}{}\","
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/pilemap.rs",
+    "line": 1492,
+    "pattern": "shard_dir_virtual_base",
+    "register_id": "EX-W101-SHARD-DIR-VIRTUAL-BASE",
+    "text": "shard_dir.display(),"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/pilemap.rs",
+    "line": 1586,
+    "pattern": "shard_dir_virtual_base",
+    "register_id": "EX-W101-SHARD-DIR-VIRTUAL-BASE",
+    "text": "let shard_dir = match &a.shards {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/pilemap.rs",
+    "line": 1591,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "PathBuf::from(v[\"shards_dir\"].as_str().unwrap_or_else(|| die(\"MANIFEST.json has no shards_dir; pass --shards\")))"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/pilemap.rs",
+    "line": 1632,
+    "pattern": "shard_dir_virtual_base",
+    "register_id": "EX-W101-SHARD-DIR-VIRTUAL-BASE",
+    "text": "let path = shard_dir.join(&m.shard_names[*si as usize]);"
+   },
+   {
+    "classification": "iii",
+    "env_name": "CROSS_V2_PIECE_WINDOW",
+    "file": "xsa/src/plan.rs",
+    "line": 1387,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let piece_window = std::env::var(\"CROSS_V2_PIECE_WINDOW\").ok()"
+   },
+   {
+    "classification": "iii",
+    "env_name": "M1_DBG",
+    "file": "xsa/src/qlite.rs",
+    "line": 2316,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let dbg = std::env::var(\"M1_DBG\").ok().and_then(|v| v.parse::<u64>().ok()) == Some(b);"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/range_fragment.rs",
+    "line": 915,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "cmd.env_remove(\"XSA_M20_LOOKUPS\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_ROWS",
+    "file": "xsa/src/range_native.rs",
+    "line": 552,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": ".env(\"XSA_CTX_ROWS\", format!(\"{}:{}\", gp.first_row, gp.first_row + gp.rows))"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/src/range_native.rs",
+    "line": 553,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": ".env(\"XSA_M20_LOOKUPS\", \"direct\")"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_KILL_AT",
+    "file": "xsa/src/recovery.rs",
+    "line": 54,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "match std::env::var(\"XSA_KILL_AT\") {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_LCE_VERIFY",
+    "file": "xsa/src/recovery.rs",
+    "line": 665,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let plan=format!(\"PLAN n={n} corpus_sha256={corpus} remap_sha256={remap_sha} rows_per_band={} parallel_bands={} waves={} sorter_sha={} merger_sha={} finish_sha={} driver_sha={} convention=replay-v1-run-ranks spool_scheme={SPOOL_SCHEME} knob"
+   },
+   {
+    "classification": "iii",
+    "env_name": "W78B_TOKENIZER_JSON",
+    "file": "xsa/src/token_tokenizer.rs",
+    "line": 2930,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let tok = std::env::var(\"W78B_TOKENIZER_JSON\").unwrap_or_else(|_| {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "W78B_TOKENIZER_CONFIG",
+    "file": "xsa/src/token_tokenizer.rs",
+    "line": 2933,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let cfg = std::env::var(\"W78B_TOKENIZER_CONFIG\").unwrap_or_else(|_| {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "W78B_A3_MANIFEST",
+    "file": "xsa/src/token_tokenizer.rs",
+    "line": 2944,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "PathBuf::from(std::env::var(\"W78B_A3_MANIFEST\").unwrap_or_else(|_| {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "W78B_EVIDENCE_OUT",
+    "file": "xsa/src/token_tokenizer.rs",
+    "line": 3759,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "let Ok(out_path) = std::env::var(\"W78B_EVIDENCE_OUT\") else {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "SXGC_RAW_NAMES",
+    "file": "xsa/runtime/agc2flat/src/main.rs",
+    "line": 220,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if std::env::var(\"SXGC_RAW_NAMES\").is_ok() {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BIN_LEAF_STAGE_FORCE",
+    "file": "xsa/runtime/bit6/binbwt_slice.h",
+    "line": 303,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* e = std::getenv(\"BIN_LEAF_STAGE_FORCE\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BIN_LEAF_STAGE",
+    "file": "xsa/runtime/bit6/binbwt_slice.h",
+    "line": 308,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* off = std::getenv(\"BIN_LEAF_STAGE\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BIN_LEAF_STAGE_BYTES",
+    "file": "xsa/runtime/bit6/binbwt_slice.h",
+    "line": 310,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* e = std::getenv(\"BIN_LEAF_STAGE_BYTES\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BIN_LEAF_STAGE_SEGS",
+    "file": "xsa/runtime/bit6/binbwt_slice.h",
+    "line": 335,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* e = std::getenv(\"BIN_LEAF_STAGE_SEGS\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BIN_PERIOD_PROBE",
+    "file": "xsa/runtime/bit6/binbwt_slice.h",
+    "line": 619,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* e = std::getenv(\"BIN_PERIOD_PROBE\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/chi_witness_chunks.hpp",
+    "line": 237,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* v = std::getenv(name);"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_COMPRESSED_CHI_CHUNKS",
+    "file": "xsa/runtime/bit6/chi_witness_chunks.hpp",
+    "line": 260,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* e = std::getenv(\"PFP_COMPRESSED_CHI_CHUNKS\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/cross_lcp_merge.cpp",
+    "line": 578,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "unsigned wbits = 0;   // packed-WM mode (open_ro_auto on a PWM1 file); 0 = legacy u64 column"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CHECKPOINT_JOURNAL",
+    "file": "xsa/runtime/bit6/durable_piece.h",
+    "line": 84,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if(const char* path=::getenv(\"XSA_CHECKPOINT_JOURNAL\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CHECKPOINT_JOURNAL",
+    "file": "xsa/runtime/bit6/finish_spool.h",
+    "line": 84,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* path=getenv(\"XSA_CHECKPOINT_JOURNAL\");if(!path)return;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/one_expansion_capsule.hpp",
+    "line": 62,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* e = std::getenv(name);"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/repair_ledger.hpp",
+    "line": 42,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "enum class RepairLedgerMode { Off, Memory, Compact };"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/repair_ledger.hpp",
+    "line": 44,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "inline const char* repair_ledger_mode_name(RepairLedgerMode m) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/repair_ledger.hpp",
+    "line": 46,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "case RepairLedgerMode::Off: return \"off\";"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/repair_ledger.hpp",
+    "line": 47,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "case RepairLedgerMode::Memory: return \"memory\";"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/repair_ledger.hpp",
+    "line": 48,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "case RepairLedgerMode::Compact: return \"compact\";"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/repair_ledger.hpp",
+    "line": 53,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "inline RepairLedgerMode repair_ledger_mode() {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_REPAIR_LEDGER",
+    "file": "xsa/runtime/bit6/repair_ledger.hpp",
+    "line": 57,
+    "pattern": "env_toggle",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "const char* e = std::getenv(\"PFP_REPAIR_LEDGER\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/repair_ledger.hpp",
+    "line": 57,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "const char* e = std::getenv(\"PFP_REPAIR_LEDGER\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/repair_ledger.hpp",
+    "line": 59,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "return RepairLedgerMode::Compact;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/repair_ledger.hpp",
+    "line": 60,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "throw std::runtime_error(\"PFP_REPAIR_LEDGER=\" + std::string(e) +"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/repair_ledger.hpp",
+    "line": 98,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "inline RepairLedgerPolicy repair_ledger_policy_for_mode(RepairLedgerMode m) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/repair_ledger.hpp",
+    "line": 99,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "return m == RepairLedgerMode::Compact ? RepairLedgerPolicy::CompactChiOnly"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/stream_finish.hpp",
+    "line": 1099,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "(void)repair_ledger_mode(); // refuse stale PFP_REPAIR_LEDGER values by name"
+   },
+   {
+    "classification": "iii",
+    "env_name": "ONE_EXPANSION_RANGE_ID",
+    "file": "xsa/runtime/bit6/stream_finish.hpp",
+    "line": 1109,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const bool oe_proto = chi_only && std::getenv(\"ONE_EXPANSION_RANGE_ID\") != nullptr;"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_FRAGMENT_WRITER",
+    "file": "xsa/runtime/bit6/stream_finish.hpp",
+    "line": 1114,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* fw = std::getenv(\"XSA_PFP_FRAGMENT_WRITER\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_FRAGMENT_WRITER",
+    "file": "xsa/runtime/bit6/stream_finish.hpp",
+    "line": 1146,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{ const char* fw = std::getenv(\"XSA_PFP_FRAGMENT_WRITER\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "CHI_TRANSDUCER_SHADOW",
+    "file": "xsa/runtime/bit6/stream_finish.hpp",
+    "line": 1255,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* e = std::getenv(\"CHI_TRANSDUCER_SHADOW\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_FINISH_PENDING_PROBE",
+    "file": "xsa/runtime/bit6/stream_finish.hpp",
+    "line": 1296,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* probe=std::getenv(\"XSA_FINISH_PENDING_PROBE\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_FRAGMENT_WRITER",
+    "file": "xsa/runtime/bit6/stream_finish.hpp",
+    "line": 1428,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{ const char* fw = std::getenv(\"XSA_PFP_FRAGMENT_WRITER\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "ONE_EXPANSION_RANGE_ID",
+    "file": "xsa/runtime/bit6/stream_finish.hpp",
+    "line": 1505,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* e = std::getenv(\"ONE_EXPANSION_RANGE_ID\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/sxi_format.hpp",
+    "line": 26,
+    "pattern": "tape_size_threshold",
+    "register_id": "EX-F3-ALPHABET-BRANCH",
+    "text": "while(n>=16){"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/sxi_format.hpp",
+    "line": 26,
+    "pattern": "logical_ordering_threshold",
+    "register_id": "EX-W101-SEMANTIC-2-30-SHARD-CAP",
+    "text": "while(n>=16){"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_FINISH_CORPUS_WINDOW_BYTES",
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "line": 677,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* wb = std::getenv(\"XSA_FINISH_CORPUS_WINDOW_BYTES\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_FINISH_CACHE_JOURNAL",
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "line": 1017,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* e = std::getenv(\"XSA_FINISH_CACHE_JOURNAL\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_FINISH_HYGIENE",
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "line": 1053,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* e = std::getenv(\"XSA_FINISH_HYGIENE\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFCK_SPACING",
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "line": 1084,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* env = std::getenv(\"PFCK_SPACING\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CHI_UNION_CHUNK_VALUES",
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "line": 3274,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* v = std::getenv(\"XSA_CHI_UNION_CHUNK_VALUES\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CHI_UNION_RANGES",
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "line": 3286,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* v = std::getenv(\"XSA_CHI_UNION_RANGES\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_SA_STRIDE",
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "line": 4329,
+    "pattern": "internal_env",
+    "register_id": "EX-F5-SA-STRIDE",
+    "text": "const char* e = getenv(\"XSA_SA_STRIDE\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "line": 4335,
+    "pattern": "internal_env",
+    "register_id": "EX-F5-SA-STRIDE",
+    "text": "\"XSA_SA_STRIDE must be a decimal exponent in [\" + std::to_string(PF_SA_STRIDE_MIN) +"
+   },
+   {
+    "classification": "iii",
+    "env_name": "LCP_BLOCK_DUMP",
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "line": 4922,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* dp = std::getenv(\"LCP_BLOCK_DUMP\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "LCP_BLOCK_DUMP",
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "line": 5024,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "std::getenv(\"LCP_BLOCK_DUMP\"), (unsigned long long)records);"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_FINISH_PREFETCH",
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "line": 5618,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* e = std::getenv(\"XSA_FINISH_PREFETCH\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "line": 5629,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* e = std::getenv(name);"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CHI_UNION_CHUNK_VALUES",
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "line": 6777,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* old_chunks = std::getenv(\"XSA_CHI_UNION_CHUNK_VALUES\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CHI_UNION_RANGES",
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "line": 6778,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* old_ranges = std::getenv(\"XSA_CHI_UNION_RANGES\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_FINISH_RSS_READINESS_ONLY",
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "line": 7768,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (std::getenv(\"XSA_FINISH_RSS_READINESS_ONLY\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_FINISH_CLAIMS_DIR",
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "line": 7933,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* e = std::getenv(\"XSA_FINISH_CLAIMS_DIR\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_FINISH_PREFETCH_ASSIST",
+    "file": "xsa/runtime/bit6/xsa_finish.cpp",
+    "line": 8453,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* a = std::getenv(\"XSA_FINISH_PREFETCH_ASSIST\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/columns.hpp",
+    "line": 21,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "constexpr char IDS_MAGIC[9]  = \"XSCIDS01\";"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/columns.hpp",
+    "line": 22,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "constexpr char INV_MAGIC[9]  = \"XSCINV01\";"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_ROWS",
+    "file": "xsa/runtime/pfp/job_order_pipeline.hpp",
+    "line": 587,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{\"XSA_CTX_ROWS\", rows_arg},"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_TAIL",
+    "file": "xsa/runtime/pfp/job_order_pipeline.hpp",
+    "line": 588,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{\"XSA_CTX_TAIL\", \"xsa-range-tail-v2\"},"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/job_order_pipeline.hpp",
+    "line": 589,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "{\"XSA_M20_LOOKUPS\", \"sideband\"},"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_ROWS",
+    "file": "xsa/runtime/pfp/job_order_pipeline.hpp",
+    "line": 592,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{\"XSA_CTX_ROWS\", rows_arg},"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_TAIL",
+    "file": "xsa/runtime/pfp/job_order_pipeline.hpp",
+    "line": 593,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{\"XSA_CTX_TAIL\", \"xsa-range-tail-v2\"},"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/job_order_pipeline.hpp",
+    "line": 594,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "{\"XSA_M20_LOOKUPS\", \"direct\"}};"
+   },
+   {
+    "classification": "iii",
+    "env_name": "ONE_EXPANSION_VERIFY_WIRES",
+    "file": "xsa/runtime/pfp/job_order_pipeline.hpp",
+    "line": 915,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* ov = std::getenv(\"ONE_EXPANSION_VERIFY_WIRES\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "ONE_EXPANSION_VERIFY_WIRES",
+    "file": "xsa/runtime/pfp/job_order_pipeline.hpp",
+    "line": 915,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* ov = std::getenv(\"ONE_EXPANSION_VERIFY_WIRES\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/lift.cpp",
+    "line": 55,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "\"ID parse.u64 format: expected XSCIDS01 packed header (legacy u64 tape refused)\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/lift.cpp",
+    "line": 60,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "\"ID inverse format: expected XSCINV01 packed header (legacy u64 inverse refused)\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/lift.cpp",
+    "line": 167,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "\"lower parse.u64 format: expected XSCIDS01 packed header (legacy u64 tape refused)\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/parse.cpp",
+    "line": 450,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "\"pfp_parse ids input format: expected XSCIDS01 packed header (legacy u64 tape refused)\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/parse.cpp",
+    "line": 769,
+    "pattern": "legacy_route",
+    "register_id": "EX-F6-HASH-SPLIT",
+    "text": "bool split=argc==7 && std::string_view(argv[1])==\"--naming=hash-split\";"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/parse.cpp",
+    "line": 770,
+    "pattern": "legacy_route",
+    "register_id": "EX-F6-HASH-SPLIT",
+    "text": "check(argc==6 || ids || split,\"usage: pfp_parse [ids|--naming=hash-split] INPUT EMPTY_DIR WORKERS SORT_BYTES SCRATCH_BYTES\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 48,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "using rowfinish::RepairLedgerMode;"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BOUNDARY_FAST_EDGES",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 4697,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* fast_env = std::getenv(\"BOUNDARY_FAST_EDGES\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BOUNDARY_FAST_EDGES",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 4697,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* fast_env = std::getenv(\"BOUNDARY_FAST_EDGES\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 4700,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "\"BOUNDARY_FAST_EDGES is only for ordinary fresh/continued job edges\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 5483,
+    "pattern": "fallback_path",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "static bool fused_oversize_range_supported(const finiteemit::Emit& emit, u64 slots,"
+   },
+   {
+    "classification": "iii",
+    "env_name": "ONE_EXPANSION_VERIFY_WIRES",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 5932,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* ov = std::getenv(\"ONE_EXPANSION_VERIFY_WIRES\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "ONE_EXPANSION_VERIFY_WIRES",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 5932,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* ov = std::getenv(\"ONE_EXPANSION_VERIFY_WIRES\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 5939,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "check(false, \"ONE_EXPANSION_VERIFY_WIRES requires a lane engine\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "ONE_EXPANSION_VERIFY_WIRES",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 6076,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* oe_verify_env = std::getenv(\"ONE_EXPANSION_VERIFY_WIRES\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "ONE_EXPANSION_VERIFY_WIRES",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 6076,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* oe_verify_env = std::getenv(\"ONE_EXPANSION_VERIFY_WIRES\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "ONE_EXPANSION_VERIFY_WIRES",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 6178,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* oe_verify_env = std::getenv(\"ONE_EXPANSION_VERIFY_WIRES\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "ONE_EXPANSION_VERIFY_WIRES",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 6178,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* oe_verify_env = std::getenv(\"ONE_EXPANSION_VERIFY_WIRES\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BOUNDARY_LOCAL_WIRES_DEBUG",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 6373,
+    "pattern": "env_toggle",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "if (std::getenv(\"BOUNDARY_LOCAL_WIRES_DEBUG\"))"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 6502,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "RepairLedgerMode ledger_mode = RepairLedgerMode::Off;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 6514,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "RepairLedgerMode lm = RepairLedgerMode::Off)"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 6516,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "ledger_mode(lm), use_ledger(lm != RepairLedgerMode::Off),"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 6683,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "RepairLedgerMode ledger_mode = RepairLedgerMode::Off) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 6692,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "if (ledger_mode == RepairLedgerMode::Off) all_fixes = c.all_fixes;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 6701,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "RepairLedgerMode mode) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 6702,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "if (mode == RepairLedgerMode::Off) return;"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BOUNDARY_M20_SIDEBAND",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7571,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* s = std::getenv(\"BOUNDARY_M20_SIDEBAND\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7602,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "RepairLedgerMode ledger_mode = RepairLedgerMode::Off"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_ROWS",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7673,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{\"XSA_CTX_ROWS\", rows_arg},"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_TAIL",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7674,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{\"XSA_CTX_TAIL\", \"xsa-range-tail-v2\"},"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7675,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "{\"XSA_M20_LOOKUPS\", \"sideband\"},"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_ROWS",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7678,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{\"XSA_CTX_ROWS\", rows_arg},"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_TAIL",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7679,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{\"XSA_CTX_TAIL\", \"xsa-range-tail-v2\"},"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7680,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "{\"XSA_M20_LOOKUPS\", \"direct\"}};"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7788,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "RepairLedgerMode ledger_mode = RepairLedgerMode::Off)"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_ROWS",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7822,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{\"XSA_CTX_ROWS\", rows_arg},"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_TAIL",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7823,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{\"XSA_CTX_TAIL\", \"xsa-range-tail-v2\"},"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7824,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "{\"XSA_M20_LOOKUPS\", \"sideband\"},"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_ROWS",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7827,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{\"XSA_CTX_ROWS\", rows_arg},"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_CTX_TAIL",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7828,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{\"XSA_CTX_TAIL\", \"xsa-range-tail-v2\"},"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7829,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "{\"XSA_M20_LOOKUPS\", \"direct\"}};"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BOUNDARY_RANGE_LANES",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7957,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* le = std::getenv(\"BOUNDARY_RANGE_LANES\"))"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BOUNDARY_FUSED",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7959,
+    "pattern": "env_toggle",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "const bool fused = full.enabled && (full.fused || std::getenv(\"BOUNDARY_FUSED\") != nullptr);"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BOUNDARY_LOCAL_WIRES",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7960,
+    "pattern": "env_toggle",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "const bool local_wires = std::getenv(\"BOUNDARY_LOCAL_WIRES\") != nullptr;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7961,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "const RepairLedgerMode ledger_mode = full.enabled ? repair_ledger_mode() : RepairLedgerMode::Off;"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BOUNDARY_FAST_EDGES",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7962,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* fast_env = std::getenv(\"BOUNDARY_FAST_EDGES\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BOUNDARY_FAST_EDGES",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7962,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* fast_env = std::getenv(\"BOUNDARY_FAST_EDGES\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 7965,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "\"BOUNDARY_FAST_EDGES requires the local Wires parallel path\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 8033,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "if (ledger_mode != RepairLedgerMode::Off) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 8183,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "if (ledger_mode != RepairLedgerMode::Off) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 8217,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "ledger_mode != RepairLedgerMode::Off ? fixes_local : all_fixes;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 8235,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "if (ledger_mode != RepairLedgerMode::Off) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BOUNDARY_STREAM_ASSEMBLE",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 8449,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const bool stream_assemble = std::getenv(\"BOUNDARY_STREAM_ASSEMBLE\") == nullptr ||"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BOUNDARY_STREAM_ASSEMBLE",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 8450,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "std::string(std::getenv(\"BOUNDARY_STREAM_ASSEMBLE\")) != \"0\";"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BOUNDARY_CONCAT_LANES",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 8452,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* cl = std::getenv(\"BOUNDARY_CONCAT_LANES\"))"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BOUNDARY_WRITE_SECTION",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 8460,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "std::getenv(\"BOUNDARY_WRITE_SECTION\") != nullptr || !stream_assemble;"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BOUNDARY_WRITE_SECTION",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 8480,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (!full.enabled || std::getenv(\"BOUNDARY_WRITE_SECTION\"))"
+   },
+   {
+    "classification": "iii",
+    "env_name": "RANGE_NATIVE_POSTINGS",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 8803,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (!std::getenv(\"RANGE_NATIVE_POSTINGS\"))"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BOUNDARY_FAST_EDGES",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 8805,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "setenv(\"BOUNDARY_FAST_EDGES\", \"1\", 1);"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 8819,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "const RepairLedgerMode ledger_mode = repair_ledger_mode();"
+   },
+   {
+    "classification": "iii",
+    "env_name": "RANGE_NATIVE_POSTINGS",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 8865,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (!std::getenv(\"RANGE_NATIVE_POSTINGS\"))"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 8895,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "const RepairLedgerMode emit_ledger_mode = repair_ledger_mode();"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9034,
+    "pattern": "fallback_path",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "const bool fused_single = one_expansion::env_enabled(\"ONE_EXPANSION_FUSED_OVERSIZE\") && K == 1;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9034,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "const bool fused_single = one_expansion::env_enabled(\"ONE_EXPANSION_FUSED_OVERSIZE\") && K == 1;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9035,
+    "pattern": "fallback_path",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "const bool fused_multi = one_expansion::env_enabled(\"ONE_EXPANSION_FUSED_MULTIRANGE\") &&"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9035,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "const bool fused_multi = one_expansion::env_enabled(\"ONE_EXPANSION_FUSED_MULTIRANGE\") &&"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9041,
+    "pattern": "fallback_path",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "const u64 nlanes_req = fused_multi ? fused_team : K;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9043,
+    "pattern": "fallback_path",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "const bool fused_single = false;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9044,
+    "pattern": "fallback_path",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "const bool fused_multi = false;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9048,
+    "pattern": "fallback_path",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "if (nlanes <= 1 && !fused_single && !fused_multi) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_RANGE_DIRECT_M1_TMP",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9079,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* direct_env = std::getenv(\"XSA_RANGE_DIRECT_M1_TMP\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9112,
+    "pattern": "fallback_path",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "const bool fused_row_planned = (fused_single && K == 1 && load[0] > slot_cap &&"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9113,
+    "pattern": "fallback_path",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "fused_oversize_range_supported(*e.emit, slot_cap, ranges[0])) || fused_multi;"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9117,
+    "pattern": "fallback_path",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "if (oe_enabled && !fused_row_planned) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9141,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F12-REPAIR-LEDGER",
+    "text": "const RepairLedgerMode ledger_mode = repair_ledger_mode();"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9146,
+    "pattern": "fallback_path",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "if (oe_enabled && !fused_single && !fused_multi) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9673,
+    "pattern": "fallback_path",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "if (fused_multi) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "ONE_EXPANSION_FUSED_BOUNDARY_INJECT",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9721,
+    "pattern": "env_toggle",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "const char* inject_env = std::getenv(\"ONE_EXPANSION_FUSED_BOUNDARY_INJECT\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9721,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "const char* inject_env = std::getenv(\"ONE_EXPANSION_FUSED_BOUNDARY_INJECT\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9732,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "else throw std::runtime_error(\"unknown ONE_EXPANSION_FUSED_BOUNDARY_INJECT mode \" + mode);"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9880,
+    "pattern": "fallback_path",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "!fused_single && !fused_multi) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9910,
+    "pattern": "fallback_path",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "if (fused_single && g == 0 &&"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 9911,
+    "pattern": "fallback_path",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "fused_oversize_range_supported(*lane[t]->emit,"
+   },
+   {
+    "classification": "iii",
+    "env_name": "RANGE_NATIVE_POSTINGS",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 10391,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (!std::getenv(\"RANGE_NATIVE_POSTINGS\"))"
+   },
+   {
+    "classification": "iii",
+    "env_name": "RANGE_NATIVE_PLAN_TARGET",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 10414,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* target_env = std::getenv(\"RANGE_NATIVE_PLAN_TARGET\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "BOUNDARY_FAST_EDGES",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 10418,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "setenv(\"BOUNDARY_FAST_EDGES\", \"1\", 1);"
+   },
+   {
+    "classification": "iii",
+    "env_name": "RANGE_NATIVE_POSTINGS",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 10420,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (!std::getenv(\"RANGE_NATIVE_POSTINGS\"))"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_RANGE_DIRECT_M1_TMP",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 10496,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* direct_env = std::getenv(\"XSA_RANGE_DIRECT_M1_TMP\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_RANGE_DIRECT_M1_TMP",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 10558,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* direct_env = std::getenv(\"XSA_RANGE_DIRECT_M1_TMP\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_RANGE_FRAGMENT_SESSION",
+    "file": "xsa/runtime/pfp/range_fragment.cpp",
+    "line": 10688,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* session = std::getenv(\"XSA_RANGE_FRAGMENT_SESSION\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "ONE_EXPANSION_PROTOTYPE",
+    "file": "xsa/runtime/pfp/range_native.cpp",
+    "line": 499,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* oe_env = std::getenv(\"ONE_EXPANSION_PROTOTYPE\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_native.cpp",
+    "line": 514,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "\"PFP parse.u64 format: expected XSCIDS01 packed header (legacy u64 tape refused)\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_native.cpp",
+    "line": 522,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "\"PFP inverse format: expected XSCINV01 packed header (legacy u64 inverse refused)\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "RANGE_NATIVE_PLAN_TARGET",
+    "file": "xsa/runtime/pfp/range_native.cpp",
+    "line": 547,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* forced = std::getenv(\"RANGE_NATIVE_PLAN_TARGET\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "RANGE_NATIVE_POSTINGS",
+    "file": "xsa/runtime/pfp/range_native.cpp",
+    "line": 576,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* postings_env = std::getenv(\"RANGE_NATIVE_POSTINGS\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "RANGE_NATIVE_EXPAND_LANES",
+    "file": "xsa/runtime/pfp/range_native.cpp",
+    "line": 875,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* env = std::getenv(\"RANGE_NATIVE_EXPAND_LANES\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "RANGE_NATIVE_EXPAND_LANES",
+    "file": "xsa/runtime/pfp/range_native.cpp",
+    "line": 1068,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* env = std::getenv(\"RANGE_NATIVE_EXPAND_LANES\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "RANGE_NATIVE_JOB_ALIGNED_GROUPS",
+    "file": "xsa/runtime/pfp/range_native.cpp",
+    "line": 1154,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (std::getenv(\"RANGE_NATIVE_JOB_ALIGNED_GROUPS\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "RANGE_NATIVE_ALT_TARGET_NUM",
+    "file": "xsa/runtime/pfp/range_native.cpp",
+    "line": 1199,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* alt = std::getenv(\"RANGE_NATIVE_ALT_TARGET_NUM\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "RANGE_NATIVE_ALT_TARGET_DEN",
+    "file": "xsa/runtime/pfp/range_native.cpp",
+    "line": 1201,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* denv = std::getenv(\"RANGE_NATIVE_ALT_TARGET_DEN\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "RANGE_NATIVE_EXPAND_LANES",
+    "file": "xsa/runtime/pfp/range_native.cpp",
+    "line": 1695,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* env = std::getenv(\"RANGE_NATIVE_EXPAND_LANES\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "RN_APPLY_RAW_N",
+    "file": "xsa/runtime/pfp/range_native.cpp",
+    "line": 2021,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const U apply_n = std::getenv(\"RN_APPLY_RAW_N\") ? codes.n - 1 : codes.n;"
+   },
+   {
+    "classification": "iii",
+    "env_name": "RN_SMALL_RUNS",
+    "file": "xsa/runtime/pfp/range_native.cpp",
+    "line": 2027,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* cap_env = std::getenv(\"RN_SMALL_RUNS\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/range_native.cpp",
+    "line": 2302,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* s = std::getenv(name);"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "line": 2103,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "\" [XSA_M20_LOOKUPS=sideband XSA_PFP_SIDEBAND=PATH])\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_M20_LOOKUPS",
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "line": 2130,
+    "pattern": "env_toggle",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "const char* lookup_mode=std::getenv(\"XSA_M20_LOOKUPS\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "line": 2130,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "const char* lookup_mode=std::getenv(\"XSA_M20_LOOKUPS\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_SIDEBAND",
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "line": 2132,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* sideband_env=std::getenv(\"XSA_PFP_SIDEBAND\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "line": 2139,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F11-M20-LOOKUPS",
+    "text": "check(sideband_mode && !sideband_base.empty(),\"single-stream sideband needs XSA_M20_LOOKUPS=sideband and XSA_PFP_SIDEBAND=PATH\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_ROW_FUNNEL",
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "line": 2157,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* funnel_env=std::getenv(\"XSA_PFP_ROW_FUNNEL\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_CUT_INSIDE_RUN",
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "line": 2175,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* inside=std::getenv(\"XSA_PFP_CUT_INSIDE_RUN\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_CUT_INSIDE_RUN",
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "line": 2175,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* inside=std::getenv(\"XSA_PFP_CUT_INSIDE_RUN\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "line": 2177,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "\"XSA_PFP_ROW_FUNNEL=parallel does not support XSA_PFP_CUT_INSIDE_RUN (the control path refuses this cut)\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "line": 2199,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "check(xsacol::parse_ids_header(pth,m,k,pw),\"PFP parse.u64 format: expected XSCIDS01 packed header (legacy u64 tape refused)\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "line": 2205,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "check(xsacol::parse_inv_header(ith,im,iw),\"PFP inverse format: expected XSCINV01 packed header (legacy u64 inverse refused)\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_KEEP_COLUMNS",
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "line": 2220,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{ const char* keep=std::getenv(\"XSA_PFP_KEEP_COLUMNS\"); if (!keep || *keep!='1')"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_KEEP_COLUMNS",
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "line": 2220,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{ const char* keep=std::getenv(\"XSA_PFP_KEEP_COLUMNS\"); if (!keep || *keep!='1')"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_CUT_INSIDE_RUN",
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "line": 2387,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{ const char* inside=std::getenv(\"XSA_PFP_CUT_INSIDE_RUN\");fold.cut_inside=inside && *inside=='1'; }"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_CUT_INSIDE_RUN",
+    "file": "xsa/runtime/pfp/rows.cpp",
+    "line": 2387,
+    "pattern": "internal_env",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "{ const char* inside=std::getenv(\"XSA_PFP_CUT_INSIDE_RUN\");fold.cut_inside=inside && *inside=='1'; }"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_TYPED_MAX_LIVE_SEGMENTS",
+    "file": "xsa/runtime/pfp/typed/typed_tape.cpp",
+    "line": 43,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* s=std::getenv(\"XSA_TYPED_MAX_LIVE_SEGMENTS\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "XSA_PFP_SUFFIX_CHECK",
+    "file": "xsa/runtime/rolling/finite_emit64.hpp",
+    "line": 580,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "static bool suffix_check(){static const bool on=[](){const char* s=std::getenv(\"XSA_PFP_SUFFIX_CHECK\");return s&&*s=='1';}();return on;}"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_PARALLEL_ROUTE_REFINE",
+    "file": "xsa/runtime/rolling/finite_route64.hpp",
+    "line": 499,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* s=std::getenv(\"PFP_PARALLEL_ROUTE_REFINE\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_ROUTE_LOOKAHEAD",
+    "file": "xsa/runtime/rolling/finite_route64.hpp",
+    "line": 646,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if(const char* s=std::getenv(\"PFP_ROUTE_LOOKAHEAD\"))lookahead_control(\"lookahead\",s,L,PARALLEL_LOOKAHEAD_MAX);"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_ROUTE_LOOKAHEAD_GENERATIONS",
+    "file": "xsa/runtime/rolling/finite_route64.hpp",
+    "line": 647,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if(const char* g=std::getenv(\"PFP_ROUTE_LOOKAHEAD_GENERATIONS\"))lookahead_control(\"lookahead_generations\",g,G,PARALLEL_LOOKAHEAD_GENERATIONS);"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_ROUTE_LOOKAHEAD_BINS",
+    "file": "xsa/runtime/rolling/finite_route64.hpp",
+    "line": 648,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if(const char* b=std::getenv(\"PFP_ROUTE_LOOKAHEAD_BINS\"))lookahead_control(\"lookahead_bins\",b,bins,PARALLEL_LOOKAHEAD_BINS);"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_ROUTE_POOL",
+    "file": "xsa/runtime/rolling/finite_route64.hpp",
+    "line": 694,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if(const char* s=std::getenv(\"PFP_ROUTE_POOL\")){"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_ROUTE_CREDIT",
+    "file": "xsa/runtime/rolling/finite_route64.hpp",
+    "line": 698,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if(const char* s=std::getenv(\"PFP_ROUTE_CREDIT\")){"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_ROUTE_EXTENT_CREDIT",
+    "file": "xsa/runtime/rolling/finite_route64.hpp",
+    "line": 711,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if(const char* s=std::getenv(\"PFP_ROUTE_EXTENT_CREDIT\")){"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_SRDIR_CACHE_PAGES",
+    "file": "xsa/runtime/rolling/lexical_superband.hpp",
+    "line": 1434,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* c = std::getenv(\"PFP_SRDIR_CACHE_PAGES\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_SRDIR_CREDIT",
+    "file": "xsa/runtime/rolling/lexical_superband.hpp",
+    "line": 1437,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* c = std::getenv(\"PFP_SRDIR_CREDIT\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_ROUTE_CONSTRUCTION_PAGES",
+    "file": "xsa/runtime/rolling/paged_construction_route.hpp",
+    "line": 180,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* s = std::getenv(\"PFP_ROUTE_CONSTRUCTION_PAGES\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_ROUTE_CONSTRUCTION_CREDIT",
+    "file": "xsa/runtime/rolling/paged_construction_route.hpp",
+    "line": 183,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* s = std::getenv(\"PFP_ROUTE_CONSTRUCTION_CREDIT\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_ROUTE_CONSTRUCTION_WORK_CREDIT",
+    "file": "xsa/runtime/rolling/paged_construction_route.hpp",
+    "line": 186,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* s = std::getenv(\"PFP_ROUTE_CONSTRUCTION_WORK_CREDIT\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_ROUTE_CONSTRUCTION_FRONTIER",
+    "file": "xsa/runtime/rolling/paged_construction_route.hpp",
+    "line": 189,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* s = std::getenv(\"PFP_ROUTE_CONSTRUCTION_FRONTIER\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_PAGED_ROUTE_DIRECTORY",
+    "file": "xsa/runtime/rolling/paged_route_directory.hpp",
+    "line": 133,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* s = std::getenv(\"PFP_PAGED_ROUTE_DIRECTORY\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_ROUTE_DIRECTORY_PAGES",
+    "file": "xsa/runtime/rolling/paged_route_directory.hpp",
+    "line": 142,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* s = std::getenv(\"PFP_ROUTE_DIRECTORY_PAGES\"))"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_ROUTE_DIRECTORY_CREDIT",
+    "file": "xsa/runtime/rolling/paged_route_directory.hpp",
+    "line": 144,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* s = std::getenv(\"PFP_ROUTE_DIRECTORY_CREDIT\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_ROUTE_DIRECTORY_PLAN_CACHE",
+    "file": "xsa/runtime/rolling/paged_route_directory.hpp",
+    "line": 147,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "if (const char* s = std::getenv(\"PFP_ROUTE_DIRECTORY_PLAN_CACHE\")) {"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/rolling/parse64.cpp",
+    "line": 69,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "\"parse64 input format: expected XSCIDS01 packed header (legacy u64 tape refused)\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/rolling/raw_rank_view64.hpp",
+    "line": 212,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "need(xsacol::parse_ids_header(h,im,ik,iw),\"PFP parse.u64 format: expected XSCIDS01 packed header (legacy u64 tape refused)\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/rolling/raw_rank_view64.hpp",
+    "line": 422,
+    "pattern": "legacy_columns",
+    "register_id": "EX-F13-LEGACY-COLUMNS",
+    "text": "need(xsacol::parse_inv_header(ih,im,iw) && im==m && isize==xsacol::HEADER+im*U(iw),\"PFP inverse format: expected XSCINV01 packed header (legacy u64 inverse refused)\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "PFP_WIDE_LANE_ACCOUNTING",
+    "file": "xsa/runtime/rolling/wide_lane_accounting.hpp",
+    "line": 51,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* s=std::getenv(\"PFP_WIDE_LANE_ACCOUNTING\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "ONE_EXPANSION_FUSED_MULTIRANGE",
+    "file": "xsa/runtime/rolling/wide_lane_accounting.hpp",
+    "line": 61,
+    "pattern": "env_toggle",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "const char* fused_m=std::getenv(\"ONE_EXPANSION_FUSED_MULTIRANGE\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/rolling/wide_lane_accounting.hpp",
+    "line": 61,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "const char* fused_m=std::getenv(\"ONE_EXPANSION_FUSED_MULTIRANGE\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": "ONE_EXPANSION_FUSED_OVERSIZE",
+    "file": "xsa/runtime/rolling/wide_lane_accounting.hpp",
+    "line": 62,
+    "pattern": "env_toggle",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "const char* fused_o=std::getenv(\"ONE_EXPANSION_FUSED_OVERSIZE\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/rolling/wide_lane_accounting.hpp",
+    "line": 62,
+    "pattern": "alternate_algorithm",
+    "register_id": "EX-F10-FUSED-PROTOS",
+    "text": "const char* fused_o=std::getenv(\"ONE_EXPANSION_FUSED_OVERSIZE\");"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/shape_residency.hpp",
+    "line": 10,
+    "pattern": "env_toggle",
+    "register_id": "EX-F4-ENV-DEFAULT",
+    "text": "const char* s = std::getenv(key);"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/tools/binbwt/pfp_sort.cpp",
+    "line": 2510,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "else if (a == \"--bands\") bandsDir = nxt();"
+   },
+   {
+    "classification": "iii",
+    "env_name": null,
+    "file": "xsa/runtime/tools/binbwt/pfp_sort.cpp",
+    "line": 2528,
+    "pattern": "legacy_route",
+    "register_id": "EX-F9-SHARDS-BANDS",
+    "text": "die(\"--corpus, --out-prefix and --bands are required\");"
+   }
+  ],
+  "scanned_files": 192,
+  "status": "blocked_residual_whole_product_class_iii_hits_outside_w104_scope",
+  "unregistered_count": 0
+ }
+}

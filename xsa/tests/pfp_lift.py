@@ -96,10 +96,13 @@ def check(tools, values, *, vary=False, shared=False, refuse=False, parallel=Fal
             assert wide['expand_lanes_max'] <= width
             if wide['ranges'] >= width:
                 assert wide['expand_lanes_max'] == width and wide['expand_team_sum'] >= width
-            # Forced destination buckets keep the single-writer path and exact output.
+            # Forced destination buckets expand concurrently into disjoint
+            # per-lane reservations; output bytes and tie/merge semantics match.
             wide_bucket = lift('parallel-bucketed', width, ROOM, bucketed=True)
             assert (root/'parallel-bucketed').read_bytes() == (root/'result').read_bytes()
-            assert wide_bucket['expand_lanes_max'] == 1 and wide_bucket['expand_team_sum'] == wide_bucket['waves']
+            assert wide_bucket['expand_lanes_max'] <= width
+            if wide_bucket['ranges'] >= width:
+                assert wide_bucket['expand_lanes_max'] == width and wide_bucket['expand_team_sum'] >= width
             assert wide_bucket['shared_groups'] == one['shared_groups']
         if vary:
             # The cut scan overlaps by whole ID symbols (not bytes); compare

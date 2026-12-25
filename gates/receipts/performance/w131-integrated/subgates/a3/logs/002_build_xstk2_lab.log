@@ -1,0 +1,2 @@
+$ g++ -O3 -std=c++20 /home/erikg/worktrees/sxgc/pi-worktree-d5edec68-e8dd-45ac-ab07-925e23ae15ae-s0-0/gates/xstk2_container_lab.cpp -lcrypto -o /mnt/nvme2n1/erikg/w131-int-work/a3gate/work/bin/xstk2_container_lab
+rc=0 wall_s=8.371874

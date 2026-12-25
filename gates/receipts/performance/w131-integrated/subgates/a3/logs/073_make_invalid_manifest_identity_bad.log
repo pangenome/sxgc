@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w131-int-work/a3gate/work/bin/xstk2_container_lab make-invalid /mnt/nvme2n1/erikg/w131-int-work/a3gate/work/build_k0/a3.xstk2 /mnt/nvme2n1/erikg/w131-int-work/a3gate/work/invalid/manifest_identity_bad.xstk2 manifest_identity_bad
+rc=0 wall_s=0.015590
+--- stdout ---
+MADE_INVALID kind=manifest_identity_bad expect=TOKEN_INDEX_IDENTITY_MISMATCH

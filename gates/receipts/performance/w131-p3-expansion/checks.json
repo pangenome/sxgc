@@ -1,0 +1,36 @@
+{
+ "a10_not_rerun": {
+  "evidence_for_a10_semantics": "W126 accepted A10 9b8e8748 reference unchanged; S2 base-vs-opt byte-identical on 100MB Q.ids across all 5 levels (20 columns); A3 gate exact + 100MB token exact + 1GB token build completed; multi-segment S3 distribution order exact on 100MB and 1GB (on-disk).",
+  "reason": "Bounded benchmark instruction (A3/100MB/1GB; at most one A10 single if needed) and live W130 100GB gate; A10 single would require ~1-2 h tokenization under shared-host load.",
+  "residual_risk": "A10 logical digest and A10 corrected scratch/wall were not re-measured in this lane; S2 A10 bucket-expand parallel and S3 multi-segment distribution are covered by smaller exact tests and 100MB/1GB runs."
+ },
+ "checks": {
+  "a3_deterministic_rebuild": true,
+  "a3_exact_pin_69fb6de6": true,
+  "a3_frozen_tier2_exact": true,
+  "a3_independent_all_N_oracle": true,
+  "a3_range_invariance": true,
+  "a3_refusals_all_pass": true,
+  "bounded_rayon_pool_uses_workers": true,
+  "byte_sxi2_100m_pin_ee8d83b1_exact": true,
+  "byte_sxi2_1g_pin_5aa10bac_exact": true,
+  "cargo_release_no_new_failures": true,
+  "direct_suffix_oracle_not_in_builder": true,
+  "guard_effective_forbidden_zero": true,
+  "guard_new_token_xstk2_class_iii_zero": true,
+  "no_100gb_build_or_container": true,
+  "no_approximation": true,
+  "no_cap_relaxation": true,
+  "no_docs_one_day_roadmap_edit": true,
+  "no_live_w130_paths_touched": true,
+  "one_global_term_sep_no_shards": true,
+  "pfp_lift_python_test_pass": true,
+  "pfp_parse_python_test_pass": true,
+  "s2_100m_columns_exact_base_vs_opt": true,
+  "s2_lift_forced_buckets_inverse_exact": true,
+  "token_100m_exact_pin_39bf09c4": true,
+  "token_100m_logical_digest_stable_across_runs": true
+ },
+ "lane": "W131-P3",
+ "schema": "sxgc-w131-p3-checks-v1"
+}

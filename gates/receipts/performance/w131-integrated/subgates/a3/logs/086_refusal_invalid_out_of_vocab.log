@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w131-int-build/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w131-int-work/a3gate/work/build_k0/a3.xstk2 --patterns /mnt/nvme2n1/erikg/w131-int-work/a3gate/work/invalid_out_of_vocab.pat --op next-token
+rc=1 wall_s=0.002900
+--- stderr ---
+xsa: error: token-view: token-view: pattern_id 0: token-view: INVALID_PATTERN: token id 100280 is not a content token (content ids are 0..100277)

@@ -1,0 +1,293 @@
+{
+ "a3_behavior": {
+  "direct_counters_zero": true,
+  "direct_vs_sidecar_occurrences_equal": true,
+  "j1_equals_j8": true,
+  "limit5_matches_baseline_limit5": true,
+  "limit5_taken": [
+   5,
+   5,
+   5,
+   5,
+   5,
+   5
+  ],
+  "limit5_truncated": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "range_invariance_equal": true,
+  "repeat2_deterministic_check_passed": true,
+  "repeat2_equals_pass0": true,
+  "sidecar_counters_positive": true
+ },
+ "container_sha256": {
+  "a10": "cf0e8553ae6e18bef78a61a2eb4de5c51baf99c1ef628960f9abcc0884e9f4ee",
+  "a3": "7113c9ac3e7c1c16739b68b731d92a95081b2531f37972729fe992fb132bf1b6",
+  "m100": "681bcdc571fcbd84b592ecdc5f3eddba1e50bd8566ab4a25ff3a80490eef238b"
+ },
+ "named_refusals": {
+  "corpus_mismatch": {
+   "code_present": true,
+   "error": "xsa: error: token-view: TOKEN_INDEX_IDENTITY_MISMATCH: --corpus assertion /mnt/nvme2n1/erikg/w126/a3work/wrong_raw.bin disagrees with direct binding raw corpus /mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+   "rc": 1,
+   "stdout_empty": true
+  },
+  "exact_budget": {
+   "code_present": true,
+   "error": "xsa: error: token-view: token-view: pattern_id 0: token-view: EXACT_BUDGET_EXCEEDED support=363 exact_budget=1 (raise --exact-budget; exact token-index query never silently samples)",
+   "rc": 1,
+   "stdout_empty": true
+  },
+  "span_source_required": {
+   "code_present": true,
+   "error": "xsa: error: token-view: TOKEN_INDEX_SPAN_SOURCE_REQUIRED: --op query needs --tokenizer-sidecar MANIFEST or a direct-bound XSTK2 index",
+   "rc": 1,
+   "stdout_empty": true
+  },
+  "sxi2_magic": {
+   "code_present": true,
+   "error": "xsa: error: token-view: TOKEN_INDEX_FORMAT_REFUSED: /mnt/nvme2n1/erikg/w126/a3work/invalid/sxi2_magic.xstk2 is an SXI2 byte container, not an XSTK2 global token index",
+   "rc": 1,
+   "stdout_empty": true
+  },
+  "wavelet_bad": {
+   "code_present": true,
+   "error": "xsa: error: token-view: TOKEN_INDEX_WAVELET_INVALID: wavelet invariants failed (1 bad)",
+   "rc": 1,
+   "stdout_empty": true
+  },
+  "xstk1_magic": {
+   "code_present": true,
+   "error": "xsa: error: token-view: TOKEN_INDEX_SHARDED_XSTK1_REFUSED: legacy sharded XSTK1 magic refused; no read/migration/fallback",
+   "rc": 1,
+   "stdout_empty": true
+  }
+ },
+ "pins": {
+  "a10": {
+   "index_open_validation_ms": 13312.2,
+   "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+   "span_source": "direct_tokenizer",
+   "startup_ms": 22598.5,
+   "tier1_manifest_sha256": "none",
+   "tokenizer_sha256": "unknown"
+  },
+  "a10_open": {
+   "index_open_validation_ms": 10749.1,
+   "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+   "span_source": "none",
+   "startup_ms": 10750.1,
+   "tier1_manifest_sha256": "none",
+   "tokenizer_sha256": "unknown"
+  },
+  "a10_sidecar": {
+   "index_open_validation_ms": 10927.9,
+   "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+   "span_source": "tier1_sidecar",
+   "startup_ms": 25614.0,
+   "tier1_manifest_sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534",
+   "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300"
+  },
+  "a3": {
+   "index_open_validation_ms": 13.0,
+   "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+   "span_source": "direct_tokenizer",
+   "startup_ms": 477.1,
+   "tier1_manifest_sha256": "none",
+   "tokenizer_sha256": "unknown"
+  },
+  "m100": {
+   "index_open_validation_ms": 112.2,
+   "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+   "span_source": "direct_tokenizer",
+   "startup_ms": 669.7,
+   "tier1_manifest_sha256": "none",
+   "tokenizer_sha256": "unknown"
+  }
+ },
+ "refusals": {
+  "cases": [
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_C_TABLE_MISMATCH: C table disagrees with global BWT frequencies",
+    "fixture": "c_table_bad.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_UNSUPPORTED_MEMBER: global_suffix_codec_id=2 is a candidate not enabled",
+    "fixture": "codec2.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_GLOBAL_TABLE_INVALID: docs token_first not tiled",
+    "fixture": "docs_tiling_bad.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_VERSION_UNSUPPORTED: flags must be 0 in v2",
+    "fixture": "flags1.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_FOOTER_MISMATCH: payload checksum over member receipts mismatch",
+    "fixture": "footer_checksum_bad.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_VERSION_UNSUPPORTED: header_bytes must be 560",
+    "fixture": "header_bytes_bad.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN: legacy sharded member id range 16..31 refused",
+    "fixture": "legacy_member_id16.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_LOGICAL_DIGEST_MISMATCH: computed logical_index_sha256 disagrees with header",
+    "fixture": "logical_digest_bad.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_IDENTITY_MISMATCH: manifest identity_hashes.tokenizer_sha256 disagrees with header",
+    "fixture": "manifest_identity_bad.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN: forbidden sharded manifest field shard_count",
+    "fixture": "manifest_shard_field.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_MEMBER_SHA_MISMATCH: member sha256 mismatch id 33",
+    "fixture": "member_sha_bad.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_RANGE_DIR_INVALID: range row flags/reserved nonzero",
+    "fixture": "range_dir_bad.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_SA_SAMPLE_OUT_OF_RANGE: SA sample >= symbol_count",
+    "fixture": "sa_sample_bad.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_SEP_POLICY_INVALID: separator_count must equal doc_count",
+    "fixture": "sep_count_bad.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_SHARD_STRUCTURE_FORBIDDEN: historical sharded XSTK1 member magic refused",
+    "fixture": "shard_dir_magic.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_UNSUPPORTED_MEMBER: span_binding member too short",
+    "fixture": "span_short_bad.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_FORMAT_REFUSED: /mnt/nvme2n1/erikg/w126/a3work/invalid/sxi2_magic.xstk2 is an SXI2 byte container, not an XSTK2 global token index",
+    "fixture": "sxi2_magic.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_GLOBAL_TABLE_INVALID: symbol_count != token_count + doc_count + 1",
+    "fixture": "symbol_count_bad.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_TERM_POLICY_INVALID: global_terminator_count must be exactly 1",
+    "fixture": "term_count2.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_GLOBAL_TABLE_INVALID: virtual_start_global != token_first_global + doc_id",
+    "fixture": "token_starts_bad.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_TRUNCATED: container shorter than 560 B header",
+    "fixture": "truncated_head.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_UNSUPPORTED_MEMBER: unknown member id 6",
+    "fixture": "unknown_member6.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_SHARDED_XSTK1_REFUSED: format_version 1 is sharded XSTK1; refused",
+    "fixture": "version1.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_VERSION_UNSUPPORTED: format_version must be 2",
+    "fixture": "version3.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_WAVELET_INVALID: wavelet invariants failed (1 bad)",
+    "fixture": "wavelet_bad.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   },
+   {
+    "error": "xsa: error: token-view: TOKEN_INDEX_SHARDED_XSTK1_REFUSED: legacy sharded XSTK1 magic refused; no read/migration/fallback",
+    "fixture": "xstk1_magic.xstk2",
+    "rc": 1,
+    "same_as_base": true
+   }
+  ],
+  "differences": 0,
+  "fixtures": 26
+ },
+ "unit_tests": {
+  "command": "cargo test --release --locked --offline --manifest-path xsa/Cargo.toml -p xsa",
+  "failed_lines": [],
+  "known_preexisting_failures_same_as_w126_baseline": [
+   "build_pfp::forward::tests::forward_dense_starts_giant_and_end",
+   "chain::tests::finish_as_gb_parses_and_defaults",
+   "chain::tests::skip_fit_check_is_the_flag_and_allow_infeasible_is_a_silent_alias",
+   "chain::tests::wit_ram_over_the_memory_cap_is_refused",
+   "qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2"
+  ],
+  "new_tests_passed": [
+   "symbol_expansion::tests::wavelet_count_ones_range_and_invariants_detect_corruption_exactly",
+   "token_view::tests::span_doc_cache_is_bounded_lru_and_never_stores_oversized_docs",
+   "token_view::tests::map_occurrence_in_doc_maps_exact_span_and_refuses_mismatch"
+  ],
+  "passing": 166,
+  "result_line": "test result: FAILED. 166 passed; 5 failed; 2 ignored; 0 measured; 0 filtered out; finished in 6.53s"
+ }
+}

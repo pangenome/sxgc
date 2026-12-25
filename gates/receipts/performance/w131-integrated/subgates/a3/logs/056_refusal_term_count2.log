@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w131-int-build/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w131-int-work/a3gate/work/invalid/term_count2.xstk2 --patterns /mnt/nvme2n1/erikg/w131-int-work/a3gate/work/one.pat --op next-token
+rc=1 wall_s=0.003402
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_TERM_POLICY_INVALID: global_terminator_count must be exactly 1

@@ -1,0 +1,23 @@
+	Command being timed: "/home/erikg/worktrees/sxgc/pi-worktree-9e648438-1b2f-4af0-bd37-018dffc9aad7-s0-0/xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w126/a10/out/a10.xstk2 --tokenizer-sidecar /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json --patterns /mnt/nvme2n1/erikg/w131-p4-scratch/a10_86_patterns.ids --op query --exact-budget 20000 -j 8 --limit 20000"
+	User time (seconds): 20.32
+	System time (seconds): 8.04
+	Percent of CPU this job got: 92%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:30.63
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7254220
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1921911
+	Voluntary context switches: 27707
+	Involuntary context switches: 52
+	Swaps: 0
+	File system inputs: 21912920
+	File system outputs: 5504
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

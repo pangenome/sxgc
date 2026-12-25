@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w131-int-work/a3gate/work/bin/xstk2_container_lab make-invalid /mnt/nvme2n1/erikg/w131-int-work/a3gate/work/build_k0/a3.xstk2 /mnt/nvme2n1/erikg/w131-int-work/a3gate/work/invalid/token_starts_bad.xstk2 token_starts_bad
+rc=0 wall_s=0.015626
+--- stdout ---
+MADE_INVALID kind=token_starts_bad expect=TOKEN_INDEX_GLOBAL_TABLE_INVALID

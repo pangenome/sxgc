@@ -1,0 +1,18 @@
+{
+ "base_main_commit": "40860372125016c22e762ff108d3eaebfcc21c07",
+ "binary": "xsa/target/release/xsa",
+ "binary_sha256": "56abdb8da8fa535dd1fb27fcad3f83a1a7af046bac9d80d59c6cc8b41f8db84c",
+ "branch": "pi-subagents/worker-Lane-W131-P3-S3-streaming-expansion-S2-PFP-lift-parse-optimization-parallel-with-8e0432c5-b43e4a9-73f7-s0-t0",
+ "lane": "W131-P3",
+ "no_docs_roadmap_edit": true,
+ "schema": "sxgc-w131-p3-identity-v1",
+ "scope": "S2 pfp_parse ids ambiguous-tail parallel gather/refine + pfp_lift parallel merge and parallel bounded destination-bucket expand; S3 streamed MSD multi-segment parallel distribution, depth-local comparator/verification, unary skip, nested bounded group sort, bounded worker rayon pool, parallel symbol/thread bitmap emit; no approximation, no semantic shards, no per-shard TERM, no direct suffix oracle in builder.",
+ "source_sha256": {
+  "xsa/runtime/pfp/lift.cpp": "387f20be224cc7212c94be68c3bc3238c716e945be0437bc3ec67756af56adfe",
+  "xsa/runtime/pfp/lift_buckets.hpp": "0b0aebaef50a8aab34898822a794512590acae255574f8920e78600a80e435e9",
+  "xsa/runtime/pfp/parse.cpp": "393c02592b4665a407ec0eb6914032f558fccab497cbe1ed5fb74cd22179684c",
+  "xsa/src/symbol_expansion.rs": "eb7a1997323f75e920fc204916969f3612fed700f954cc2a2acc445939b7e521",
+  "xsa/tests/pfp_lift.py": "0c644c9b15fc3419099905dde327989e5856e7ef9823ba83e8a50f0382bdbffe"
+ },
+ "worktree": "/home/erikg/worktrees/sxgc/pi-worktree-b43e4a91-6a8b-4ee6-a916-7c19ebe8368f-s0-0"
+}

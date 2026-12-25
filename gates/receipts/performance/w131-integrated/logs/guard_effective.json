@@ -1,0 +1,44 @@
+{
+ "baseline_exception_verification": {
+  "exact_pre_existing_baseline_matches": 370,
+  "new_token_xstk2_module_class_iii": 0,
+  "new_w104_module_class_iii": 0,
+  "raw_class_iii": 370,
+  "raw_report_preserved_unchanged": true,
+  "unmatched_new_or_changed_class_iii": 0
+ },
+ "baseline_report": {
+  "class_iii": 560,
+  "path": "/home/erikg/worktrees/sxgc/pi-worktree-d5edec68-e8dd-45ac-ab07-925e23ae15ae-s0-0/gates/receipts/architecture-b/token-space-index/format-guard-w101/guard_report.json",
+  "sha256": "5622f85f7befc61610080afd112461743846486e9ca05f2ca20ae67b179b5b31"
+ },
+ "effective_forbidden": 0,
+ "lane": "W131-INT",
+ "notes": [
+  "Raw guard report preserved unchanged and honest (not filtered/edited).",
+  "Raw by_class/sha may differ from W104/W122 only because source line shifts change report text; every raw class-iii hit is an exact W101 baseline match (file+pattern+text).",
+  "No new waiver, env gate, hidden flag, fallback or codec chooser added by integration."
+ ],
+ "operator_approval": {
+  "approved": true,
+  "path": "/home/erikg/worktrees/sxgc/pi-worktree-d5edec68-e8dd-45ac-ab07-925e23ae15ae-s0-0/gates/receipts/architecture-b/token-space-index/w104_guard_baseline_exception_approval.json",
+  "scope": "narrow_w104_a3_baseline_exception_no_blanket_waiver",
+  "sha256": "1ea28727cb0e8d0cea9bb9dd5d299288b8d9bb1318154e0c7cd5d440874138a4"
+ },
+ "raw_guard_report": {
+  "by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "hits_total": 642,
+  "path": "/mnt/nvme2n1/erikg/w131-int-receipt/logs/post_a10/guard_report_raw.json",
+  "raw_forbidden": 370,
+  "scanned_files": 192,
+  "sha256": "27a32634b4373796528ca7543c64aadc686bfd42f631471756890da3a932c601",
+  "unregistered": 0
+ },
+ "schema": "sxgc-w119-guard-effective-v1",
+ "status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION"
+}

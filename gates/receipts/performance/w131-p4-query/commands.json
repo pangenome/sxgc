@@ -1,0 +1,64 @@
+{
+ "base_main": "40860372125016c22e762ff108d3eaebfcc21c07",
+ "commands": [
+  {
+   "command": "temporary eprintln timing around Xstk2Index::open member hashes / WaveletGlobal::from_file_region read + validate_invariants / histogram; reverted before product patch",
+   "name": "profile_a10_open_phases",
+   "result": "hash 4493.5ms, wavelet read 3557.9ms, validate_invariants 28313.8ms, histogram 37.1ms, open total 37827.7ms"
+  },
+  {
+   "command": "cargo build --release --locked --offline --manifest-path xsa/Cargo.toml -p xsa",
+   "name": "cargo_build_release",
+   "result": "ok; final binary sha256 f495463f3ddd1251dc38295da859006509a244d6bc4401efb95b055fa4d6fff6"
+  },
+  {
+   "command": "cargo test --release --locked --offline --manifest-path xsa/Cargo.toml -p xsa",
+   "name": "cargo_test_release",
+   "result": "166 passed; 5 failed (same 5 pre-existing failures as W126 baseline); 2 ignored; new 3 tests pass"
+  },
+  {
+   "command": "/usr/bin/time -v xsa/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w126/a10/out/a10.xstk2 --patterns /mnt/nvme2n1/erikg/w131-p4-scratch/a10_86_patterns.ids --op query --exact-budget 20000 -j 8 --limit 20000",
+   "name": "a10_direct_query_opt",
+   "result": "rc 0; wall 89.53s; user 373.87s; sys 29.53s; 450% CPU; max RSS 14014616 kB; exact normalized JSONL == W122 accepted baseline"
+  },
+  {
+   "command": "xsa token-view --token-index /mnt/nvme2n1/erikg/w126/a10/out/a10.xstk2 --tokenizer-sidecar <A10_T1_MANIFEST> --patterns a10_86_patterns.ids --op query --exact-budget 20000 -j 8 --limit 20000",
+   "name": "a10_sidecar_query_opt",
+   "result": "rc 0; wall 30.63s; exact normalized JSONL == W122 accepted sidecar baseline"
+  },
+  {
+   "command": "xsa token-view --token-index /mnt/nvme2n1/erikg/w126/a10/out/a10.xstk2 --patterns a10_86_patterns.ids --op count -j 8",
+   "name": "a10_open_opt",
+   "result": "rc 0; wall 11.37s; index_open_validation_ms 10749.1 (baseline 46169.7; temp profile 37827.7)"
+  },
+  {
+   "command": "xsa token-view --token-index /mnt/nvme2n1/erikg/w126/a3work/build_k0/a3.xstk2 --patterns a3_patterns.ids --op query --exact-budget 20000 -j 8 --limit 20000",
+   "name": "a3_query_direct_opt",
+   "result": "rc 0; wall 14.19s vs baseline 168.14s; normalized JSONL/occurrences equal to baseline"
+  },
+  {
+   "command": "xsa token-view --token-index /mnt/nvme2n1/erikg/w126/mon100/out/i.xstk2 --patterns m100_small_patterns.ids --op query --exact-budget 20000 -j 8 --limit 20000",
+   "name": "m100_query_direct_opt",
+   "result": "rc 0; wall 5.71s vs baseline 39.64s; normalized JSONL/occurrences equal to baseline"
+  },
+  {
+   "command": "python3 validate_final.py: 26 invalid A3 fixtures baseline-vs-opt plus named source/budget/corpus/XSTK1/SXI2/wavelet refusals",
+   "name": "refusal_battery",
+   "result": "26/26 identical baseline vs opt; all named refusals rc!=0 with expected code and empty stdout"
+  },
+  {
+   "command": "final binary: A3 direct -j1 vs -j8, --limit 5, --repeat 2, direct vs Tier1 sidecar spans, range containers k0/k262144/k4096",
+   "name": "a3_behavior_and_range",
+   "result": "all normalized outputs/spans equal; direct counters 0, sidecar counters >0; range invariance true"
+  },
+  {
+   "command": "python3 gates/path_unification_guard.py --report --extra-register W101 --extra-register W104 --json guard_report_raw.json",
+   "name": "guard",
+   "result": "by_class i=126 ii=146 iii=370 unregistered=0; effective_forbidden=0 under W104 narrow baseline exception"
+  }
+ ],
+ "lane": "W131-P4",
+ "note": "All scratch paths on nvme2; no /tmp product scratch; no filesystem-wide find /; no touch of W130 live gate root or PIDs 180045/183453/183455; no 100GB build/container/raw tokenization.",
+ "schema": "sxgc-w131-p4-commands-v1",
+ "scratch": "/mnt/nvme2n1/erikg/w131-p4-scratch"
+}

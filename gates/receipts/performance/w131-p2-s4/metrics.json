@@ -1,0 +1,183 @@
+{
+ "a3_product_gate": {
+  "build_walls_s": {
+   "direct_validated": 4.29,
+   "k0": 2.8,
+   "k262144": 2.45,
+   "k4096": 3.57,
+   "tier1": 2.91
+  },
+  "deterministic_rebuild_byte_identical": true,
+  "frozen_tier2_38_exact_all_policies": true,
+  "gate_status": "mechanical_checks_pass_with_whole_product_guard_blocker",
+  "gate_wall_s": 60.32,
+  "independent_direct_scan_oracle_exact_all_ops": {
+   "branch": true,
+   "count": true,
+   "next-token": true,
+   "query": true
+  },
+  "independent_full_order_oracle_all_N_sha256": "b5cb0f356af098d5c5a9e4b8f3ef8e74dd0d30237cc432da22b4c9bd8743f5c4",
+  "loadavg_end": "249.20 226.64 178.23 124/8806 1779547",
+  "loadavg_start": "324.19 227.83 175.17 393/8902 1768022",
+  "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+  "logical_index_sha256_all_range_policies_equal": true,
+  "logical_members_equal_independent_oracle_writer": true,
+  "no_mutation": true,
+  "range_policy_members_identical": true,
+  "refusals_all_pass": true,
+  "refusals_count": 35
+ },
+ "byte_pins": {
+  "100mb_sxi2": {
+   "bytes": 91598584,
+   "cpu_pct": 689.0,
+   "loadavg_end": "199.59 212.84 177.39 147/9027 1788788",
+   "loadavg_start": "195.44 213.93 176.59 103/9063 1786434",
+   "matches_pin": true,
+   "peak_rss_kb": 2930220,
+   "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c",
+   "sys_s": 7.83,
+   "user_s": 186.11,
+   "wall_s": 28.14
+  },
+  "1gb_sxi2": {
+   "bytes": 846903896,
+   "cpu_pct": 1789.0,
+   "loadavg_end": "325.13 263.51 204.76 199/8699 1805347",
+   "loadavg_start": "199.59 212.84 177.39 146/9027 1788789",
+   "matches_pin": true,
+   "peak_rss_kb": 26525328,
+   "sha256": "5aa10baceb00b657af078683d5f151b386b7fb4c469c92c7871913117192ee8b",
+   "sys_s": 159.54,
+   "user_s": 3660.32,
+   "wall_s": 213.44
+  },
+  "note": "byte SXI2 path untouched; pins identical to the accepted W104/W126 values"
+ },
+ "cargo_test_release": {
+  "command": "cargo test --release --locked --offline --manifest-path xsa/Cargo.toml",
+  "failed": 5,
+  "failed_names": [
+   "build_pfp::forward::tests::forward_dense_starts_giant_and_end",
+   "chain::tests::finish_as_gb_parses_and_defaults",
+   "chain::tests::skip_fit_check_is_the_flag_and_allow_infeasible_is_a_silent_alias",
+   "chain::tests::wit_ram_over_the_memory_cap_is_refused",
+   "qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2"
+  ],
+  "ignored": 2,
+  "new_tests": [
+   "s4_popcount_bits_matches_bit_scan_across_boundaries",
+   "lf_bucket_lut_matches_partition_point_lookup",
+   "s4_resident_charge_stays_within_stage_credit_for_the_full_worker_dial",
+   "streaming_wavelet_stripe_plan_matches_reference_bytes_and_carry"
+  ],
+  "note": "exact same 5 pre-existing baseline failures as W126; baseline 163 passed + 4 new S4 tests = 167; 0 new failures",
+  "passed": 167
+ },
+ "projection_note": "100MB S4 measured ~3.1-3.5 s at 24.27M symbols (page-cache resident, 16 workers; LF walk single-thread memory-latency bound at ~2.1-2.3 s). Linear A10 projection of the measured wavelet/decode terms (~0.6 s / ~0.4 s x100) is ~60-80 s vs P5's A10 819 s / 461 s; LF walk scales with memory latency (~2.3 s x100 ~ 230 s, matching P5's 227 s). 100GB will be I/O-bound on the 17-level ping-pong and is not claimed here. No A10/100GB build was run in this lane.",
+ "schema": "sxgc-w131-p2-s4-metrics-v1",
+ "summary": {
+  "loadavg_note": "shared 256-core host; concurrent live W130 100GB gate plus other users; loadavg recorded per run (120-325 during timed runs)",
+  "p5_a10_attribution": {
+   "core_occupancy": "0.99-1.00",
+   "inverse_decode_s": 461.0,
+   "lf_build_s": 20.0,
+   "lf_walk_s": 227.0,
+   "s4_total_s": 1527.1,
+   "source": "parent-provided P5 profiler finding (P5 receipt gates/receipts/performance/w131-p5-profiler/)",
+   "wavelet_build_s": 819.0
+  },
+  "s4_100mb_baseline_derived_s": 25.788,
+  "s4_100mb_decode_ms": 424.24,
+  "s4_100mb_lf_ms": 2256.51,
+  "s4_100mb_measured_s": 3.504,
+  "s4_100mb_new_derived_s": 3.625,
+  "s4_100mb_speedup_measured_over_baseline_derived": 7.36,
+  "s4_100mb_wavelet_ms": 823.2,
+  "s4_resident_charge_bytes_workers16_sigma100280": 286514184,
+  "s4_rss_credit_bytes": 17179869184
+ },
+ "token_100m_probe": {
+  "baseline_cpu_pct": 403.0,
+  "baseline_expansion_ms": 10732.4,
+  "baseline_expansion_total_ms": 37016.25,
+  "baseline_loadavg": "175.02,162.34,160.84",
+  "baseline_peak_rss_kb": 626928,
+  "baseline_s4_derived_s": 25.788,
+  "baseline_sys_s": 55.45,
+  "baseline_user_s": 449.94,
+  "baseline_wall_s": 125.073,
+  "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+  "logical_pin": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+  "logical_pin_matches": true,
+  "monitored_caps_ok": true,
+  "monitored_corrected_true_scratch_peak_bytes": 237598388,
+  "monitored_cpu_pct": 876.0,
+  "monitored_dir_walk_scratch_peak_bytes": 236544513,
+  "monitored_expansion_ms": 9244.99,
+  "monitored_expansion_total_ms": 13168.44,
+  "monitored_index_validation_ms": 375.17,
+  "monitored_loadavg_end": [
+   195.44,
+   213.93,
+   176.59
+  ],
+  "monitored_loadavg_start": [
+   249.2,
+   226.64,
+   178.23
+  ],
+  "monitored_pack_ms": 159.87,
+  "monitored_peak_proc_rss_bytes": 899051520,
+  "monitored_reported_ledger_peak_bytes": 43922472,
+  "monitored_scratch_cap_bytes": 32000000000,
+  "monitored_stats_loadavg": "195.44,213.93,176.59",
+  "monitored_sys_s": 50.32,
+  "monitored_tokenize_ms": 39511.88,
+  "monitored_tree_pss_peak_bytes": 895527936,
+  "monitored_tree_rss_peak_bytes": 900583424,
+  "monitored_unlinked_or_mapped_peak_bytes": 1053875,
+  "monitored_user_s": 428.53,
+  "monitored_wall_s": 54.686,
+  "out_bytes": 62395272,
+  "out_sha256": "c678d48ffbfeeaff265777945cecfcd74d09f189ff467f42c611a1ae946c62ce",
+  "out_sha256_note": "container manifest embeds compiled_artifact_sha256 = the xsa binary hash (same behavior as W125/W126), so out_sha256 tracks the rebuilt binary; logical_index_sha256 is the exact pin"
+ },
+ "w128_streaming_verifier_a3_certificate": {
+  "bwt_inversion_sequence_sha256": "7424bb34830a3cfe5b20ccc41692ebe9927d0b69b5f5da5d50c01e40b07abd54",
+  "bwt_inversion_symbols_checked": 835803,
+  "certificate_equal_except_wall_s_timings": true,
+  "content_diffs": [],
+  "fields_compared": 41,
+  "lf_single_cycle": true,
+  "lf_steps": 835804,
+  "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+  "order_certificate_max_lcp": 1291,
+  "order_certificate_pairs_checked": 835803,
+  "order_certificate_total_lcp_symbols": 17741186,
+  "sa_samples_count": 13060,
+  "sample_order_pairs_checked": 13059,
+  "sample_order_total_lcp_symbols": 8200,
+  "wavelet_rank_blocks_checked": 27761,
+  "wavelet_zeros": [
+   792771,
+   755978,
+   695693,
+   645561,
+   614769,
+   593453,
+   548682,
+   529993,
+   413904,
+   500085,
+   481813,
+   474725,
+   437172,
+   401469,
+   417120,
+   400049,
+   379325
+  ]
+ }
+}

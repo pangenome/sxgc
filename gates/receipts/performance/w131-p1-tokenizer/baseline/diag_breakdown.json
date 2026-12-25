@@ -1,0 +1,126 @@
+{
+ "allocator_probe_encode_mb_s": {
+  "MALLOC_ARENA_MAX_1": {
+   "1": 2.27,
+   "16": 0.6,
+   "2": 1.63,
+   "4": 0.89,
+   "8": 0.61
+  },
+  "MALLOC_MMAP_THRESHOLD_256M": {
+   "1": 2.24,
+   "16": 4.99,
+   "2": 4.2,
+   "4": 4.93,
+   "8": 4.58
+  },
+  "default": {
+   "1": 2.13,
+   "16": 5.22,
+   "2": 3.91,
+   "4": 4.6,
+   "8": 4.56
+  },
+  "malloc_churn_workers_s": {
+   "1": 0.23,
+   "16": 0.017,
+   "2": 0.119,
+   "4": 0.06,
+   "8": 0.032
+  }
+ },
+ "conclusion": "S1 is tokenizer-bound on one core: the pinned tokenizers 0.22.2 encode path (Split onig regex pretokenization ~53%, BPE merges ~26%, Encoding construction with per-token String clones ~21%) runs at 2.31 MB/s; tiling/hash/pack/io are <1%. The crate encode path is pinned by the implementation identity so the front-end is parallelised across documents.",
+ "corpus": {
+  "bytes_fraction_over_1mb": 0.071,
+  "content_bytes": 99983948,
+  "docs": 16556,
+  "docs_over_1mb": 3,
+  "max_doc_bytes": 3537850,
+  "median_doc_bytes": 1832,
+  "raw": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/raw",
+  "raw_bytes": 100000503,
+  "tokens": 24253686
+ },
+ "exactness_probe": {
+  "equal": true,
+  "parallel_per_thread_clone_ids_equal_sequential_docs": 1500,
+  "total_ids": 3000071
+ },
+ "memory_probe": {
+  "declared_credit_constants": {
+   "lane_doc_credit_per_byte": 64,
+   "lane_tokenizer_credit_bytes": 33554432,
+   "measured_transient_multiplier": 47.3,
+   "note": "declared 64 B/byte covers the measured 47.3 B/byte peak transient with ~35% margin"
+  },
+  "largest_100mb_doc": {
+   "bytes": 3537850,
+   "doc_id": 101,
+   "mb_s": 0.88,
+   "peak_transient_kb": 163588,
+   "tokens": 915838,
+   "transient_bytes_per_doc_byte": 47.3,
+   "wall_s": 4.031
+  },
+  "tokenizer_clone_16x_rss_delta_kb": 208612,
+  "tokenizer_clone_16x_wall_s": 0.812,
+  "tokenizer_clone_rss_per_lane_mib": 13.0
+ },
+ "note": "Temporary #[cfg(test)] diagnostic tests in xsa/src/token_tokenizer.rs (removed before commit) measured the S1 single-core breakdown and parallel scaling on the accepted local 100 MB token corpus and bound tokenizer; host loadavg 139-156 during these probes (shared 256-vCPU host).",
+ "parallel_scaling_subset_1500_docs_12229420_bytes": {
+  "bpe_model_only_mb_s": {
+   "1": 7.5,
+   "16": 15.2,
+   "2": 12.64,
+   "4": 14.83,
+   "8": 16.92
+  },
+  "encode_by_rayon_thread_index_clones_mb_s": {
+   "1": 2.07,
+   "16": 5.54,
+   "2": 3.89,
+   "4": 4.54,
+   "8": 5.72
+  },
+  "encode_per_thread_tokenizer_clones_mb_s": {
+   "1": 2.07,
+   "16": 5.54,
+   "2": 3.89,
+   "4": 4.54,
+   "8": 5.72
+  },
+  "encode_shared_tokenizer_mb_s": {
+   "1": 1.96,
+   "16": 5.14,
+   "2": 3.95,
+   "4": 4.5,
+   "8": 5.21
+  },
+  "note": "The 1500-doc subset contains the single 3,537,850 B document (measured 4.03 s alone, 0.88 MB/s), so the observed parallel wall is capped by that one-document tail until largest-first dispatch fixes scheduling.",
+  "pretokenize_only_mb_s": {
+   "1": 4.11,
+   "16": 11.11,
+   "2": 8.18,
+   "4": 9.02,
+   "8": 9.41
+  }
+ },
+ "schema": "sxgc-w131-p1-s1-diagnosis-v1",
+ "single_core_breakdown_100mb_s": {
+  "bpe_model_merges_est": 11.34,
+  "byte_tiling_proof": 0.277,
+  "docs_spool": 0.0,
+  "encode_total": 43.218,
+  "encoding_build_est": 8.877,
+  "io_read": 0.058,
+  "packed17bit_hash": 0.162,
+  "packed_tape_pack": 0.12,
+  "pretokenize_split_regex": 23.001
+ },
+ "single_core_throughput_mb_s": {
+  "bpe_model_only": 7.5,
+  "byte_tiling_only": 360.81,
+  "encode_total": 2.31,
+  "pretokenize_only": 4.35
+ }
+}

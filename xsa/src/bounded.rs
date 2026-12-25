@@ -378,6 +378,105 @@ pub fn charge_scratch_extent(live: u64, extent: u64, charged_cap: u64, what: &st
     Ok(next)
 }
 
+// ------------------------------------------------------ S1 parallel lane credit
+
+/// S1 parallel tokenizer lane credit: each lane owns a cloned pinned
+/// `tokenizers` 0.22.2 `Tokenizer` (measured +13 MiB RSS per clone on the
+/// bound vocabulary; declared 32 MiB with allocator headroom) plus the
+/// transient memory of tokenizing its current document.  Peak transient
+/// measured 47.3 B per document byte tokenizing the largest 100 MB document;
+/// declared 64 B/byte covers the doc buffer, pretokenizer alignments, byte
+/// maps, BPE tokens and the derived token-ID/spans vectors.
+pub const S1_LANE_TOKENIZER_CREDIT_BYTES: u64 = 32 * 1024 * 1024;
+pub const S1_LANE_DOC_CREDIT_PER_BYTE: u64 = 64;
+/// Reorder-window credit: token IDs buffered for out-of-order completion are
+/// charged at 2 B per document byte (twice the accepted A10 token density of
+/// 0.245 tokens/byte at 4 B per ID); the emitter enforces this as a live
+/// fail-closed bound on `buffered_bytes`, so a denser corpus refuses rather
+/// than exceeding the declared credit.  Each admitted document row charges
+/// 128 B for its candidate-heap entry, result-map entry and vector headers.
+pub const S1_WINDOW_ID_CREDIT_PER_BYTE: u64 = 2;
+pub const S1_WINDOW_ROW_CREDIT_BYTES: u64 = 128;
+/// Admitted-document cap for the lookahead window (bounded candidate map).
+pub const S1_WINDOW_MAX_DOCS: u64 = 1_048_576;
+pub const S1_WINDOW_MIN_BYTES: u64 = 32 * 1024 * 1024;
+
+/// Charged S1 parallel tokenization front-end plan (bounded lanes, bounded
+/// lookahead window, bounded result buffer, bounded in-flight document bytes).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct S1ParallelPlan {
+    pub lanes: u64,
+    pub requested_lanes: u64,
+    pub max_doc_bytes: u64,
+    pub window_bytes: u64,
+    pub window_docs: u64,
+    /// Corpus bytes of documents that may be tokenizing simultaneously; a
+    /// document only dispatches when its bytes fit the remaining budget.
+    pub in_flight_doc_budget_bytes: u64,
+    pub window_id_credit_bytes: u64,
+    pub declared_credit_bytes: u64,
+}
+
+fn s1_window_bytes(max_doc_bytes: u64, total_bytes: u64, lanes: u64) -> u64 {
+    // A lookahead of 4 largest documents per lane keeps the largest in-window
+    // document covered by the rest of the window, so it cannot stall the
+    // ordered emitter or the lanes while it runs.
+    let wanted = mul(mul(4, max_doc_bytes), lanes.max(1)).max(S1_WINDOW_MIN_BYTES);
+    wanted.min(total_bytes.max(1))
+}
+
+fn s1_window_docs(window_bytes: u64, lanes: u64) -> u64 {
+    let by_bytes = window_bytes / 4096;
+    by_bytes.max(mul(4, lanes.max(1))).min(S1_WINDOW_MAX_DOCS)
+}
+
+fn s1_fixed_credit(lanes: u64, window_bytes: u64, window_docs: u64) -> u64 {
+    let window_ids = mul(S1_WINDOW_ID_CREDIT_PER_BYTE, window_bytes);
+    let rows = mul(S1_WINDOW_ROW_CREDIT_BYTES, window_docs);
+    add(add(mul(lanes, S1_LANE_TOKENIZER_CREDIT_BYTES), window_ids), rows)
+}
+
+/// Charge the S1 parallel front-end against `S1_RSS_CREDIT` *before* any lane
+/// tokenizer clone, window buffer or document buffer is allocated.  Lanes are
+/// reduced (never the credit) until the fixed lane/window charge plus one
+/// largest-document transient fits; when even one lane cannot fit, refuse by
+/// name.  `max_doc_bytes` is the exact largest document content interval in
+/// the docs map, so the admissible document bound is derived from the credit,
+/// not relaxed; the remaining credit becomes the in-flight document byte
+/// budget that bounds how many lanes may tokenize large documents at once.
+pub fn plan_s1_parallel(
+    max_doc_bytes: u64,
+    total_bytes: u64,
+    requested_lanes: u64,
+) -> Result<S1ParallelPlan> {
+    let requested = requested_lanes.max(1);
+    let mut lanes = requested;
+    loop {
+        let window_bytes = s1_window_bytes(max_doc_bytes, total_bytes, lanes);
+        let window_docs = s1_window_docs(window_bytes, lanes);
+        let fixed = s1_fixed_credit(lanes, window_bytes, window_docs);
+        let largest_transient = mul(S1_LANE_DOC_CREDIT_PER_BYTE, max_doc_bytes);
+        let needed = add(fixed, largest_transient);
+        if needed <= S1_RSS_CREDIT {
+            return Ok(S1ParallelPlan {
+                lanes,
+                requested_lanes: requested,
+                max_doc_bytes,
+                window_bytes,
+                window_docs,
+                in_flight_doc_budget_bytes: (S1_RSS_CREDIT - fixed) / S1_LANE_DOC_CREDIT_PER_BYTE,
+                window_id_credit_bytes: mul(S1_WINDOW_ID_CREDIT_PER_BYTE, window_bytes),
+                declared_credit_bytes: needed,
+            });
+        }
+        ensure!(
+            lanes > 1,
+            "TOKEN_INDEX_RSS_CREDIT_REFUSED: S1 parallel lane credit {needed} B > S1 RSS credit {S1_RSS_CREDIT} B at 1 lane (max_doc_bytes={max_doc_bytes} window_bytes={window_bytes} window_docs={window_docs}); document exceeds the declared S1 document bound"
+        );
+        lanes -= 1;
+    }
+}
+
 // ------------------------------------------------------------ packed tape I/O
 
 const PACKED_MAGIC: &[u8; 8] = b"XSBSYM01";
@@ -588,8 +687,20 @@ impl PackedTapeWriter {
     }
 
     pub fn push_all(&mut self, syms: &[u32]) -> Result<()> {
-        for &s in syms {
-            self.push(s)?;
+        let w = self.width as usize;
+        let chunk_syms = ((1usize << 20) / w).max(1);
+        for chunk in syms.chunks(chunk_syms) {
+            self.buf.reserve(chunk.len() * w);
+            for &s in chunk {
+                let v = u64::from(s);
+                for j in 0..w {
+                    self.buf.push(((v >> (8 * j)) & 0xff) as u8);
+                }
+            }
+            self.count += chunk.len() as u64;
+            if self.buf.len() >= (1 << 20) {
+                self.flush()?;
+            }
         }
         Ok(())
     }
@@ -1001,6 +1112,85 @@ mod tests {
         assert_eq!(t2.n, vals.len() as u64);
         assert_eq!(t2.symbol_at(5).unwrap(), 42);
         assert!(t2.symbol_at(8).is_err());
+    }
+
+    #[test]
+    fn s1_parallel_plan_charges_lanes_and_window_within_credit() {
+        // A10-shaped corpus: largest document 8,394,481 B, 16 requested lanes.
+        let a10 = plan_s1_parallel(8_394_481, 9_998_393_416, 16).unwrap();
+        assert_eq!(a10.lanes, 16);
+        assert_eq!(a10.requested_lanes, 16);
+        assert_eq!(a10.max_doc_bytes, 8_394_481);
+        assert_eq!(a10.window_bytes, 4 * 8_394_481 * 16);
+        assert_eq!(a10.window_docs, (a10.window_bytes / 4096).min(S1_WINDOW_MAX_DOCS));
+        assert!(a10.declared_credit_bytes <= S1_RSS_CREDIT);
+        let fixed = s1_fixed_credit(a10.lanes, a10.window_bytes, a10.window_docs);
+        assert_eq!(
+            fixed,
+            16 * S1_LANE_TOKENIZER_CREDIT_BYTES
+                + S1_WINDOW_ID_CREDIT_PER_BYTE * a10.window_bytes
+                + S1_WINDOW_ROW_CREDIT_BYTES * a10.window_docs
+        );
+        assert_eq!(a10.declared_credit_bytes, fixed + 64 * 8_394_481);
+        assert_eq!(
+            a10.in_flight_doc_budget_bytes,
+            (S1_RSS_CREDIT - fixed) / 64
+        );
+        assert_eq!(
+            a10.window_id_credit_bytes,
+            S1_WINDOW_ID_CREDIT_PER_BYTE * a10.window_bytes
+        );
+        // The in-flight budget always covers the largest document.
+        assert!(a10.in_flight_doc_budget_bytes >= a10.max_doc_bytes);
+        // 100 GB-shaped corpus with its measured 47,678,952 B largest document
+        // still fits the requested 16 lanes inside the S1 credit.
+        let g100 = plan_s1_parallel(47_678_952, 99_983_934_160, 16).unwrap();
+        assert_eq!(g100.lanes, 16);
+        assert!(g100.declared_credit_bytes <= S1_RSS_CREDIT);
+        assert!(g100.in_flight_doc_budget_bytes >= g100.max_doc_bytes);
+        // A3-shaped corpus: the window never exceeds the whole corpus bytes.
+        let a3 = plan_s1_parallel(20_089, 3_954_243, 8).unwrap();
+        assert_eq!(a3.lanes, 8);
+        assert_eq!(a3.window_bytes, 3_954_243);
+        assert_eq!(a3.window_docs, (3_954_243 / 4096).max(4 * 8).min(S1_WINDOW_MAX_DOCS));
+        assert!(a3.declared_credit_bytes <= S1_RSS_CREDIT);
+        // Zero requested lanes still plans one lane.
+        assert_eq!(plan_s1_parallel(1024, 1024 * 8, 0).unwrap().lanes, 1);
+        // A large document shrinks the lane count rather than the credit.
+        let big = plan_s1_parallel(120_000_000, 10_000_000_000, 16).unwrap();
+        assert!(big.lanes >= 1 && big.lanes < 16, "lanes={}", big.lanes);
+        assert!(big.declared_credit_bytes <= S1_RSS_CREDIT);
+        assert!(big.in_flight_doc_budget_bytes >= big.max_doc_bytes);
+        // A document past the declared S1 document bound refuses by name.
+        let e = plan_s1_parallel(400_000_000, 10_000_000_000, 8)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("TOKEN_INDEX_RSS_CREDIT_REFUSED"), "{e}");
+        assert!(e.contains("S1 parallel lane credit"), "{e}");
+    }
+
+    #[test]
+    fn packed_tape_push_all_is_byte_identical_to_push() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = dir.path().join("a.pak");
+        let b = dir.path().join("b.pak");
+        let syms: Vec<u32> = (0..400_003u32).map(|i| (i * 37) % 100_280).collect();
+        let mut wa = PackedTape::create(&a, 100_280, 3, 0).unwrap();
+        for &s in &syms {
+            wa.push(s).unwrap();
+        }
+        let ta = wa.finish().unwrap();
+        let mut wb = PackedTape::create(&b, 100_280, 3, 0).unwrap();
+        wb.push_all(&syms[..7]).unwrap();
+        wb.push_all(&syms[7..]).unwrap();
+        let tb = wb.finish().unwrap();
+        assert_eq!(ta.n, tb.n);
+        assert_eq!(ta.n, syms.len() as u64);
+        assert_eq!(std::fs::read(&a).unwrap(), std::fs::read(&b).unwrap());
+        let mut r = MonotoneReader::new(&tb).unwrap();
+        for (i, &s) in syms.iter().enumerate().step_by(9973) {
+            assert_eq!(r.at(i as u64).unwrap(), s);
+        }
     }
 
     #[test]

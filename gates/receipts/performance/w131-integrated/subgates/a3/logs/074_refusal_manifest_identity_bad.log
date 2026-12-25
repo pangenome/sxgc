@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w131-int-build/target/release/xsa token-view --token-index /mnt/nvme2n1/erikg/w131-int-work/a3gate/work/invalid/manifest_identity_bad.xstk2 --patterns /mnt/nvme2n1/erikg/w131-int-work/a3gate/work/one.pat --op next-token
+rc=1 wall_s=0.016743
+--- stderr ---
+xsa: error: token-view: TOKEN_INDEX_IDENTITY_MISMATCH: manifest identity_hashes.tokenizer_sha256 disagrees with header

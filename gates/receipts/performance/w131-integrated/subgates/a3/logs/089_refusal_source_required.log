@@ -1,0 +1,4 @@
+$ /mnt/nvme2n1/erikg/w131-int-build/target/release/xsa token-view --patterns /mnt/nvme2n1/erikg/w131-int-work/a3gate/work/one.pat --op next-token
+rc=1 wall_s=0.002435
+--- stderr ---
+xsa: error: token-view: TOKEN_VIEW_SOURCE_REQUIRED: exactly one source selector is required (--container or --token-index), got neither

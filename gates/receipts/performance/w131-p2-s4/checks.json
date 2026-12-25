@@ -1,0 +1,45 @@
+{
+ "all_pass": true,
+ "checks": {
+  "a3_deterministic_rebuild_byte_identical": true,
+  "a3_direct_scan_oracle_all_ops_exact": {
+   "branch": true,
+   "count": true,
+   "next-token": true,
+   "query": true
+  },
+  "a3_frozen_tier2_38_exact_all_policies": true,
+  "a3_guard_new_xstk2_module_unregistered_zero": true,
+  "a3_independent_all_N_order_oracle_exact": true,
+  "a3_logical_pin_69fb6de6": true,
+  "a3_no_mutation": true,
+  "a3_oracle_writer_members_equal": true,
+  "a3_range_invariance_digest_equal": true,
+  "a3_range_invariance_members_identical": true,
+  "a3_refusals_35_pass": true,
+  "byte_100mb_pin_ee8d83b1": true,
+  "byte_1gb_pin_5aa10bac": true,
+  "cargo_tests_no_new_failures": true,
+  "docs_one_day_roadmap_untouched": true,
+  "fixed_s4_credit_respected": true,
+  "no_100gb_build_or_container": true,
+  "no_cap_relaxation": true,
+  "p5_priority_inverse_decode_parallelized": true,
+  "p5_priority_wavelet_build_parallelized": true,
+  "s4_100mb_lf_self_check_exact": true,
+  "s4_100mb_wavelet_decode_parallel_byte_identical_to_reference": true,
+  "token_100mb_logical_pin_39bf09c4": true,
+  "w128_lf_single_cycle_and_steps": true,
+  "w128_order_certificate_pairs": true,
+  "w128_sequence_sha_pin_7424bb34": true,
+  "w128_streaming_certificate_exact_vs_accepted": true,
+  "w130_gate_paths_untouched": true
+ },
+ "notes": [
+  "a3 / 100MB / 1GB bounded runs only; no A10 single run in this lane (exactness covered by the A3 mechanical gate, 100MB logical pin, W128 certificate equality, and reference-byte unit tests across stripe/range shapes)",
+  "shared 256-core host with the live W130 100GB gate; loadavg recorded for every timed run (120-325)",
+  "s4_100mb_lf_ms is the single-cycle LF walk (in-place conversion + warm read + populated map + N-step walk) and is now the dominant S4 term (memory-latency bound, matches P5's A10 227 s LF walk attribution)",
+  "parent P5 guidance incorporated: parallel stripe wavelet build (pass-1 counting + pass-2 emit) and parallel inverse decode are the implemented priorities"
+ ],
+ "schema": "sxgc-w131-p2-s4-checks-v1"
+}

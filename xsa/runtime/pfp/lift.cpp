@@ -21,6 +21,13 @@ struct Cell { U count=0, mass=0, range=0; };
 struct Range { U start, count=0, mass=0; };
 struct Batch { std::vector<Offset> data; U used=0, sent=0; };
 static_assert(sizeof(Offset)==16 && sizeof(Item)==24);
+// Per-lane destination sink for the parallel range expansion into the shared
+// bounded destination buckets; the bucket layer reserves disjoint slots
+// atomically and finish() scatters by target offset (order-independent).
+struct BucketLane {
+    LiftBuckets& b; U lane;
+    void set(U target,U rank){ b.set(target,rank,lane); }
+};
 
 void fits(U required,U available,const char* what) {
     if (required>available) {
@@ -217,7 +224,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     U slab_bytes=8*c.n;
     U margin=memory-(shape_residency::usable(room/3)/sizeof(IdPage))*PAGE;
     auto shape=shape_residency::choose(slab_bytes,memory,margin,shape_residency::forced("XSA_PFP_LIFT_BUCKETS"));
-    auto sink=LiftBuckets::layout(c.n,ip*sizeof(IdPage),inv_w);
+    auto sink=LiftBuckets::layout(c.n,ip*sizeof(IdPage),inv_w,workers);
     if (shape.buckets) check(sink.batch,"insufficient destination bucket budget");
     else check(ip==id_pages,"incomplete ID inverse scatter slab (insufficient ID lift budget)");
     View view(c,refs,q,inv); t_view=clock.lap();
@@ -386,9 +393,17 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
         // Slices of one range are adjacent in the arena, so merging them in lane
         // order restores exactly the single-lane sorted range. Equal representatives
         // are resolved by next rank inside expand(), never by their incoming order.
-        auto cmp=[&](const Item& a,const Item& b){return view.compare(a,b,caches[0])<0;};
+        // Ranges are independent: merge them concurrently with their own caches.
+        std::vector<std::vector<U>> edges(nr);
         for (int i=0;i<nr;++i) {
-            std::vector<U> edge(per[i]+1,0);for (U k=0;k<per[i];++k) edge[k+1]=edge[k]+plan[first[i]+k][2];
+            edges[i].assign(per[i]+1,0);
+            for (U k=0;k<per[i];++k) edges[i][k+1]=edges[i][k]+plan[first[i]+k][2];
+        }
+        #pragma omp parallel for num_threads(nr) schedule(static,1) if(nr>1)
+        for (int i=0;i<nr;++i) {
+            Cache& cache=caches[i];
+            auto cmp=[&](const Item& a,const Item& b){return view.compare(a,b,cache)<0;};
+            auto& edge=edges[i];
             // Bottom-up merge of the sorted slices: O(n log lanes) comparisons,
             // not the O(n lanes) a left fold would pay on the hot range.
             for (U step=1;step<per[i];step*=2) for (U k=0;k<per[i];k+=2*step) {
@@ -400,44 +415,40 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
         // Single owner of destination ordering. Adjacent ranges never split a
         // first ID, hence never split an equality group; no cross-range merge.
         // Each range emits exactly ranges[i].mass ranks, so its starting rank is
-        // a fixed prefix of earlier ranges. The complete resident slab stores
-        // every ordinal once, so ranges in a wave may scatter concurrently with
-        // the same sorted order and the same tie/merge semantics.
+        // a fixed prefix of earlier ranges. Both the complete resident slab and
+        // the bounded per-lane bucket reservations store every ordinal once, so
+        // ranges in a wave scatter concurrently with the same sorted order and
+        // the same tie/merge semantics.
         int expand_lanes=1, expand_team=1;
-        auto expand_one=[&](int i,auto& sink,U& local_rank,U& local_shared)->bool {
-            return view.expand(arena.get()+at[i],arena.get()+at[i+1],caches[i],sink,local_rank,local_shared);
-        };
-        if (buckets) {
-            // Destination buckets own per-bucket cursors and write buffers; keep
-            // their single writer rather than add unbounded per-lane credit.
-            for (int i=0;i<nr;++i) {
-                U before=rank;
-                check(expand_one(i,*buckets,rank,shared),"unordered or duplicate continuation rank");
-                check(rank-before==ranges[lo+i].mass,"wrong induced ID range mass");
+        if (!buckets) check(scatter && scatter->complete,"incomplete ID inverse scatter slab (insufficient ID lift budget)");
+        std::vector<U> base(nr+1,0);
+        for (int i=0;i<nr;++i) base[i+1]=base[i]+ranges[lo+i].mass;
+        U wave_before=rank;
+        std::vector<U> shared_at(nr,0);
+        std::vector<uint8_t> bad(nr,0);
+        expand_lanes=expand_team=nr>1?nr:1;
+        #pragma omp parallel for num_threads(expand_lanes) schedule(static,1) if(expand_lanes>1)
+        for (int i=0;i<nr;++i) {
+            if (i==0) expand_team=omp_get_num_threads();
+            U local=wave_before+base[i], local_shared=0;
+            bool ok;
+            if (buckets) {
+                BucketLane sink{*buckets,U(i)};
+                ok=view.expand(arena.get()+at[i],arena.get()+at[i+1],caches[i],sink,local,local_shared);
+            } else {
+                ok=view.expand(arena.get()+at[i],arena.get()+at[i+1],caches[i],*scatter,local,local_shared);
             }
-        } else {
-            check(scatter && scatter->complete,"incomplete ID inverse scatter slab (insufficient ID lift budget)");
-            std::vector<U> base(nr+1,0);
-            for (int i=0;i<nr;++i) base[i+1]=base[i]+ranges[lo+i].mass;
-            U wave_before=rank;
-            std::vector<U> shared_at(nr,0);
-            std::vector<uint8_t> bad(nr,0);
-            expand_lanes=expand_team=nr>1?nr:1;
-            #pragma omp parallel for num_threads(expand_lanes) schedule(static,1) if(expand_lanes>1)
-            for (int i=0;i<nr;++i) {
-                if (i==0) expand_team=omp_get_num_threads();
-                U local=wave_before+base[i], local_shared=0;
-                if (!expand_one(i,*scatter,local,local_shared)) bad[i]=1;
-                else if (local-(wave_before+base[i])!=ranges[lo+i].mass) bad[i]=2;
-                shared_at[i]=local_shared;
-            }
-            for (int i=0;i<nr;++i) {
-                check(bad[i]!=1,"unordered or duplicate continuation rank");
-                check(bad[i]!=2,"wrong induced ID range mass");
-                shared+=shared_at[i];
-            }
-            rank=wave_before+base[nr];
+            if (!ok) bad[i]=1;
+            else if (local-(wave_before+base[i])!=ranges[lo+i].mass) bad[i]=2;
+            shared_at[i]=local_shared;
         }
+        for (int i=0;i<nr;++i) {
+            check(bad[i]!=1,"unordered or duplicate continuation rank");
+            check(bad[i]!=2,"wrong induced ID range mass");
+            shared+=shared_at[i];
+        }
+        rank=wave_before+base[nr];
+        if (buckets) buckets->flush_partial(U(nr));
         expand_team_seen+=U(expand_team);
         expand_lanes_max=std::max(expand_lanes_max,expand_lanes);
         double t_exp=clock.lap(); t_expand+=t_exp;
