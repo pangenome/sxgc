@@ -1,0 +1,83 @@
+{
+ "approval_sha256": "7d72fc89f6122c734b22f6e97358b6b333af47bab19896f491cb0e92c6fc6630",
+ "checks": {
+  "guard": {
+   "confirmation_valid": true,
+   "product_source_unchanged": true,
+   "raw_baseline_effective0_source": "W126/W127/W128/W129 accepted guard evidence"
+  },
+  "sources": {
+   "oracle_script_sha256": "aca68bf08e82db8457a5485244736ad0b1234bccabeb4a82b0480e8387eab0a7",
+   "product_source_unchanged_vs_eb4af74b": true,
+   "verifier_src_sha256": "acfc3666ca2a71a77bf5c5b8d423be676c4da2d51fac241e238715a62784ea9b",
+   "xsa_binary_sha256": "53a17c352bd17c3662dd41b8fbfb2484bf554523c9c9ab58dbaf5854dea6502b"
+  },
+  "statvfs": {
+   "nvme1": {
+    "avail_bytes": 3062225084416,
+    "existing_ancestor": "/mnt/nvme1n1",
+    "f_bavail": 747613546,
+    "f_bsize": 4096,
+    "f_frsize": 4096,
+    "path": "/mnt/nvme1n1",
+    "total_bytes": 15360854417408,
+    "use_pct": 80.06
+   },
+   "nvme2": {
+    "avail_bytes": 5104411938816,
+    "existing_ancestor": "/mnt/nvme2n1/erikg/xstk2-100gb-gate",
+    "f_bavail": 1246194321,
+    "f_bsize": 4096,
+    "f_frsize": 4096,
+    "path": "/mnt/nvme2n1/erikg/xstk2-100gb-gate",
+    "total_bytes": 15360854417408,
+    "use_pct": 66.77
+   }
+  },
+  "tokenizer": {
+   "version": "0.22.2",
+   "vocab_sha256": "865b2fe998843435177058318fe61ebac2db3ab2fe15324ebb5c01a6dec9fe85",
+   "vocab_size": 100278
+  },
+  "verifier_binary": {
+   "path": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/bin/xstk2_global_verify_streaming_w128",
+   "sha256": "4379d2e02e2ee5947b95d10867c35d48514bc3a74e0774350b4d48d6420797ea",
+   "source_sha256": "acfc3666ca2a71a77bf5c5b8d423be676c4da2d51fac241e238715a62784ea9b"
+  }
+ },
+ "loadavg": [
+  97.91,
+  108.76,
+  134.89
+ ],
+ "meminfo": {
+  "Dirty": "18164 kB",
+  "MemAvailable": "717612384 kB",
+  "MemTotal": "1056599340 kB",
+  "Writeback": "436 kB"
+ },
+ "schema": "sxgc-w130-100gb-gate-preflight-v1",
+ "statvfs": {
+  "nvme1": {
+   "avail_bytes": 3062225084416,
+   "existing_ancestor": "/mnt/nvme1n1",
+   "f_bavail": 747613546,
+   "f_bsize": 4096,
+   "f_frsize": 4096,
+   "path": "/mnt/nvme1n1",
+   "total_bytes": 15360854417408,
+   "use_pct": 80.06
+  },
+  "nvme2": {
+   "avail_bytes": 5104411938816,
+   "existing_ancestor": "/mnt/nvme2n1/erikg/xstk2-100gb-gate",
+   "f_bavail": 1246194321,
+   "f_bsize": 4096,
+   "f_frsize": 4096,
+   "path": "/mnt/nvme2n1/erikg/xstk2-100gb-gate",
+   "total_bytes": 15360854417408,
+   "use_pct": 66.77
+  }
+ },
+ "timestamp_utc": "2026-12-23T19:23:43Z"
+}

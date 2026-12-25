@@ -1,0 +1,6 @@
+{
+ "error": "product query query failed rc=1 n=0 cap={'breached': False, 'reason': None, 'at_s': None, 'killed_pids': []}",
+ "phase": "oracle_and_queries",
+ "timestamp_utc": "2026-12-25T12:20:16Z",
+ "traceback": "Traceback (most recent call last):\n  File \"/home/erikg/sxgc/gates/token_space_xstk2_100gb_finish_w130.py\", line 302, in main\n    oq = run_oracle_queries(out, counts_file, cinfo, MAIN_BIN, reuse_oracle=args.reuse_oracle)\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/erikg/sxgc/gates/token_space_xstk2_100gb_finish_w130.py\", line 189, in run_oracle_queries\n    raise RuntimeError(f\"product query {op} failed rc={r['rc']} n={len(recs)} cap={r['cap_breach']}\")\nRuntimeError: product query query failed rc=1 n=0 cap={'breached': False, 'reason': None, 'at_s': None, 'killed_pids': []}\n"
+}

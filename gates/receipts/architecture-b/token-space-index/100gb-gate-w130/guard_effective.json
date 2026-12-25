@@ -1,0 +1,36 @@
+{
+ "baseline_exception_verification": {
+  "exact_pre_existing_baseline_matches": 370,
+  "modified_tokenizer_preexisting_baseline_class_iii": 4,
+  "new_token_xstk2_module_class_iii": 0,
+  "raw_class_iii": 370,
+  "raw_report_preserved_unchanged": true,
+  "unmatched_new_or_changed_class_iii": 0
+ },
+ "effective_forbidden": 0,
+ "lane": "W130",
+ "notes": [
+  "Raw guard report preserved unchanged; no waiver beyond narrow W104 baseline; post-W131 main source timeline recorded in identity.json."
+ ],
+ "operator_approval": {
+  "approved": true,
+  "path": "gates/receipts/architecture-b/token-space-index/w104_guard_baseline_exception_approval.json",
+  "scope": "narrow_w104_a3_baseline_exception_no_blanket_waiver",
+  "sha256": "1ea28727cb0e8d0cea9bb9dd5d299288b8d9bb1318154e0c7cd5d440874138a4"
+ },
+ "raw_guard_report": {
+  "by_class": {
+   "i": 126,
+   "ii": 146,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "path": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/guard_report_raw_finish.json",
+  "raw_forbidden": 370,
+  "scanned_files": 192,
+  "sha256": "27a32634b4373796528ca7543c64aadc686bfd42f631471756890da3a932c601",
+  "unregistered": 0
+ },
+ "schema": "sxgc-w130-guard-effective-finish-v1",
+ "status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION"
+}

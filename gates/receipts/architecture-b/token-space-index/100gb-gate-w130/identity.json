@@ -1,0 +1,30 @@
+{
+ "approval": "gates/receipts/architecture-b/token-space-index/operator_go_ahead_100gb_gate_w130.json",
+ "approval_sha256": "7d72fc89f6122c734b22f6e97358b6b333af47bab19896f491cb0e92c6fc6630",
+ "container_bytes": 62178216096,
+ "container_path": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/out/pile-head100.xstk2",
+ "container_sha256": "9f5b96e5a4ff8711cabfc10cb65383db28d4d7e045453cdd90d527edc0383ac7",
+ "gate_launch_base_commit": "c6f56cb8",
+ "git_head_at_finish": "be096ae5e3df1d894446034ccd01e1b3c85d7fa4",
+ "lane": "W130",
+ "loadavg_at_finish": [
+  116.39,
+  115.99,
+  125.06
+ ],
+ "logical_index_sha256": "12928f050edffa9493339f4c05999333ce1d6993e829f2eb908496b4dac73802",
+ "operator_wall_extension": "gates/receipts/architecture-b/token-space-index/operator_wall_extension_100gb_gate_w130.json",
+ "operator_wall_extension_sha256": "b4af8ed23525a99b7221ee14f4e4b2176119db2fcede2854eedb7c910f1363c0",
+ "oracle_canonical_patterns_sha256": "ad58040ead0fd89ad9bc310e6cfd019aa1f9254217e493aa39e3ce384b127a5c",
+ "oracle_chunks": 384,
+ "oracle_ids_sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd",
+ "oracle_script_sha256": "aca68bf08e82db8457a5485244736ad0b1234bccabeb4a82b0480e8387eab0a7",
+ "oracle_workers": 64,
+ "post_w131_main_query_refusal_binary_sha256": "1c199efae761acfe5ea69071637867d6103ad7aaba66135c119c18cb9204043b",
+ "schema": "sxgc-w130-100gb-gate-identity-v1",
+ "source_transition_note": "Build and streaming verify completed on archived W130 binary 53a17c35 before the oracle tree-RSS hard-cap stop. Operator then directed syncing W131 optimized code to origin/main (merge 3c8a887d); local release rebuilt (main binary sha recorded above) and used for index-only query/refusal/A3/guard finish checks. Direct-span --op query uses archived W130 binary 53a17c35 because W130 container direct_binding binds pre-W131 tokenizer source hash; post-W131 binary correctly refused it with TOKEN_INDEX_TOKENIZER_HASH_MISMATCH (preserved in failure_finish_attempt2_span_query_binding.json). Build/verify provenance is preserved; no hidden cap relaxation.",
+ "verifier_binary_sha256": "4379d2e02e2ee5947b95d10867c35d48514bc3a74e0774350b4d48d6420797ea",
+ "verifier_source_sha256": "acfc3666ca2a71a77bf5c5b8d423be676c4da2d51fac241e238715a62784ea9b",
+ "w130_build_verify_binary_sha256": "53a17c352bd17c3662dd41b8fbfb2484bf554523c9c9ab58dbaf5854dea6502b",
+ "w130_build_verify_span_query_binary_sha256": "53a17c352bd17c3662dd41b8fbfb2484bf554523c9c9ab58dbaf5854dea6502b"
+}

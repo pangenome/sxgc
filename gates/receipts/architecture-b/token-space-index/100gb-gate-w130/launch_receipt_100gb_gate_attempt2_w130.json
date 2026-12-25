@@ -1,0 +1,22 @@
+{
+ "attempt": 2,
+ "base_commit": "c6f56cb8",
+ "build_scratch_cap_bytes": 512000000000,
+ "combined_pre_run_planning_bound_bytes": 1104182880227,
+ "created_utc": "2026-12-23T19:22:30Z",
+ "gate_log": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/gate.log",
+ "gate_root": "/mnt/nvme2n1/erikg/xstk2-100gb-gate",
+ "lane": "W130",
+ "launched_pgid": 180045,
+ "launched_pid": 180045,
+ "note": "attempt 2 restarted fresh under operator 512GB build scratch ceiling and no wall-time failure; attempt-1 failure archive preserved; no container from attempt 1",
+ "operator_scratch_cap_amendment": "gates/receipts/architecture-b/token-space-index/operator_scratch_cap_amendment_100gb_gate_w130_512gb.json",
+ "operator_scratch_cap_amendment_sha256": "eb60bb4a98d2e6f95099f2e17753eed389769299a3c6c4dbada13ff655bf67ab",
+ "operator_wall_extension": "gates/receipts/architecture-b/token-space-index/operator_wall_extension_100gb_gate_w130.json",
+ "schema": "sxgc-token-space-index-100gb-gate-launch-receipt-attempt2-w130-v1",
+ "state_path": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/state.json",
+ "status": "launched_detached_running_preflight",
+ "verifier_binary_sha256": "4379d2e02e2ee5947b95d10867c35d48514bc3a74e0774350b4d48d6420797ea",
+ "wall_time_kill_disabled": true,
+ "xsa_binary_sha256": "53a17c352bd17c3662dd41b8fbfb2484bf554523c9c9ab58dbaf5854dea6502b"
+}

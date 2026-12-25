@@ -1,0 +1,175 @@
+{
+ "build": {
+  "cap_breach": {
+   "at_s": null,
+   "breached": false,
+   "killed_pids": [],
+   "reason": null
+  },
+  "caps_ok": true,
+  "loadavg_end": [
+   152.93,
+   152.24,
+   158.39
+  ],
+  "loadavg_start": [
+   97.91,
+   108.76,
+   134.89
+  ],
+  "out_bytes": 62178216096,
+  "out_sha256": "9f5b96e5a4ff8711cabfc10cb65383db28d4d7e045453cdd90d527edc0383ac7",
+  "rc": 0,
+  "scratch_peak_bytes": 282522383873,
+  "time_v": {
+   "cpu_pct": 563.0,
+   "max_rss_kb": 148427620,
+   "sys_s": 44153.64,
+   "user_s": 366905.43,
+   "wall_s": 72887.0
+  },
+  "wall_s": 72889.672
+ },
+ "hard_caps": {
+  "build": {
+   "build_wall_max_s": 1000000000,
+   "peak_build_rss_max_bytes": 274877906944,
+   "peak_build_rss_max_gib": 256,
+   "scratch_order_metadata_max_bytes": 512000000000,
+   "xstk2_storage_max_bytes": 80000000000
+  },
+  "oracle_query_tree_rss_max_bytes": 274877906944,
+  "verifier": {
+   "credit_bytes": 25769803776,
+   "proc_rss_max_bytes": 34359738368,
+   "scratch_max_bytes": 429496729600,
+   "tree_rss_max_bytes": 274877906944,
+   "wall_max_s": 1000000000
+  }
+ },
+ "lane": "W130",
+ "note": "actual 100GB gate built/verified before W131 merge; mandatory oracle rerun at 64 workers under unchanged 256 GiB hard cap; query/refusal/A3/guard on post-W131 main; no 100GB Tier2/G4/Pile/serving/scale claim",
+ "oracle": {
+  "cap_breach": {
+   "at_s": null,
+   "breached": false,
+   "killed_pids": [],
+   "reason": null
+  },
+  "chunks": 384,
+  "peaks": {
+   "max_proc_rss_kb": 9987240,
+   "max_procs": 66,
+   "out_bytes": 0,
+   "scratch_bytes": 0,
+   "tree_rss_kb": 231435644
+  },
+  "time_v": {
+   "cpu_pct": 5519.0,
+   "max_rss_kb": 10054456,
+   "sys_s": 2736.13,
+   "user_s": 112045.59,
+   "wall_s": 2079.67
+  },
+  "wall_s": 2079.684,
+  "worker_reduction_reason": "96-worker tree RSS 275,621,117,952 B exceeded unchanged 256 GiB hard cap 274,877,906,944 B by 743,211,008 B at 159.25 s; 64 workers retained under the same hard cap (no relaxation)",
+  "workers": 64
+ },
+ "parity": {
+  "branch_bad": 0,
+  "count_bad": 0,
+  "next_token_bad": 0,
+  "patterns": 122,
+  "query_bad": 0,
+  "query_exact_patterns": 112
+ },
+ "queries": {
+  "branch": {
+   "binary_sha256": "1c199efae761acfe5ea69071637867d6103ad7aaba66135c119c18cb9204043b",
+   "jsonl_sha256": "7cec17627df1ef204ea7e0079b6fa08c51851cdc8fb10a450c609c232c7ed4bb",
+   "peaks": {
+    "max_proc_rss_kb": 66819552,
+    "max_procs": 2,
+    "out_bytes": 0,
+    "scratch_bytes": 0,
+    "tree_rss_kb": 66821044
+   },
+   "records": 122,
+   "wall_s": 111.615
+  },
+  "count": {
+   "binary_sha256": "1c199efae761acfe5ea69071637867d6103ad7aaba66135c119c18cb9204043b",
+   "jsonl_sha256": "e43fc6dc76912682969c07534646c9bcec8b94b17130cc83750d862c7995b3c5",
+   "peaks": {
+    "max_proc_rss_kb": 66763556,
+    "max_procs": 2,
+    "out_bytes": 0,
+    "scratch_bytes": 0,
+    "tree_rss_kb": 66765048
+   },
+   "records": 122,
+   "wall_s": 112.371
+  },
+  "next-token": {
+   "binary_sha256": "1c199efae761acfe5ea69071637867d6103ad7aaba66135c119c18cb9204043b",
+   "jsonl_sha256": "e1a8642f3e76303d5d81e29e665e1ad7664860be337634918cf3ec7668c57df6",
+   "peaks": {
+    "max_proc_rss_kb": 66645632,
+    "max_procs": 2,
+    "out_bytes": 0,
+    "scratch_bytes": 0,
+    "tree_rss_kb": 66647128
+   },
+   "records": 122,
+   "wall_s": 113.636
+  },
+  "query": {
+   "binary_sha256": "53a17c352bd17c3662dd41b8fbfb2484bf554523c9c9ab58dbaf5854dea6502b",
+   "jsonl_sha256": "03aba31baec7638fb552b42f902a86ad7c57baf117a6e2a8d7274c8bd6417fb5",
+   "peaks": {
+    "max_proc_rss_kb": 67009036,
+    "max_procs": 2,
+    "out_bytes": 0,
+    "scratch_bytes": 0,
+    "tree_rss_kb": 67010528
+   },
+   "records": 112,
+   "wall_s": 5338.7
+  }
+ },
+ "schema": "sxgc-w130-100gb-gate-metrics-v1",
+ "verify": {
+  "cap_breach": {
+   "at_s": null,
+   "breached": false,
+   "killed_pids": [],
+   "reason": null
+  },
+  "loadavg_end": [
+   129.97,
+   127.4,
+   133.6
+  ],
+  "loadavg_start": [
+   148.65,
+   151.34,
+   157.73
+  ],
+  "peaks": {
+   "max_proc_rss_kb": 25064556,
+   "max_procs": 2,
+   "out_bytes": 0,
+   "scratch_bytes": 392182922992,
+   "tree_rss_kb": 25066048
+  },
+  "time_v": {
+   "cpu_pct": 571.0,
+   "max_rss_kb": 24992696,
+   "sys_s": 130539.18,
+   "user_s": 233095.32,
+   "wall_s": 63581.0
+  },
+  "wall_s": 63581.986
+ },
+ "wall_time_kill_disabled_by_operator": true
+}

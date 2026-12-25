@@ -1,0 +1,34 @@
+[verify-w128] n=24511432687 docs=16119767 tokens=24495312919 policy=2 input_mode=2 credit=25769803776 threads=32 scratch=/mnt/nvme2n1/erikg/xstk2-100gb-gate/scratch-verify
+[verify-w128] wavelet invariants ok: levels=17 rank_blocks=813856164 wall=5.17364s
+[verify-w128] wavelet decode -> BWT wall=249.395s rss_kb=18944 scratch_live=73534298061
+[verify-w128] LF built wall=1200.61s rss_kb=19640 scratch_live=122557163435
+[verify-w128] LF cache slots=5447151 bytes=22355107712 (cache_block=4096)
+[verify-w128] LF traversal S/pos/samples wall=41421.5s sample_checked=382991136 seq_sha256=e7d96c1e3586a0f6412de026e27a3edde04b6e242d0ac6019b77fa4b254c0721 lf_cache_hits=9246318271 lf_cache_misses=15360862200 buckets=731 entry_bytes=8 rss_kb=215692 scratch_peak=392182922992
+[verify-w128] Tier-1 stream comparison explicitly skipped (calibration only)
+[verify-w128] S == Tier1 stream+SEP+TERM checked=24511432686 wall=1.99955e-06s
+[verify-w128] Q per-thread caches: threads=32 total_alloc=25444931584 slots/thread=193751 q_blocks=17952710 rss_kb=264204
+[verify-w128] sample-order pairs=382991135 bad=0 total_lcp=2482486334 max_lcp=202392 wall=145.083s
+[verify-w128] full-adjacent pairs=24511432686 bad=0 total_lcp=17080096759205 max_lcp=1378455 wall=16895.1s
+	Command being timed: "/mnt/nvme2n1/erikg/xstk2-100gb-gate/bin/xstk2_global_verify_streaming_w128 verify /mnt/nvme2n1/erikg/xstk2-100gb-gate/out/pile-head100.xstk2 - /mnt/nvme2n1/erikg/xstk2-100gb-gate/out/container_token_counts.u32 16119767 24495312919 --threads 32 --order full --sample-order all --skip-tier1-compare --credit-bytes 25769803776 --scratch-dir /mnt/nvme2n1/erikg/xstk2-100gb-gate/scratch-verify --json-out /mnt/nvme2n1/erikg/xstk2-100gb-gate/out/verifier_100gb.json"
+	User time (seconds): 233095.32
+	System time (seconds): 130539.18
+	Percent of CPU this job got: 571%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 17:39:41
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 24992696
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1
+	Minor (reclaiming a frame) page faults: 1189981940
+	Voluntary context switches: 24543032
+	Involuntary context switches: 449538
+	Swaps: 0
+	File system inputs: 790397896
+	File system outputs: 2759791864
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -1,0 +1,1173 @@
+{
+ "hashed": {
+  "/home/erikg/sxgc/gates/receipts/architecture-b/a10_depth_sample_v1.json": {
+   "bytes": 20404,
+   "exists": true,
+   "inode": 250085437,
+   "is_dir": false,
+   "mtime_ns": 1797461127135601342,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/a10_depth_sample_v1.json",
+   "sha256": "4d2b24f046f0ea6c49636e79f74418ef7ad03b3030f6c05baf3db4462fdb62a6"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/a3_framing_probe_v1.json": {
+   "bytes": 1028,
+   "exists": true,
+   "inode": 250085440,
+   "is_dir": false,
+   "mtime_ns": 1797461127136601339,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/a3_framing_probe_v1.json",
+   "sha256": "8d92945370f87c2ae576222e7f6a3c5c1284eff17e9a5781ebe74f417a1e86e3"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/MANIFEST.sha256": {
+   "bytes": 15086,
+   "exists": true,
+   "inode": 250217674,
+   "is_dir": false,
+   "mtime_ns": 1797966248921016709,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/MANIFEST.sha256",
+   "sha256": "091f102c731bf1914b270f6fba37c5ebb65271e07644d05c6b772429a1d4fb49"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/README.md": {
+   "bytes": 11993,
+   "exists": true,
+   "inode": 250217676,
+   "is_dir": false,
+   "mtime_ns": 1797966248921016709,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/README.md",
+   "sha256": "78aacc555f9ef15be284f47eac5ad98a1a52991846650f662a1d093f8bbcb8ae"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/caps_and_failclosed.json": {
+   "bytes": 14754,
+   "exists": true,
+   "inode": 250217680,
+   "is_dir": false,
+   "mtime_ns": 1797966248922016705,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/caps_and_failclosed.json",
+   "sha256": "020c25340649c71f0dd50a05281b9b6b345d2bfb8d43745c6767f0e755c789fb"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/checks.json": {
+   "bytes": 20113,
+   "exists": true,
+   "inode": 250217681,
+   "is_dir": false,
+   "mtime_ns": 1797966248922016705,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/checks.json",
+   "sha256": "f1c15187fd56d72737f412bf5abbddc6cd649f73964d6617a84eac44e2cda35c"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/memory_wall_ledger.json": {
+   "bytes": 13003,
+   "exists": true,
+   "inode": 250217798,
+   "is_dir": false,
+   "mtime_ns": 1797966248946016623,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/memory_wall_ledger.json",
+   "sha256": "2fa11a9fbe72f4318e62c77e67ed08a3710162d6a37cf69e796b27f483b8eb4f"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_100gb_patterns.ids": {
+   "bytes": 3465,
+   "exists": true,
+   "inode": 250217812,
+   "is_dir": false,
+   "mtime_ns": 1797966248961016570,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_100gb_patterns.ids",
+   "sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_patterns.json": {
+   "bytes": 37129,
+   "exists": true,
+   "inode": 250217813,
+   "is_dir": false,
+   "mtime_ns": 1797966248961016570,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/predeclared_patterns.json",
+   "sha256": "6775673bd96fd5348dbd772a05d75a7dcc3a73a70e2082489526dcc5778ecf92"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/a10-global-xstk2-gate-w122/checks.json": {
+   "bytes": 105172,
+   "exists": true,
+   "inode": 250091579,
+   "is_dir": false,
+   "mtime_ns": 1797927522325887783,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/a10-global-xstk2-gate-w122/checks.json",
+   "sha256": "e83cb34a2329691a0b393dddcd14afc4052def256ae1e8e3914a348690f98628"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/a10-global-xstk2-gate-w122/guard_report_raw.json": {
+   "bytes": 228349,
+   "exists": true,
+   "inode": 250091582,
+   "is_dir": false,
+   "mtime_ns": 1797927522326887784,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/a10-global-xstk2-gate-w122/guard_report_raw.json",
+   "sha256": "61a640abdb8286373bde2af9b661b447375bdf53e2d96c1b59d3b52cbe50bad0"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/MANIFEST.sha256": {
+   "bytes": 2950,
+   "exists": true,
+   "inode": 250091733,
+   "is_dir": false,
+   "mtime_ns": 1797929919063882967,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/MANIFEST.sha256",
+   "sha256": "d7f0e9ccc176245dcbad20fd31682593cd6ade95a93adfc080cd2929d2243a89"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/MANIFEST.verify.json": {
+   "bytes": 276,
+   "exists": true,
+   "inode": 250091734,
+   "is_dir": false,
+   "mtime_ns": 1797929919063882967,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/MANIFEST.verify.json",
+   "sha256": "17f93ecdc33b0ec86ae245e65514892f4b648fc059f93549f3589548887e7069"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/checks.json": {
+   "bytes": 3038,
+   "exists": true,
+   "inode": 250091740,
+   "is_dir": false,
+   "mtime_ns": 1797929919064882971,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/checks.json",
+   "sha256": "27adee51123b9acd1c12de6f2afd981b4f97cbacd03a019ed71ce1000d7f0cb3"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/oracle_calibration.json": {
+   "bytes": 6236,
+   "exists": true,
+   "inode": 250091756,
+   "is_dir": false,
+   "mtime_ns": 1797929919066882980,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/oracle_calibration.json",
+   "sha256": "d054f5d0b47c50f0146c87612927e60e69dcb803a53b6939a019ca3f38eabe72"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/predeclared_patterns.json": {
+   "bytes": 36761,
+   "exists": true,
+   "inode": 250091765,
+   "is_dir": false,
+   "mtime_ns": 1797929919083883054,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123/predeclared_patterns.json",
+   "sha256": "cf56529caa9fe8f54fb96fb95ba5cd0b2025739fca5c984b699790f214f5f5ba"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/MANIFEST.sha256": {
+   "bytes": 23824,
+   "exists": true,
+   "inode": 250217365,
+   "is_dir": false,
+   "mtime_ns": 1797964856771650815,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/MANIFEST.sha256",
+   "sha256": "4eb68dd676191f28bf5b6db65c6331e9ea5a4e8a63f026a4af830f2c9f72dc22"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/caps_and_failclosed.json": {
+   "bytes": 3728,
+   "exists": true,
+   "inode": 250217367,
+   "is_dir": false,
+   "mtime_ns": 1797964856771650815,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/caps_and_failclosed.json",
+   "sha256": "fa14652d73c275202f671ac667337894e1e809182fceaa83ac8c860aced66895"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/checks.json": {
+   "bytes": 20265,
+   "exists": true,
+   "inode": 250217368,
+   "is_dir": false,
+   "mtime_ns": 1797964856772650812,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/checks.json",
+   "sha256": "9e75e01eb9198f81248d82e69f08278504387b5a8cbf16a7bd364f3e7027ff47"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/corrected_scratch_accounting.json": {
+   "bytes": 3255,
+   "exists": true,
+   "inode": 250217369,
+   "is_dir": false,
+   "mtime_ns": 1797964856772650812,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/corrected_scratch_accounting.json",
+   "sha256": "f90627c1912660ca2daeca6dfaa02e00a4ea16917575d3fb7eb09aa1c12eb86b"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/memory_ledger_w126.json": {
+   "bytes": 3249,
+   "exists": true,
+   "inode": 250217384,
+   "is_dir": false,
+   "mtime_ns": 1797964856774650805,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/memory_ledger_w126.json",
+   "sha256": "c7ce5cba2a7eadfa1d2d9d8ba3664ee08d3c40520f441d1d6b2b4223e1c62e7f"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/metrics.json": {
+   "bytes": 18500,
+   "exists": true,
+   "inode": 250217385,
+   "is_dir": false,
+   "mtime_ns": 1797964856774650805,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/metrics.json",
+   "sha256": "7163128aca6dd1ecadd9bb1ebc8530bb53c5dafc7d28bcd13fdf0f62e02f1374"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/regression/a10_gate/checks.json": {
+   "bytes": 15499,
+   "exists": true,
+   "inode": 250217390,
+   "is_dir": false,
+   "mtime_ns": 1797964856774650805,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/regression/a10_gate/checks.json",
+   "sha256": "5c577d2975990316b1ae96b7fb893e3adcc50dcbd95a3aa45e6e4a4640ac8e8f"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/subgates/a3/checks.json": {
+   "bytes": 16951,
+   "exists": true,
+   "inode": 250217482,
+   "is_dir": false,
+   "mtime_ns": 1797964856798650726,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126/subgates/a3/checks.json",
+   "sha256": "62ad83668d1a8bea40fb5d2c849cc61be44a7f2a672a490a673c461c1b4c8785"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/MANIFEST.sha256": {
+   "bytes": 16477,
+   "exists": true,
+   "inode": 250745242,
+   "is_dir": false,
+   "mtime_ns": 1797972201605260820,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/MANIFEST.sha256",
+   "sha256": "04663a43ba30a943d5b1c1e69de4f7ca61e44cc874be04d251ceff8e20b91292"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/README.md": {
+   "bytes": 8821,
+   "exists": true,
+   "inode": 250745244,
+   "is_dir": false,
+   "mtime_ns": 1797972201605260820,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/README.md",
+   "sha256": "f295bd090700e8bc0192b959aac047e87456b22616d152a5588a7d4904837ca4"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/a10_verifier_streaming_credit8g.json": {
+   "bytes": 2589,
+   "exists": true,
+   "inode": 250745252,
+   "is_dir": false,
+   "mtime_ns": 1797972201623260758,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/a10_verifier_streaming_credit8g.json",
+   "sha256": "cc03235c7a557d95d2dbd4a6e5e5668b87ae3fa1d925dbb1c7b21afdabff8e21"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/a10_verifier_streaming_default_credit24g.json": {
+   "bytes": 2588,
+   "exists": true,
+   "inode": 250745253,
+   "is_dir": false,
+   "mtime_ns": 1797972201623260758,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/a10_verifier_streaming_default_credit24g.json",
+   "sha256": "095b7a43a505470cbff72bce0ae50b268c1ada42702d1fa02f6c6d3bdbe3ae6a"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/a3_verifier_streaming.json": {
+   "bytes": 2353,
+   "exists": true,
+   "inode": 250745260,
+   "is_dir": false,
+   "mtime_ns": 1797972201625260752,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/a3_verifier_streaming.json",
+   "sha256": "1d7f11a26886574b81c610e3cf6d97c7b4b942d8ead7db304dbcecd6d1bc71c0"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/checks.json": {
+   "bytes": 44623,
+   "exists": true,
+   "inode": 250745262,
+   "is_dir": false,
+   "mtime_ns": 1797972201626260748,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/checks.json",
+   "sha256": "b035bb26e20075a5c1d5e40cd48bc98f134c7518a114b65cc3c9cfef2ceb6f26"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/memory_scratch_wall_ledger.json": {
+   "bytes": 8000,
+   "exists": true,
+   "inode": 250745397,
+   "is_dir": false,
+   "mtime_ns": 1797972201649260669,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/memory_scratch_wall_ledger.json",
+   "sha256": "7e6ebf2dd7fdf637c40fd8fe2b2ad72cfc29791c962ddc6a51fc005da6887a6d"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/emender_a10_global_gate_approval_w119.json": {
+   "bytes": 3718,
+   "exists": true,
+   "inode": 250091461,
+   "is_dir": false,
+   "mtime_ns": 1797906903918291871,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/emender_a10_global_gate_approval_w119.json",
+   "sha256": "cb9d614400eed8c1734ec8740ec9541c9fb1129b32a5413e6fa8202ac47d615b"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/emender_review_w122.json": {
+   "bytes": 3586,
+   "exists": true,
+   "inode": 250091731,
+   "is_dir": false,
+   "mtime_ns": 1797927554859933957,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/emender_review_w122.json",
+   "sha256": "5f522ddd96c231134726e11fa68eca9e264c0a54546ee2694ce1be4e84d153c9"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/emender_review_w123.json": {
+   "bytes": 3695,
+   "exists": true,
+   "inode": 250091768,
+   "is_dir": false,
+   "mtime_ns": 1797929947015002630,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/emender_review_w123.json",
+   "sha256": "f59812f4c288a5f91e516543c61aa018802780ed94f297534f9564f81b969550"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/emender_review_w124.json": {
+   "bytes": 4269,
+   "exists": true,
+   "inode": 250091892,
+   "is_dir": false,
+   "mtime_ns": 1797941428458591082,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/emender_review_w124.json",
+   "sha256": "932eda6d999ebe2ad8911d0bafff3cc6182948d5f70b3ac4ed28d1ae23162a87"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/emender_review_w125.json": {
+   "bytes": 3603,
+   "exists": true,
+   "inode": 250092116,
+   "is_dir": false,
+   "mtime_ns": 1797951503323571030,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/emender_review_w125.json",
+   "sha256": "f04d0b8dee63f1f6b9d96ada13b22aec2a29a4f4290a25a3bbf77bf5b9e1662a"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/emender_review_w126.json": {
+   "bytes": 3352,
+   "exists": true,
+   "inode": 250109686,
+   "is_dir": false,
+   "mtime_ns": 1797964884671558172,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/emender_review_w126.json",
+   "sha256": "f49b933713a9f367d0905071a774812d005900e21b77765cacac7c087f17d8f5"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/emender_review_w127.json": {
+   "bytes": 4186,
+   "exists": true,
+   "inode": 250109373,
+   "is_dir": false,
+   "mtime_ns": 1797966272710934535,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/emender_review_w127.json",
+   "sha256": "1d9cc6ccfe195d922401d99a641f1e419ed7beec01a0d4d9ddddbd3a8144d104"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/emender_review_w128.json": {
+   "bytes": 3291,
+   "exists": true,
+   "inode": 250109689,
+   "is_dir": false,
+   "mtime_ns": 1797972235645143861,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/emender_review_w128.json",
+   "sha256": "466622f8bb2bcab6d105e01fbbedc4c02e56fc06cb0f7de07b6ad43d3bfdeeca"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/format-guard-w101/guard_report.json": {
+   "bytes": 282678,
+   "exists": true,
+   "inode": 250086983,
+   "is_dir": false,
+   "mtime_ns": 1797793532048871202,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/format-guard-w101/guard_report.json",
+   "sha256": "5622f85f7befc61610080afd112461743846486e9ca05f2ca20ae67b179b5b31"
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/w104_guard_baseline_exception_approval.json": {
+   "bytes": 1759,
+   "exists": true,
+   "inode": 250091332,
+   "is_dir": false,
+   "mtime_ns": 1797803653350716092,
+   "path": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/w104_guard_baseline_exception_approval.json",
+   "sha256": "1ea28727cb0e8d0cea9bb9dd5d299288b8d9bb1318154e0c7cd5d440874138a4"
+  },
+  "/home/erikg/sxgc/gates/xstk2_global_verify_streaming_w128.cpp": {
+   "bytes": 78888,
+   "exists": true,
+   "inode": 231809555,
+   "is_dir": false,
+   "mtime_ns": 1797972201650260665,
+   "path": "/home/erikg/sxgc/gates/xstk2_global_verify_streaming_w128.cpp",
+   "sha256": "acfc3666ca2a71a77bf5c5b8d423be676c4da2d51fac241e238715a62784ea9b"
+  },
+  "/mnt/nvme1n1/erikg/w97/raw100g/copy.time.txt": {
+   "bytes": 835,
+   "exists": true,
+   "inode": 17273282257,
+   "is_dir": false,
+   "mtime_ns": 1797786721089727385,
+   "path": "/mnt/nvme1n1/erikg/w97/raw100g/copy.time.txt",
+   "sha256": "5f32d784324ecb810430fa5cc37201c66a072d276be654f76deb97c903fdf72c"
+  },
+  "/mnt/nvme1n1/erikg/w97/raw100g/pile-head100.sha256": {
+   "bytes": 114,
+   "exists": true,
+   "inode": 17273282259,
+   "is_dir": false,
+   "mtime_ns": 1797786790424507009,
+   "path": "/mnt/nvme1n1/erikg/w97/raw100g/pile-head100.sha256",
+   "sha256": "adff6bb33768d252f2eaebb2bc4d139274f4667578cddc6dc0cb6e4bdccb7dcb"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin": {
+   "bytes": 3956451,
+   "exists": true,
+   "inode": 2579024931,
+   "is_dir": false,
+   "mtime_ns": 1797106053024448382,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.bin",
+   "sha256": "a5def32e0f42d7af2ce80563021fb506c62a23f483e61c048fc5febb209ae1b7"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2": {
+   "bytes": 3504368,
+   "exists": true,
+   "inode": 8148479641,
+   "is_dir": false,
+   "mtime_ns": 1797105992482457632,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/a3.sxi2",
+   "sha256": "253a4e9f0f4287c867a97dbd43d2c0acffd95d94d1aa6bcaaa45474bea808b1b"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map/meta.bin": {
+   "exists": false,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map/meta.bin"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map/seps.bin": {
+   "bytes": 9164,
+   "exists": true,
+   "inode": 3224438189,
+   "is_dir": false,
+   "mtime_ns": 1797106053030448382,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/c3/archive/docs_map/seps.bin",
+   "sha256": "b560dcb1ebc725f56f7b49a5f55f90e9c4cf9d8bcbd7d2409ada8da3dbf667be"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json": {
+   "bytes": 24681,
+   "exists": true,
+   "inode": 33287658061,
+   "is_dir": false,
+   "mtime_ns": 1797433863670967465,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a10_reference/manifest.json",
+   "sha256": "1da7abfcc10f21796b3598dd651bc32b58745523147b6c89990bbcf6ff05dac7"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json": {
+   "bytes": 8153,
+   "exists": true,
+   "inode": 8153602954,
+   "is_dir": false,
+   "mtime_ns": 1797375054857839546,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/manifest.json",
+   "sha256": "9f36f27a27cfa08fb4b8e4df562fb7273dfa9b205a4938816dedc3cc30cb53a7"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl": {
+   "bytes": 5601,
+   "exists": true,
+   "inode": 22574313324,
+   "is_dir": false,
+   "mtime_ns": 1797446013077335518,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/a10_pattern_oracle.jsonl",
+   "sha256": "df3aacd2b5b815f5bdaa6275f80dae4e4398f015c5218334cd3171d4ab1413f0"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json": {
+   "bytes": 48071,
+   "exists": true,
+   "inode": 22574313325,
+   "is_dir": false,
+   "mtime_ns": 1797446013657331464,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_query_eval/tier2_query_eval_report.json",
+   "sha256": "9f0f1a0e8902b50eb1ef7c8e11ce492a938c2d5c57da8a805ab974fdef787884"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_counts.u32": {
+   "bytes": 6426340,
+   "exists": true,
+   "inode": 24724341713,
+   "is_dir": false,
+   "mtime_ns": 1797352956439752573,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_counts.u32",
+   "sha256": "5c8c4f4bdeca008d8d971cd42b8a52e1dd9d0e8659216a5d9031ad775a90d9b1"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_ids_17bit.bin": {
+   "bytes": 5215543121,
+   "exists": true,
+   "inode": 24724341712,
+   "is_dir": false,
+   "mtime_ns": 1797352956439752573,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_ids_17bit.bin"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json": {
+   "bytes": 11791,
+   "exists": true,
+   "inode": 24724341716,
+   "is_dir": false,
+   "mtime_ns": 1797352956501752339,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/manifest.json",
+   "sha256": "15cf7a5c5df4cb91af4180360f2be2d3cf5c9fd7333366fc330c1fea3f726534"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json": {
+   "bytes": 6152,
+   "exists": true,
+   "inode": 21479691118,
+   "is_dir": false,
+   "mtime_ns": 1797351369357766063,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/manifest.json",
+   "sha256": "db74eee6296bc7511d753141bee117252dedc2837c68e129fe9be6dba1a8e5ec"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin": {
+   "bytes": 1771388,
+   "exists": true,
+   "inode": 18263590539,
+   "is_dir": false,
+   "mtime_ns": 1797351369219766584,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin",
+   "sha256": "90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672"
+  },
+  "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json": {
+   "bytes": 7137558,
+   "exists": true,
+   "inode": 10832844836,
+   "is_dir": false,
+   "mtime_ns": 1796223072131470197,
+   "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+   "sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300"
+  },
+  "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json": {
+   "bytes": 332,
+   "exists": true,
+   "inode": 10832844849,
+   "is_dir": false,
+   "mtime_ns": 1796223072051470448,
+   "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+   "sha256": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a"
+  },
+  "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/MANIFEST.json": {
+   "bytes": 20722,
+   "exists": true,
+   "inode": 32213719236,
+   "is_dir": false,
+   "mtime_ns": 1796849974619932708,
+   "path": "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/MANIFEST.json",
+   "sha256": "e60129889d22c7c677547fa8a11be4c5c3e29ce13153eaeb71ecba08b39ebfa7"
+  },
+  "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/meta.bin": {
+   "bytes": 54624880,
+   "exists": true,
+   "inode": 32213719235,
+   "is_dir": false,
+   "mtime_ns": 1796849974519933263,
+   "path": "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/meta.bin",
+   "sha256": "ce640f17d91226c8df3638a5771bd0a6234f8f5397ec1bf768e03b5835a252ed"
+  },
+  "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/seps.bin": {
+   "bytes": 6627212,
+   "exists": true,
+   "inode": 32213719233,
+   "is_dir": false,
+   "mtime_ns": 1796849973106941107,
+   "path": "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10/seps.bin",
+   "sha256": "c3401ef96a89c134e53acc723bdd91aaac20c8b5394670592e2566ebbf8e2e58"
+  },
+  "/mnt/nvme2n1/erikg/pf-10gb.txt": {
+   "bytes": 10000000000,
+   "exists": true,
+   "inode": 31764165843,
+   "is_dir": false,
+   "mtime_ns": 1792357584906949472,
+   "path": "/mnt/nvme2n1/erikg/pf-10gb.txt"
+  },
+  "/mnt/nvme2n1/erikg/pilemap100/MANIFEST.json": {
+   "bytes": 20850,
+   "exists": true,
+   "inode": 371491948,
+   "is_dir": false,
+   "mtime_ns": 1794346378652746851,
+   "path": "/mnt/nvme2n1/erikg/pilemap100/MANIFEST.json",
+   "sha256": "65cce20598b1dacbe4a6301d390c323646391ca7e42c43d91b400364e341761e"
+  },
+  "/mnt/nvme2n1/erikg/pilemap100/meta.bin": {
+   "bytes": 548073068,
+   "exists": true,
+   "inode": 371491947,
+   "is_dir": false,
+   "mtime_ns": 1794346377540746928,
+   "path": "/mnt/nvme2n1/erikg/pilemap100/meta.bin",
+   "sha256": "ae89d3d8d231040a61594488157dbb29e033950a0e88db7fd788f862b71de135"
+  },
+  "/mnt/nvme2n1/erikg/pilemap100/seps.bin": {
+   "bytes": 66494092,
+   "exists": true,
+   "inode": 371491945,
+   "is_dir": false,
+   "mtime_ns": 1794346362787747953,
+   "path": "/mnt/nvme2n1/erikg/pilemap100/seps.bin",
+   "sha256": "daab7cf7ab5772b3ef56ca32fe6428a8df5759ec962069aefb8325cda283f4d4"
+  }
+ },
+ "historical_receipt_files": {
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127": {
+   "MANIFEST.sha256": {
+    "bytes": 15086,
+    "sha256": "091f102c731bf1914b270f6fba37c5ebb65271e07644d05c6b772429a1d4fb49"
+   },
+   "MANIFEST.verify.json": {
+    "bytes": 277,
+    "sha256": "bd19703f4782f28615a1e1495c7b1893487a95836f0651ce3a9c8a1019b1eec2"
+   },
+   "README.md": {
+    "bytes": 11993,
+    "sha256": "78aacc555f9ef15be284f47eac5ad98a1a52991846650f662a1d093f8bbcb8ae"
+   },
+   "asset_snapshot_after.json": {
+    "bytes": 36027,
+    "sha256": "7eb063b5eb83e752ee05a50fdf8b65105f638a743a8b3df24be9ba83ade491bc"
+   },
+   "asset_snapshot_before.json": {
+    "bytes": 36027,
+    "sha256": "7eb063b5eb83e752ee05a50fdf8b65105f638a743a8b3df24be9ba83ade491bc"
+   },
+   "assets_verified.json": {
+    "bytes": 15670,
+    "sha256": "44ba0d8849dc704fe015359b4f1645d5ca6dcd8cb3cef1937bbb7087f7422379"
+   },
+   "caps_and_failclosed.json": {
+    "bytes": 14754,
+    "sha256": "020c25340649c71f0dd50a05281b9b6b345d2bfb8d43745c6767f0e755c789fb"
+   },
+   "checks.json": {
+    "bytes": 20113,
+    "sha256": "f1c15187fd56d72737f412bf5abbddc6cd649f73964d6617a84eac44e2cda35c"
+   },
+   "commands_and_abort_rules.json": {
+    "bytes": 15305,
+    "sha256": "42de00afab94872ba9c9cdaa6021b7e1ee977960b3c05b221d4d212011449a9e"
+   },
+   "design_confirmation.json": {
+    "bytes": 14856,
+    "sha256": "48c543804fb64243b94cb2d295404682f6a2d7b207ce61b7d21a18e9ea5cb58c"
+   },
+   "free_space_and_placement.json": {
+    "bytes": 3813,
+    "sha256": "464961d2d536815b1b86925f0f1cf98ed05a706c2416cf0f02176589d3d8b149"
+   },
+   "guard_report_raw.json": {
+    "bytes": 228351,
+    "sha256": "791623b4d3316224c4fcc6e9b57653479148af02cea189268d34a3d4aac87e9f"
+   },
+   "identity.json": {
+    "bytes": 11145,
+    "sha256": "eed1fc7d1acd671093af54c985d0923b596cc899f8c24a9dfff913686e4f5d51"
+   },
+   "memory_wall_ledger.json": {
+    "bytes": 13003,
+    "sha256": "2fa11a9fbe72f4318e62c77e67ed08a3710162d6a37cf69e796b27f483b8eb4f"
+   },
+   "metrics.json": {
+    "bytes": 2533,
+    "sha256": "cdf554b90b69d5da2f94707f32f557b1410355c3910c02829e4a17b9df72cd8f"
+   },
+   "no_100gb_output.json": {
+    "bytes": 7861,
+    "sha256": "2dbbf2a5d516426fe6eea73a3894e90f6c38a509268fa5b820c988000549cbb6"
+   },
+   "no_mutation.json": {
+    "bytes": 1394,
+    "sha256": "8ba5426bc6fe922be0f7fc4775049ffdffc9aabf5b0cf1357053d8a1e17308ea"
+   },
+   "one_global_and_invariance.json": {
+    "bytes": 19415,
+    "sha256": "f18360bccf90e07bbaf1c013df12ed909c7f3466ff3c31f8437e1eaa04994567"
+   },
+   "oracle_calibration.json": {
+    "bytes": 6659,
+    "sha256": "37a3b204e30e93ca3914125e24984a183b9120049edd65c05a5d48941c3a6602"
+   },
+   "oracle_calibration_a10.jsonl": {
+    "bytes": 1836210,
+    "sha256": "ff172a3ad2241318c759b3cabb7ee3bc27dd7e2fef5a91d157dd9483e6e2a4b7"
+   },
+   "oracle_calibration_a10_meta.json": {
+    "bytes": 2332,
+    "sha256": "2bf9ba22d6bbadf9c9951016d254c3580c23571393df69526d3ff183150ae8d1"
+   },
+   "oracle_calibration_a3.jsonl": {
+    "bytes": 37914,
+    "sha256": "829200e5ec7eea3a188eb9d3ff198c5ff1bcc0135f0b1810a37d80d66108f273"
+   },
+   "oracle_calibration_a3_meta.json": {
+    "bytes": 2282,
+    "sha256": "c3733f96e28dd91057ccc930723abec87dfea539e21dc88ee7a3fec1ddcb360f"
+   },
+   "oracle_expected_frozen_tier2_a10.json": {
+    "bytes": 2291673,
+    "sha256": "6426a1b6a09997bcf213661ca395fe430f091c0b6b162fbfa13db91691e9d658"
+   },
+   "oracle_expected_frozen_tier2_a3.json": {
+    "bytes": 47624,
+    "sha256": "bfc5f8e327130087ccecdd727c40f8ff01b0e67fd68e7b925e04fa3676c1b319"
+   },
+   "oracle_plan.json": {
+    "bytes": 8080,
+    "sha256": "cb669fc382b5cc6acdc97e1ef15808910b977e8897b076e43517da7880485121"
+   },
+   "path_unification.json": {
+    "bytes": 9461,
+    "sha256": "585fa062267a0de14d32e64f26fa91b55bc3e3cff7da71b1b1b84c93cd657705"
+   },
+   "predeclared_100gb_patterns.ids": {
+    "bytes": 3465,
+    "sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd"
+   },
+   "predeclared_patterns.json": {
+    "bytes": 37129,
+    "sha256": "6775673bd96fd5348dbd772a05d75a7dcc3a73a70e2082489526dcc5778ecf92"
+   },
+   "projections.json": {
+    "bytes": 1870,
+    "sha256": "f0667acc61d3d21aa69fccd1cfe3dfdcb645dd8c0e8f540240fcd49b72fdb17f"
+   },
+   "tier2_oracle_only.json": {
+    "bytes": 744,
+    "sha256": "e4731c97c50cf39b725a3ab177844a4144ff36967d55c331bb7c24bb11db2cb3"
+   }
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/a10-global-xstk2-gate-w122": {
+   "README.md": {
+    "bytes": 12710,
+    "sha256": "562efbdae4c19b5427104cdfc85074db3e723baaf6269ad1bb0b0ad372e1c25e"
+   },
+   "caps.json": {
+    "bytes": 3350,
+    "sha256": "45462c77b797cbd0d2ae262c0f59f1d11884fa2dc119b7563c728e16c5faae45"
+   },
+   "checks.json": {
+    "bytes": 105172,
+    "sha256": "e83cb34a2329691a0b393dddcd14afc4052def256ae1e8e3914a348690f98628"
+   },
+   "design_confirmation.json": {
+    "bytes": 30376,
+    "sha256": "bd0b4a066c2e9a01d88634f332fd4b772695b3062ea17ea9d572c95c21c3804e"
+   },
+   "guard_effective.json": {
+    "bytes": 2492,
+    "sha256": "193dc71f2e1e5b26d6440893dd67e24e734bf048f7fad29f21da5e16d21b0034"
+   },
+   "guard_report_raw.json": {
+    "bytes": 228349,
+    "sha256": "61a640abdb8286373bde2af9b661b447375bdf53e2d96c1b59d3b52cbe50bad0"
+   },
+   "identity.json": {
+    "bytes": 69251,
+    "sha256": "6e8c721ef1587fa0bd09b5d3a37f2f627fb871529496e6fe9d78146eee1c1415"
+   },
+   "metrics.json": {
+    "bytes": 38376,
+    "sha256": "b1e2061a16fe0d8eafbaf353c8be1222590cf13ec5cd1db034baeac821c40deb"
+   },
+   "oracle_direct_scan.jsonl": {
+    "bytes": 847270,
+    "sha256": "312635763982bd22cfe43a234de995e7241cc1d756c90be71440ad448810232a"
+   },
+   "path_unification.json": {
+    "bytes": 4129,
+    "sha256": "87d7ed468b36f38005e0402a837c58a5e012ce74919945a5a594c149207448a4"
+   },
+   "predeclared_probes.json": {
+    "bytes": 55896,
+    "sha256": "7d9f84be7cba41531702b6331f65c307db59d7fe3a2d7295f1d41b748cc36ce8"
+   },
+   "tier2_readonly_probe_parity.json": {
+    "bytes": 2104,
+    "sha256": "63c34779367e8f304a54c281f4f691970c48b8cf922958cef61ccb9f4edef221"
+   },
+   "verifier_a10_k0.json": {
+    "bytes": 1886,
+    "sha256": "8eb05baba0cb8a4bf578802634bb48b858b1fac35ea789e712b861815e987358"
+   }
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-100gb-design-preflight-w123": {
+   "MANIFEST.sha256": {
+    "bytes": 2950,
+    "sha256": "d7f0e9ccc176245dcbad20fd31682593cd6ade95a93adfc080cd2929d2243a89"
+   },
+   "MANIFEST.verify.json": {
+    "bytes": 276,
+    "sha256": "17f93ecdc33b0ec86ae245e65514892f4b648fc059f93549f3589548887e7069"
+   },
+   "README.md": {
+    "bytes": 7329,
+    "sha256": "6fd0fb47ef0a4fae03375b6c75e27c33c5602d5bf46718a0de2e1ab195c99ebf"
+   },
+   "asset_snapshot_after.json": {
+    "bytes": 20692,
+    "sha256": "db368c329036de8fa2dec8be568beee52c584cb6fd1aef178811944aaffa65eb"
+   },
+   "asset_snapshot_before.json": {
+    "bytes": 20692,
+    "sha256": "db368c329036de8fa2dec8be568beee52c584cb6fd1aef178811944aaffa65eb"
+   },
+   "assets_verified.json": {
+    "bytes": 7285,
+    "sha256": "9555dd89327681cc97af8f464c205ee799b987ddb0c9d6f33257a449b2b5e7c4"
+   },
+   "caps_and_failclosed.json": {
+    "bytes": 2852,
+    "sha256": "fa5c18c3133508a4b1cf3db83e4aad5051915fb713db85f841c81aadf8daa586"
+   },
+   "checks.json": {
+    "bytes": 3038,
+    "sha256": "27adee51123b9acd1c12de6f2afd981b4f97cbacd03a019ed71ce1000d7f0cb3"
+   },
+   "design_confirmation.json": {
+    "bytes": 10923,
+    "sha256": "d8f69d0077fe227d2e620ca9e7e259c926ce82d8bdb2a988bab5d7218cc0e051"
+   },
+   "guard_report_raw.json": {
+    "bytes": 228349,
+    "sha256": "61a640abdb8286373bde2af9b661b447375bdf53e2d96c1b59d3b52cbe50bad0"
+   },
+   "identity.json": {
+    "bytes": 10449,
+    "sha256": "661d5979d01a2b7bf65d214b528cf2ae07b632c392b83b8a1ec4588baaf2bef2"
+   },
+   "memory_ledger.json": {
+    "bytes": 27705,
+    "sha256": "4a81b3a0a3663d07b025956938395969f9b438f31ce61469a98a7dd5fdb6645a"
+   },
+   "no_100gb_output.json": {
+    "bytes": 351,
+    "sha256": "aaa2f788a6b095bc3925f24baa5f89a73ce0efa5403bb9dfe13ab0354a4cf2d6"
+   },
+   "no_mutation.json": {
+    "bytes": 1028,
+    "sha256": "582c69dd3be99190b96e06da22d8937ae72ccb3a289276b7f80ccbba9e7e502f"
+   },
+   "oracle_calibration.json": {
+    "bytes": 6236,
+    "sha256": "d054f5d0b47c50f0146c87612927e60e69dcb803a53b6939a019ca3f38eabe72"
+   },
+   "oracle_calibration_a10.jsonl": {
+    "bytes": 1836210,
+    "sha256": "ff172a3ad2241318c759b3cabb7ee3bc27dd7e2fef5a91d157dd9483e6e2a4b7"
+   },
+   "oracle_calibration_a10_meta.json": {
+    "bytes": 2336,
+    "sha256": "cd216360bc8968db086daa7837d7fd99fea74fc6fdcc77d158e03e222a4e1729"
+   },
+   "oracle_calibration_a3.jsonl": {
+    "bytes": 37914,
+    "sha256": "829200e5ec7eea3a188eb9d3ff198c5ff1bcc0135f0b1810a37d80d66108f273"
+   },
+   "oracle_calibration_a3_meta.json": {
+    "bytes": 2285,
+    "sha256": "c06830597e07c94408997f365d7489494f8729db772d376a85664cb65103b189"
+   },
+   "oracle_expected_frozen_tier2_a10.json": {
+    "bytes": 2291673,
+    "sha256": "6426a1b6a09997bcf213661ca395fe430f091c0b6b162fbfa13db91691e9d658"
+   },
+   "oracle_expected_frozen_tier2_a3.json": {
+    "bytes": 47624,
+    "sha256": "bfc5f8e327130087ccecdd727c40f8ff01b0e67fd68e7b925e04fa3676c1b319"
+   },
+   "path_unification.json": {
+    "bytes": 6887,
+    "sha256": "03862ddfc62059cff098344975f8cb0c63e3b147491e115770724e7a9027e6e2"
+   },
+   "predeclared_100gb_patterns.ids": {
+    "bytes": 3465,
+    "sha256": "d3139b305cc16700484cdbefb9405ff756512e2150bd3b505a2045d59a276acd"
+   },
+   "predeclared_patterns.json": {
+    "bytes": 36761,
+    "sha256": "cf56529caa9fe8f54fb96fb95ba5cd0b2025739fca5c984b699790f214f5f5ba"
+   },
+   "projections.json": {
+    "bytes": 1978,
+    "sha256": "78173fbb02e6dced9704b636e333e224c54cffa6c4f431077478ce6bde5b4151"
+   },
+   "tier2_oracle_only.json": {
+    "bytes": 744,
+    "sha256": "adae2c4f23690146c1fd03369f142e60202093d6a72d144e2e700153ae573fff"
+   }
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-kernel-s3-s4-s5-w126": {
+   "MANIFEST.sha256": {
+    "bytes": 23824,
+    "sha256": "4eb68dd676191f28bf5b6db65c6331e9ea5a4e8a63f026a4af830f2c9f72dc22"
+   },
+   "README.md": {
+    "bytes": 12819,
+    "sha256": "c9df2550a44bead517e3be2c14ce1a01cff4d70445b13f066a3fc3661f539968"
+   },
+   "caps_and_failclosed.json": {
+    "bytes": 3728,
+    "sha256": "fa14652d73c275202f671ac667337894e1e809182fceaa83ac8c860aced66895"
+   },
+   "checks.json": {
+    "bytes": 20265,
+    "sha256": "9e75e01eb9198f81248d82e69f08278504387b5a8cbf16a7bd364f3e7027ff47"
+   },
+   "corrected_scratch_accounting.json": {
+    "bytes": 3255,
+    "sha256": "f90627c1912660ca2daeca6dfaa02e00a4ea16917575d3fb7eb09aa1c12eb86b"
+   },
+   "design_confirmation.json": {
+    "bytes": 22822,
+    "sha256": "e5fc746ce8bf0eb49d78cc0843a49dd2a8dec2f0e45f502246b7c9b220e4ec58"
+   },
+   "guard_effective.json": {
+    "bytes": 2088,
+    "sha256": "def2703275b2d60263dc241c453b551c1d9945f3551c32b566eb74ae75a16d54"
+   },
+   "guard_report_raw.json": {
+    "bytes": 228351,
+    "sha256": "791623b4d3316224c4fcc6e9b57653479148af02cea189268d34a3d4aac87e9f"
+   },
+   "identity.json": {
+    "bytes": 2298,
+    "sha256": "0a01ad5bff8feec4656562c438c70643bb691391380e90e0bf826c7b756db811"
+   },
+   "memory_ledger_w126.json": {
+    "bytes": 3249,
+    "sha256": "c7ce5cba2a7eadfa1d2d9d8ba3664ee08d3c40520f441d1d6b2b4223e1c62e7f"
+   },
+   "metrics.json": {
+    "bytes": 18500,
+    "sha256": "7163128aca6dd1ecadd9bb1ebc8530bb53c5dafc7d28bcd13fdf0f62e02f1374"
+   },
+   "no_100gb_output.json": {
+    "bytes": 454,
+    "sha256": "ab9a4bce56304456208d1f5c3d8de1a68676bc5bf65296ed69bd47e81b07e74b"
+   },
+   "no_mutation.json": {
+    "bytes": 4178,
+    "sha256": "b7541034de1d13b017dbf673f2eea303e6d7bebf9c1763d7ea979b927517ec5a"
+   }
+  },
+  "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/bounded-verifier-w128": {
+   "MANIFEST.sha256": {
+    "bytes": 16477,
+    "sha256": "04663a43ba30a943d5b1c1e69de4f7ca61e44cc874be04d251ceff8e20b91292"
+   },
+   "MANIFEST.verify.json": {
+    "bytes": 277,
+    "sha256": "01fd0c4cf6254899dfcec5ba6279298322b5b891d725de4e2a909bcc6e9b6b49"
+   },
+   "README.md": {
+    "bytes": 8821,
+    "sha256": "f295bd090700e8bc0192b959aac047e87456b22616d152a5588a7d4904837ca4"
+   },
+   "a10_oracle_direct_scan.jsonl": {
+    "bytes": 847270,
+    "sha256": "f07f876471639fa71780964bea7fbb21eaec49d6359a60c56ac833921962af46"
+   },
+   "a10_query_branch.jsonl": {
+    "bytes": 49052,
+    "sha256": "6c4840365ac46bc18e869e34b11b8a9823ffdb333c63add22fe9e07c206ed1e4"
+   },
+   "a10_query_count.jsonl": {
+    "bytes": 41565,
+    "sha256": "71218b941a74dd2ed55e6425626f0c34f95fbebe22a423deca6073dffbfbf7fa"
+   },
+   "a10_query_next-token.jsonl": {
+    "bytes": 315774,
+    "sha256": "04449f06bc18dea76296fd3e1e7cc14e1445b68c902a35b66fb4e61bb804ec80"
+   },
+   "a10_query_query_sidecar.jsonl": {
+    "bytes": 2777911,
+    "sha256": "0a0fd7910b2e7de635bcd9024494feb92bae6aa9cc43ca805fbd054a9a465175"
+   },
+   "a10_verifier_accepted_w122_k0.json": {
+    "bytes": 1886,
+    "sha256": "8eb05baba0cb8a4bf578802634bb48b858b1fac35ea789e712b861815e987358"
+   },
+   "a10_verifier_accepted_w126_gate.json": {
+    "bytes": 1886,
+    "sha256": "b54c45b99f0f7d71fc8a6e1fc2d64705277ae7a92ab2b3e8559f864764671a03"
+   },
+   "a10_verifier_streaming_credit8g.json": {
+    "bytes": 2589,
+    "sha256": "cc03235c7a557d95d2dbd4a6e5e5668b87ae3fa1d925dbb1c7b21afdabff8e21"
+   },
+   "a10_verifier_streaming_default_credit24g.json": {
+    "bytes": 2588,
+    "sha256": "095b7a43a505470cbff72bce0ae50b268c1ada42702d1fa02f6c6d3bdbe3ae6a"
+   },
+   "a3_verifier_streaming.json": {
+    "bytes": 2353,
+    "sha256": "1d7f11a26886574b81c610e3cf6d97c7b4b942d8ead7db304dbcecd6d1bc71c0"
+   },
+   "a3_verifier_w119_reference.json": {
+    "bytes": 1685,
+    "sha256": "e6807521a94406d15a46e48f1e36fdf975128f753e4ff8124b240343edcf8734"
+   },
+   "checks.json": {
+    "bytes": 44623,
+    "sha256": "b035bb26e20075a5c1d5e40cd48bc98f134c7518a114b65cc3c9cfef2ceb6f26"
+   },
+   "commands.json": {
+    "bytes": 16426,
+    "sha256": "92b5e56b5eeeeb976e52a539e12c907ed596aa7326465ee8a09cad832cde2f24"
+   },
+   "design_confirmation.json": {
+    "bytes": 23884,
+    "sha256": "cb21ced7d26ce8f0ef83759124f957b27f50b6db9842eb8eea8baa0892c32502"
+   },
+   "guard_evidence.json": {
+    "bytes": 5467,
+    "sha256": "4006785dac3b3cc9d42fec43114c24ca32b79e962fdca9356519b5c8e4606b11"
+   },
+   "guard_report_raw.json": {
+    "bytes": 228351,
+    "sha256": "791623b4d3316224c4fcc6e9b57653479148af02cea189268d34a3d4aac87e9f"
+   },
+   "identity.json": {
+    "bytes": 2226,
+    "sha256": "bfd0c28b8118d1209465b58cd7b825aaf2e036948b09060a209b2c49bf5f5ee5"
+   },
+   "memory_scratch_wall_ledger.json": {
+    "bytes": 8000,
+    "sha256": "7e6ebf2dd7fdf637c40fd8fe2b2ad72cfc29791c962ddc6a51fc005da6887a6d"
+   },
+   "metrics.json": {
+    "bytes": 1375,
+    "sha256": "ded4fb13aab2ea597b4eb56d0b8e08b648e9b1ea8ec818da9119bbdf5cd233e0"
+   },
+   "no_100gb_output.json": {
+    "bytes": 371,
+    "sha256": "ef377768cd0a849a45e065ff49d38d6091ed1ffbf557e161b38d08b0028de0f4"
+   },
+   "no_mutation.json": {
+    "bytes": 4223,
+    "sha256": "0548808a9e802ba2da9fbfd4d4ac867b6c7fabaecb9be0f7b8a6bf9290c1a1b2"
+   },
+   "path_unification.json": {
+    "bytes": 5321,
+    "sha256": "ca5ee236e8d1841d625940cb9e79ea588b80c032904db40e5f655b2ce7bd9f63"
+   },
+   "tier2_oracle_only.json": {
+    "bytes": 314,
+    "sha256": "3e566af3e241eb441308882c4757926a3bb5b973cefc940e3ff7490e7d879cfa"
+   }
+  }
+ },
+ "stat_only": {
+  "/mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt": {
+   "bytes": 100000000000,
+   "exists": true,
+   "inode": 17273282258,
+   "is_dir": false,
+   "mtime_ns": 1797786721088727388,
+   "path": "/mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.bwt.wavelet.bin": {
+   "bytes": 1887311,
+   "exists": true,
+   "inode": 8153602949,
+   "is_dir": false,
+   "mtime_ns": 1797375025468982639,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.bwt.wavelet.bin"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.sa.samples.bin": {
+   "bytes": 104519,
+   "exists": true,
+   "inode": 8153602950,
+   "is_dir": false,
+   "mtime_ns": 1797375025469982635,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.sa.samples.bin"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.token_chi.bin": {
+   "bytes": 6731303,
+   "exists": true,
+   "inode": 8153602952,
+   "is_dir": false,
+   "mtime_ns": 1797375032029950653,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_a3_reference/shard_00000.token_chi.bin"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.bwt.wavelet.bin": {
+   "bytes": 2424145163,
+   "exists": true,
+   "inode": 29062887939,
+   "is_dir": false,
+   "mtime_ns": 1797420036024840549,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.bwt.wavelet.bin"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.sa.samples.bin": {
+   "bytes": 134208759,
+   "exists": true,
+   "inode": 29062887938,
+   "is_dir": false,
+   "mtime_ns": 1797419967246150764,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.sa.samples.bin"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.token_chi.bin": {
+   "bytes": 10266206663,
+   "exists": true,
+   "inode": 29062887940,
+   "is_dir": false,
+   "mtime_ns": 1797424523965186633,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shard1_retry/shard_00001.token_chi.bin"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.bwt.wavelet.bin": {
+   "bytes": 2424127194,
+   "exists": true,
+   "inode": 10833658846,
+   "is_dir": false,
+   "mtime_ns": 1797424873135956648,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.bwt.wavelet.bin"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.sa.samples.bin": {
+   "bytes": 134207767,
+   "exists": true,
+   "inode": 10833658845,
+   "is_dir": false,
+   "mtime_ns": 1797424802741206427,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.sa.samples.bin"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.token_chi.bin": {
+   "bytes": 10274123783,
+   "exists": true,
+   "inode": 10833658847,
+   "is_dir": false,
+   "mtime_ns": 1797432794020737135,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00000/shard_00000.token_chi.bin"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.bwt.wavelet.bin": {
+   "bytes": 696870227,
+   "exists": true,
+   "inode": 27180297097,
+   "is_dir": false,
+   "mtime_ns": 1797432873833469481,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.bwt.wavelet.bin"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.sa.samples.bin": {
+   "bytes": 38581079,
+   "exists": true,
+   "inode": 27180297096,
+   "is_dir": false,
+   "mtime_ns": 1797432850398548032,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.sa.samples.bin"
+  },
+  "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.token_chi.bin": {
+   "bytes": 2936977895,
+   "exists": true,
+   "inode": 27180297098,
+   "is_dir": false,
+   "mtime_ns": 1797433427347800924,
+   "path": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tier2_g3_shards_0_2/shard_00002/shard_00002.token_chi.bin"
+  },
+  "/mnt/nvme2n1/erikg/pile-head100.txt": {
+   "bytes": 100000000000,
+   "exists": true,
+   "inode": 30071944370,
+   "is_dir": false,
+   "mtime_ns": 1794328255140006266,
+   "path": "/mnt/nvme2n1/erikg/pile-head100.txt"
+  },
+  "/mnt/nvme2n1/erikg/pilemap100/names.bin": {
+   "bytes": 578428935,
+   "exists": true,
+   "inode": 2547592566,
+   "is_dir": false,
+   "mtime_ns": 1794668251188379711,
+   "path": "/mnt/nvme2n1/erikg/pilemap100/names.bin"
+  },
+  "/mnt/nvme2n1/erikg/pilemap100/titles.bin": {
+   "bytes": 277583886,
+   "exists": true,
+   "inode": 371491946,
+   "is_dir": false,
+   "mtime_ns": 1794346367643747616,
+   "path": "/mnt/nvme2n1/erikg/pilemap100/titles.bin"
+  },
+  "/mnt/nvme2n1/erikg/w97/raw100g/pile-head100.txt": {
+   "exists": false,
+   "path": "/mnt/nvme2n1/erikg/w97/raw100g/pile-head100.txt"
+  }
+ }
+}

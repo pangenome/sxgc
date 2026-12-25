@@ -1,0 +1,17 @@
+{
+ "gate_root": "/mnt/nvme2n1/erikg/xstk2-100gb-gate",
+ "lane": "W130",
+ "loadavg": [
+  116.39,
+  115.99,
+  125.06
+ ],
+ "note": "finish continuation after oracle 96-worker tree-RSS hard-cap stop; build+verify already complete; hard caps unchanged; oracle workers=64",
+ "phase": "writing_receipt",
+ "pid": 266835,
+ "resumed_utc": "2026-12-25T12:21:32Z",
+ "schema": "sxgc-w130-100gb-gate-state-v1",
+ "status": "running",
+ "updated_utc": "2026-12-25T13:56:46Z",
+ "wall_time_kill_disabled_by_operator": true
+}

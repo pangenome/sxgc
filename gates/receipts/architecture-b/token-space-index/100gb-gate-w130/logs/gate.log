@@ -1,0 +1,40 @@
+[2026-12-23T19:22:25Z] W130 100GB gate start {"pid": 180045, "gate_root": "/mnt/nvme2n1/erikg/xstk2-100gb-gate", "loadavg": [96.99, 111.85, 138.15]}
+[2026-12-23T19:23:43Z] preflight ok
+[2026-12-23T19:23:44Z] build start: /home/erikg/sxgc/xsa/target/release/xsa token-build --input-mode builtin-tokenizer --tokenizer /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json --tokenizer-config /mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json --corpus /mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt --docs-map /mnt/nvme2n1/erikg/pilemap100 -o /mnt/nvme2n1/erikg/xstk2-100gb-gate/out/pile-head100.xstk2 -T /mnt/nvme2n1/erikg/xstk2-100gb-gate/scratch-build -j 16 --exec-range-ranks 0
+[2026-12-24T15:39:20Z] build done rc=0 wall=72889.672 out=62178216096 scratch_peak=282522383873 rss_kb=148515896
+[2026-12-24T15:40:14Z] postbuild ok logical=12928f050edffa9493339f4c05999333ce1d6993e829f2eb908496b4dac73802 tokens=24495312919 N=24511432687 scratch_removed
+[2026-12-24T15:40:14Z] verify start
+[2026-12-25T09:20:52Z] verify done wall=63581.986 peak_rss_kb=25064556
+[2026-12-25T09:20:52Z] oracle/query start
+[2026-12-25T09:23:31Z] W130 GATE FAILED: oracle failed rc=-9 breach={'breached': True, 'reason': 'tree RSS 275621117952 B > cap 274877906944', 'at_s': 159.25, 'killed_pids': [1969998, 1970001, 1973262, 1973272, 1973287, 1973310, 1973325, 1973342, 1973362, 1973384, 1973447, 1973462, 1973482, 1973495, 1973508, 1973530, 1973552, 1973564, 1973581, 1973592, 1973663, 1973674, 1973686, 1973706, 1973718, 1973732, 1973740, 1973749, 1973757, 1973771, 1973779, 1973791, 1973801, 1973809, 1973817, 1973830, 1973841, 1973854, 1973864, 1973876, 1973886, 1973898, 1973912, 1973924, 1973933, 1973948, 1973962, 1973974, 1973988, 1974004, 1974020, 1974031, 1974046, 1974059, 1974071, 1974085, 1974095, 1974102, 1974118, 1974132, 1974144, 1974163, 1974174, 1974183, 1974193, 1974213, 1974226, 1974242, 1974254, 1974268, 1974282, 1974291, 1974303, 1974318, 1974331, 1974340, 1974349, 1974365, 1974439, 1974454, 1974462, 1974472, 1974487, 1974499, 1974509, 1974522, 1974532, 1974545, 1974557, 1974578, 1974592, 1974658, 1974670, 1974811, 1974819, 1974829, 1974837, 1974849]}
+Traceback (most recent call last):
+  File "/home/erikg/sxgc/gates/token_space_xstk2_100gb_gate_w130.py", line 697, in main
+    oq = run_oracle_and_queries(out, counts_file, cinfo)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/erikg/sxgc/gates/token_space_xstk2_100gb_gate_w130.py", line 502, in run_oracle_and_queries
+    raise RuntimeError(f"oracle failed rc={r_or['rc']} breach={r_or['cap_breach']}")
+RuntimeError: oracle failed rc=-9 breach={'breached': True, 'reason': 'tree RSS 275621117952 B > cap 274877906944', 'at_s': 159.25, 'killed_pids': [1969998, 1970001, 1973262, 1973272, 1973287, 1973310, 1973325, 1973342, 1973362, 1973384, 1973447, 1973462, 1973482, 1973495, 1973508, 1973530, 1973552, 1973564, 1973581, 1973592, 1973663, 1973674, 1973686, 1973706, 1973718, 1973732, 1973740, 1973749, 1973757, 1973771, 1973779, 1973791, 1973801, 1973809, 1973817, 1973830, 1973841, 1973854, 1973864, 1973876, 1973886, 1973898, 1973912, 1973924, 1973933, 1973948, 1973962, 1973974, 1973988, 1974004, 1974020, 1974031, 1974046, 1974059, 1974071, 1974085, 1974095, 1974102, 1974118, 1974132, 1974144, 1974163, 1974174, 1974183, 1974193, 1974213, 1974226, 1974242, 1974254, 1974268, 1974282, 1974291, 1974303, 1974318, 1974331, 1974340, 1974349, 1974365, 1974439, 1974454, 1974462, 1974472, 1974487, 1974499, 1974509, 1974522, 1974532, 1974545, 1974557, 1974578, 1974592, 1974658, 1974670, 1974811, 1974819, 1974829, 1974837, 1974849]}
+
+[2026-12-25T11:35:16Z] W130 finish start: oracle workers=64 chunks=384; build/verify complete; hard cap RSS=274877906944 unchanged
+[2026-12-25T12:09:55Z] W130 FINISH FAILED: 'doc_count'
+Traceback (most recent call last):
+  File "/home/erikg/sxgc/gates/token_space_xstk2_100gb_finish_w130.py", line 290, in main
+    oq = run_oracle_queries(out, counts_file, cinfo, MAIN_BIN)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/erikg/sxgc/gates/token_space_xstk2_100gb_finish_w130.py", line 139, in run_oracle_queries
+    if (int(ometa["doc_count"]) != g.DOC_COUNT
+            ~~~~~^^^^^^^^^^^^^
+KeyError: 'doc_count'
+
+[2026-12-25T12:11:13Z] W130 finish start: oracle workers=64 chunks=384; build/verify complete; hard cap RSS=274877906944 unchanged
+[2026-12-25T12:20:16Z] W130 FINISH FAILED: product query query failed rc=1 n=0 cap={'breached': False, 'reason': None, 'at_s': None, 'killed_pids': []}
+Traceback (most recent call last):
+  File "/home/erikg/sxgc/gates/token_space_xstk2_100gb_finish_w130.py", line 302, in main
+    oq = run_oracle_queries(out, counts_file, cinfo, MAIN_BIN, reuse_oracle=args.reuse_oracle)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/erikg/sxgc/gates/token_space_xstk2_100gb_finish_w130.py", line 189, in run_oracle_queries
+    raise RuntimeError(f"product query {op} failed rc={r['rc']} n={len(recs)} cap={r['cap_breach']}")
+RuntimeError: product query query failed rc=1 n=0 cap={'breached': False, 'reason': None, 'at_s': None, 'killed_pids': []}
+
+[2026-12-25T12:21:32Z] W130 finish start: oracle workers=64 chunks=384; build/verify complete; hard cap RSS=274877906944 unchanged
+[2026-12-25T13:56:10Z] oracle/queries done oracle_wall=2079.684 parity={'next_token_bad': 0, 'count_bad': 0, 'branch_bad': 0, 'query_bad': 0, 'patterns': 122, 'query_exact_patterns': 112} query_binary=1c199efae761acfe5ea69071637867d6103ad7aaba66135c119c18cb9204043b

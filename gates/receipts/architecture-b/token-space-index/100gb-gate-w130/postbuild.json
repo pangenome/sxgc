@@ -1,0 +1,106 @@
+{
+ "container_bytes": 62178216096,
+ "container_sha256": "9f5b96e5a4ff8711cabfc10cb65383db28d4d7e045453cdd90d527edc0383ac7",
+ "counts_file": "/mnt/nvme2n1/erikg/xstk2-100gb-gate/out/container_token_counts.u32",
+ "counts_sha256": "e37036f266e4b460fc8f33931a1c15065955b2354af228e7ffd11cdae1aae55b",
+ "entries": [
+  {
+   "bytes": 6767,
+   "codec": 1,
+   "count": 1,
+   "flags": 0,
+   "member_id": 1,
+   "offset": 560,
+   "sha256": "e91ec22a75df1f06352761aed5e13a9813bf3036282ed5613616898262f46c81"
+  },
+  {
+   "bytes": 257916304,
+   "codec": 2,
+   "count": 16119767,
+   "flags": 0,
+   "member_id": 2,
+   "offset": 7328,
+   "sha256": "affd57149bc4c96902aa6b0bccb769120add32ddaf426110646bb3bea64c0e52"
+  },
+  {
+   "bytes": 257916304,
+   "codec": 3,
+   "count": 16119767,
+   "flags": 0,
+   "member_id": 3,
+   "offset": 257923632,
+   "sha256": "673758c80a2cc6fdaf86ce46b7ed249226b3db746bf2a12d34d04ed6afb7a331"
+  },
+  {
+   "bytes": 248,
+   "codec": 5,
+   "count": 0,
+   "flags": 0,
+   "member_id": 5,
+   "offset": 515839936,
+   "sha256": "ec1008037e9de19a1661cb560443fa0ff2f782d06549fc3c06e1253dc8becc31"
+  },
+  {
+   "bytes": 802272,
+   "codec": 6,
+   "count": 100281,
+   "flags": 0,
+   "member_id": 32,
+   "offset": 515840184,
+   "sha256": "4c014fffb3adfceaab87f7b06e571abe826f3eee0227e731d0a1e697382064a4"
+  },
+  {
+   "bytes": 58597643942,
+   "codec": 7,
+   "count": 17,
+   "flags": 0,
+   "member_id": 33,
+   "offset": 516642456,
+   "sha256": "09fb28f34a65ae66a7b4c12e6cd2e28f3a2c844bc9993cc9011f3fdf8a7ecee0"
+  },
+  {
+   "bytes": 3063929120,
+   "codec": 8,
+   "count": 382991136,
+   "flags": 0,
+   "member_id": 34,
+   "offset": 59114286400,
+   "sha256": "3d40aaa14b0e914035dde5b75b019f0f363aa77d10bf830e3eb19c04c8366562"
+  }
+ ],
+ "forbidden_manifest_keys_absent": true,
+ "header": {
+  "dir_offset": 62178215520,
+  "doc_count": 16119767,
+  "execution_range_count": 0,
+  "file_bytes": 62178216096,
+  "format_version": 2,
+  "global_terminator_count": 1,
+  "header_bytes": 560,
+  "input_mode_id": 2,
+  "manifest_bytes": 6767,
+  "manifest_offset": 560,
+  "manifest_sha256": "e91ec22a75df1f06352761aed5e13a9813bf3036282ed5613616898262f46c81",
+  "member_count": 7,
+  "member_entry_bytes": 72,
+  "policy_id": 2,
+  "separator_count": 16119767,
+  "symbol_count": 24511432687,
+  "token_count": 24495312919,
+  "vocab_size": 100278
+ },
+ "identity": {
+  "container_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "docs_sha256": "affd57149bc4c96902aa6b0bccb769120add32ddaf426110646bb3bea64c0e52",
+  "logical_index_sha256": "12928f050edffa9493339f4c05999333ce1d6993e829f2eb908496b4dac73802",
+  "m15_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "meta_sha256": "ae89d3d8d231040a61594488157dbb29e033950a0e88db7fd788f862b71de135",
+  "raw_sha256": "de79fe96057b604a71513770111f246ab0e936d3cf56415bcc5a43bba60bbbfd",
+  "seps_sha256": "daab7cf7ab5772b3ef56ca32fe6428a8df5759ec962069aefb8325cda283f4d4",
+  "tier1_manifest_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "token_counts_sha256": "e37036f266e4b460fc8f33931a1c15065955b2354af228e7ffd11cdae1aae55b",
+  "token_id_stream_sha256": "41f9c78da019df5db27cf9d1944f14c19b66db0abb07fda9dba01074237f54d6",
+  "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300"
+ },
+ "manifest_logical_index_sha256": "12928f050edffa9493339f4c05999333ce1d6993e829f2eb908496b4dac73802"
+}
