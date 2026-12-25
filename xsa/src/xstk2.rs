@@ -2282,37 +2282,66 @@ impl Xstk2Index {
         Ok(())
     }
 
-    /// One global FM backward search and one global next-symbol histogram.
-    pub fn search(&self, pattern: &[u32]) -> Result<Xstk2Query> {
-        let mut steps = 0u64;
-        let mut lo = 0u64;
-        let mut hi = self.header.symbol_count;
-        for &t in pattern {
-            ensure!(
-                (t as usize) < self.c_table.len(),
-                "{R_C_TABLE}: symbol {t} outside global C table"
-            );
-            let c = self.c_table[t as usize];
-            let rlo = self.wavelet.rank_symbol(t, lo, &mut steps);
-            let rhi = self.wavelet.rank_symbol(t, hi, &mut steps);
-            lo = c + rlo;
-            hi = c + rhi;
-            if lo >= hi {
-                lo = 0;
-                hi = 0;
-                break;
-            }
-        }
+    /// Root interval `[0,N)` for the empty context. Extending this interval by
+    /// a token performs one FM step; this is the shared symbol-engine primitive
+    /// used by both `search` and the consult online pointers.
+    pub fn root_interval(&self) -> (u64, u64) {
+        (0, self.header.symbol_count)
+    }
+
+    /// Append one token to a context interval (the generic global symbol-engine
+    /// FM step). Returns `(new_lo, new_hi, wavelet_rank_steps)`. The token must
+    /// be inside the index alphabet; callers that require content-only patterns
+    /// validate SEP/TERM before calling.
+    pub fn extend_interval(&self, lo: u64, hi: u64, token: u32) -> Result<(u64, u64, u64)> {
+        let n = self.header.symbol_count;
         ensure!(
-            lo <= hi && hi <= self.header.symbol_count,
-            "{R_QUERY_INCONSISTENT}: global interval [{lo},{hi}) outside symbol_count"
+            lo <= hi && hi <= n,
+            "{R_QUERY_INCONSISTENT}: context interval [{lo},{hi}) outside symbol_count {n}"
+        );
+        ensure!(
+            (token as usize) < self.c_table.len(),
+            "{R_C_TABLE}: symbol {token} outside global C table"
+        );
+        let mut steps = 0u64;
+        let c = self.c_table[token as usize];
+        let rlo = self.wavelet.rank_symbol(token, lo, &mut steps);
+        let rhi = self.wavelet.rank_symbol(token, hi, &mut steps);
+        let nlo = c + rlo;
+        let nhi = c + rhi;
+        ensure!(
+            nlo <= nhi && nhi <= n,
+            "{R_QUERY_INCONSISTENT}: extended interval [{nlo},{nhi}) outside symbol_count {n}"
+        );
+        Ok((nlo, nhi, steps))
+    }
+
+    /// Exact next-symbol branch histogram at an existing global interval. This
+    /// is the one generic symbol answer for byte/token alphabets; XSTK2 fixes
+    /// the token global policy (SEP = document end, one global TERM never in a
+    /// histogram, no crossing document boundary for content-only contexts).
+    pub fn query_interval(&self, lo: u64, hi: u64) -> Result<Xstk2Query> {
+        let n = self.header.symbol_count;
+        ensure!(
+            lo <= hi && hi <= n,
+            "{R_QUERY_INCONSISTENT}: interval [{lo},{hi}) outside symbol_count {n}"
         );
         let support = hi - lo;
-        let histogram = if support == 0 {
-            BTreeMap::new()
-        } else {
-            self.wavelet.histogram(lo, hi, &mut steps)
-        };
+        if support == 0 {
+            return Ok(Xstk2Query {
+                status: "OFF_CORPUS",
+                raw_support: 0,
+                content_support: 0,
+                sep_count: 0,
+                histogram: BTreeMap::new(),
+                distinct_symbols: 0,
+                wavelet_rank_steps: 0,
+                lo: 0,
+                hi: 0,
+            });
+        }
+        let mut steps = 0u64;
+        let histogram = self.wavelet.histogram(lo, hi, &mut steps);
         let mut hist_sum = 0u64;
         let mut content_support = 0u64;
         let mut sep_count = 0u64;
@@ -2362,6 +2391,36 @@ impl Xstk2Index {
         })
     }
 
+    /// One global FM backward search and one global next-symbol histogram.
+    pub fn search(&self, pattern: &[u32]) -> Result<Xstk2Query> {
+        let mut lo = 0u64;
+        let mut hi = self.header.symbol_count;
+        let mut steps = 0u64;
+        for &t in pattern {
+            ensure!(
+                (t as usize) < self.c_table.len(),
+                "{R_C_TABLE}: symbol {t} outside global C table"
+            );
+            let (nlo, nhi, st) = self.extend_interval(lo, hi, t)?;
+            steps += st;
+            lo = nlo;
+            hi = nhi;
+            if lo >= hi {
+                lo = 0;
+                hi = 0;
+                break;
+            }
+        }
+        if lo >= hi {
+            let mut q = self.query_interval(0, 0)?;
+            q.wavelet_rank_steps = steps;
+            return Ok(q);
+        }
+        let mut q = self.query_interval(lo, hi)?;
+        q.wavelet_rank_steps += steps;
+        Ok(q)
+    }
+
     /// Locate at most `limit` global occurrences via global SA samples and LF.
     pub fn locate_occurrences(
         &self,
@@ -2369,15 +2428,36 @@ impl Xstk2Index {
         iq: &Xstk2Query,
         limit: u64,
     ) -> Result<LocateResult> {
-        let depth = pattern.len() as u64;
+        self.locate_interval(iq.lo, iq.hi, pattern.len() as u64, limit)
+    }
+
+    /// Locate at most `limit` occurrences of an existing interval with known
+    /// context depth. This is the pointer-mode counterpart of
+    /// `locate_occurrences`; it performs the same exact SA-sample/LF walk and
+    /// document-boundary checks without requiring the context tokens again.
+    pub fn locate_interval(
+        &self,
+        lo: u64,
+        hi: u64,
+        depth: u64,
+        limit: u64,
+    ) -> Result<LocateResult> {
+        let n = self.header.symbol_count;
+        ensure!(
+            lo <= hi && hi <= n,
+            "{R_QUERY_INCONSISTENT}: interval [{lo},{hi}) outside symbol_count {n}"
+        );
+        ensure!(
+            depth >= 1,
+            "{R_QUERY_INCONSISTENT}: locate requires a non-empty context (depth >= 1)"
+        );
         let mut occurrences = Vec::new();
         let mut rows_located = 0u64;
         let mut token_lf_steps = 0u64;
         let mut max_token_lf_steps = 0u64;
         let mut rank_steps = 0u64;
         let mut sa_samples_used = 0u64;
-        let n = self.header.symbol_count;
-        for row in iq.lo..iq.hi {
+        for row in lo..hi {
             if rows_located >= limit {
                 break;
             }
@@ -2414,7 +2494,6 @@ impl Xstk2Index {
                 "{R_QUERY_INCONSISTENT}: SA_R {sa_r} + depth {depth} out of range N {n}"
             );
             let p = n - sa_r - depth;
-            // Global docs table binary search by content_start.
             let mut dlo = 0usize;
             let mut dhi = self.docs.len();
             while dlo + 1 < dhi {
@@ -2469,7 +2548,7 @@ impl Xstk2Index {
             max_token_lf_steps,
             wavelet_rank_steps: rank_steps,
             sa_samples_used,
-            truncated: rows_located < iq.raw_support,
+            truncated: rows_located < hi - lo,
         })
     }
 }

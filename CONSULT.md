@@ -881,3 +881,194 @@ corpus positions: REFUSED), and requires m15 (REFUSED by name).
 Measured: 20,000 positions from 0 with `--docset 0` — 13,425 in-set positions
 byte-identical to the unrestricted walk, 6,575 out-of-set positions zeroed, 0
 mismatches; 46,425 positions/s unrestricted vs 47,161 restricted.
+
+
+---
+
+# Token alphabet (XSTK2) — the same `xsa consult` command
+
+`xsa consult --container FILE` self-dispatches on the container header: SXI2 is
+byte256 (the unchanged v3/v4 path above); global XSTK2 (`XSTK2\0\0\0`) is
+token100280 with SEP=100278 after every document and one global TERM=100279.
+There is no new subcommand and no alphabet/codec threshold: the index states its
+alphabet and policy.  Token answers come from the one global symbol FM engine
+(`Xstk2Index::query_interval`/`extend_interval`); a content-only token context
+cannot cross a document boundary because SEP lies between documents, TERM is
+never a branch, and SEP is included in the next-symbol histogram.  Tokenizer,
+raw corpus and docs map are **not** needed for token next-symbol histograms
+(they remain optional byte-span mapping sources, not used by token rows v5).
+
+## Token windows (batch mode, JSONL)
+
+```
+xsa consult --container INDEX.xstk2 --windows WINDOWS.jsonl --output ROWS.bin
+            [--left 1024] [-j N] [--chunk-rows N] [--rss-gb G]
+            [--exclude-source] [--exclude-doc-source] [--doc-restrict]
+            [--doc-restrict-cap N] [--boundary-cap N]
+```
+
+Each JSONL line is one token window (trailing newline required; blank lines
+skipped; unknown fields ignored):
+
+```json
+{"doc": 0, "start": 0, "base": 123456, "left": 1024,
+ "prefix": [220, 3113], "tokens": [22627, 15, 100278]}
+```
+
+| field | meaning |
+|---|---|
+| `doc` | required; opaque window document id carried in every row. When `doc < index.doc_count` it is also the index document id (`docid` tail) and resolves `base` to that document's `content_start`; otherwise the row tail `docid` is `u64::MAX` (ABSENT). |
+| `start` | optional local token coordinate of the first position (default 0); row `off = base + start + i`, tail `depth = start + i`. |
+| `base` | optional global symbol coordinate of the document content start. If `doc` is a valid index doc and `base` is given, it must equal `doc_row(doc).content_start` (mismatch refused `CONSULT_TOKEN_BASE_MISMATCH`); otherwise absent means 0. |
+| `left` | optional context budget in **content tokens**, 1..=1024 (default `--left`). |
+| `prefix` | optional preceding content token ids `0..=100277` (max 1,048,576; only the last `left` are retained as context). |
+| `tokens` | required position-token array, length 1..=1,048,576. Each element is a content id `0..=100277` or `SEP=100278` (document-end position sentinel); `TERM=100279` is refused. |
+
+For each position `tokens[i]`: the context is the last `left` content tokens
+from `prefix` followed by earlier `tokens` since the last `SEP`; the answer is
+the exact next-symbol histogram at that context (empty context -> empty
+histogram, never a global corpus histogram). A `SEP` position predicts the
+document-end branch, then resets the rolling context to empty. `--left` trimming
+sets flag bit 1. `-j`, `--chunk-rows` and `--rss-gb` are accepted and recorded
+(the v1 token batch path streams one window at a time; no per-position
+accumulation and no corpus-proportional row state).
+
+Optional exclusions mirror byte consult semantics independently:
+- `--exclude-source` removes the position's own branch (the `tokens[i]` id, or
+  SEP) from the histogram if present; row flag bit 2.
+- `--doc-restrict` restricts the histogram to occurrences inside index document
+  `doc`; row flag bit 3; refused unless `doc < doc_count`; exact enumeration with
+  `--doc-restrict-cap` (default 1024).
+- `--exclude-doc-source` removes every occurrence inside index document `doc`
+  before the support test; row flag bit 5; exact enumeration with `--boundary-cap`
+  (default 8192). Both flags together yield an empty histogram.
+- `--cross-doc`, `--rows-v4`, `--resume`, `--bin/--binary`, `--corpus`, `--docs`
+  and `--cache-gb` are refused by name for token mode in v1 (`--corpus/--docs`
+  are byte-span mapping controls, not needed for token answers; `--rows-v4` is a
+  byte row layout). `--strict`/`--boundary-strict` are accepted no-ops (token
+  answers are always exact/no-cross).
+
+## Token rows version 5
+
+Output header (16 B): `XSACONS1` (8 B) | `u32 version = 5` | `u32 reserved = 100280` (alphabet).
+
+Each row (little-endian; `nsym` is the number of present branches):
+
+```
+u32 nsym | u16 ctxlen | u16 flags
+u64 doc | u64 off | u64 width | u64 eof
+nsym x { u32 symbol | u64 count }          # count desc, symbol asc; includes SEP, never TERM
+u64 docid | u64 base | u64 depth           # docid = index doc id or 0xFFFF_FFFF_FFFF_FFFF
+```
+
+Fixed size is `40 + 12*nsym + 24` B. `width == sum(counts) == raw_support`;
+`eof == count(SEP) == sep_count` (the SEP branch is present in the pairs; the
+legacy `sum(branches)+eof == width` relation does **not** apply to v5);
+`ctxlen <= 1024`; symbols are content `0..=100277` or `SEP=100278`; TERM never
+appears. Flags: bit0 eof>0, bit1 context truncated by `left`, bit2
+exclude-source, bit3 doc-restrict, bit4 boundary_exact=0 (always 0: exact),
+bit5 doc-source-excluded; bits 6..15 zero. `off` is in global token-symbol
+coordinates (`base + start + i`); `doc` is the window's opaque id.
+
+The journal `<output>.journal` uses the byte-consult shapes with token fields:
+`CONSULT_OPEN ... format=token_rows version=5 alphabet=100280 ...`,
+`CONSULT_COMMIT` every `--chunk-rows` (durable rows sha + output bytes), and
+`CONSULT_DONE` with positions/windows/seconds/output_bytes/rows_sha256/peak RSS.
+The token batch v1 output must be a new file and does not implement `--resume`.
+
+## Token persistent online session + pointers (`--serve`, protocol `XTQC1`)
+
+```
+xsa consult --container INDEX.xstk2 --serve
+```
+
+Opens the XSTK2 index once, prints `CONSULT_TOKEN_READY ...` on stderr, and
+speaks binary frames on stdin/stdout (diagnostics only on stderr):
+
+```
+frame = u32 LE payload_len | payload       (payload <= 16 MiB; flush per reply)
+```
+
+First request must be the 5-byte payload `XTQC1` (HELLO). HELLO reply payload
+(133 B):
+
+```
+"XTQC1" 5 | u32 alphabet=100280 | u32 vocab_size=100278 | u32 separator_id=100278
+| u32 terminator_id=100279 | u64 doc_count | u64 token_count | u64 symbol_count
+| u64 separator_count | u64 global_terminator_count | 32B logical_index_sha256
+| u32 max_depth=1024 | u32 max_locate=65536 | 32B root_pointer
+```
+
+A **pointer** is 32 B, stateless, bound to this index:
+`"XTP1" 4 | u32 depth | u64 lo | u64 hi | u64 index_tag`
+where `index_tag` is the little-endian first 8 bytes of `logical_index_sha256`;
+root pointer is depth 0, `lo=0`, `hi=symbol_count`.  The pointer carries the
+exact global suffix interval; it is not a table id and uses no session memory.
+Pointers from another index are refused `CONSULT_TOKEN_PROTOCOL_PTR_INDEX_MISMATCH`.
+
+Minimal generation-loop client (persistent process; send HELLO once, then
+EXTEND per emitted token):
+
+```python
+import struct, subprocess
+p = subprocess.Popen(["xsa", "consult", "--container", idx, "--serve"],
+                     stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+def send(b):
+    p.stdin.write(struct.pack("<I", len(b)) + b); p.stdin.flush()
+def recv():
+    n = struct.unpack("<I", p.stdout.read(4))[0]
+    return p.stdout.read(n)
+def answer_frame(ctx):          # QUERY explicit context
+    return bytes([1]) + struct.pack("<I", len(ctx)) + b"".join(
+        struct.pack("<I", t) for t in ctx)
+def extend_frame(ptr, tok):     # pointer + next token, returns new ptr + histogram
+    return bytes([2]) + ptr + struct.pack("<I", tok)
+send(b"XTQC1"); hello = recv()
+root = hello[101:133]           # HELLO layout above (133 B)
+send(answer_frame([198])); r = recv()
+ptr = r[4:36]                   # XTP1 pointer
+# parse: kind,status,res | ptr | raw8,content8,sep8,nsym4,res4,ns8 | pairs(12*n)
+send(extend_frame(ptr, 220)); r = recv()   # new ptr + histogram at [198,220]
+```
+
+Request operations (first byte `op`):
+- `0x01 QUERY`: `op | u32 depth | depth x u32 content token` (depth 0..=1024;
+  depth 0 returns empty OFF_CORPUS and root pointer); computes the exact
+  next-symbol histogram for that context.
+- `0x02 EXTEND`: `op | 32B pointer | u32 token`; appends one content token to
+  the context in O(1) FM ranks (`C[t]+rank(t,lo..hi)`), returns the new pointer
+  and its next-symbol histogram. This is the generation-loop primitive: keep
+  the pointer, send the emitted token, get the next branch distribution.
+- `0x03 BRANCH`: `op | 32B pointer`; returns the histogram at the pointer
+  (depth 0/empty interval -> empty OFF_CORPUS).
+- `0x04 LOCATE`: `op | 32B pointer | u32 limit` (limit <= 65536); returns up to
+  `limit` exact occurrences of the pointer context via global SA-sample/LF
+  walk (bounded; no context tokens resent).
+
+Reply for QUERY/EXTEND/BRANCH (`0x81`, 76 B fixed + 12 B per branch):
+
+```
+u8 0x81 | u8 status (0 OFF_CORPUS, 1 FORCED, 2 FORK) | u16 0
+| 32B pointer | u64 raw_support | u64 content_support | u64 sep_count
+| u32 nsym | u32 0 | u64 query_ns
+| nsym x { u32 symbol | u64 count }    # count desc, symbol asc; includes SEP, never TERM
+```
+
+`raw_support == sum(counts)`; `sep_count == count(SEP)`; no TERM; content-only
+contexts never cross a document boundary.  LOCATE reply (`0x84`, 76 B fixed +
+40 B per occurrence):
+
+```
+u8 0x84 | u8 0 | u16 0 | 32B pointer
+| u64 rows_located | u64 raw_support | u64 token_lf_steps | u64 max_token_lf_steps
+| u32 n_occurrences | u32 0
+| n x { u64 row | u64 doc_id | u64 token_global_index | u64 token_index_local
+        | u32 next_symbol | u32 flags }   # flags bit0 = end_is_doc_end
+```
+
+Occurrences are emitted in increasing SA-row order; `next_symbol` is SEP iff
+bit0 is set and is never TERM.  Invalid frames, wrong pointer/tag, depth >
+1024, locate limit > 65536, SEP in a context, or TERM/out-of-alphabet tokens
+cause nonzero exit + named stderr diagnostic (no partial reply). EOF between
+frames closes normally.  This online mode is token XSTK2; byte SXI2 consult
+v3/v4 and its existing `xsa branches --serve` are unchanged.

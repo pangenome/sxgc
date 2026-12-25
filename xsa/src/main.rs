@@ -41,6 +41,7 @@ mod bounded;
 mod xstk2;
 mod token_build;
 mod token_view;
+mod consult_token;
 mod token_tokenizer;
 mod docnames;
 mod names;
@@ -374,7 +375,8 @@ fn usage() -> ! {
     eprintln!("           [--output tags.tsv]                  first-appearance attribution");
     eprintln!("  xsa branches <container> (--contexts FILE [--jsonl] | --serve [-j N]) [-k N] [--docs DIR | --corpus FILE]");
     eprintln!("  xsa stateless-bench CONTAINER CORPUS THREADS POSITIONS [LEFT]");
-    eprintln!("  xsa consult --container <sxi2> --windows <jsonl|bin> --output <file> [--corpus FILE] [--rss-gb 8]");
+    eprintln!("  xsa consult --container <sxi2|xstk2> --windows <jsonl|bin> --output <file> [--corpus FILE] [--rss-gb 8]");
+    eprintln!("  xsa consult --container INDEX.xstk2 --serve    persistent token online session (XTQC1 pointers; see CONSULT.md)");
     eprintln!("           [-j N] [--resume] [--left 1024] [--chunk-rows N] [--bin|--jsonl] [--no-verify-prefix]");
     eprintln!("           BOUNDED-MEMORY streaming extraction (cache-build): one query per position, the");
     eprintln!("           next-byte branch histogram after the last <=1024 bytes, appended to an fsync'd,");
