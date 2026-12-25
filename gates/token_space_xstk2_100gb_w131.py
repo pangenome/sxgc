@@ -72,6 +72,7 @@ def main() -> int:
     root = args.gate_root
     root.mkdir(parents=True, exist_ok=True)
     (root / "logs/build").mkdir(parents=True, exist_ok=True)
+    (root / "out").mkdir(parents=True, exist_ok=True)
     out = root / "out/pile-head100.xstk2"
     scratch = root / "scratch-build"
     if out.exists() or Path(str(out) + ".partial").exists():
