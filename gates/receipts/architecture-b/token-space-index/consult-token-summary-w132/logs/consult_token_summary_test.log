@@ -1,0 +1,3 @@
+batch v6 summary parity OK (top_k 0/8/64)
+online summary ops parity/refusals OK (SUMMARY_PTR/QUERY/EXTEND_SUMMARY/LADDER_SUMMARY)
+COUNT_PTR + SUMMARY_PTR_SCOPED parity/refusals OK

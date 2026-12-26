@@ -1,0 +1,22 @@
+{
+ "bench_report_sha256": "f0c7f41da95c5ad115b72d185861ae2207130903a30b2d758e0bedc450859774",
+ "binary": "/home/erikg/sxgc/xsa/target/release/xsa",
+ "binary_sha256": "1c4d2772d9bc276909f2cc9608a4e3612188f0ccda1bfee17332886e2dc7dd63",
+ "consult_md_sha256": "852566065c0871eb8d1cb15f88e50d360841e3b3b72a970ddb45cbd58d546391",
+ "git_head": "0b81ac5bf471b609283c3d8ade1a35397877b1ab",
+ "interface_doc_sha256": "4e0f9e7cb29aa1b8b172d21bad162f1fae870afde12810218bab834e51463dd7",
+ "lane": "W132-CONSULT-TOKEN-SUMMARY",
+ "notes": [
+  "Same xsa consult command; XSTK2 self-dispatch; byte SXI2 v3/v4 unchanged",
+  "XTQC1 0x05-0x0A + batch v6 summary; full v5 unchanged",
+  "Development-only; no serving/scale/G4/Pile/Tier2-100GB claim; assets read-only"
+ ],
+ "parity_bad_total": 0,
+ "schema": "sxgc-consult-token-summary-w132-identity-v1",
+ "tests": {
+  "byte_v3_v4_identical_vs_w130": true,
+  "consult_token_py": "pass",
+  "consult_token_summary_py": "pass",
+  "parity_bad_total": 0
+ }
+}

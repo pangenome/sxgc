@@ -1,0 +1,1034 @@
+{
+ "batch": {
+  "100GB": {
+   "parity_bad": 0,
+   "v5": {
+    "loadavg_end": [
+     222.87,
+     229.64,
+     236.31
+    ],
+    "loadavg_start": [
+     239.21,
+     231.66,
+     237.88
+    ],
+    "max_rss_kb": 66837424,
+    "out_bytes": 4403464,
+    "stderr_tail": "a size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 66837424\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 17631177\n\tVoluntary context switches: 30\n\tInvoluntary context switches: 254\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 8640\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+    "wall_s": 149.6394
+   },
+   "v6": {
+    "loadavg_end": [
+     225.57,
+     223.64,
+     232.4
+    ],
+    "loadavg_start": [
+     222.87,
+     229.64,
+     236.31
+    ],
+    "max_rss_kb": 66827188,
+    "out_bytes": 21244,
+    "stderr_tail": "a size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 66827188\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 18384230\n\tVoluntary context switches: 157\n\tInvoluntary context switches: 1245\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 80\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+    "wall_s": 200.6142
+   },
+   "windows": 120
+  },
+  "100MB": {
+   "parity_bad": 0,
+   "v5": {
+    "loadavg_end": [
+     247.96,
+     231.72,
+     238.21
+    ],
+    "loadavg_start": [
+     247.96,
+     231.72,
+     238.21
+    ],
+    "max_rss_kb": 75776,
+    "out_bytes": 874780,
+    "stderr_tail": "ared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 75776\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 19004\n\tVoluntary context switches: 16\n\tInvoluntary context switches: 1\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 1744\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+    "wall_s": 0.3366
+   },
+   "v6": {
+    "loadavg_end": [
+     247.96,
+     231.72,
+     238.21
+    ],
+    "loadavg_start": [
+     247.96,
+     231.72,
+     238.21
+    ],
+    "max_rss_kb": 73728,
+    "out_bytes": 20116,
+    "stderr_tail": "shared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 73728\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 18467\n\tVoluntary context switches: 17\n\tInvoluntary context switches: 1\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 72\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+    "wall_s": 0.3189
+   },
+   "windows": 120
+  },
+  "10GB": {
+   "parity_bad": 0,
+   "v5": {
+    "loadavg_end": [
+     243.38,
+     231.86,
+     238.08
+    ],
+    "loadavg_start": [
+     244.84,
+     231.34,
+     238.05
+    ],
+    "max_rss_kb": 6738940,
+    "out_bytes": 2780764,
+    "stderr_tail": "data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 6738940\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 1766529\n\tVoluntary context switches: 17\n\tInvoluntary context switches: 28\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 5464\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+    "wall_s": 21.0722
+   },
+   "v6": {
+    "loadavg_end": [
+     239.21,
+     231.66,
+     237.88
+    ],
+    "loadavg_start": [
+     243.38,
+     231.86,
+     238.08
+    ],
+    "max_rss_kb": 6735144,
+    "out_bytes": 20776,
+    "stderr_tail": "d data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 6735144\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 1766529\n\tVoluntary context switches: 21\n\tInvoluntary context switches: 28\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 80\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+    "wall_s": 17.5443
+   },
+   "windows": 120
+  },
+  "1GB": {
+   "parity_bad": 0,
+   "v5": {
+    "loadavg_end": [
+     244.84,
+     231.34,
+     238.05
+    ],
+    "loadavg_start": [
+     247.96,
+     231.72,
+     238.21
+    ],
+    "max_rss_kb": 675840,
+    "out_bytes": 1701892,
+    "stderr_tail": "ed data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 675840\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 176480\n\tVoluntary context switches: 14\n\tInvoluntary context switches: 4\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 3360\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+    "wall_s": 2.0705
+   },
+   "v6": {
+    "loadavg_end": [
+     244.84,
+     231.34,
+     238.05
+    ],
+    "loadavg_start": [
+     244.84,
+     231.34,
+     238.05
+    ],
+    "max_rss_kb": 673792,
+    "out_bytes": 20536,
+    "stderr_tail": "ared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 673792\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 175800\n\tVoluntary context switches: 14\n\tInvoluntary context switches: 3\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 80\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+    "wall_s": 2.0371
+   },
+   "windows": 120
+  }
+ },
+ "binary": "/home/erikg/sxgc/xsa/target/release/xsa",
+ "binary_sha256": "1c4d2772d9bc276909f2cc9608a4e3612188f0ccda1bfee17332886e2dc7dd63",
+ "canonical_parity": {
+  "A10": {
+   "parity_bad": 0,
+   "patterns": 122,
+   "v5": {
+    "loadavg_end": [
+     207.65,
+     232.82,
+     241.79
+    ],
+    "loadavg_start": [
+     208.73,
+     234.75,
+     242.59
+    ],
+    "max_rss_kb": 6736884,
+    "out_bytes": 1808928,
+    "stderr_tail": "data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 6736884\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 1766530\n\tVoluntary context switches: 16\n\tInvoluntary context switches: 27\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 3568\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+    "wall_s": 20.7656
+   },
+   "v6": {
+    "loadavg_end": [
+     201.19,
+     229.75,
+     240.58
+    ],
+    "loadavg_start": [
+     207.65,
+     232.82,
+     241.79
+    ],
+    "max_rss_kb": 6736892,
+    "out_bytes": 21992,
+    "stderr_tail": "d data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 6736892\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 1766532\n\tVoluntary context switches: 18\n\tInvoluntary context switches: 42\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 80\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+    "wall_s": 20.2203
+   }
+  },
+  "A3": {
+   "parity_bad": 0,
+   "patterns": 122,
+   "v5": {
+    "loadavg_end": [
+     208.73,
+     234.75,
+     242.59
+    ],
+    "loadavg_start": [
+     208.73,
+     234.75,
+     242.59
+    ],
+    "max_rss_kb": 10240,
+    "out_bytes": 26652,
+    "stderr_tail": "nshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 10240\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 1324\n\tVoluntary context switches: 14\n\tInvoluntary context switches: 0\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 88\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+    "wall_s": 0.0411
+   },
+   "v6": {
+    "loadavg_end": [
+     208.73,
+     234.75,
+     242.59
+    ],
+    "loadavg_start": [
+     208.73,
+     234.75,
+     242.59
+    ],
+    "max_rss_kb": 10240,
+    "out_bytes": 19544,
+    "stderr_tail": "nshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 10240\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 1310\n\tVoluntary context switches: 14\n\tInvoluntary context switches: 0\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 72\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+    "wall_s": 0.0387
+   }
+  }
+ },
+ "canonical_patterns": {
+  "count": 122
+ },
+ "scales": {
+  "100GB": {
+   "count_total_reply_bytes": 8160,
+   "count_total_server_s": 0.0003,
+   "count_total_wall_s": 0.0043,
+   "counts": 120,
+   "depths": 16,
+   "docs": 8,
+   "full_queries": 128,
+   "full_total_reply_bytes": 4405496,
+   "full_total_server_s": 0.3597,
+   "full_total_wall_s": 0.3962,
+   "hwm_end_kb": 66833328,
+   "hwm_open_kb": 66833328,
+   "index": "/mnt/nvme2n1/erikg/xstk2-100gb-w131/out/pile-head100.xstk2",
+   "ladder_entries": 128,
+   "ladder_requests": 8,
+   "ladder_server_ns_sum": 323332672,
+   "ladder_total_reply_bytes": 20972,
+   "ladder_total_wall_s": 0.3239,
+   "ladders": 8,
+   "loadavg_end": [
+    247.96,
+    231.72,
+    238.21
+   ],
+   "loadavg_start": [
+    193.28,
+    224.97,
+    238.64
+   ],
+   "name": "100GB",
+   "open_s": 175.6326,
+   "parity_bad": 0,
+   "per_depth": {
+    "1": {
+     "full_reply_mean": 432890.5,
+     "full_server_us_mean": 31914.5,
+     "full_wall_us_mean": 35178.1,
+     "nsym_max": 63591,
+     "nsym_mean": 36067.88,
+     "summary_reply_mean": 236.0,
+     "summary_server_us_mean": 32683.8,
+     "summary_wall_us_mean": 32754.3
+    },
+    "10": {
+     "full_reply_mean": 77.5,
+     "full_server_us_mean": 54.7,
+     "full_wall_us_mean": 85.1,
+     "nsym_max": 1,
+     "nsym_mean": 0.12,
+     "summary_reply_mean": 141.5,
+     "summary_server_us_mean": 38.0,
+     "summary_wall_us_mean": 67.6
+    },
+    "11": {
+     "full_reply_mean": 77.5,
+     "full_server_us_mean": 59.4,
+     "full_wall_us_mean": 90.0,
+     "nsym_max": 1,
+     "nsym_mean": 0.12,
+     "summary_reply_mean": 141.5,
+     "summary_server_us_mean": 41.8,
+     "summary_wall_us_mean": 74.1
+    },
+    "12": {
+     "full_reply_mean": 77.5,
+     "full_server_us_mean": 64.4,
+     "full_wall_us_mean": 96.1,
+     "nsym_max": 1,
+     "nsym_mean": 0.12,
+     "summary_reply_mean": 141.5,
+     "summary_server_us_mean": 47.4,
+     "summary_wall_us_mean": 83.7
+    },
+    "13": {
+     "full_reply_mean": 77.5,
+     "full_server_us_mean": 68.0,
+     "full_wall_us_mean": 101.5,
+     "nsym_max": 1,
+     "nsym_mean": 0.12,
+     "summary_reply_mean": 141.5,
+     "summary_server_us_mean": 52.6,
+     "summary_wall_us_mean": 88.2
+    },
+    "14": {
+     "full_reply_mean": 77.5,
+     "full_server_us_mean": 72.0,
+     "full_wall_us_mean": 106.1,
+     "nsym_max": 1,
+     "nsym_mean": 0.12,
+     "summary_reply_mean": 141.5,
+     "summary_server_us_mean": 54.0,
+     "summary_wall_us_mean": 89.4
+    },
+    "15": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 79.4,
+     "full_wall_us_mean": 112.5,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 59.4,
+     "summary_wall_us_mean": 94.6
+    },
+    "16": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 83.5,
+     "full_wall_us_mean": 118.0,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 64.4,
+     "summary_wall_us_mean": 99.6
+    },
+    "2": {
+     "full_reply_mean": 91058.5,
+     "full_server_us_mean": 9087.4,
+     "full_wall_us_mean": 9742.3,
+     "nsym_max": 36629,
+     "nsym_mean": 7581.88,
+     "summary_reply_mean": 236.0,
+     "summary_server_us_mean": 8086.0,
+     "summary_wall_us_mean": 8140.7
+    },
+    "3": {
+     "full_reply_mean": 14924.5,
+     "full_server_us_mean": 2204.3,
+     "full_wall_us_mean": 2340.3,
+     "nsym_max": 6712,
+     "nsym_mean": 1237.38,
+     "summary_reply_mean": 230.0,
+     "summary_server_us_mean": 1680.8,
+     "summary_wall_us_mean": 1726.6
+    },
+    "4": {
+     "full_reply_mean": 10226.5,
+     "full_server_us_mean": 973.6,
+     "full_wall_us_mean": 1075.0,
+     "nsym_max": 6204,
+     "nsym_mean": 845.88,
+     "summary_reply_mean": 189.5,
+     "summary_server_us_mean": 837.5,
+     "summary_wall_us_mean": 878.5
+    },
+    "5": {
+     "full_reply_mean": 730.0,
+     "full_server_us_mean": 120.6,
+     "full_wall_us_mean": 168.6,
+     "nsym_max": 430,
+     "nsym_mean": 54.5,
+     "summary_reply_mean": 161.0,
+     "summary_server_us_mean": 100.3,
+     "summary_wall_us_mean": 136.5
+    },
+    "6": {
+     "full_reply_mean": 85.0,
+     "full_server_us_mean": 41.8,
+     "full_wall_us_mean": 82.0,
+     "nsym_max": 5,
+     "nsym_mean": 0.75,
+     "summary_reply_mean": 149.0,
+     "summary_server_us_mean": 24.3,
+     "summary_wall_us_mean": 55.7
+    },
+    "7": {
+     "full_reply_mean": 77.5,
+     "full_server_us_mean": 43.3,
+     "full_wall_us_mean": 73.8,
+     "nsym_max": 1,
+     "nsym_mean": 0.12,
+     "summary_reply_mean": 141.5,
+     "summary_server_us_mean": 27.5,
+     "summary_wall_us_mean": 59.0
+    },
+    "8": {
+     "full_reply_mean": 77.5,
+     "full_server_us_mean": 45.6,
+     "full_wall_us_mean": 74.7,
+     "nsym_max": 1,
+     "nsym_mean": 0.12,
+     "summary_reply_mean": 141.5,
+     "summary_server_us_mean": 29.9,
+     "summary_wall_us_mean": 59.6
+    },
+    "9": {
+     "full_reply_mean": 77.5,
+     "full_server_us_mean": 50.4,
+     "full_wall_us_mean": 82.0,
+     "nsym_max": 1,
+     "nsym_mean": 0.12,
+     "summary_reply_mean": 141.5,
+     "summary_server_us_mean": 32.5,
+     "summary_wall_us_mean": 65.1
+    }
+   },
+   "rss_open_kb": 60857008,
+   "summary_queries": 128,
+   "summary_total_reply_bytes": 20908,
+   "summary_total_server_s": 0.3509,
+   "summary_total_wall_s": 0.3558
+  },
+  "100MB": {
+   "count_total_reply_bytes": 8160,
+   "count_total_server_s": 0.0001,
+   "count_total_wall_s": 0.0035,
+   "counts": 120,
+   "depths": 16,
+   "docs": 8,
+   "full_queries": 128,
+   "full_total_reply_bytes": 876812,
+   "full_total_server_s": 0.0506,
+   "full_total_wall_s": 0.0604,
+   "hwm_end_kb": 75776,
+   "hwm_open_kb": 75776,
+   "index": "/mnt/nvme2n1/erikg/w131-int-work/100m/out/t.xstk2",
+   "ladder_entries": 128,
+   "ladder_requests": 8,
+   "ladder_server_ns_sum": 45733115,
+   "ladder_total_reply_bytes": 19844,
+   "ladder_total_wall_s": 0.0462,
+   "ladders": 8,
+   "loadavg_end": [
+    198.37,
+    228.69,
+    240.18
+   ],
+   "loadavg_start": [
+    201.19,
+    229.75,
+    240.58
+   ],
+   "name": "100MB",
+   "open_s": 0.2191,
+   "parity_bad": 0,
+   "per_depth": {
+    "1": {
+     "full_reply_mean": 106234.0,
+     "full_server_us_mean": 5512.4,
+     "full_wall_us_mean": 6271.7,
+     "nsym_max": 27843,
+     "nsym_mean": 8846.5,
+     "summary_reply_mean": 236.0,
+     "summary_server_us_mean": 4947.7,
+     "summary_wall_us_mean": 4997.7
+    },
+    "10": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 42.0,
+     "full_wall_us_mean": 71.5,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 33.9,
+     "summary_wall_us_mean": 63.3
+    },
+    "11": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 43.3,
+     "full_wall_us_mean": 74.1,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 37.2,
+     "summary_wall_us_mean": 68.3
+    },
+    "12": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 46.9,
+     "full_wall_us_mean": 78.4,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 44.9,
+     "summary_wall_us_mean": 74.5
+    },
+    "13": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 49.3,
+     "full_wall_us_mean": 82.5,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 44.6,
+     "summary_wall_us_mean": 73.6
+    },
+    "14": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 53.4,
+     "full_wall_us_mean": 84.7,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 51.6,
+     "summary_wall_us_mean": 83.1
+    },
+    "15": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 58.2,
+     "full_wall_us_mean": 88.5,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 53.3,
+     "summary_wall_us_mean": 84.9
+    },
+    "16": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 64.5,
+     "full_wall_us_mean": 95.1,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 60.2,
+     "summary_wall_us_mean": 92.3
+    },
+    "2": {
+     "full_reply_mean": 2105.5,
+     "full_server_us_mean": 243.3,
+     "full_wall_us_mean": 292.1,
+     "nsym_max": 976,
+     "nsym_mean": 169.12,
+     "summary_reply_mean": 225.5,
+     "summary_server_us_mean": 198.2,
+     "summary_wall_us_mean": 233.8
+    },
+    "3": {
+     "full_reply_mean": 212.5,
+     "full_server_us_mean": 35.9,
+     "full_wall_us_mean": 69.0,
+     "nsym_max": 44,
+     "nsym_mean": 11.38,
+     "summary_reply_mean": 173.0,
+     "summary_server_us_mean": 27.4,
+     "summary_wall_us_mean": 58.5
+    },
+    "4": {
+     "full_reply_mean": 134.5,
+     "full_server_us_mean": 25.7,
+     "full_wall_us_mean": 58.6,
+     "nsym_max": 37,
+     "nsym_mean": 4.88,
+     "summary_reply_mean": 155.0,
+     "summary_server_us_mean": 20.1,
+     "summary_wall_us_mean": 49.8
+    },
+    "5": {
+     "full_reply_mean": 79.0,
+     "full_server_us_mean": 21.4,
+     "full_wall_us_mean": 48.8,
+     "nsym_max": 2,
+     "nsym_mean": 0.25,
+     "summary_reply_mean": 143.0,
+     "summary_server_us_mean": 16.5,
+     "summary_wall_us_mean": 43.7
+    },
+    "6": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 28.6,
+     "full_wall_us_mean": 56.0,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 19.8,
+     "summary_wall_us_mean": 53.6
+    },
+    "7": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 28.4,
+     "full_wall_us_mean": 55.3,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 23.1,
+     "summary_wall_us_mean": 50.2
+    },
+    "8": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 31.7,
+     "full_wall_us_mean": 58.3,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 26.4,
+     "summary_wall_us_mean": 53.8
+    },
+    "9": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 35.9,
+     "full_wall_us_mean": 63.1,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 30.3,
+     "summary_wall_us_mean": 62.4
+    }
+   },
+   "rss_open_kb": 70872,
+   "summary_queries": 128,
+   "summary_total_reply_bytes": 19780,
+   "summary_total_server_s": 0.0451,
+   "summary_total_wall_s": 0.0491
+  },
+  "10GB": {
+   "count_total_reply_bytes": 8160,
+   "count_total_server_s": 0.0002,
+   "count_total_wall_s": 0.0034,
+   "counts": 120,
+   "depths": 16,
+   "docs": 8,
+   "full_queries": 128,
+   "full_total_reply_bytes": 2782796,
+   "full_total_server_s": 0.2043,
+   "full_total_wall_s": 0.2271,
+   "hwm_end_kb": 6736892,
+   "hwm_open_kb": 6736892,
+   "index": "/mnt/nvme2n1/erikg/w131-int-work/a10/out/a10.xstk2",
+   "ladder_entries": 128,
+   "ladder_requests": 8,
+   "ladder_server_ns_sum": 181801292,
+   "ladder_total_reply_bytes": 20504,
+   "ladder_total_wall_s": 0.1824,
+   "ladders": 8,
+   "loadavg_end": [
+    193.28,
+    224.97,
+    238.64
+   ],
+   "loadavg_start": [
+    198.37,
+    228.69,
+    240.18
+   ],
+   "name": "10GB",
+   "open_s": 20.2143,
+   "parity_bad": 0,
+   "per_depth": {
+    "1": {
+     "full_reply_mean": 302950.0,
+     "full_server_us_mean": 20275.8,
+     "full_wall_us_mean": 22416.8,
+     "nsym_max": 55139,
+     "nsym_mean": 25239.5,
+     "summary_reply_mean": 236.0,
+     "summary_server_us_mean": 18173.3,
+     "summary_wall_us_mean": 18245.0
+    },
+    "10": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 48.0,
+     "full_wall_us_mean": 78.6,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 34.4,
+     "summary_wall_us_mean": 58.6
+    },
+    "11": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 54.9,
+     "full_wall_us_mean": 82.2,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 40.6,
+     "summary_wall_us_mean": 66.8
+    },
+    "12": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 57.9,
+     "full_wall_us_mean": 82.9,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 42.5,
+     "summary_wall_us_mean": 71.5
+    },
+    "13": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 58.8,
+     "full_wall_us_mean": 86.7,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 46.7,
+     "summary_wall_us_mean": 74.5
+    },
+    "14": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 67.5,
+     "full_wall_us_mean": 94.3,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 51.1,
+     "summary_wall_us_mean": 78.4
+    },
+    "15": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 74.2,
+     "full_wall_us_mean": 101.6,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 58.8,
+     "summary_wall_us_mean": 88.2
+    },
+    "16": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 78.3,
+     "full_wall_us_mean": 106.6,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 58.8,
+     "summary_wall_us_mean": 87.2
+    },
+    "2": {
+     "full_reply_mean": 37253.5,
+     "full_server_us_mean": 3789.8,
+     "full_wall_us_mean": 4076.8,
+     "nsym_max": 17689,
+     "nsym_mean": 3098.12,
+     "summary_reply_mean": 236.0,
+     "summary_server_us_mean": 3079.8,
+     "summary_wall_us_mean": 3127.7
+    },
+    "3": {
+     "full_reply_mean": 4058.5,
+     "full_server_us_mean": 527.0,
+     "full_wall_us_mean": 591.7,
+     "nsym_max": 1650,
+     "nsym_mean": 331.88,
+     "summary_reply_mean": 209.0,
+     "summary_server_us_mean": 418.3,
+     "summary_wall_us_mean": 453.7
+    },
+    "4": {
+     "full_reply_mean": 2492.5,
+     "full_server_us_mean": 282.6,
+     "full_wall_us_mean": 330.5,
+     "nsym_max": 1452,
+     "nsym_mean": 201.38,
+     "summary_reply_mean": 179.0,
+     "summary_server_us_mean": 261.8,
+     "summary_wall_us_mean": 290.8
+    },
+    "5": {
+     "full_reply_mean": 257.5,
+     "full_server_us_mean": 58.0,
+     "full_wall_us_mean": 86.2,
+     "nsym_max": 120,
+     "nsym_mean": 15.12,
+     "summary_reply_mean": 153.5,
+     "summary_server_us_mean": 43.5,
+     "summary_wall_us_mean": 70.0
+    },
+    "6": {
+     "full_reply_mean": 77.5,
+     "full_server_us_mean": 35.8,
+     "full_wall_us_mean": 61.0,
+     "nsym_max": 1,
+     "nsym_mean": 0.12,
+     "summary_reply_mean": 141.5,
+     "summary_server_us_mean": 20.1,
+     "summary_wall_us_mean": 44.1
+    },
+    "7": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 38.3,
+     "full_wall_us_mean": 62.7,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 23.7,
+     "summary_wall_us_mean": 47.7
+    },
+    "8": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 40.0,
+     "full_wall_us_mean": 63.7,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 27.7,
+     "summary_wall_us_mean": 51.9
+    },
+    "9": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 45.2,
+     "full_wall_us_mean": 69.7,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 30.8,
+     "summary_wall_us_mean": 54.3
+    }
+   },
+   "rss_open_kb": 6141552,
+   "summary_queries": 128,
+   "summary_total_reply_bytes": 20440,
+   "summary_total_server_s": 0.1793,
+   "summary_total_wall_s": 0.1833
+  },
+  "1GB": {
+   "count_total_reply_bytes": 8160,
+   "count_total_server_s": 0.0001,
+   "count_total_wall_s": 0.0035,
+   "counts": 120,
+   "depths": 16,
+   "docs": 8,
+   "full_queries": 128,
+   "full_total_reply_bytes": 1703924,
+   "full_total_server_s": 0.1152,
+   "full_total_wall_s": 0.1314,
+   "hwm_end_kb": 675840,
+   "hwm_open_kb": 675840,
+   "index": "/mnt/nvme2n1/erikg/xstk2-1gb-w131/out/1gb.xstk2",
+   "ladder_entries": 128,
+   "ladder_requests": 8,
+   "ladder_server_ns_sum": 101293052,
+   "ladder_total_reply_bytes": 20264,
+   "ladder_total_wall_s": 0.1018,
+   "ladders": 8,
+   "loadavg_end": [
+    198.37,
+    228.69,
+    240.18
+   ],
+   "loadavg_start": [
+    198.37,
+    228.69,
+    240.18
+   ],
+   "name": "1GB",
+   "open_s": 1.838,
+   "parity_bad": 0,
+   "per_depth": {
+    "1": {
+     "full_reply_mean": 200387.5,
+     "full_server_us_mean": 12510.9,
+     "full_wall_us_mean": 13984.2,
+     "nsym_max": 44651,
+     "nsym_mean": 16692.62,
+     "summary_reply_mean": 236.0,
+     "summary_server_us_mean": 12880.0,
+     "summary_wall_us_mean": 12937.3
+    },
+    "10": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 43.6,
+     "full_wall_us_mean": 71.8,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 33.3,
+     "summary_wall_us_mean": 62.4
+    },
+    "11": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 48.5,
+     "full_wall_us_mean": 77.3,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 40.5,
+     "summary_wall_us_mean": 69.4
+    },
+    "12": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 51.2,
+     "full_wall_us_mean": 80.1,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 41.6,
+     "summary_wall_us_mean": 70.5
+    },
+    "13": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 56.0,
+     "full_wall_us_mean": 88.3,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 44.9,
+     "summary_wall_us_mean": 75.0
+    },
+    "14": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 58.1,
+     "full_wall_us_mean": 88.3,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 48.0,
+     "summary_wall_us_mean": 79.3
+    },
+    "15": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 62.1,
+     "full_wall_us_mean": 91.1,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 52.1,
+     "summary_wall_us_mean": 85.4
+    },
+    "16": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 74.3,
+     "full_wall_us_mean": 106.5,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 55.8,
+     "summary_wall_us_mean": 89.0
+    },
+    "2": {
+     "full_reply_mean": 10198.0,
+     "full_server_us_mean": 1107.2,
+     "full_wall_us_mean": 1216.4,
+     "nsym_max": 4998,
+     "nsym_mean": 843.5,
+     "summary_reply_mean": 236.0,
+     "summary_server_us_mean": 823.9,
+     "summary_wall_us_mean": 867.6
+    },
+    "3": {
+     "full_reply_mean": 934.0,
+     "full_server_us_mean": 130.4,
+     "full_wall_us_mean": 174.4,
+     "nsym_max": 301,
+     "nsym_mean": 71.5,
+     "summary_reply_mean": 194.0,
+     "summary_server_us_mean": 113.0,
+     "summary_wall_us_mean": 148.4
+    },
+    "4": {
+     "full_reply_mean": 529.0,
+     "full_server_us_mean": 82.7,
+     "full_wall_us_mean": 119.1,
+     "nsym_max": 276,
+     "nsym_mean": 37.75,
+     "summary_reply_mean": 167.0,
+     "summary_server_us_mean": 69.8,
+     "summary_wall_us_mean": 102.3
+    },
+    "5": {
+     "full_reply_mean": 106.0,
+     "full_server_us_mean": 31.4,
+     "full_wall_us_mean": 60.5,
+     "nsym_max": 20,
+     "nsym_mean": 2.5,
+     "summary_reply_mean": 152.0,
+     "summary_server_us_mean": 20.1,
+     "summary_wall_us_mean": 49.0
+    },
+    "6": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 32.5,
+     "full_wall_us_mean": 61.4,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 19.1,
+     "summary_wall_us_mean": 47.3
+    },
+    "7": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 37.9,
+     "full_wall_us_mean": 65.1,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 22.6,
+     "summary_wall_us_mean": 51.8
+    },
+    "8": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 38.9,
+     "full_wall_us_mean": 66.5,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 26.1,
+     "summary_wall_us_mean": 54.8
+    },
+    "9": {
+     "full_reply_mean": 76.0,
+     "full_server_us_mean": 40.3,
+     "full_wall_us_mean": 68.4,
+     "nsym_max": 0,
+     "nsym_mean": 0.0,
+     "summary_reply_mean": 140.0,
+     "summary_server_us_mean": 29.8,
+     "summary_wall_us_mean": 59.1
+    }
+   },
+   "rss_open_kb": 617496,
+   "summary_queries": 128,
+   "summary_total_reply_bytes": 20200,
+   "summary_total_server_s": 0.1146,
+   "summary_total_wall_s": 0.1188
+  }
+ },
+ "schema": "sxgc-w132-consult-summary-bench-v1"
+}
