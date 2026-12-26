@@ -1735,6 +1735,48 @@ impl WaveletGlobal {
         val
     }
 
+    /// Visit every present next-symbol leaf in `[lo,hi)` without building a
+    /// BTreeMap.  Same traversal as `histogram`, streaming `(symbol, count)` to
+    /// the callback in deterministic tree order (callers must not assume order).
+    pub fn visit_histogram<F: FnMut(u32, u64)>(
+        &self,
+        lo: u64,
+        hi: u64,
+        steps: &mut u64,
+        mut f: F,
+    ) {
+        if lo >= hi {
+            return;
+        }
+        let mut stack: Vec<(u32, u64, u64, u32)> = vec![(0, lo, hi, 0)];
+        while let Some((lv, l, r, val)) = stack.pop() {
+            if l >= r {
+                continue;
+            }
+            if lv as usize == self.levels as usize {
+                f(val, r - l);
+                continue;
+            }
+            let lv_us = lv as usize;
+            let ol = self.rank1(lv_us, l, steps);
+            let orr = self.rank1(lv_us, r, steps);
+            let zl = l - ol;
+            let zr = r - orr;
+            let bitpos = self.levels as usize - 1 - lv_us;
+            if zr > zl {
+                stack.push((lv + 1, zl, zr, val));
+            }
+            if orr > ol {
+                stack.push((
+                    lv + 1,
+                    self.zeros[lv_us] + ol,
+                    self.zeros[lv_us] + orr,
+                    val | (1u32 << bitpos),
+                ));
+            }
+        }
+    }
+
     pub fn histogram(&self, lo: u64, hi: u64, steps: &mut u64) -> std::collections::BTreeMap<u32, u64> {
         let mut out = std::collections::BTreeMap::new();
         if lo >= hi {

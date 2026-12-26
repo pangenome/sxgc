@@ -554,7 +554,6 @@ fn encode_token_summary_row(
     flags: u16,
     doc: u64,
     off: u64,
-    ans: &TokenAnswer,
     sum: &Xstk2Summary,
     docid: u64,
     base: u64,
@@ -587,7 +586,6 @@ fn encode_token_summary_row(
     out.extend_from_slice(&docid.to_le_bytes());
     out.extend_from_slice(&base.to_le_bytes());
     out.extend_from_slice(&depth.to_le_bytes());
-    let _ = ans;
     debug_assert_eq!(out.len(), 128 + 12 * sum.top_k.len() + 24);
 }
 
@@ -846,78 +844,106 @@ fn token_batch(index: &Xstk2Index, opts: &TokenOpts) {
                     (lo, hi, ctx.len() as u32)
                 }
             };
-            let base_ans = answer_from_ptr(index, depth, lo, hi)
-                .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_QUERY_REFUSED: {e}")));
-            let doc_scope = if docid != DOCID_ABSENT { Some(docid) } else { None };
-            let mut ans = filtered_answer(
-                index, &base_ans, depth, lo, hi, doc_scope,
-                opts.doc_restrict, opts.exclude_doc_source,
-                if opts.doc_restrict { opts.doc_restrict_cap } else { opts.boundary_cap },
-            ).unwrap_or_else(|e| die_tok(&e));
-            let own = if own_tok == SEP_ID { Some(SEP_ID) } else { Some(own_tok) };
-            if opts.exclude_source {
-                apply_exclude_source(&mut ans, own);
-            }
-            let branches = if opts.summary { Vec::new() } else { branch_vec(&ans.histogram) };
-            if ans.histogram.get(&SEP_ID).copied().unwrap_or(0) != ans.sep_count {
-                die_tok("CONSULT_TOKEN_QUERY_INCONSISTENT: SEP branch != sep_count");
-            }
-            if !opts.summary {
-                // Fail-closed v5 token row accounting: TERM never present, SEP pair
-                // equals eof, every count positive, raw == sum(pairs).
-                let mut sum = 0u64;
-                for &(sym, cnt) in &branches {
-                    if sym == TERM_ID {
-                        die_tok("CONSULT_TOKEN_QUERY_INCONSISTENT: TERM leaked into histogram");
-                    }
-                    if cnt == 0 {
-                        die_tok("CONSULT_TOKEN_QUERY_INCONSISTENT: zero branch count");
-                    }
-                    sum += cnt;
-                }
-                if sum != ans.raw_support {
-                    die_tok(&format!(
-                        "CONSULT_TOKEN_QUERY_INCONSISTENT: branch sum {sum} != raw_support {}",
-                        ans.raw_support
-                    ));
-                }
-            }
-            let mut flags = 0u16;
-            if ans.sep_count > 0 { flags |= ROW_FLAG_EOF; }
-            if truncated { flags |= ROW_FLAG_TRUNCATED; }
-            if opts.exclude_source { flags |= ROW_FLAG_EXCLUDED; }
-            if opts.doc_restrict { flags |= ROW_FLAG_RESTRICTED; }
-            if opts.exclude_doc_source { flags |= ROW_FLAG_DOC_EXCLUDED; }
-            if opts.summary {
-                let sum = summarize_answer(&ans, opts.top_k);
+            let plain_summary = opts.summary
+                && !opts.exclude_source
+                && !opts.doc_restrict
+                && !opts.exclude_doc_source;
+            if plain_summary {
+                let sum = if depth == 0 || lo >= hi {
+                    let empty = BTreeMap::new();
+                    Xstk2Summary::from_histogram(&empty, 0, 0, 0, opts.top_k)
+                        .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_INCONSISTENT: {e}")))
+                } else {
+                    index
+                        .summarize_interval(lo, hi, opts.top_k)
+                        .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_REFUSED: {e}")))
+                };
+                let mut flags = 0u16;
+                if sum.sep_count > 0 { flags |= ROW_FLAG_EOF; }
+                if truncated { flags |= ROW_FLAG_TRUNCATED; }
                 encode_token_summary_row(
                     &mut rows_buf,
                     depth.min(u32::from(u16::MAX)) as u16,
                     flags,
                     win.doc,
                     next_off,
-                    &ans,
                     &sum,
                     docid,
                     resolved_base,
                     win.start + i as u64,
                 );
+                writer.write_row(&rows_buf);
             } else {
-                encode_token_row(
-                    &mut rows_buf,
-                    depth.min(u32::from(u16::MAX)) as u16,
-                    flags,
-                    win.doc,
-                    next_off,
-                    ans.raw_support,
-                    ans.sep_count,
-                    &branches,
-                    docid,
-                    resolved_base,
-                    win.start + i as u64,
-                );
+                let base_ans = answer_from_ptr(index, depth, lo, hi)
+                    .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_QUERY_REFUSED: {e}")));
+                let doc_scope = if docid != DOCID_ABSENT { Some(docid) } else { None };
+                let mut ans = filtered_answer(
+                    index, &base_ans, depth, lo, hi, doc_scope,
+                    opts.doc_restrict, opts.exclude_doc_source,
+                    if opts.doc_restrict { opts.doc_restrict_cap } else { opts.boundary_cap },
+                ).unwrap_or_else(|e| die_tok(&e));
+                let own = if own_tok == SEP_ID { Some(SEP_ID) } else { Some(own_tok) };
+                if opts.exclude_source {
+                    apply_exclude_source(&mut ans, own);
+                }
+                let branches = if opts.summary { Vec::new() } else { branch_vec(&ans.histogram) };
+                if ans.histogram.get(&SEP_ID).copied().unwrap_or(0) != ans.sep_count {
+                    die_tok("CONSULT_TOKEN_QUERY_INCONSISTENT: SEP branch != sep_count");
+                }
+                if !opts.summary {
+                    let mut sum = 0u64;
+                    for &(sym, cnt) in &branches {
+                        if sym == TERM_ID {
+                            die_tok("CONSULT_TOKEN_QUERY_INCONSISTENT: TERM leaked into histogram");
+                        }
+                        if cnt == 0 {
+                            die_tok("CONSULT_TOKEN_QUERY_INCONSISTENT: zero branch count");
+                        }
+                        sum += cnt;
+                    }
+                    if sum != ans.raw_support {
+                        die_tok(&format!(
+                            "CONSULT_TOKEN_QUERY_INCONSISTENT: branch sum {sum} != raw_support {}",
+                            ans.raw_support
+                        ));
+                    }
+                }
+                let mut flags = 0u16;
+                if ans.sep_count > 0 { flags |= ROW_FLAG_EOF; }
+                if truncated { flags |= ROW_FLAG_TRUNCATED; }
+                if opts.exclude_source { flags |= ROW_FLAG_EXCLUDED; }
+                if opts.doc_restrict { flags |= ROW_FLAG_RESTRICTED; }
+                if opts.exclude_doc_source { flags |= ROW_FLAG_DOC_EXCLUDED; }
+                if opts.summary {
+                    let sum = summarize_answer(&ans, opts.top_k);
+                    encode_token_summary_row(
+                        &mut rows_buf,
+                        depth.min(u32::from(u16::MAX)) as u16,
+                        flags,
+                        win.doc,
+                        next_off,
+                        &sum,
+                        docid,
+                        resolved_base,
+                        win.start + i as u64,
+                    );
+                } else {
+                    encode_token_row(
+                        &mut rows_buf,
+                        depth.min(u32::from(u16::MAX)) as u16,
+                        flags,
+                        win.doc,
+                        next_off,
+                        ans.raw_support,
+                        ans.sep_count,
+                        &branches,
+                        docid,
+                        resolved_base,
+                        win.start + i as u64,
+                    );
+                }
+                writer.write_row(&rows_buf);
             }
-            writer.write_row(&rows_buf);
 
             // Advance the rolling context by consuming this window's position token.
             if own_tok == SEP_ID {
@@ -1062,9 +1088,8 @@ fn parse_top_k_byte(b: u8) -> u32 {
     k
 }
 
-fn summary_for_ptr(index: &Xstk2Index, ptr: TokenPtr, top_k: u32) -> (Xstk2Summary, u64) {
-    let t0 = Instant::now();
-    let sum = if ptr.depth == 0 || ptr.lo >= ptr.hi {
+fn summary_for_ptr(index: &Xstk2Index, ptr: TokenPtr, top_k: u32) -> Xstk2Summary {
+    if ptr.depth == 0 || ptr.lo >= ptr.hi {
         let empty = BTreeMap::new();
         Xstk2Summary::from_histogram(&empty, 0, 0, 0, top_k)
             .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_INCONSISTENT: {e}")))
@@ -1072,8 +1097,7 @@ fn summary_for_ptr(index: &Xstk2Index, ptr: TokenPtr, top_k: u32) -> (Xstk2Summa
         index
             .summarize_interval(ptr.lo, ptr.hi, top_k)
             .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_REFUSED: {e}")))
-    };
-    (sum, t0.elapsed().as_nanos() as u64)
+    }
 }
 
 fn encode_summary_reply(
@@ -1428,7 +1452,9 @@ fn token_serve(index: &Xstk2Index, opts: &TokenOpts) {
                 }
                 let top_k = parse_top_k_byte(frame[33]);
                 let ptr = decode_ptr(index, &frame[1..33]).unwrap_or_else(|e| die_tok(&e));
-                let (sum, ns) = summary_for_ptr(index, ptr, top_k);
+                let t0 = Instant::now();
+                let sum = summary_for_ptr(index, ptr, top_k);
+                let ns = t0.elapsed().as_nanos() as u64;
                 write_frame(&mut output, &encode_summary_reply(index, ptr, &sum, top_k, ns));
             }
             0x06 => {
@@ -1466,8 +1492,8 @@ fn token_serve(index: &Xstk2Index, opts: &TokenOpts) {
                     hi = nh;
                 }
                 let ptr = TokenPtr { depth, lo, hi };
-                let (sum, sum_ns) = summary_for_ptr(index, ptr, top_k);
-                let ns = t0.elapsed().as_nanos() as u64 + sum_ns;
+                let sum = summary_for_ptr(index, ptr, top_k);
+                let ns = t0.elapsed().as_nanos() as u64;
                 write_frame(&mut output, &encode_summary_reply(index, ptr, &sum, top_k, ns));
             }
             0x07 => {
@@ -1493,8 +1519,8 @@ fn token_serve(index: &Xstk2Index, opts: &TokenOpts) {
                 let (nl, nh, _) = index.extend_interval(ptr.lo, ptr.hi, t)
                     .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_QUERY_REFUSED: {e}")));
                 ptr = TokenPtr { depth: ptr.depth + 1, lo: nl, hi: nh };
-                let (sum, sum_ns) = summary_for_ptr(index, ptr, top_k);
-                let ns = t0.elapsed().as_nanos() as u64 + sum_ns;
+                let sum = summary_for_ptr(index, ptr, top_k);
+                let ns = t0.elapsed().as_nanos() as u64;
                 write_frame(&mut output, &encode_summary_reply(index, ptr, &sum, top_k, ns));
             }
             0x08 => {
@@ -1569,8 +1595,8 @@ fn token_serve(index: &Xstk2Index, opts: &TokenOpts) {
                         hi = nh;
                     }
                     let ptr = TokenPtr { depth: d, lo, hi };
-                    let (sum, sum_ns) = summary_for_ptr(index, ptr, top_k);
-                    let ns = t0.elapsed().as_nanos() as u64 + sum_ns;
+                    let sum = summary_for_ptr(index, ptr, top_k);
+                    let ns = t0.elapsed().as_nanos() as u64;
                     entries.push((d, ptr, sum, ns));
                 }
                 write_frame(&mut output, &encode_ladder_reply(index, &entries, top_k));
