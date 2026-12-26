@@ -1072,3 +1072,154 @@ bit0 is set and is never TERM.  Invalid frames, wrong pointer/tag, depth >
 cause nonzero exit + named stderr diagnostic (no partial reply). EOF between
 frames closes normally.  This online mode is token XSTK2; byte SXI2 consult
 v3/v4 and its existing `xsa branches --serve` are unchanged.
+
+
+## Token exact summary rows and operations (v6 / XTQC1 `0x05`–`0x08`)
+
+Full-histogram v5 rows and XTQC1 full replies remain unchanged for audit/parity.
+For small online LM adapters, `xsa consult` also returns **exact fixed-size
+summaries** computed over the FULL histogram (all present symbols, including
+SEP; TERM never appears; same accounting as full mode).  The server still
+computes the exact histogram internally; it does not serialize/parse every
+branch pair.  No sampling, no shortlist.
+
+### Summary vector (104 B core)
+
+All fields are little-endian.  The core is shared by batch v6 rows and online
+`0x85`/`0x86` replies:
+
+| off | field | meaning |
+| ---: | --- | --- |
+| 0 | `u8 status` | 0 OFF_CORPUS, 1 FORCED, 2 FORK |
+| 1 | `u8 reserved` | 0 |
+| 2 | `u16 topk_used` | number of exact top-k pairs appended (`<= top_k`) |
+| 4 | `u32 distinct_support` | number of present next-symbol branches |
+| 8 | `u64 raw_support` | sum of all branch counts = width |
+| 16 | `u64 content_support` | sum of content branches |
+| 24 | `u64 sep_count` | count of SEP=100278 (the boundary/eof branch) |
+| 32 | `u64 entropy_bits_q32_32` | full-histogram Shannon entropy in bits, Q32.32 floor: `floor(H*2^32)`, `H = log2(N) - (1/N) Σ_i c_i log2(c_i)` over all present symbols including SEP |
+| 40 | `u64 top1_count` | max branch count (0 if empty) |
+| 48 | `u64 top2_count` | second-highest branch count (0 if <2 branches; ties counted) |
+| 56 | `u64 singleton_count` | number of branches with count == 1 |
+| 64 | `u64 simpson_q32_32` | `floor((Σ_i c_i^2) * 2^32 / N^2)` (Simpson concentration) |
+| 72 | `u64 sum_count_sq_lo` | exact `Σ_i c_i^2` low 64 bits |
+| 80 | `u64 sum_count_sq_hi` | exact `Σ_i c_i^2` high 64 bits |
+| 88 | `u64 boundary_fraction_q32_32` | `floor(sep_count * 2^32 / N)` |
+| 96 | `u64 query_ns` | online only: server query+summary nanoseconds (0 in batch rows / not part of row digest) |
+
+`entropy_bits_q32_32` uses a deterministic integer implementation (Q48
+fixed-point `log2` via normalization + atanh series and precomputed
+`ln2 Q48 = 195103586505167`; same algorithm reproducible in Python); its error
+is < 1 LSB of Q32.32.  Exact rational fields (`sum_count_sq_lo/hi`, supports,
+counts) can be used for cross-language parity without log reconstruction.
+`top_k` pairs follow the core in deterministic order count-descending, symbol
+ascending, include SEP when it ranks, and never include TERM.
+
+### Batch summary rows (`--summary [--top-k K]`)
+
+`--summary` (alias `--summary-rows`) selects row file version **6** instead of
+the v5 full-histogram default; `--top-k K` (K in 0..=64) requires `--summary`
+and is recorded.  The default v5 output is byte-for-byte unchanged and never
+truncated; `--summary` is explicit.  `--summary` is refused with `--serve`.
+
+v6 header (16 B): `XSACONS1 | u32 version=6 | u32 reserved=100280`.
+
+v6 row layout (fixed 128 B + `12*topk_used` + 24 B tail):
+
+```
+u32 topk_used | u16 ctxlen | u16 flags
+u64 doc | u64 off | u64 width | u64 eof
+u64 content_support | u32 distinct_support | u32 reserved(0)
+u64 entropy_bits_q32_32 | u64 top1_count | u64 top2_count | u64 singleton_count
+u64 simpson_q32_32 | u64 sum_count_sq_lo | u64 sum_count_sq_hi
+u64 boundary_fraction_q32_32 | u64 reserved(0)
+topk_used x { u32 symbol | u64 count }
+u64 docid | u64 base | u64 depth
+```
+
+`width` = raw_support; `eof` = sep_count; `off` is the global token-symbol
+coordinate `base + start + i`; flags are identical to v5 (bit0 eof>0, bit1
+truncated, bit2 excluded, bit3 doc-restricted, bit4=0 exact, bit5
+doc-excluded; bits 6..15 zero).  `CONSULT_OPEN` journal line records
+`format=token_summary_rows version=6 ... summary_rows=1 top_k=K`; `CONSULT_DONE`
+reports the v6 output digest.  All exclusions (`--exclude-source`,
+`--doc-restrict`, `--exclude-doc-source`) apply to the full histogram before
+summary computation, exactly as in v5.  `CONSULT_TOKEN_SUMMARY_TOPK_REFUSED`
+(top_k >64), `CONSULT_TOKEN_SUMMARY_FLAG_REQUIRED` (`--top-k` without
+`--summary`) are named refusals.
+
+### Online summary operations (XTQC1)
+
+All use the existing frame envelope (`u32 LE len | payload`, <=16 MiB) and the
+32-byte `XTP1` pointer; existing `0x01 QUERY`, `0x02 EXTEND`, `0x03 BRANCH`,
+`0x04 LOCATE` with replies `0x81`/`0x84` are unchanged.
+
+- `0x05 SUMMARY_PTR`: `op | 32B ptr | u8 top_k` (34 B) -> reply `0x85`.
+- `0x06 SUMMARY_QUERY`: `op | u32 depth | depth*u32 content token | u8 top_k`
+  (5+4*depth+1 B) -> reply `0x85`.
+- `0x07 EXTEND_SUMMARY`: `op | 32B ptr | u32 content token | u8 top_k` (38 B)
+  -> reply `0x85` with the extended pointer + summary.
+- `0x08 LADDER_SUMMARY`: `op | u32 ctx_len | ctx_len*u32 content token |
+  u32 ndepths | ndepths*u32 depths | u8 top_k` -> reply `0x86` with one entry
+  per requested suffix depth, in request order.
+
+Constraints: `top_k <= 64` (`CONSULT_TOKEN_SUMMARY_TOPK_REFUSED`);
+`ctx_len <= 1024`, `depths` strictly increasing and in `1..=ctx_len`
+(`CONSULT_TOKEN_LADDER_DEPTHS_REFUSED`), `1 <= ndepths <= 64`; context tokens
+are content ids only (SEP/TERM refused); pointer depth <=1024.  A zero-depth
+pointer/context returns an empty OFF_CORPUS summary (never the corpus totals).
+`LADDER_SUMMARY` computes each suffix interval from the root; the requested
+suffix is the last `depth` context tokens.
+
+Reply `0x85` (140 B + `12*topk_used`):
+
+```
+u8 0x85 | u8 version=1 | u16 top_k | 32B ptr | 104B summary core
+| topk_used x { u32 symbol | u64 count }
+```
+
+Reply `0x86` (8 B header + entries; each entry 140 B + `12*topk_used`):
+
+```
+u8 0x86 | u8 version=1 | u16 ndepths | u16 top_k | u16 reserved(0)
+repeated ndepths:
+  u32 depth | 32B ptr | 104B summary core | topk_used x { u32 symbol | u64 count }
+```
+
+`top_k` in the reply is the requested limit; `topk_used` in each core is the
+actual number emitted (<= top_k, <= distinct).  `status`, supports, SEP, and
+top-k ordering are identical to full `0x81` replies; errors/truncation use the
+same named refusals as full ops (no partial reply).  `SUMMARY_*`/`LADDER_*`
+do not change `0x81`/`0x84` full-histogram replies.
+
+
+### Online exact count and scoped summary operations
+
+- `0x09 COUNT_PTR`: `op | 32B ptr | u32 symbol` (37 B) -> reply `0x89`.
+  Returns the exact next-symbol count for one symbol at the pointer interval in
+  O(wavelet levels) rank calls (no full histogram materialization).  `symbol`
+  is a content token `0..=100277` or `SEP=100278`; `TERM=100279` and ids >
+  SEP are refused `CONSULT_TOKEN_COUNT_SYMBOL_REFUSED`.  A zero-depth pointer or
+  empty interval returns `(count=0, raw_support=0)` (consult empty-context
+  semantics, never the global corpus counts).  Reply `0x89` is 68 B:
+  `0x89 | u8 version=1 | u16 0 | 32B ptr | u32 symbol | u32 0 |
+   u64 count | u64 raw_support | u64 query_ns`.  `count == 0` means the symbol
+  is absent after the context; `raw_support` is the exact support at the
+  pointer (`hi-lo`, or 0 for empty context).  This supports exact observed
+  next-token surprise/NLL without parsing a branch list.
+
+- `0x0A SUMMARY_PTR_SCOPED`: `op | 32B ptr | u64 doc_id | u32 own_symbol |
+  u8 flags | u8 top_k | u16 reserved(0)` (49 B) -> reply `0x85`.
+  `flags` bits: bit0 `exclude_source` (remove one occurrence of `own_symbol`,
+  which must be content or SEP; other values refused); bit1 `doc_restrict`
+  (restrict histogram to index document `doc_id`); bit2 `exclude_doc_source`
+  (remove every occurrence in index document `doc_id`); bits 3..7 refused
+  `CONSULT_TOKEN_SCOPE_FLAGS_REFUSED`.  `doc_restrict`/`exclude_doc_source`
+  require `doc_id < doc_count` (`CONSULT_TOKEN_DOC_SCOPE_REQUIRED`) and use
+  exact interval enumeration with the server's `--doc-restrict-cap` or
+  `--boundary-cap` (defaults 1024 / 8192); an interval past the applicable cap
+  is refused `CONSULT_TOKEN_DOC_SCOPE_REFUSED` (no silent approximation).
+  Setting both doc flags yields an empty OFF_CORPUS histogram, as in batch.
+  The reply is identical to `0x85` (`top_k` at most 64); all fields are computed
+  after the requested exclusions over the exact histogram.  The existing
+  `0x01`–`0x04` and `0x05`–`0x08` operations are unchanged.

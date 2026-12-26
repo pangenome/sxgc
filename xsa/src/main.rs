@@ -377,6 +377,7 @@ fn usage() -> ! {
     eprintln!("  xsa stateless-bench CONTAINER CORPUS THREADS POSITIONS [LEFT]");
     eprintln!("  xsa consult --container <sxi2|xstk2> --windows <jsonl|bin> --output <file> [--corpus FILE] [--rss-gb 8]");
     eprintln!("  xsa consult --container INDEX.xstk2 --serve    persistent token online session (XTQC1 pointers; see CONSULT.md)");
+    eprintln!("           token exact summaries: --summary [--top-k K<=64] (rows v6) or XTQC1 ops 0x05-0x0A");
     eprintln!("           [-j N] [--resume] [--left 1024] [--chunk-rows N] [--bin|--jsonl] [--no-verify-prefix]");
     eprintln!("           BOUNDED-MEMORY streaming extraction (cache-build): one query per position, the");
     eprintln!("           next-byte branch histogram after the last <=1024 bytes, appended to an fsync'd,");

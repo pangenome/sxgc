@@ -2391,6 +2391,50 @@ impl Xstk2Index {
         })
     }
 
+    /// Exact fixed-size summary of the next-symbol histogram at an existing
+    /// interval.  All fields are computed over the FULL histogram (including
+    /// SEP, never TERM); optional top-k is deterministic (-count, symbol asc).
+    pub fn summarize_interval(&self, lo: u64, hi: u64, top_k: u32) -> Result<Xstk2Summary> {
+        ensure!(
+            top_k <= SUMMARY_TOPK_MAX,
+            "{R_QUERY_INCONSISTENT}: summary top_k {top_k} exceeds {SUMMARY_TOPK_MAX}"
+        );
+        let q = self.query_interval(lo, hi)?;
+        Xstk2Summary::from_histogram(
+            &q.histogram,
+            q.raw_support,
+            q.content_support,
+            q.sep_count,
+            top_k,
+        )
+    }
+
+    /// Exact count of one next-symbol branch at an existing interval, in one
+    /// wavelet rank-symbol query (O(WAVELET_LEVELS) rank steps; no histogram
+    /// materialization).  SEP is allowed; TERM is never a branch and is refused.
+    pub fn count_interval_symbol(&self, lo: u64, hi: u64, symbol: u32) -> Result<u64> {
+        let n = self.header.symbol_count;
+        ensure!(
+            lo <= hi && hi <= n,
+            "{R_QUERY_INCONSISTENT}: interval [{lo},{hi}) outside symbol_count {n}"
+        );
+        ensure!(
+            symbol < ALPHABET,
+            "{R_QUERY_INCONSISTENT}: count symbol {symbol} outside alphabet"
+        );
+        ensure!(
+            symbol != TERM_ID,
+            "{R_QUERY_INCONSISTENT}: TERM is never a next-symbol branch"
+        );
+        if lo >= hi {
+            return Ok(0);
+        }
+        let mut steps = 0u64;
+        let a = self.wavelet.rank_symbol(symbol, lo, &mut steps);
+        let b = self.wavelet.rank_symbol(symbol, hi, &mut steps);
+        Ok(b.saturating_sub(a))
+    }
+
     /// One global FM backward search and one global next-symbol histogram.
     pub fn search(&self, pattern: &[u32]) -> Result<Xstk2Query> {
         let mut lo = 0u64;
@@ -2550,6 +2594,196 @@ impl Xstk2Index {
             sa_samples_used,
             truncated: rows_located < hi - lo,
         })
+    }
+}
+
+pub const SUMMARY_CORE_BYTES: usize = 104;
+pub const SUMMARY_TOPK_MAX: u32 = 64;
+/// ln(2) in Q48 fixed point: round(ln(2) * 2^48).
+const LN2_Q48: u128 = 195_103_586_505_167;
+
+/// Deterministic integer log2 in Q48 fixed point.  `x` is in [1,2) after
+/// normalization; ln(x) is computed with the atanh series in Q48 (u128
+/// intermediates stay below 2^96), then divided by precomputed ln(2).  This is
+/// the same algorithm a client can reproduce exactly for parity tests.
+pub fn log2_q48(k: u64) -> u128 {
+    if k <= 1 {
+        return 0;
+    }
+    let e = 63 - k.leading_zeros() as usize;
+    let pow2 = 1u128 << e;
+    let num = k as u128 - pow2;
+    let den = k as u128 + pow2;
+    let z = (num << 48) / den;
+    let z2 = (z * z) >> 48;
+    let mut term = z;
+    let mut sum = 0u128;
+    let mut n = 1u64;
+    while term > 0 && n < 300 {
+        sum += term / n as u128;
+        term = (term * z2) >> 48;
+        n += 2;
+    }
+    let ln = sum * 2;
+    let frac = (ln << 48) / LN2_Q48;
+    ((e as u128) << 48) + frac
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Xstk2Summary {
+    pub status: &'static str,
+    pub raw_support: u64,
+    pub content_support: u64,
+    pub sep_count: u64,
+    pub distinct_support: u32,
+    /// Full-histogram Shannon entropy in bits, Q32.32 fixed point (floor).
+    pub entropy_bits_q32_32: u64,
+    pub top1_count: u64,
+    pub top2_count: u64,
+    pub singleton_count: u64,
+    /// sum(c_i^2)/N^2 in Q32.32 fixed point.
+    pub simpson_q32_32: u64,
+    /// Exact numerator sum(c_i^2) as u128 split into low/high u64.
+    pub sum_count_sq_lo: u64,
+    pub sum_count_sq_hi: u64,
+    /// sep_count/raw_support in Q32.32 fixed point.
+    pub boundary_fraction_q32_32: u64,
+    /// Present branches in deterministic (-count, symbol asc) order, len <= top_k.
+    pub top_k: Vec<(u32, u64)>,
+}
+
+impl Xstk2Summary {
+    pub fn from_histogram(
+        hist: &BTreeMap<u32, u64>,
+        raw_support: u64,
+        content_support: u64,
+        sep_count: u64,
+        top_k: u32,
+    ) -> Result<Self> {
+        ensure!(
+            top_k <= SUMMARY_TOPK_MAX,
+            "{R_QUERY_INCONSISTENT}: summary top_k {top_k} exceeds {SUMMARY_TOPK_MAX}"
+        );
+        let mut sum = 0u64;
+        let mut sep_actual = 0u64;
+        let mut distinct = 0u32;
+        let mut top1 = 0u64;
+        let mut top2 = 0u64;
+        let mut singleton = 0u64;
+        let mut sum_sq: u128 = 0;
+        let mut ent_sum: u128 = 0;
+        let k = top_k as usize;
+        let mut top: Vec<(u32, u64)> = Vec::with_capacity(k.min(64));
+        for (&sym, &cnt) in hist {
+            ensure!(cnt > 0, "{R_QUERY_INCONSISTENT}: zero histogram count");
+            ensure!(
+                sym != TERM_ID,
+                "{R_QUERY_INCONSISTENT}: TERM leaked into summary histogram"
+            );
+            ensure!(
+                sym < ALPHABET,
+                "{R_QUERY_INCONSISTENT}: summary symbol {sym} outside alphabet"
+            );
+            sum = sum
+                .checked_add(cnt)
+                .ok_or_else(|| anyhow!("{R_QUERY_INCONSISTENT}: summary support overflow"))?;
+            if sym == SEP_ID {
+                sep_actual = sep_actual
+                    .checked_add(cnt)
+                    .ok_or_else(|| anyhow!("{R_QUERY_INCONSISTENT}: summary SEP overflow"))?;
+            } else {
+                ensure!(
+                    sym <= CONTENT_MAX,
+                    "{R_QUERY_INCONSISTENT}: non-content non-SEP summary symbol {sym}"
+                );
+            }
+            distinct = distinct.saturating_add(1);
+            if cnt == 1 {
+                singleton += 1;
+            }
+            if cnt > top1 {
+                top2 = top1;
+                top1 = cnt;
+            } else if cnt > top2 {
+                top2 = cnt;
+            }
+            sum_sq += (cnt as u128) * (cnt as u128);
+            ent_sum += (cnt as u128) * log2_q48(cnt);
+            if k > 0 {
+                let pos = top.partition_point(|x: &(u32, u64)| {
+                    x.1 > cnt || (x.1 == cnt && x.0 < sym)
+                });
+                if pos < k {
+                    top.insert(pos, (sym, cnt));
+                    if top.len() > k {
+                        top.pop();
+                    }
+                }
+            }
+        }
+        ensure!(
+            sum == raw_support && sep_actual == sep_count && content_support + sep_count == raw_support,
+            "{R_QUERY_INCONSISTENT}: summary accounting mismatch raw={raw_support} content={content_support} sep={sep_count} hist_sum={sum} sep_actual={sep_actual}"
+        );
+        let (entropy_bits_q32_32, simpson_q32_32, boundary_fraction_q32_32) = if raw_support == 0 {
+            (0, 0, 0)
+        } else {
+            let n = raw_support as u128;
+            let l_n = log2_q48(raw_support);
+            let mean = ent_sum / n;
+            let h = l_n.saturating_sub(mean);
+            let ent = (h >> 16) as u64; // Q48 -> Q32
+            let simpson = ((sum_sq << 32) / (n * n)) as u64;
+            let boundary = (((sep_count as u128) << 32) / n) as u64;
+            (ent, simpson, boundary)
+        };
+        let status = if raw_support == 0 {
+            "OFF_CORPUS"
+        } else if distinct == 1 {
+            "FORCED"
+        } else {
+            "FORK"
+        };
+        Ok(Self {
+            status,
+            raw_support,
+            content_support,
+            sep_count,
+            distinct_support: distinct,
+            entropy_bits_q32_32,
+            top1_count: top1,
+            top2_count: top2,
+            singleton_count: singleton,
+            simpson_q32_32,
+            sum_count_sq_lo: sum_sq as u64,
+            sum_count_sq_hi: (sum_sq >> 64) as u64,
+            boundary_fraction_q32_32,
+            top_k: top,
+        })
+    }
+
+    pub fn encode_core(&self, query_ns: u64) -> [u8; SUMMARY_CORE_BYTES] {
+        let mut b = [0u8; SUMMARY_CORE_BYTES];
+        b[0] = match self.status {
+            "OFF_CORPUS" => 0,
+            "FORCED" => 1,
+            _ => 2,
+        };
+        b[2..4].copy_from_slice(&(self.top_k.len() as u16).to_le_bytes());
+        b[4..8].copy_from_slice(&self.distinct_support.to_le_bytes());
+        b[8..16].copy_from_slice(&self.raw_support.to_le_bytes());
+        b[16..24].copy_from_slice(&self.content_support.to_le_bytes());
+        b[24..32].copy_from_slice(&self.sep_count.to_le_bytes());
+        b[32..40].copy_from_slice(&self.entropy_bits_q32_32.to_le_bytes());
+        b[40..48].copy_from_slice(&self.top1_count.to_le_bytes());
+        b[48..56].copy_from_slice(&self.top2_count.to_le_bytes());
+        b[56..64].copy_from_slice(&self.singleton_count.to_le_bytes());
+        b[64..72].copy_from_slice(&self.simpson_q32_32.to_le_bytes());
+        b[72..80].copy_from_slice(&self.sum_count_sq_lo.to_le_bytes());
+        b[80..88].copy_from_slice(&self.sum_count_sq_hi.to_le_bytes());
+        b[88..96].copy_from_slice(&self.boundary_fraction_q32_32.to_le_bytes());
+        b[96..104].copy_from_slice(&query_ns.to_le_bytes());
+        b
     }
 }
 

@@ -20,7 +20,8 @@
 // ============================================================================
 
 use crate::xstk2::{
-    bytes32_to_hex, Xstk2Index, ALPHABET, CONTENT_MAX, SEP_ID, TERM_ID, VOCAB_SIZE,
+    bytes32_to_hex, Xstk2Index, Xstk2Summary, ALPHABET, CONTENT_MAX, SEP_ID, SUMMARY_CORE_BYTES,
+    SUMMARY_TOPK_MAX, TERM_ID, VOCAB_SIZE,
 };
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -105,6 +106,8 @@ struct TokenOpts {
     doc_restrict: bool,
     doc_restrict_cap: u64,
     boundary_cap: u64,
+    summary: bool,
+    top_k: u32,
 }
 
 fn parse_token_args(args: &[String]) -> TokenOpts {
@@ -124,6 +127,8 @@ fn parse_token_args(args: &[String]) -> TokenOpts {
     let mut doc_restrict = false;
     let mut doc_restrict_cap: u64 = 1024;
     let mut boundary_cap: u64 = 8192;
+    let mut summary = false;
+    let mut top_k: u32 = 0;
     let mut i = 0usize;
     macro_rules! val {
         ($name:expr) => {{
@@ -170,6 +175,11 @@ fn parse_token_args(args: &[String]) -> TokenOpts {
             }
             "--boundary-strict" | "--strict" => {}
             "--jsonl" => {}
+            "--summary" | "--summary-rows" => summary = true,
+            "--top-k" => {
+                let v = val!("--top-k");
+                top_k = v.parse().unwrap_or_else(|_| die_tok(&format!("--top-k '{v}' is not a count")));
+            }
             "--cross-doc" => die_tok(
                 "CONSULT_TOKEN_CROSS_DOC_REFUSED: XSTK2 token policy is exact no-cross: SEP closes every document and TERM is never a branch",
             ),
@@ -221,6 +231,17 @@ fn parse_token_args(args: &[String]) -> TokenOpts {
     if doc_restrict_cap == 0 || boundary_cap == 0 {
         die_tok("--doc-restrict-cap and --boundary-cap must be >= 1");
     }
+    if top_k > SUMMARY_TOPK_MAX {
+        die_tok(&format!(
+            "CONSULT_TOKEN_SUMMARY_TOPK_REFUSED: --top-k {top_k} exceeds {SUMMARY_TOPK_MAX}"
+        ));
+    }
+    if top_k > 0 && !summary {
+        die_tok("CONSULT_TOKEN_SUMMARY_FLAG_REQUIRED: --top-k is only valid with --summary (v5 full histograms are never truncated)");
+    }
+    if summary && serve {
+        die_tok("CONSULT_TOKEN_SUMMARY_SERVE_CONFLICT: --summary is a batch row format flag; use XTQC1 summary operations in --serve");
+    }
     if serve && (windows.is_some() || output.is_some()) {
         die_tok("--serve is a persistent online session and does not take --windows/--output");
     }
@@ -241,6 +262,8 @@ fn parse_token_args(args: &[String]) -> TokenOpts {
         doc_restrict,
         doc_restrict_cap,
         boundary_cap,
+        summary,
+        top_k,
     }
 }
 
@@ -389,6 +412,17 @@ fn apply_exclude_source(ans: &mut TokenAnswer, own: Option<u32>) {
     }
 }
 
+fn summarize_answer(ans: &TokenAnswer, top_k: u32) -> Xstk2Summary {
+    Xstk2Summary::from_histogram(
+        &ans.histogram,
+        ans.raw_support,
+        ans.content_support,
+        ans.sep_count,
+        top_k,
+    )
+    .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_INCONSISTENT: {e}")))
+}
+
 // --------------------------------------------------------------- batch rows
 
 #[derive(Debug, Clone)]
@@ -514,6 +548,49 @@ fn encode_token_row(
     out.extend_from_slice(&depth.to_le_bytes());
 }
 
+fn encode_token_summary_row(
+    out: &mut Vec<u8>,
+    ctxlen: u16,
+    flags: u16,
+    doc: u64,
+    off: u64,
+    ans: &TokenAnswer,
+    sum: &Xstk2Summary,
+    docid: u64,
+    base: u64,
+    depth: u64,
+) {
+    out.clear();
+    out.extend_from_slice(&(sum.top_k.len() as u32).to_le_bytes());
+    out.extend_from_slice(&ctxlen.to_le_bytes());
+    out.extend_from_slice(&flags.to_le_bytes());
+    out.extend_from_slice(&doc.to_le_bytes());
+    out.extend_from_slice(&off.to_le_bytes());
+    out.extend_from_slice(&sum.raw_support.to_le_bytes());
+    out.extend_from_slice(&sum.sep_count.to_le_bytes());
+    out.extend_from_slice(&sum.content_support.to_le_bytes());
+    out.extend_from_slice(&sum.distinct_support.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&sum.entropy_bits_q32_32.to_le_bytes());
+    out.extend_from_slice(&sum.top1_count.to_le_bytes());
+    out.extend_from_slice(&sum.top2_count.to_le_bytes());
+    out.extend_from_slice(&sum.singleton_count.to_le_bytes());
+    out.extend_from_slice(&sum.simpson_q32_32.to_le_bytes());
+    out.extend_from_slice(&sum.sum_count_sq_lo.to_le_bytes());
+    out.extend_from_slice(&sum.sum_count_sq_hi.to_le_bytes());
+    out.extend_from_slice(&sum.boundary_fraction_q32_32.to_le_bytes());
+    out.extend_from_slice(&0u64.to_le_bytes());
+    for &(sym, cnt) in &sum.top_k {
+        out.extend_from_slice(&sym.to_le_bytes());
+        out.extend_from_slice(&cnt.to_le_bytes());
+    }
+    out.extend_from_slice(&docid.to_le_bytes());
+    out.extend_from_slice(&base.to_le_bytes());
+    out.extend_from_slice(&depth.to_le_bytes());
+    let _ = ans;
+    debug_assert_eq!(out.len(), 128 + 12 * sum.top_k.len() + 24);
+}
+
 struct BatchWriter {
     out: BufWriter<File>,
     journal: File,
@@ -530,6 +607,8 @@ struct BatchWriter {
 impl BatchWriter {
     fn open(opts: &TokenOpts, index: &Xstk2Index) -> Self {
         let output = opts.output.as_ref().unwrap();
+        let row_version: u32 = if opts.summary { 6 } else { TOKEN_CONSULT_VERSION };
+        let row_format = if opts.summary { "token_summary_rows" } else { "token_rows" };
         let journal_path = format!("{output}.journal");
         let mut out_file = std::fs::OpenOptions::new()
             .create_new(true)
@@ -539,7 +618,7 @@ impl BatchWriter {
         let header = {
             let mut h = Vec::with_capacity(16);
             h.extend_from_slice(TOKEN_CONSULT_MAGIC);
-            h.extend_from_slice(&TOKEN_CONSULT_VERSION.to_le_bytes());
+            h.extend_from_slice(&row_version.to_le_bytes());
             h.extend_from_slice(&ALPHABET.to_le_bytes());
             h
         };
@@ -561,16 +640,17 @@ impl BatchWriter {
             (true, true) => "position+document",
         };
         let open_line = format!(
-            "CONSULT_OPEN container={} container_bytes={} logical_index_sha256={} format=token_rows version={} alphabet={} vocab_size={} separator_id={} terminator_id={} docs={} tokens={} symbols={} population=in_index output={} windows={} windows_format=jsonl jobs={} chunk_rows={} left_default={} rss_gb_recorded={} exclude_source={} exclude_doc_source={} support_exclusion={} doc_restrict={} doc_restrict_cap={} boundary_mode=exact_no_cross policy=global_sep_after_each_doc_one_global_term terminator_in_histogram=0 sep_in_histogram=1 tokenizer_required_for_next_symbol=0",
+            "CONSULT_OPEN container={} container_bytes={} logical_index_sha256={} format={row_format} version={row_version} alphabet={} vocab_size={} separator_id={} terminator_id={} docs={} tokens={} symbols={} population=in_index output={} windows={} windows_format=jsonl jobs={} chunk_rows={} left_default={} rss_gb_recorded={} exclude_source={} exclude_doc_source={} support_exclusion={} doc_restrict={} doc_restrict_cap={} boundary_mode=exact_no_cross policy=global_sep_after_each_doc_one_global_term terminator_in_histogram=0 sep_in_histogram=1 tokenizer_required_for_next_symbol=0 summary_rows={} top_k={}",
             opts.container,
             std::fs::metadata(&opts.container).map(|m| m.len()).unwrap_or(0),
             logical,
-            TOKEN_CONSULT_VERSION, ALPHABET, VOCAB_SIZE, SEP_ID, TERM_ID,
+            ALPHABET, VOCAB_SIZE, SEP_ID, TERM_ID,
             h.doc_count, h.token_count, h.symbol_count,
             output,
             opts.windows.as_ref().unwrap(), opts.jobs, opts.chunk_rows, opts.left,
             opts.rss_gb, u8::from(opts.exclude_source), u8::from(opts.exclude_doc_source),
             excl, u8::from(opts.doc_restrict), opts.doc_restrict_cap,
+            u8::from(opts.summary), opts.top_k,
         );
         let mut me = BatchWriter {
             out: BufWriter::with_capacity(1 << 20, out_file),
@@ -672,9 +752,11 @@ fn token_batch(index: &Xstk2Index, opts: &TokenOpts) {
     let mut peak_rss = proc_rss_kb();
 
     eprintln!(
-        "CONSULT_TOKEN_READY container={} alphabet={} docs={} tokens={} symbols={} logical_index_sha256={} format=token_rows version={} online=0",
+        "CONSULT_TOKEN_READY container={} alphabet={} docs={} tokens={} symbols={} logical_index_sha256={} format={} version={} online=0",
         opts.container, ALPHABET, index.doc_count(), index.token_count(), index.symbol_count(),
-        bytes32_to_hex(&index.header().identity.logical_index_sha256), TOKEN_CONSULT_VERSION
+        bytes32_to_hex(&index.header().identity.logical_index_sha256),
+        if opts.summary { "token_summary_rows" } else { "token_rows" },
+        if opts.summary { 6 } else { TOKEN_CONSULT_VERSION }
     );
 
     let mut rows_buf: Vec<u8> = Vec::with_capacity(1024);
@@ -776,27 +858,29 @@ fn token_batch(index: &Xstk2Index, opts: &TokenOpts) {
             if opts.exclude_source {
                 apply_exclude_source(&mut ans, own);
             }
-            let branches = branch_vec(&ans.histogram);
-            // Fail-closed token row accounting: TERM never present, SEP pair
-            // equals eof, every count positive, raw == sum(pairs).
-            let mut sum = 0u64;
-            for &(sym, cnt) in &branches {
-                if sym == TERM_ID {
-                    die_tok("CONSULT_TOKEN_QUERY_INCONSISTENT: TERM leaked into histogram");
-                }
-                if cnt == 0 {
-                    die_tok("CONSULT_TOKEN_QUERY_INCONSISTENT: zero branch count");
-                }
-                sum += cnt;
-            }
-            if sum != ans.raw_support {
-                die_tok(&format!(
-                    "CONSULT_TOKEN_QUERY_INCONSISTENT: branch sum {sum} != raw_support {}",
-                    ans.raw_support
-                ));
-            }
+            let branches = if opts.summary { Vec::new() } else { branch_vec(&ans.histogram) };
             if ans.histogram.get(&SEP_ID).copied().unwrap_or(0) != ans.sep_count {
                 die_tok("CONSULT_TOKEN_QUERY_INCONSISTENT: SEP branch != sep_count");
+            }
+            if !opts.summary {
+                // Fail-closed v5 token row accounting: TERM never present, SEP pair
+                // equals eof, every count positive, raw == sum(pairs).
+                let mut sum = 0u64;
+                for &(sym, cnt) in &branches {
+                    if sym == TERM_ID {
+                        die_tok("CONSULT_TOKEN_QUERY_INCONSISTENT: TERM leaked into histogram");
+                    }
+                    if cnt == 0 {
+                        die_tok("CONSULT_TOKEN_QUERY_INCONSISTENT: zero branch count");
+                    }
+                    sum += cnt;
+                }
+                if sum != ans.raw_support {
+                    die_tok(&format!(
+                        "CONSULT_TOKEN_QUERY_INCONSISTENT: branch sum {sum} != raw_support {}",
+                        ans.raw_support
+                    ));
+                }
             }
             let mut flags = 0u16;
             if ans.sep_count > 0 { flags |= ROW_FLAG_EOF; }
@@ -804,19 +888,35 @@ fn token_batch(index: &Xstk2Index, opts: &TokenOpts) {
             if opts.exclude_source { flags |= ROW_FLAG_EXCLUDED; }
             if opts.doc_restrict { flags |= ROW_FLAG_RESTRICTED; }
             if opts.exclude_doc_source { flags |= ROW_FLAG_DOC_EXCLUDED; }
-            encode_token_row(
-                &mut rows_buf,
-                depth.min(u32::from(u16::MAX)) as u16,
-                flags,
-                win.doc,
-                next_off,
-                ans.raw_support,
-                ans.sep_count,
-                &branches,
-                docid,
-                resolved_base,
-                win.start + i as u64,
-            );
+            if opts.summary {
+                let sum = summarize_answer(&ans, opts.top_k);
+                encode_token_summary_row(
+                    &mut rows_buf,
+                    depth.min(u32::from(u16::MAX)) as u16,
+                    flags,
+                    win.doc,
+                    next_off,
+                    &ans,
+                    &sum,
+                    docid,
+                    resolved_base,
+                    win.start + i as u64,
+                );
+            } else {
+                encode_token_row(
+                    &mut rows_buf,
+                    depth.min(u32::from(u16::MAX)) as u16,
+                    flags,
+                    win.doc,
+                    next_off,
+                    ans.raw_support,
+                    ans.sep_count,
+                    &branches,
+                    docid,
+                    resolved_base,
+                    win.start + i as u64,
+                );
+            }
             writer.write_row(&rows_buf);
 
             // Advance the rolling context by consuming this window's position token.
@@ -852,7 +952,8 @@ fn token_batch(index: &Xstk2Index, opts: &TokenOpts) {
     peak_rss = peak_rss.max(proc_hwm_kb());
     let (positions, output_bytes, sha) = writer.finish(started, peak_rss);
     eprintln!(
-        "CONSULT_TOKEN_STATS positions={positions} output_bytes={output_bytes} rows_sha256={sha} peak_rss_kb={peak_rss} alphabet={ALPHABET} version={TOKEN_CONSULT_VERSION}"
+        "CONSULT_TOKEN_STATS positions={positions} output_bytes={output_bytes} rows_sha256={sha} peak_rss_kb={peak_rss} alphabet={ALPHABET} version={}",
+        if opts.summary { 6 } else { TOKEN_CONSULT_VERSION }
     );
 }
 
@@ -948,6 +1049,204 @@ fn encode_answer_reply(index: &Xstk2Index, ptr: TokenPtr, ans: &TokenAnswer, ns:
         out.extend_from_slice(&sym.to_le_bytes());
         out.extend_from_slice(&cnt.to_le_bytes());
     }
+    out
+}
+
+fn parse_top_k_byte(b: u8) -> u32 {
+    let k = u32::from(b);
+    if k > SUMMARY_TOPK_MAX {
+        die_tok(&format!(
+            "CONSULT_TOKEN_SUMMARY_TOPK_REFUSED: top_k {k} exceeds {SUMMARY_TOPK_MAX}"
+        ));
+    }
+    k
+}
+
+fn summary_for_ptr(index: &Xstk2Index, ptr: TokenPtr, top_k: u32) -> (Xstk2Summary, u64) {
+    let t0 = Instant::now();
+    let sum = if ptr.depth == 0 || ptr.lo >= ptr.hi {
+        let empty = BTreeMap::new();
+        Xstk2Summary::from_histogram(&empty, 0, 0, 0, top_k)
+            .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_INCONSISTENT: {e}")))
+    } else {
+        index
+            .summarize_interval(ptr.lo, ptr.hi, top_k)
+            .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_REFUSED: {e}")))
+    };
+    (sum, t0.elapsed().as_nanos() as u64)
+}
+
+fn encode_summary_reply(
+    index: &Xstk2Index,
+    ptr: TokenPtr,
+    sum: &Xstk2Summary,
+    top_k: u32,
+    query_ns: u64,
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity(140 + 12 * sum.top_k.len());
+    out.push(0x85);
+    out.push(1);
+    out.extend_from_slice(&(top_k as u16).to_le_bytes());
+    out.extend_from_slice(&encode_ptr(index, ptr));
+    out.extend_from_slice(&sum.encode_core(query_ns));
+    for &(sym, cnt) in &sum.top_k {
+        out.extend_from_slice(&sym.to_le_bytes());
+        out.extend_from_slice(&cnt.to_le_bytes());
+    }
+    out
+}
+
+fn encode_ladder_reply(
+    index: &Xstk2Index,
+    entries: &[(u32, TokenPtr, Xstk2Summary, u64)],
+    top_k: u32,
+) -> Vec<u8> {
+    let mut total = 8usize;
+    for (_, _, sum, _) in entries {
+        total += 140 + 12 * sum.top_k.len();
+    }
+    let mut out = Vec::with_capacity(total);
+    out.push(0x86);
+    out.push(1);
+    out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+    out.extend_from_slice(&(top_k as u16).to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    for (depth, ptr, sum, ns) in entries {
+        out.extend_from_slice(&depth.to_le_bytes());
+        out.extend_from_slice(&encode_ptr(index, *ptr));
+        out.extend_from_slice(&sum.encode_core(*ns));
+        for &(sym, cnt) in &sum.top_k {
+            out.extend_from_slice(&sym.to_le_bytes());
+            out.extend_from_slice(&cnt.to_le_bytes());
+        }
+    }
+    out
+}
+
+fn subtract_own_symbol(hist: &mut BTreeMap<u32, u64>, own: u32) {
+    if let Some(c) = hist.get_mut(&own) {
+        if *c > 0 {
+            *c -= 1;
+            if *c == 0 {
+                hist.remove(&own);
+            }
+        }
+    }
+}
+
+fn summary_from_filtered_hist(
+    hist: &BTreeMap<u32, u64>,
+    top_k: u32,
+) -> Xstk2Summary {
+    let raw: u64 = hist.values().sum();
+    let sep = hist.get(&SEP_ID).copied().unwrap_or(0);
+    let content = raw.saturating_sub(sep);
+    Xstk2Summary::from_histogram(hist, raw, content, sep, top_k)
+        .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_INCONSISTENT: {e}")))
+}
+
+fn summarize_scoped(
+    index: &Xstk2Index,
+    opts: &TokenOpts,
+    ptr: TokenPtr,
+    top_k: u32,
+    doc_id: u64,
+    own_symbol: u32,
+    flags: u8,
+) -> (Xstk2Summary, u64) {
+    if flags & !7 != 0 {
+        die_tok(&format!(
+            "CONSULT_TOKEN_SCOPE_FLAGS_REFUSED: flags 0x{flags:02x} use only bits 0(own),1(doc_restrict),2(exclude_doc)"
+        ));
+    }
+    let excl_own = flags & 1 != 0;
+    let doc_restrict = flags & 2 != 0;
+    let doc_excl = flags & 4 != 0;
+    if excl_own && (own_symbol == TERM_ID || own_symbol > SEP_ID) {
+        die_tok(&format!(
+            "CONSULT_TOKEN_INVALID_PATTERN: own symbol {own_symbol} is not content or SEP"
+        ));
+    }
+    if (doc_restrict || doc_excl) && doc_id >= index.doc_count() {
+        die_tok(&format!(
+            "CONSULT_TOKEN_DOC_SCOPE_REQUIRED: doc_id {doc_id} is not an index document (doc_count={})",
+            index.doc_count()
+        ));
+    }
+    let t0 = Instant::now();
+    let sum = if ptr.depth == 0 || ptr.lo >= ptr.hi {
+        let empty = BTreeMap::new();
+        Xstk2Summary::from_histogram(&empty, 0, 0, 0, top_k)
+            .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_INCONSISTENT: {e}")))
+    } else if doc_restrict && doc_excl {
+        let empty = BTreeMap::new();
+        Xstk2Summary::from_histogram(&empty, 0, 0, 0, top_k)
+            .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_INCONSISTENT: {e}")))
+    } else if doc_restrict || doc_excl {
+        let raw = ptr.hi - ptr.lo;
+        let cap = if doc_restrict { opts.doc_restrict_cap } else { opts.boundary_cap };
+        if raw > cap {
+            die_tok(&format!(
+                "CONSULT_TOKEN_DOC_SCOPE_REFUSED: context interval {raw} rows exceeds cap {cap}; raise --doc-restrict-cap/--boundary-cap or drop the document scope"
+            ));
+        }
+        let loc = index
+            .locate_interval(ptr.lo, ptr.hi, u64::from(ptr.depth), raw)
+            .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_QUERY_REFUSED: {e}")));
+        if loc.rows_located != raw {
+            die_tok(&format!(
+                "CONSULT_TOKEN_QUERY_INCONSISTENT: locate returned {} rows for interval {}",
+                loc.rows_located, raw
+            ));
+        }
+        let mut hist: BTreeMap<u32, u64> = BTreeMap::new();
+        for occ in &loc.occurrences {
+            let keep = if doc_restrict { occ.doc_id == doc_id } else { occ.doc_id != doc_id };
+            if keep {
+                if occ.next_symbol == TERM_ID {
+                    die_tok("CONSULT_TOKEN_QUERY_INCONSISTENT: TERM leaked from locate");
+                }
+                *hist.entry(occ.next_symbol).or_insert(0) += 1;
+            }
+        }
+        if excl_own {
+            subtract_own_symbol(&mut hist, own_symbol);
+        }
+        summary_from_filtered_hist(&hist, top_k)
+    } else if excl_own {
+        let q = index
+            .query_interval(ptr.lo, ptr.hi)
+            .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_QUERY_REFUSED: {e}")));
+        let mut hist = q.histogram;
+        subtract_own_symbol(&mut hist, own_symbol);
+        summary_from_filtered_hist(&hist, top_k)
+    } else {
+        index
+            .summarize_interval(ptr.lo, ptr.hi, top_k)
+            .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_REFUSED: {e}")))
+    };
+    (sum, t0.elapsed().as_nanos() as u64)
+}
+
+fn encode_count_reply(
+    index: &Xstk2Index,
+    ptr: TokenPtr,
+    symbol: u32,
+    count: u64,
+    raw_support: u64,
+    query_ns: u64,
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity(68);
+    out.push(0x89);
+    out.push(1);
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&encode_ptr(index, ptr));
+    out.extend_from_slice(&symbol.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&count.to_le_bytes());
+    out.extend_from_slice(&raw_support.to_le_bytes());
+    out.extend_from_slice(&query_ns.to_le_bytes());
+    debug_assert_eq!(out.len(), 68);
     out
 }
 
@@ -1121,6 +1420,210 @@ fn token_serve(index: &Xstk2Index, opts: &TokenOpts) {
                     }
                 }
                 write_frame(&mut output, &out);
+            }
+            0x05 => {
+                // SUMMARY_PTR: [op][32B ptr][u8 top_k] -> 0x85 summary + ptr
+                if frame.len() != 1 + 32 + 1 {
+                    die_tok("CONSULT_TOKEN_PROTOCOL_BAD_SUMMARY_PTR: frame length must be 34");
+                }
+                let top_k = parse_top_k_byte(frame[33]);
+                let ptr = decode_ptr(index, &frame[1..33]).unwrap_or_else(|e| die_tok(&e));
+                let (sum, ns) = summary_for_ptr(index, ptr, top_k);
+                write_frame(&mut output, &encode_summary_reply(index, ptr, &sum, top_k, ns));
+            }
+            0x06 => {
+                // SUMMARY_QUERY: [op][u32 depth][depth*u32 token][u8 top_k]
+                if frame.len() < 6 {
+                    die_tok("CONSULT_TOKEN_PROTOCOL_BAD_SUMMARY_QUERY: short header");
+                }
+                let depth = u32::from_le_bytes(frame[1..5].try_into().unwrap());
+                if depth as usize > ONLINE_MAX_DEPTH {
+                    die_tok(&format!(
+                        "CONSULT_TOKEN_DEPTH_REFUSED: context depth {depth} exceeds {ONLINE_MAX_DEPTH}"
+                    ));
+                }
+                let want = 1 + 4 + 4 * depth as usize + 1;
+                if frame.len() != want {
+                    die_tok(&format!(
+                        "CONSULT_TOKEN_PROTOCOL_BAD_SUMMARY_QUERY: frame len {} != {want}",
+                        frame.len()
+                    ));
+                }
+                let top_k = parse_top_k_byte(frame[want - 1]);
+                let t0 = Instant::now();
+                let mut lo = 0u64;
+                let mut hi = h.symbol_count;
+                for i in 0..depth as usize {
+                    let t = u32::from_le_bytes(frame[5 + 4 * i..9 + 4 * i].try_into().unwrap());
+                    if !valid_content_token(t) {
+                        die_tok(&format!(
+                            "CONSULT_TOKEN_INVALID_PATTERN: token {t} is not a content token (0..={CONTENT_MAX})"
+                        ));
+                    }
+                    let (nl, nh, _) = index.extend_interval(lo, hi, t)
+                        .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_QUERY_REFUSED: {e}")));
+                    lo = nl;
+                    hi = nh;
+                }
+                let ptr = TokenPtr { depth, lo, hi };
+                let (sum, sum_ns) = summary_for_ptr(index, ptr, top_k);
+                let ns = t0.elapsed().as_nanos() as u64 + sum_ns;
+                write_frame(&mut output, &encode_summary_reply(index, ptr, &sum, top_k, ns));
+            }
+            0x07 => {
+                // EXTEND_SUMMARY: [op][32B ptr][u32 token][u8 top_k]
+                if frame.len() != 1 + 32 + 4 + 1 {
+                    die_tok("CONSULT_TOKEN_PROTOCOL_BAD_EXTEND_SUMMARY: frame length must be 38");
+                }
+                let mut ptr = decode_ptr(index, &frame[1..33]).unwrap_or_else(|e| die_tok(&e));
+                let t = u32::from_le_bytes(frame[33..37].try_into().unwrap());
+                let top_k = parse_top_k_byte(frame[37]);
+                if !valid_content_token(t) {
+                    die_tok(&format!(
+                        "CONSULT_TOKEN_INVALID_PATTERN: token {t} is not a content token (0..={CONTENT_MAX})"
+                    ));
+                }
+                if ptr.depth as usize >= ONLINE_MAX_DEPTH {
+                    die_tok(&format!(
+                        "CONSULT_TOKEN_DEPTH_REFUSED: extending pointer depth {} exceeds {ONLINE_MAX_DEPTH}",
+                        ptr.depth
+                    ));
+                }
+                let t0 = Instant::now();
+                let (nl, nh, _) = index.extend_interval(ptr.lo, ptr.hi, t)
+                    .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_QUERY_REFUSED: {e}")));
+                ptr = TokenPtr { depth: ptr.depth + 1, lo: nl, hi: nh };
+                let (sum, sum_ns) = summary_for_ptr(index, ptr, top_k);
+                let ns = t0.elapsed().as_nanos() as u64 + sum_ns;
+                write_frame(&mut output, &encode_summary_reply(index, ptr, &sum, top_k, ns));
+            }
+            0x08 => {
+                // LADDER_SUMMARY: [op][u32 ctx_len][ctx tokens][u32 ndepths][depths][u8 top_k]
+                if frame.len() < 14 {
+                    die_tok("CONSULT_TOKEN_PROTOCOL_BAD_LADDER_SUMMARY: short header");
+                }
+                let ctx_len = u32::from_le_bytes(frame[1..5].try_into().unwrap());
+                if ctx_len as usize > ONLINE_MAX_DEPTH {
+                    die_tok(&format!(
+                        "CONSULT_TOKEN_DEPTH_REFUSED: ladder context length {ctx_len} exceeds {ONLINE_MAX_DEPTH}"
+                    ));
+                }
+                let mut off = 5usize;
+                let ctx_end = off + 4 * ctx_len as usize;
+                if frame.len() < ctx_end + 5 {
+                    die_tok("CONSULT_TOKEN_PROTOCOL_BAD_LADDER_SUMMARY: truncated context/depths");
+                }
+                let mut ctx: Vec<u32> = Vec::with_capacity(ctx_len as usize);
+                for i in 0..ctx_len as usize {
+                    let t = u32::from_le_bytes(frame[off + 4 * i..off + 4 * i + 4].try_into().unwrap());
+                    if !valid_content_token(t) {
+                        die_tok(&format!(
+                            "CONSULT_TOKEN_INVALID_PATTERN: token {t} is not a content token (0..={CONTENT_MAX})"
+                        ));
+                    }
+                    ctx.push(t);
+                }
+                off = ctx_end;
+                let ndepths = u32::from_le_bytes(frame[off..off + 4].try_into().unwrap()) as usize;
+                off += 4;
+                if ndepths == 0 || ndepths > 64 {
+                    die_tok(&format!(
+                        "CONSULT_TOKEN_LADDER_DEPTHS_REFUSED: ndepths {ndepths} outside 1..=64"
+                    ));
+                }
+                if frame.len() != off + 4 * ndepths + 1 {
+                    die_tok(&format!(
+                        "CONSULT_TOKEN_PROTOCOL_BAD_LADDER_SUMMARY: frame len {} != {}",
+                        frame.len(),
+                        off + 4 * ndepths + 1
+                    ));
+                }
+                let top_k = parse_top_k_byte(frame[frame.len() - 1]);
+                let mut depths: Vec<u32> = Vec::with_capacity(ndepths);
+                for i in 0..ndepths {
+                    let d = u32::from_le_bytes(frame[off + 4 * i..off + 4 * i + 4].try_into().unwrap());
+                    if d == 0 || d > ctx_len {
+                        die_tok(&format!(
+                            "CONSULT_TOKEN_LADDER_DEPTHS_REFUSED: depth {d} outside 1..={ctx_len}"
+                        ));
+                    }
+                    if let Some(&prev) = depths.last() {
+                        if d <= prev {
+                            die_tok(&format!(
+                                "CONSULT_TOKEN_LADDER_DEPTHS_REFUSED: depths must be strictly increasing ({prev} -> {d})"
+                            ));
+                        }
+                    }
+                    depths.push(d);
+                }
+                let mut entries: Vec<(u32, TokenPtr, Xstk2Summary, u64)> = Vec::with_capacity(ndepths);
+                for &d in &depths {
+                    let t0 = Instant::now();
+                    let mut lo = 0u64;
+                    let mut hi = h.symbol_count;
+                    let suffix_start = ctx_len as usize - d as usize;
+                    for &t in &ctx[suffix_start..] {
+                        let (nl, nh, _) = index.extend_interval(lo, hi, t)
+                            .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_QUERY_REFUSED: {e}")));
+                        lo = nl;
+                        hi = nh;
+                    }
+                    let ptr = TokenPtr { depth: d, lo, hi };
+                    let (sum, sum_ns) = summary_for_ptr(index, ptr, top_k);
+                    let ns = t0.elapsed().as_nanos() as u64 + sum_ns;
+                    entries.push((d, ptr, sum, ns));
+                }
+                write_frame(&mut output, &encode_ladder_reply(index, &entries, top_k));
+            }
+            0x09 => {
+                // COUNT_PTR: [op][32B ptr][u32 symbol] -> exact next-symbol count
+                if frame.len() != 1 + 32 + 4 {
+                    die_tok("CONSULT_TOKEN_PROTOCOL_BAD_COUNT: frame length must be 37");
+                }
+                let ptr = decode_ptr(index, &frame[1..33]).unwrap_or_else(|e| die_tok(&e));
+                let symbol = u32::from_le_bytes(frame[33..37].try_into().unwrap());
+                if symbol == TERM_ID || symbol > SEP_ID {
+                    die_tok(&format!(
+                        "CONSULT_TOKEN_COUNT_SYMBOL_REFUSED: symbol {symbol} is not a content token or SEP"
+                    ));
+                }
+                let t0 = Instant::now();
+                let (count, raw_support) = if ptr.depth == 0 || ptr.lo >= ptr.hi {
+                    (0u64, 0u64)
+                } else {
+                    let raw = ptr.hi - ptr.lo;
+                    let c = index
+                        .count_interval_symbol(ptr.lo, ptr.hi, symbol)
+                        .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_COUNT_REFUSED: {e}")));
+                    if c > raw {
+                        die_tok(&format!(
+                            "CONSULT_TOKEN_COUNT_INCONSISTENT: count {c} exceeds raw_support {raw}"
+                        ));
+                    }
+                    (c, raw)
+                };
+                let ns = t0.elapsed().as_nanos() as u64;
+                write_frame(
+                    &mut output,
+                    &encode_count_reply(index, ptr, symbol, count, raw_support, ns),
+                );
+            }
+            0x0A => {
+                // SUMMARY_PTR_SCOPED: [op][32B ptr][u64 doc_id][u32 own][u8 flags][u8 top_k][u16 res]
+                if frame.len() != 1 + 32 + 8 + 4 + 1 + 1 + 2 {
+                    die_tok("CONSULT_TOKEN_PROTOCOL_BAD_SCOPED_SUMMARY: frame length must be 49");
+                }
+                let ptr = decode_ptr(index, &frame[1..33]).unwrap_or_else(|e| die_tok(&e));
+                let doc_id = u64::from_le_bytes(frame[33..41].try_into().unwrap());
+                let own = u32::from_le_bytes(frame[41..45].try_into().unwrap());
+                let flags = frame[45];
+                let top_k = parse_top_k_byte(frame[46]);
+                let reserved = u16::from_le_bytes(frame[47..49].try_into().unwrap());
+                if reserved != 0 {
+                    die_tok("CONSULT_TOKEN_PROTOCOL_BAD_SCOPED_SUMMARY: reserved field must be zero");
+                }
+                let (sum, ns) = summarize_scoped(index, opts, ptr, top_k, doc_id, own, flags);
+                write_frame(&mut output, &encode_summary_reply(index, ptr, &sum, top_k, ns));
             }
             other => die_tok(&format!(
                 "CONSULT_TOKEN_PROTOCOL_UNKNOWN_OP: op 0x{other:02x}"
