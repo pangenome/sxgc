@@ -14,9 +14,9 @@
 //! the finite PFP representative window, successor phrase rank and position.
 
 use crate::bounded::{
-    charge_s2_parse_scratch, packed_symbol_width, PackedTape, PackedTapeWriter, PACKED_HEADER_BYTES,
-    POSITION_LEAF_MAX, STAGE_RSS_CREDIT_BYTES, TAIL_RESIDENT_CREDIT_BYTES,
-    TAIL_SCRATCH_CEILING_BYTES,
+    charge_s2_lift_scratch, charge_s2_parse_scratch, check_s2_lift_workspace, packed_symbol_width,
+    PFP_LIFT_SORT_GRANT_BYTES, PackedTape, PackedTapeWriter, PACKED_HEADER_BYTES, POSITION_LEAF_MAX,
+    STAGE_RSS_CREDIT_BYTES, TAIL_RESIDENT_CREDIT_BYTES, TAIL_SCRATCH_CEILING_BYTES,
 };
 use crate::build_pfp::columns::{IDS_MAGIC, INV_MAGIC, TYPE_MAGIC, HEADER as COL_HEADER, width_for as col_width_for};
 use anyhow::{anyhow, bail, ensure, Context, Result};
@@ -44,10 +44,9 @@ const PFP_SCRATCH_FLOOR_BYTES: u64 = 1 << 32;
 /// `n`; the declared stage credit is the fixed 32 GiB dial.
 /// Bounded anonymous controls (cut blocks, cursors, per-worker pages).
 const PFP_FIXED_CONTROL_BYTES: u64 = 64 << 20;
-/// Fixed lift sort/free credits (2 GiB each; the scratch `cap` argument is the
-/// census-charged S2 scratch allowance passed from the Rust planner).
-const LIFT_SORT_BYTES: u64 = 1 << 31;
-const LIFT_FREE_BYTES: u64 = 1 << 31;
+/// Historical 2 GiB scratch floor for small-tape `pfp_lift` caps; the scratch
+/// `cap` argument itself is the census-charged `charge_s2_lift_scratch`.
+const LIFT_FREE_BYTES: u64 = PFP_LIFT_SORT_GRANT_BYTES;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Alphabet {
@@ -661,6 +660,7 @@ struct Census {
     m: u64,
     k: u64,
     owned: u64,
+    max_id: u64,
 }
 
 fn read_census(path: &Path) -> Result<Census> {
@@ -676,6 +676,7 @@ fn read_census(path: &Path) -> Result<Census> {
         m: word(1),
         k: word(2),
         owned: word(3),
+        max_id: word(4),
     })
 }
 
@@ -859,14 +860,12 @@ pub fn run_pfp_chain(
         let child = &levels[i + 1];
         let out_inv = levels[i].join("inverse");
         // Charged lift scratch allowance from the child census (wire postings +
-        // the new packed inverse + header), never a silent fixed cap.
+        // the new packed inverse + header), never a silent fixed cap.  The
+        // workspace grant passed as `memory` mirrors the C++ View/control base
+        // formula from the same census and is charged against the S2 RSS
+        // credit; current caps stay fail-closed.
         let cc = read_census(&child.join("census"))?;
-        let inv_w = u64::from(col_width_for(cc.n.saturating_sub(1)));
-        let lift_charge = cc
-            .owned
-            .saturating_mul(16)
-            .saturating_add(COL_HEADER)
-            .saturating_add(cc.n.saturating_mul(inv_w));
+        let lift_charge = charge_s2_lift_scratch(cc.n, cc.owned);
         ensure!(
             lift_charge <= crate::bounded::SCRATCH_LEDGER_CAP_BYTES,
             "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED: lift P{}->P{} charge {lift_charge} B > {} B cap",
@@ -874,6 +873,13 @@ pub fn run_pfp_chain(
             i + 1,
             crate::bounded::SCRATCH_LEDGER_CAP_BYTES
         );
+        let (_lift_base, lift_memory) = check_s2_lift_workspace(
+            cc.k,
+            cc.m,
+            cc.max_id,
+            workers as u64,
+            &format!("P{}->P{}", i + 2, i + 1),
+        )?;
         let lift_cap = lift_charge.max(LIFT_FREE_BYTES);
         run_tool(
             &lift_bin,
@@ -882,7 +888,7 @@ pub fn run_pfp_chain(
                 child.to_string_lossy().into_owned(),
                 out_inv.to_string_lossy().into_owned(),
                 w.clone(),
-                LIFT_SORT_BYTES.to_string(),
+                lift_memory.to_string(),
                 lift_cap.to_string(),
             ],
             &format!("pfp_lift P{}->P{}", i + 2, i + 1),
@@ -3479,6 +3485,11 @@ struct InvView {
 }
 
 impl InvView {
+    /// Synthetic geometry check for the packed inverse column: the width is
+    /// `col_width(m)` and the extent is the 64-byte header plus `m` values.
+    fn geometry_ok(m: u64, w: u64, len: u64) -> bool {
+        m > 0 && (1..=8).contains(&w) && w as u8 == col_width_for(m) && len == COL_HEADER + m * w
+    }
     fn open(path: &Path) -> Result<Self> {
         let map = mmap_readonly(path)?;
         ensure!(
@@ -3489,10 +3500,7 @@ impl InvView {
         let m = u64::from_le_bytes(map[8..16].try_into().unwrap());
         let w = u64::from_le_bytes(map[16..24].try_into().unwrap());
         ensure!(
-            m > 0
-                && (1..=8).contains(&w)
-                && w as u8 == col_width_for(m)
-                && map.len() as u64 == COL_HEADER + m * w,
+            Self::geometry_ok(m, w, map.len() as u64),
             "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad compact PFP inverse geometry in {}",
             path.display()
         );
@@ -5972,6 +5980,107 @@ mod tests {
         w.write_sym(value, 5).unwrap();
         w.flush().unwrap();
         assert_eq!(fs::read(&bw_path).unwrap(), bytes);
+    }
+
+    #[test]
+    fn typeview_width_five_and_inv_geometry_accept_u64_geometry() {
+        // TypeView needs one row (k=1), so m/n past u32::MAX-1 exercise the
+        // 5-byte frequency/stride column widths without a huge allocation.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("typemeta");
+        let m = u64::from(u32::MAX) + 10;
+        let n = u64::from(u32::MAX) + 20;
+        let k = 1u64;
+        assert_eq!(col_width_for(m), 5);
+        assert_eq!(col_width_for(n), 5);
+        let mut payload = Vec::new();
+        payload.extend_from_slice(&m.to_le_bytes()[..5]);
+        payload.extend_from_slice(&n.to_le_bytes()[..5]);
+        write_test_column(
+            &path,
+            TYPE_MAGIC,
+            &[(8, k), (16, m), (24, n), (32, 0), (40, 5), (48, 5)],
+            &payload,
+        );
+        let ty = TypeView::open(&path).unwrap();
+        assert_eq!((ty.k, ty.m, ty.n, ty.terminal), (k, m, n, 0));
+        assert_eq!(ty.freq(0), m);
+        assert_eq!(ty.stride(0), n);
+        // Width 4 is refused once m/n cross u32::MAX-1.
+        write_test_column(
+            &path,
+            TYPE_MAGIC,
+            &[(8, k), (16, m), (24, n), (32, 0), (40, 4), (48, 5)],
+            &payload,
+        );
+        let e = TypeView::open(&path).err().unwrap().to_string();
+        assert!(e.contains("bad XSCTYP01 geometry"), "{e}");
+        // InvView geometry accepts (and requires) the width-5 extent for m past u32.
+        let mim = u64::from(u32::MAX) + 1;
+        assert_eq!(col_width_for(mim), 5);
+        let inv_len = COL_HEADER + mim * 5;
+        assert!(InvView::geometry_ok(mim, 5, inv_len));
+        assert!(!InvView::geometry_ok(mim, 4, COL_HEADER + mim * 4));
+        assert!(!InvView::geometry_ok(mim, 5, inv_len - 1));
+        assert!(!InvView::geometry_ok(0, 1, COL_HEADER));
+    }
+
+    #[test]
+    fn pfp_lift_cpp_base_matches_geometry_mirror() {
+        // Drift guard: run the bundled pfp_lift on a real two-level chain and
+        // compare the C++ `base=` diagnostic to the Rust mirror of lift.cpp's
+        // View/control allocation formula.  A change to either side breaks this.
+        let alpha = TOKEN_ALPHABET;
+        let mut s: Vec<u32> = Vec::new();
+        let mut x = 0x1234_5678u32;
+        for _doc in 0..8 {
+            for _ in 0..1024 {
+                x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                s.push(1 + (x % 2000));
+            }
+            s.push(alpha.sep_id);
+        }
+        s.push(alpha.term_id);
+        let tape = SymbolTape::from_symbols(alpha, s, Some(&[1024; 8])).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let (l1, levels) = run_pfp_chain(&tape, dir.path(), 4).unwrap();
+        assert!(levels >= 2, "expected a recursive child census, got {levels}");
+        let root = l1.parent().unwrap();
+        let child = root.join("l2");
+        let cc = read_census(&child.join("census")).unwrap();
+        let workers = 4u64;
+        let (base, memory) = check_s2_lift_workspace(cc.k, cc.m, cc.max_id, workers, "test").unwrap();
+        let cap = charge_s2_lift_scratch(cc.n, cc.owned).max(LIFT_FREE_BYTES);
+        let out = dir.path().join("probe.inverse");
+        let tools = tool_root().unwrap();
+        let output = Command::new(tools.join("pfp_lift"))
+            .arg(l1.join("parse.u64"))
+            .arg(&child)
+            .arg(&out)
+            .arg(workers.to_string())
+            .arg(memory.to_string())
+            .arg(cap.to_string())
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "pfp_lift failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let log = String::from_utf8_lossy(&output.stderr);
+        let line = log
+            .lines()
+            .find(|l| l.starts_with("PFP_LIFT lower="))
+            .expect("PFP_LIFT diagnostic line");
+        let field = |name: &str| -> u64 {
+            let key = format!("{name}=");
+            line.split_whitespace()
+                .find_map(|kv| kv.strip_prefix(&key)?.parse().ok())
+                .unwrap_or_else(|| panic!("missing {name} in {line}"))
+        };
+        assert_eq!(field("base"), base, "Rust mirror vs C++ lift.cpp base drifted");
+        assert_eq!(field("memory"), memory);
+        assert_eq!(fs::read(&out).unwrap(), fs::read(l1.join("inverse")).unwrap());
     }
 
     #[test]

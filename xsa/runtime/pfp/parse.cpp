@@ -797,6 +797,9 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         }
         freq.finish();stride_out.finish();check(id==bases[h+1],"incomplete lexical shard");
     }
+    // records is no longer read after naming; release the mapping before the
+    // final packed-tape rewrite and header writes.
+    records_map.close();scratch.live-=m*sizeof(Occ);
     double name_s=omp_get_wtime()-t;
     check(terms==1 && placed==m && coverage==n && terminal_id.load()<k,"PFP naming coverage");
     {
@@ -812,7 +815,6 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         uint8_t h[xsacol::HEADER];xsacol::ids_header(h,m,k,iw);
         check(xsacol::pwrite_all(ids.fd,0,h,xsacol::HEADER),"write parse header");
     }
-    records_map.close();scratch.live-=m*sizeof(Occ);
     SpillOperands spill_total;
     for(const auto& r:spill_operands) {spill_total.accesses+=r.accesses;spill_total.bytes+=r.bytes;}
     U io_end=proc_io("read_bytes"), io_write_end=proc_io("write_bytes");

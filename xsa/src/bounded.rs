@@ -160,6 +160,129 @@ pub fn charge_s2_parse_scratch(n: u64, m: u64, k: u64, _sigma: u64) -> u64 {
     )
 }
 
+/// Exact `pfp_lift` scratch cap charge from the child census: one 16 B
+/// discovery `Offset` per owned dictionary offset (`lift.offsets` wire,
+/// `c.owned * sizeof(Offset)`) plus the output packed inverse column
+/// (`64 + c.n * col_width(c.n)` bytes; `lift.cpp` checks `wire + inv_bytes`
+/// against its `cap` argument). The width is `column_width(c.n)` (not
+/// `c.n - 1`) to match `lift.cpp`'s `inv_w` and `XSCINV01`'s `col_width(m)`.
+pub fn charge_s2_lift_scratch(n: u64, owned: u64) -> u64 {
+    add(
+        add(mul(owned, 16), 64),
+        mul(n, u64::from(column_width(n))),
+    )
+}
+
+// Fixed `pfp_lift` control/workspace geometry mirrored from
+// `xsa/runtime/pfp/lift.cpp` (`View` storage + routing controls). lift.cpp
+// static_asserts these struct sizes; `pfp_lift_base_bytes` below duplicates the
+// C++ `base` expression and `pfp_lift_base_matches_cpp_diagnostic` checks it
+// against the live C++ binary, so changing either side breaks a test.
+pub const PFP_LIFT_WORD_BYTES: u64 = 24; // struct Word {U start, stride, begin}
+pub const PFP_LIFT_ALIGNED_BYTES: u64 = 16; // struct Aligned {U start, next}
+pub const PFP_LIFT_OFFSET_BYTES: u64 = 16; // struct Offset {U word, off}
+pub const PFP_LIFT_CELL_BYTES: u64 = 24; // struct Cell {U count, mass, range}
+pub const PFP_LIFT_RANGE_BYTES: u64 = 24; // struct Range {U start, count, mass}
+pub const PFP_LIFT_BATCH_BYTES: u64 = 40; // struct Batch {vector<Offset>; U used, sent}
+pub const PFP_LIFT_BASE_CONTROL_BYTES: u64 = 64 << 10;
+pub const PFP_LIFT_BASE_PER_WORKER_BYTES: u64 = 16 << 10;
+pub const PFP_LIFT_ROUTE_BUF_MAX_BYTES: u64 = 64 << 20;
+/// Historical `LIFT_SORT_BYTES` sort/cache grant passed to `pfp_lift`.
+pub const PFP_LIFT_SORT_GRANT_BYTES: u64 = 1 << 31;
+
+/// Exact C++ `pfp_lift` `base` allocation (`lift.cpp`:
+/// `fits(base, memory, "upper navigation + controls")`): upper navigation
+/// `Word[k+1]` + `Aligned[m]`, routing controls (per-cell/per-range/batch
+/// structs, worker cell tables, route buffer) as functions of the `memory`
+/// grant passed to the binary. The formula is evaluated at the same `memory`
+/// value the caller passes; `pfp_lift_memory_bytes` solves that fixed point.
+pub fn pfp_lift_base_bytes(k: u64, m: u64, max_id: u64, workers: u64, memory: u64) -> u64 {
+    let batch_items = (memory / (32 * 1024 * PFP_LIFT_OFFSET_BYTES)).clamp(64, 4096);
+    let per_cell = add(
+        add(
+            add(PFP_LIFT_CELL_BYTES, PFP_LIFT_RANGE_BYTES),
+            PFP_LIFT_BATCH_BYTES,
+        ),
+        mul(batch_items, PFP_LIFT_OFFSET_BYTES),
+    );
+    let bits = u64::BITS - max_id.leading_zeros(); // std::bit_width(max_id)
+    let mut cellbits = bits.min(10);
+    while cellbits > 0 && mul(1u64 << cellbits, per_cell) > memory / 32 {
+        cellbits -= 1;
+    }
+    let ncells = 1u64 << cellbits;
+    let route_buf = (memory / 16).min(PFP_LIFT_ROUTE_BUF_MAX_BYTES);
+    let controls = add(
+        add(
+            add(
+                add(
+                    PFP_LIFT_BASE_CONTROL_BYTES,
+                    mul(workers, PFP_LIFT_BASE_PER_WORKER_BYTES),
+                ),
+                mul(ncells, per_cell),
+            ),
+            mul(mul(workers, ncells), PFP_LIFT_CELL_BYTES),
+        ),
+        route_buf.max(mul(mul(workers, ncells), PFP_LIFT_OFFSET_BYTES)),
+    );
+    add(
+        controls,
+        add(
+            mul(add(k, 1), PFP_LIFT_WORD_BYTES),
+            mul(m, PFP_LIFT_ALIGNED_BYTES),
+        ),
+    )
+}
+
+/// The `memory` grant passed to `pfp_lift`: keep the historical 2 GiB
+/// sort/cache grant verbatim whenever the C++ base still fits it (A10/100 GB
+/// behavior and performance unchanged), otherwise solve `memory = base(memory)
+/// + 2 GiB` so the census-derived View/control base passes `fits()` while
+/// leaving the same bounded sort/cache room. Base is nondecreasing in memory
+/// and bounded (batch <= 4096, cellbits <= 10, route_buf <= 64 MiB), so the
+/// fixed point converges in a few iterations.
+pub fn pfp_lift_memory_bytes(k: u64, m: u64, max_id: u64, workers: u64) -> u64 {
+    let historical = PFP_LIFT_SORT_GRANT_BYTES;
+    if pfp_lift_base_bytes(k, m, max_id, workers, historical) <= historical {
+        return historical;
+    }
+    let mut memory = historical;
+    for _ in 0..64 {
+        let base = pfp_lift_base_bytes(k, m, max_id, workers, memory);
+        let want = add(base, historical);
+        if want <= memory {
+            return memory;
+        }
+        memory = want;
+    }
+    memory
+}
+
+/// Charge the geometry-derived `pfp_lift` resident workspace against the fixed
+/// S2 RSS credit before spawning the binary.  `memory` is the exact `LIFT_SORT`
+/// argument passed to `pfp_lift` (`base + bounded sort/cache grant`); it is
+/// resident anonymous memory, so it is fail-closed here rather than in the
+/// scratch ledger.  The accepted 1 TB L2 census needs ~12.33 GB (well under the
+/// 32 GiB credit); a geometry whose base exceeds the credit refuses by name.
+pub fn check_s2_lift_workspace(
+    k: u64,
+    m: u64,
+    max_id: u64,
+    workers: u64,
+    stage: &str,
+) -> Result<(u64, u64)> {
+    let memory = pfp_lift_memory_bytes(k, m, max_id, workers);
+    let base = pfp_lift_base_bytes(k, m, max_id, workers, memory);
+    ensure!(
+        memory <= S2_RSS_CREDIT,
+        "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: lift {stage} resident workspace {memory} B \
+         (base {base} B + {} B sort/cache grant) > S2 RSS credit {S2_RSS_CREDIT} B \
+         (k={k} m={m} max_id={max_id} workers={workers})",
+        PFP_LIFT_SORT_GRANT_BYTES
+    );
+    Ok((base, memory))
+}
+
 /// Charged per-stage scratch/order ledger for the bounded kernels.
 ///
 /// S2 column widths use the existing `XSCIDS01`/`XSCTYP01`/`XSCINV01`
@@ -1059,6 +1182,92 @@ mod tests {
         // The accepted 256 GB scratch cap is unchanged: 1 TB refuses by name.
         assert!(ledger.peak > SCRATCH_LEDGER_CAP_BYTES);
         assert_eq!(ledger.peak_stage(), "S3");
+    }
+
+    #[test]
+    fn one_tb_s2_parse_scratch_ledger_is_exact_and_caps_still_refuse_by_name() {
+        // Synthetic 1 TB L1 projection (m, k and n all past u32::MAX-1).
+        let n = 245_114_326_870u64;
+        let d = 161_197_670u64;
+        let m = 7_925_043_000u64;
+        let k = 7_205_311_300u64;
+        let parse_scratch = charge_s2_parse_scratch(n, m, k, 100_280);
+        let occ_ends = 8 * (m + 1);
+        let naming = 40 * m;
+        let parse_transient = 64 + 8 * m;
+        let typemeta = 64 + k * (5 + 5);
+        assert_eq!(
+            parse_scratch,
+            occ_ends + naming + parse_transient + typemeta + TAIL_SCRATCH_CEILING_BYTES
+        );
+        assert_eq!(parse_scratch, 539_855_521_136);
+        assert!(parse_scratch > SCRATCH_LEDGER_CAP_BYTES);
+        let ledger = charge_stage_ledger(n, d, m, k, 100_280);
+        let q_col = 64 + n * 4;
+        let l1_columns = (64 + m * 5) + (64 + k * (5 + 5)) + (64 + m * 5);
+        let s2 = q_col + parse_scratch + (l1_columns + l1_columns / 2) + m * 16;
+        assert_eq!(ledger.s2, s2);
+        assert_eq!(ledger.s2, 1_874_068_831_468);
+        assert!(ledger.s2 > SCRATCH_LEDGER_CAP_BYTES);
+        // Current caps remain fail-closed at 1 TB: the output cap refuses
+        // first, and an adversarial m/k inside the output cap still refuses the
+        // scratch ledger by name (nothing was silently relaxed).
+        let e = check_charged_budgets(n, d, m, k, 100_280, 16, Some(6_000_000_000_000))
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("TOKEN_INDEX_OUTPUT_CAP_REFUSED"), "{e}");
+        let e2 = check_charged_budgets(
+            31_000_000_000,
+            100_000_000,
+            5_000_000_000,
+            5_000_000_000,
+            100_280,
+            16,
+            Some(10_000_000_000_000),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e2.contains("TOKEN_INDEX_SCRATCH_BUDGET_REFUSED"), "{e2}");
+    }
+
+    #[test]
+    fn one_tb_s2_lift_charge_and_workspace_geometry_are_exact() {
+        // Child L2 census at 1 TB: c.n is the L1 occurrence count (lower tape
+        // length), m/k already exceed u32::MAX-1, max_id is the largest L1 ID.
+        let n = 7_925_043_000u64;
+        let m = 255_616_340u64;
+        let k = 248_059_540u64;
+        let max_id = 7_205_311_299u64;
+        let workers = 16u64;
+        assert_eq!(column_width(n), 5);
+        // lift.cpp charges wire (16 B * owned) + inv_bytes (64 + n*col_width(n)).
+        let owned = 7_700_000_000u64;
+        assert_eq!(charge_s2_lift_scratch(n, owned), 162_825_215_064);
+        assert_eq!(charge_s2_lift_scratch(256, 200), 200 * 16 + 64 + 256 * 2);
+        assert_eq!(charge_s2_lift_scratch(255, 200), 200 * 16 + 64 + 255);
+        // A10/100 GB keep the exact historical 2 GiB sort/cache grant whenever
+        // the C++ base fits it (no behavior or performance drift).
+        assert_eq!(PFP_LIFT_SORT_GRANT_BYTES, 1 << 31);
+        assert_eq!(pfp_lift_base_bytes(25_077, 25_106, 764_416, 16, 1 << 31), 102_236_208);
+        assert_eq!(pfp_lift_memory_bytes(25_077, 25_106, 764_416, 16), 1 << 31);
+        assert_eq!(pfp_lift_memory_bytes(24_900_000, 25_700_000, 758_789_865, 16), 1 << 31);
+        // 1 TB L2 lift: the View/control base is ~10.18 GB, so the historical
+        // 2 GiB grant would fail fits(); the geometry-derived grant is the
+        // exact fixed point base + the same 2 GiB sort/cache room.
+        assert_eq!(pfp_lift_base_bytes(k, m, max_id, workers, 1 << 31), 10_144_523_064);
+        assert_eq!(pfp_lift_memory_bytes(k, m, max_id, workers), 12_325_802_808);
+        let (base, memory) = check_s2_lift_workspace(k, m, max_id, workers, "P2->P1").unwrap();
+        assert_eq!((base, memory), (10_178_319_160, 12_325_802_808));
+        assert!(base <= memory && memory - base >= PFP_LIFT_SORT_GRANT_BYTES);
+        // The 12.33 GB workspace is covered by the current 32 GiB S2 RSS
+        // credit; the versioned 1 TB profile lane must keep it covered.
+        assert!(memory <= S2_RSS_CREDIT);
+        // A geometry whose base crosses the S2 credit fails closed by name.
+        let e = check_s2_lift_workspace(20_000_000_000, 20_000_000_000, 9_000_000_000, 16, "P1->P0")
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("TOKEN_SPACE_EXPANSION_CREDIT_REFUSED"), "{e}");
+        assert!(e.contains("S2 RSS credit"), "{e}");
     }
 
     #[test]

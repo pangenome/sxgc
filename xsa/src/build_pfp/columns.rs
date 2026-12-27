@@ -114,3 +114,50 @@ pub fn refuse_legacy_columns(cols: &Path) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn write_header(path: &Path, magic: &[u8; 8], fields: &[(usize, u64)]) {
+        let mut h = [0u8; 64];
+        h[..8].copy_from_slice(magic);
+        for &(at, v) in fields {
+            h[at..at + 8].copy_from_slice(&v.to_le_bytes());
+        }
+        fs::write(path, h).unwrap();
+    }
+
+    #[test]
+    fn compact_headers_accept_width_five_u64_geometry() {
+        // Synthetic geometry past u32::MAX-1: every PFP column widens to 5 B
+        // and the size helpers stay 64-bit without truncation.
+        let dir = tempfile::tempdir().unwrap();
+        let m = u64::from(u32::MAX) + 10;
+        let k = u64::from(u32::MAX) + 20;
+        let n = u64::from(u32::MAX) + 30;
+        assert_eq!((width_for(m), width_for(k), width_for(n)), (5, 5, 5));
+        let ids = dir.path().join("parse.u64");
+        write_header(&ids, IDS_MAGIC, &[(8, m), (16, k), (24, 5)]);
+        let ih = read_ids(&ids).unwrap();
+        assert_eq!((ih.m, ih.k, ih.width), (m, k, 5));
+        assert_eq!(ids_size(&ih), HEADER + m * 5);
+        let ty = dir.path().join("typemeta");
+        write_header(&ty, TYPE_MAGIC, &[(8, k), (16, m), (24, n), (32, 0), (40, 5), (48, 5)]);
+        let th = read_type(&ty).unwrap();
+        assert_eq!(
+            (th.k, th.m, th.n, th.terminal, th.freq_width, th.stride_width),
+            (k, m, n, 0, 5, 5)
+        );
+        assert_eq!(type_size(&th), HEADER + k * 10);
+        let inv = dir.path().join("inverse");
+        write_header(&inv, INV_MAGIC, &[(8, m), (16, 5)]);
+        let vh = read_inv(&inv).unwrap();
+        assert_eq!((vh.m, vh.width), (m, 5));
+        assert_eq!(inv_size(m), HEADER + m * 5);
+        // A stale width-4 header is refused by name once m/k/n cross u32.
+        write_header(&ids, IDS_MAGIC, &[(8, m), (16, k), (24, 4)]);
+        let e = read_ids(&ids).unwrap_err().to_string();
+        assert!(e.contains("PFP_COLUMN_REFUSED"), "{e}");
+    }
+}

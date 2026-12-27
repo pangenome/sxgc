@@ -349,7 +349,12 @@ impl DocStarts {
         };
         // Full validation, same teeth as the member: every delta decoded once.
         // The XSEP `base` field (offset 40) is the origin the first delta is
-        // measured from; starts must be absolute from corpus byte 0.
+        // measured from; starts must be absolute from corpus byte 0.  A SUPERSET
+        // map is accepted (a map of the whole pile resolves a container built
+        // over any head of it), so every start is validated against the map's
+        // own declared `corpus_bytes` as in StartsIter, never against the
+        // possibly shorter container `text_len`; callers cap resolution at
+        // `text_len`.
         let b = ds.backing.bytes();
         let mut start = u64_at(b, 40);
         if start != 0 {
@@ -361,9 +366,12 @@ impl DocStarts {
                 bad(&format!("document {i} has the same start as its predecessor"));
             }
             start += delta;
-            if start >= text_len {
+            if i == 0 && start != 0 {
+                bad("the first document does not start at corpus offset 0");
+            }
+            if start >= corpus_bytes {
                 bad(&format!(
-                    "document {i} starts at {start}, at or past the corpus length {text_len}"
+                    "document {i} starts at {start}, at or past the map's corpus length {corpus_bytes}"
                 ));
             }
             if i % stride == 0 && start != ds.sample_start(i / stride) {
@@ -1439,6 +1447,30 @@ mod tests {
         DocStarts::parse(Backing::Buf(b), 0, n, VERSION, text_len + 1)
     }
 
+    /// Write an XSEP v1 `seps.bin` fixture into `dir`.
+    fn write_xsep(dir: &Path, starts: &[u64], stride: u64, corpus_bytes: u64) {
+        let anchors: Vec<u64> = starts.iter().step_by(stride as usize).copied().collect();
+        let mut b = Vec::new();
+        b.extend_from_slice(b"XSEP");
+        b.extend_from_slice(&1u32.to_le_bytes());
+        b.extend_from_slice(&1u32.to_le_bytes());
+        b.extend_from_slice(&(stride as u32).to_le_bytes());
+        b.extend_from_slice(&(starts.len() as u64).to_le_bytes());
+        b.extend_from_slice(&corpus_bytes.to_le_bytes());
+        b.extend_from_slice(&(anchors.len() as u64).to_le_bytes());
+        b.extend_from_slice(&0u64.to_le_bytes());
+        let mut prev = 0u64;
+        for &s in starts {
+            b.extend_from_slice(&((s - prev) as u32).to_le_bytes());
+            prev = s;
+        }
+        for a in anchors {
+            b.extend_from_slice(&a.to_le_bytes());
+        }
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join("seps.bin"), &b).unwrap();
+    }
+
     fn brute(ds: &DocStarts, starts: &[u64], text_len: u64) {
         for (i, &s) in starts.iter().enumerate() {
             assert_eq!(ds.select(i as u64), s, "select({i})");
@@ -1538,6 +1570,50 @@ mod tests {
             enc.bytes[16..24].copy_from_slice(&99u64.to_le_bytes());
             let _ = member_backing(enc.bytes, text_len);
         });
+        expect_die("xsep_start_past_map_corpus", || {
+            // A start at or past the map's own corpus is still refused.
+            let starts = synthetic_starts(100, 5);
+            let dir = std::env::temp_dir().join(format!("docstarts-xsep-past-{}", std::process::id()));
+            write_xsep(&dir, &starts, 64, *starts.last().unwrap());
+            let _ = DocStarts::from_xsep(&dir, 10);
+        });
+    }
+
+    #[test]
+    fn xsep_superset_map_is_accepted_and_matches_starts_iter_on_prefix() {
+        // The map covers the whole stream; the container (and StartsIter limit)
+        // is only a prefix of it.  from_xsep validates the full map against its
+        // own corpus_bytes (as StartsIter does) and resolves the prefix exactly.
+        let starts = synthetic_starts(2000, 77);
+        let full_text_len = *starts.last().unwrap() + 4321;
+        let prefix_docs = starts.len() / 2;
+        let prefix_text_len = starts[prefix_docs];
+        let dir = std::env::temp_dir().join(format!("docstarts-xsep-superset-{}", std::process::id()));
+        write_xsep(&dir, &starts, 64, full_text_len);
+        let from_xsep = DocStarts::from_xsep(&dir, prefix_text_len);
+        assert_eq!(from_xsep.docs, starts.len() as u64);
+        assert_eq!(from_xsep.corpus_bytes, full_text_len);
+        assert_eq!(from_xsep.text_len, prefix_text_len);
+        // StartsIter stops at the first start >= limit (doc prefix_docs).
+        let mut it = StartsIter::open(&Source::DocsMap(dir.to_string_lossy().into_owned()), Some(prefix_text_len));
+        let prefix_starts: Vec<u64> = it.by_ref().collect();
+        assert_eq!(prefix_starts.len(), prefix_docs);
+        assert_eq!(&prefix_starts[..], &starts[..prefix_docs]);
+        assert!(prefix_starts.len() < starts.len());
+        for (d, &want) in prefix_starts.iter().enumerate() {
+            assert_eq!(from_xsep.select(d as u64), want, "select({d})");
+        }
+        // Parity with a member built from the same StartsIter prefix stream.
+        let mut mit = prefix_starts.iter().copied();
+        let enc = encode(&mut mit, prefix_text_len, 64, Some(prefix_starts.len() as u64));
+        let from_member = member_backing(enc.bytes, prefix_text_len);
+        assert_eq!(from_member.docs, prefix_starts.len() as u64);
+        let mut state = 0x9E37_79B9_7F4A_7C15u64;
+        for _ in 0..4000 {
+            let p = splitmix64(&mut state) % prefix_text_len;
+            assert_eq!(from_xsep.rank_start(p), from_member.rank_start(p), "parity at {p}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

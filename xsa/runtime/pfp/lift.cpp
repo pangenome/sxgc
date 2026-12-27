@@ -21,6 +21,7 @@ struct Cell { U count=0, mass=0, range=0; };
 struct Range { U start, count=0, mass=0; };
 struct Batch { std::vector<Offset> data; U used=0, sent=0; };
 static_assert(sizeof(Offset)==16 && sizeof(Item)==24);
+static_assert(sizeof(Word)==24 && sizeof(Aligned)==16 && sizeof(Cell)==24 && sizeof(Range)==24 && sizeof(Batch)==40);
 // Per-lane destination sink for the parallel range expansion into the shared
 // bounded destination buckets; the bucket layer reserves disjoint slots
 // atomically and finish() scatters by target offset (order-independent).
@@ -228,6 +229,11 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
     if (shape.buckets) check(sink.batch,"insufficient destination bucket budget");
     else check(ip==id_pages,"incomplete ID inverse scatter slab (insufficient ID lift budget)");
     View view(c,refs,q,inv); t_view=clock.lap();
+    // View consumed the child tape/typemeta/inverse exactly once (header and
+    // sequential column reads); drop their page cache and descriptors before
+    // the lower postings/sort working set grows.
+    refs.drop_cache(0,0,"child typemeta"); q.drop_cache(0,0,"child parse"); inv.drop_cache(0,0,"child inverse");
+    refs.close(); q.close(); inv.close();
     std::unique_ptr<uint8_t[]> tape;
     if (resident_bytes) {
         tape=std::make_unique_for_overwrite<uint8_t[]>(c.n*U(lw));
@@ -389,6 +395,13 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
             if (j==0) team_seen+=U(omp_get_num_threads());
         }
         t_lane=clock.lap(); t_sort+=t_lane; ++waves;
+        // This wave's posting slice is consumed exactly once by the arena
+        // load; release its page cache before the next wave's sort/expand.
+        {
+            U from=ranges[lo].start;
+            U count=ranges[hi-1].start+ranges[hi-1].count-from;
+            post.drop_cache(from*sizeof(Offset),count*sizeof(Offset),"lift postings wave");
+        }
         loaded+=at[nr];
         // Slices of one range are adjacent in the arena, so merging them in lane
         // order restores exactly the single-lane sorted range. Equal representatives
@@ -466,6 +479,7 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
         }
     }
     if (buckets) buckets->finish(); else scatter->finish();
+    lower.drop_cache(0,0,"lower tape");
     inverse.resize(inv_bytes);
     t_finish=clock.lap(); check(loaded==extent && rank==c.n,"ID lift coverage");
     post.close();check(fs::remove(child/"lift.offsets"),"retire ID postings");
@@ -477,10 +491,11 @@ void lift(const fs::path& input,const fs::path& child,const fs::path& dest,U wor
         ranges.size(),slots,extent,workers);
     std::fprintf(stderr,"PFP_LIFT lower=%" PRIu64 " upper=%" PRIu64 " words=%" PRIu64 " ranges=%zu slots=%" PRIu64
         " counted=%" PRIu64 " routed=%" PRIu64 " ordered=%" PRIu64 " shared_groups=%" PRIu64 " ranks=%" PRIu64
-        " posting_bytes=%" PRIu64 " array_bound=%" PRIu64 " lower_resident_bytes=%" PRIu64
+        " posting_bytes=%" PRIu64 " array_bound=%" PRIu64 " base=%" PRIu64 " memory=%" PRIu64
+        " lower_resident_bytes=%" PRIu64
         " slab_pages=%" PRIu64 " slab_pages_needed=%" PRIu64 " slab_complete=%u"
         " slab_evictions=%" PRIu64 " slab_reloads=%" PRIu64 "\n",
-        c.n,c.m,c.k,ranges.size(),slots,counted,routed,loaded,shared,rank,wire,fixed+slots*sizeof(Item),resident_bytes,
+        c.n,c.m,c.k,ranges.size(),slots,counted,routed,loaded,shared,rank,wire,fixed+slots*sizeof(Item),base,memory,resident_bytes,
         scatter?scatter->page_count:U(0),id_pages,unsigned(scatter&&scatter->complete),
         scatter?scatter->evictions:U(0),scatter?scatter->reloads:U(0));
 }
