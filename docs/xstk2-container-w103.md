@@ -50,7 +50,7 @@ Members written in ascending id order, 8-byte aligned:
 | 2 | `docs` | 2 | magic `XSTD2`, 16 B rows: `token_first_global`, `token_count`, `flags(bit0 empty)` |
 | 3 | `token_starts` | 3 | magic `XSTT2`, 16 B rows: `token_first_global`, `virtual_start_global = token_first + doc_id` |
 | 4 | `exec_range_dir` | 4 | optional iff `execution_range_count > 0`; `XSRD2`, 88 B rows with global row start/end, global base, global run base, per-range carry SHA-256; execution-only |
-| 5 | `span_binding` | 5 | optional direct span binding (`XSPB2`): policy id, doc count, 6 binding hashes + optional tier-1 manifest hash |
+| 5 | `span_binding` | 5 | optional direct span binding (`XSPB2`): policy id, doc count, 6 binding hashes + optional tier-1 manifest hash; `raw_sha256` is the bound raw extent hash (`[0,N)` for `--limit-bytes` builds) |
 | 32 | `global_c_table` | 6 | `XGTC2`: `(sigma+1)` 64-bit cumulative counts |
 | 33 | `global_wavelet` | 7 | `XGWV2`: 17-level global wavelet, LSB-first packed bitvectors + 512-bit cumulative rank blocks |
 | 34 | `global_sa_samples` | 8 | `XGSA2`: `ceil(N/64)` 64-bit global `SA_R[64k]` samples |

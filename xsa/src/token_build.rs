@@ -39,7 +39,7 @@ use std::time::Instant;
 
 const USAGE: &str = "xsa token-build (--input-mode tier1-sidecar --tokenizer-sidecar MANIFEST | \
 --input-mode builtin-tokenizer --tokenizer TOKENIZER_JSON --tokenizer-config CONFIG_JSON \
---corpus RAW --docs-map DIR [--validate-against-tier1 MANIFEST]) \
+--corpus RAW --docs-map DIR [--limit-bytes N] [--validate-against-tier1 MANIFEST]) \
 -o OUT.xstk2 [--container C] [-T SCRATCH] [-j N] [--exec-range-ranks N]";
 
 const LANE: &str = "W104";
@@ -66,6 +66,7 @@ struct Args {
     tokenizer_json: Option<String>,
     tokenizer_config: Option<String>,
     validate_against_tier1: Option<String>,
+    limit_bytes: Option<u64>,
     emit_tier1: Option<String>,
     refresh_tier1: Option<String>,
     exec_range_ranks: u64,
@@ -93,6 +94,7 @@ fn parse_args(args: &[String]) -> Result<Option<Args>> {
         tokenizer_json: None,
         tokenizer_config: None,
         validate_against_tier1: None,
+        limit_bytes: None,
         emit_tier1: None,
         refresh_tier1: None,
         exec_range_ranks: 0,
@@ -145,6 +147,20 @@ fn parse_args(args: &[String]) -> Result<Option<Args>> {
             "--validate-against-tier1" => {
                 a.validate_against_tier1 = Some(next_arg(args, &mut i, flag)?);
             }
+            "--limit-bytes" => {
+                let v = next_arg(args, &mut i, "--limit-bytes")?;
+                let n = v.parse::<u64>().map_err(|_| {
+                    anyhow!(
+                        "TOKEN_INDEX_LIMIT_BYTES_REFUSED: --limit-bytes needs a positive byte count, got {v:?}"
+                    )
+                })?;
+                ensure!(
+                    n >= 1 && n <= (1u64 << 43) - 1,
+                    "TOKEN_INDEX_LIMIT_BYTES_REFUSED: --limit-bytes {n} outside 1..={}",
+                    (1u64 << 43) - 1
+                );
+                a.limit_bytes = Some(n);
+            }
             "--emit-tier1" => {
                 a.emit_tier1 = Some(next_arg(args, &mut i, "--emit-tier1")?);
             }
@@ -176,6 +192,11 @@ fn parse_args(args: &[String]) -> Result<Option<Args>> {
             {
                 bail!(
                     "TOKEN_INDEX_INPUT_MODE_REQUIRED: mode tier1-sidecar refuses --tokenizer/--tokenizer-config/--validate-against-tier1"
+                );
+            }
+            if a.limit_bytes.is_some() {
+                bail!(
+                    "TOKEN_INDEX_LIMIT_BYTES_REFUSED: --limit-bytes is only valid with --input-mode builtin-tokenizer --corpus/--docs-map"
                 );
             }
             if a.manifest.is_none() {
@@ -358,6 +379,31 @@ fn sha256_file(path: &Path) -> Result<(u64, [u8; 32])> {
         }
         h.update(&buf[..n]);
         total += n as u64;
+    }
+    Ok((total, h.finalize().into()))
+}
+
+/// SHA-256 of exactly `bytes` leading bytes (`[0, bytes)`) of a local raw
+/// file: the prefix extent hash for `--limit-bytes` builds/queries, without
+/// reading the rest of a larger file.
+pub(crate) fn sha256_file_prefix(path: &Path, bytes: u64) -> Result<(u64, [u8; 32])> {
+    let mut f = File::open(path).with_context(|| format!("token-build: open {}", path.display()))?;
+    let mut h = sha2::Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    let mut total = 0u64;
+    let mut left = bytes;
+    while left > 0 {
+        let want = std::cmp::min(left, buf.len() as u64) as usize;
+        let n = f.read(&mut buf[..want])?;
+        if n == 0 {
+            bail!(
+                "token-build: raw corpus {} ended at {total} B, short of prefix extent {bytes} B",
+                path.display()
+            );
+        }
+        h.update(&buf[..n]);
+        total += n as u64;
+        left -= n as u64;
     }
     Ok((total, h.finalize().into()))
 }
@@ -1066,7 +1112,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     let mut docs_map_opt: Option<DirectDocsMap> = None;
     let mut mode_a_evidence: Option<ModeAValidationEvidence> = None;
     let mut identity_before_tier1: Option<Vec<String>> = None;
-    let mut direct_input_pre: Vec<(String, String, u64, [u8; 32])> = Vec::new();
+    let mut direct_input_pre: Vec<(String, String, u64, [u8; 32], Option<u64>)> = Vec::new();
     let mut product_parts: Option<ProductTapeParts> = None;
     let mut input_mode_id: u32;
     let mut input_mode_str: String;
@@ -1076,6 +1122,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     let mut direct_counts_sha: Option<String> = None;
     let mut direct_raw_sha: Option<String> = None;
     let mut direct_raw_bytes: Option<u64> = None;
+    let mut direct_raw_file_bytes: Option<u64> = None;
     let mut tier1_open_ms = 0.0f64;
     let mut tokenize_ms = 0.0f64;
     let mut direct_rederive = false;
@@ -1148,17 +1195,50 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         let tok_cfg = a.tokenizer_config.as_deref().unwrap();
         let builtin = BuiltinTokenizer::open(Path::new(tok_json), Path::new(tok_cfg))?;
         let dm_dir = docs_map_dir.as_deref().unwrap();
-        let docs_map = DirectDocsMap::open(Path::new(&raw_path), Path::new(dm_dir))?;
+        if let (Some(n), Some(mj)) = (a.limit_bytes, sidecar_manifest_json.as_ref()) {
+            let raw_manifest_bytes = mj.pointer("/raw_corpus/bytes").and_then(Value::as_u64);
+            let m15_text_len = mj.pointer("/m15/text_len").and_then(Value::as_u64);
+            let map_corpus = mj
+                .pointer("/map/corpus_bytes")
+                .and_then(Value::as_u64)
+                .or_else(|| mj.pointer("/map/seps/corpus_bytes").and_then(Value::as_u64))
+                .or_else(|| mj.pointer("/map/meta/corpus_bytes").and_then(Value::as_u64));
+            let raw_file_len = std::fs::metadata(&raw_path).map(|m| m.len()).unwrap_or(0);
+            ensure!(
+                raw_manifest_bytes == Some(n)
+                    && m15_text_len.map_or(true, |v| v == n)
+                    && map_corpus.map_or(true, |v| v == n)
+                    && raw_file_len == n,
+                "TOKEN_INDEX_LIMIT_BYTES_REFUSED: --limit-bytes {n} and --validate-against-tier1 bind different extents (raw_corpus.bytes={raw_manifest_bytes:?}, m15.text_len={m15_text_len:?}, map.corpus_bytes={map_corpus:?}, raw_file_bytes={raw_file_len}); Tier-1 validation requires the same extent and no staged prefix"
+            );
+        }
+        let docs_map = DirectDocsMap::open_limited(Path::new(&raw_path), Path::new(dm_dir), a.limit_bytes)?;
         let raw_canon = std::fs::canonicalize(&raw_path).unwrap_or_else(|_| PathBuf::from(&raw_path));
-        let (raw_bytes, raw_sha_arr) = sha256_file(&raw_canon)?;
+        let raw_file_bytes = std::fs::metadata(&raw_canon)
+            .with_context(|| format!("raw corpus: stat {}", raw_canon.display()))?
+            .len();
+        let raw_extent = docs_map.text_len;
+        let raw_prefix_mode = a.limit_bytes.is_some();
+        let (raw_hashed_bytes, raw_sha_arr) = if raw_prefix_mode {
+            sha256_file_prefix(&raw_canon, raw_extent)?
+        } else {
+            sha256_file(&raw_canon)?
+        };
+        ensure!(
+            raw_hashed_bytes == raw_extent,
+            "TOKEN_INDEX_RAW_CORPUS_REQUIRED: raw corpus {} hashed {raw_hashed_bytes} B but docs-map extent is {raw_extent} B",
+            raw_canon.display()
+        );
         let raw_sha = bytes32_to_hex(&raw_sha_arr);
         direct_raw_sha = Some(raw_sha.clone());
-        direct_raw_bytes = Some(raw_bytes);
+        direct_raw_bytes = Some(raw_extent);
+        direct_raw_file_bytes = Some(raw_file_bytes);
         direct_input_pre.push((
             "raw_corpus".to_string(),
             raw_canon.to_string_lossy().into_owned(),
-            raw_bytes,
+            raw_extent,
             raw_sha_arr,
+            if raw_prefix_mode { Some(raw_extent) } else { None },
         ));
         for (label, path) in [
             ("tokenizer_json", PathBuf::from(&builtin.identity().tokenizer_json_path)),
@@ -1169,11 +1249,11 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             ("seps", PathBuf::from(&docs_map.seps_path)),
         ] {
             let (b, s) = sha256_file(&path)?;
-            direct_input_pre.push((label.to_string(), path.to_string_lossy().into_owned(), b, s));
+            direct_input_pre.push((label.to_string(), path.to_string_lossy().into_owned(), b, s, None));
         }
         if let Some(mp) = &docs_map.meta_path {
             let (b, s) = sha256_file(Path::new(mp))?;
-            direct_input_pre.push(("meta".to_string(), mp.clone(), b, s));
+            direct_input_pre.push(("meta".to_string(), mp.clone(), b, s, None));
         }
         if let Some(cp) = &container_for_binding {
             let c_canon = std::fs::canonicalize(cp).unwrap_or_else(|_| PathBuf::from(cp));
@@ -1183,6 +1263,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                 c_canon.to_string_lossy().into_owned(),
                 b,
                 s,
+                None,
             ));
         }
         let n_docs = docs_map.doc_count;
@@ -1197,6 +1278,12 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         if let Some(manifest_path) = validation_manifest.clone() {
             let mj = sidecar_manifest_json.as_ref().unwrap();
             validate_manifest_tokenizer_binding(builtin.identity(), mj)?;
+            ensure!(
+                docs_map.map_corpus_bytes == docs_map.text_len,
+                "TOKEN_INDEX_LIMIT_BYTES_REFUSED: --validate-against-tier1 docs map covers {} bytes but the selected extent is {}; Tier-1 validation requires an exact map",
+                docs_map.map_corpus_bytes,
+                docs_map.text_len
+            );
             let container_path = container_for_open.clone().unwrap();
             let tier1 = open_tier1(
                 &manifest_path,
@@ -1559,6 +1646,8 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                 "path": raw_canon.to_string_lossy().into_owned(),
                 "bytes": direct_raw_bytes.unwrap_or(0),
                 "sha256": direct_raw_sha.clone().unwrap_or_default(),
+                "file_bytes": direct_raw_file_bytes.unwrap_or(0),
+                "prefix_bytes": direct_raw_bytes.unwrap_or(0),
             },
             "container": container_binding,
             "docs_map": {
@@ -1569,7 +1658,10 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                 "meta_bytes": docs_map.meta_bytes,
                 "meta_sha256": docs_map.meta_sha256,
                 "doc_count": docs_map.doc_count,
-                "corpus_bytes": docs_map.text_len,
+                "map_doc_count": docs_map.map_doc_count,
+                "corpus_bytes": docs_map.map_corpus_bytes,
+                "map_corpus_bytes": docs_map.map_corpus_bytes,
+                "text_len": docs_map.text_len,
                 "policy": docs_map.policy,
                 "policy_id": policy_id,
                 "last_partial_tail": docs_map.last_partial_tail,
@@ -1606,7 +1698,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                 "separator_count": docs_map.doc_count,
                 "global_terminator_count": 1,
                 "separator_byte": 30,
-                "last_partial_tail": true,
+                "last_partial_tail": docs_map.last_partial_tail,
             },
             "token_id_stream_sha256_recomputed": direct_stream_sha.clone().unwrap_or_default(),
             "token_counts_sha256_recomputed": direct_counts_sha.clone().unwrap_or_default(),
@@ -1728,8 +1820,15 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         );
     }
     if builtin_opt.is_some() {
-        for (label, path, bytes_pre, sha_pre) in &direct_input_pre {
-            let (bytes_post, sha_post) = sha256_file(Path::new(path))?;
+        for (label, path, bytes_pre, sha_pre, prefix_bytes) in &direct_input_pre {
+            let (bytes_post, sha_post) = match prefix_bytes {
+                Some(n) => sha256_file_prefix(Path::new(path), *n).map_err(|e| {
+                    anyhow!(
+                        "TOKEN_INDEX_INPUT_MUTATED: bound direct input {label} {path} changed/truncated during the build: {e}"
+                    )
+                })?,
+                None => sha256_file(Path::new(path))?,
+            };
             ensure!(
                 *bytes_pre == bytes_post && *sha_pre == sha_post,
                 "TOKEN_INDEX_INPUT_MUTATED: bound direct input {label} {path} changed during the build (pre {}/{bytes_pre}B, post {}/{bytes_post}B)",
@@ -1844,6 +1943,8 @@ mod tests {
             meta_bytes: None,
             meta_sha256: None,
             policy: "xsep_v1_flags1_last_partial_tail".to_string(),
+            map_doc_count: lens.len() as u64,
+            map_corpus_bytes: bytes.len() as u64,
             doc_count: lens.len() as u64,
             text_len: bytes.len() as u64,
             content_start: starts,
@@ -2209,6 +2310,32 @@ mod tests {
         ];
         let e = parse_args(&cross).err().unwrap().to_string();
         assert!(e.contains("TOKEN_INDEX_INPUT_MODE_REQUIRED"), "{e}");
+        let builtin_limit = vec![
+            "--input-mode".to_string(),
+            "builtin-tokenizer".to_string(),
+            "--tokenizer".to_string(),
+            "/tmp/t.json".to_string(),
+            "--tokenizer-config".to_string(),
+            "/tmp/c.json".to_string(),
+            "--corpus".to_string(),
+            "/tmp/raw".to_string(),
+            "--docs-map".to_string(),
+            "/tmp/map".to_string(),
+            "--limit-bytes".to_string(),
+            "123".to_string(),
+            "-o".to_string(),
+            "/tmp/o.xstk2".to_string(),
+        ];
+        let parsed = parse_args(&builtin_limit).unwrap().unwrap();
+        assert_eq!(parsed.limit_bytes, Some(123));
+        let mut zero_limit = builtin_limit.clone();
+        zero_limit[11] = "0".to_string();
+        let e = parse_args(&zero_limit).err().unwrap().to_string();
+        assert!(e.contains("TOKEN_INDEX_LIMIT_BYTES_REFUSED"), "{e}");
+        let mut tier1_limit = base.clone();
+        tier1_limit.extend(["--limit-bytes".to_string(), "123".to_string()]);
+        let e = parse_args(&tier1_limit).err().unwrap().to_string();
+        assert!(e.contains("TOKEN_INDEX_LIMIT_BYTES_REFUSED"), "{e}");
         let cross_a = vec![
             "--input-mode".to_string(),
             "builtin-tokenizer".to_string(),

@@ -50,7 +50,8 @@ TERM/query aggregation) is removed; historical receipts remain untouched.
 ## 2. Product CLI and gates
 
 - `xsa token-build` (modes: `tier1-sidecar`, `builtin-tokenizer` sidecar-free
-  default, optional `--validate-against-tier1`) builds one global XSTK2 v2
+  default with optional `--limit-bytes N` over a covering docs map, optional
+  `--validate-against-tier1`) builds one global XSTK2 v2
   file with atomic `.partial` publish and pre/post input no-mutation checks.
   `--exec-range-ranks N` is a declared execution-only build credit; outputs
   are range-size invariant.

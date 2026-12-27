@@ -78,6 +78,8 @@ pub const REFUSAL_TIER1_REFERENCE_REQUIRED: &str = "TOKEN_INDEX_TIER1_REFERENCE_
 pub const REFUSAL_NONLOCAL_INPUT_REFUSED: &str = "TOKEN_INDEX_NONLOCAL_INPUT_REFUSED";
 pub const REFUSAL_RAW_CORPUS_REQUIRED: &str = "TOKEN_INDEX_RAW_CORPUS_REQUIRED";
 pub const REFUSAL_DOCS_MAP_REQUIRED: &str = "TOKEN_INDEX_DOCS_MAP_REQUIRED";
+pub const REFUSAL_LIMIT_BYTES_REFUSED: &str = "TOKEN_INDEX_LIMIT_BYTES_REFUSED";
+pub const REFUSAL_DOCS_MAP_COVERAGE_REFUSED: &str = "TOKEN_INDEX_DOCS_MAP_COVERAGE_REFUSED";
 
 const SOURCE_TEXT: &str = include_str!("token_tokenizer.rs");
 const SCHEMA_EVIDENCE: &str = "w78b-builtin-tokenizer-mode-a-evidence-v1";
@@ -1485,6 +1487,7 @@ impl Default for GlobalSequenceBuilder {
 /// optional XPM1 `meta.bin` under the declared A3/A10 framing policy. Doc
 /// intervals come only from the declared map; framing bytes are validated at
 /// every non-last content end and never inferred from content bytes.
+#[derive(Debug)]
 pub struct DirectDocsMap {
     pub seps_path: String,
     pub seps_bytes: u64,
@@ -1493,7 +1496,13 @@ pub struct DirectDocsMap {
     pub meta_bytes: Option<u64>,
     pub meta_sha256: Option<String>,
     pub policy: String,
+    /// Full declared map document count (XSEP/XPM1 header).
+    pub map_doc_count: u64,
+    /// Full declared map corpus extent (XSEP/XPM1 header bytes).
+    pub map_corpus_bytes: u64,
+    /// Indexed prefix document count (`start < text_len` for a limited open).
     pub doc_count: u64,
+    /// Indexed prefix byte extent: `--limit-bytes N`, or the exact raw length.
     pub text_len: u64,
     pub content_start: Vec<u64>,
     pub content_end: Vec<u64>,
@@ -1510,8 +1519,25 @@ fn xsep_u64(b: &[u8], o: usize) -> u64 {
 
 impl DirectDocsMap {
     /// Open a `--docs-map DIR` (must contain `seps.bin`; optional `meta.bin`
-    /// selects the A10 XPM1 policy, its absence selects the A3 policy).
+    /// selects the A10 XPM1 policy, its absence selects the A3 policy). This
+    /// exact open requires the map's declared corpus extent to equal the raw
+    /// file length.
     pub fn open(raw_path: &Path, docs_map_dir: &Path) -> Result<Self> {
+        Self::open_limited(raw_path, docs_map_dir, None)
+    }
+
+    /// Open with an explicit indexed raw prefix extent `limit`. `None` keeps
+    /// the legacy exact-open contract (`map_corpus_bytes == raw_len`). With
+    /// `Some(N)` the map may cover the prefix (`map_corpus_bytes >= N`) and
+    /// the raw file may be larger (`raw_len >= N`); only documents whose start
+    /// is below `N` are parsed and validated, and no raw byte at or past `N`
+    /// is read. `last_partial_tail` is true iff the last included document's
+    /// declared full content end is at or beyond `N`.
+    pub fn open_limited(
+        raw_path: &Path,
+        docs_map_dir: &Path,
+        limit: Option<u64>,
+    ) -> Result<Self> {
         let dir_meta = std::fs::metadata(docs_map_dir)
             .with_context(|| format!("docs-map: stat {}", docs_map_dir.display()))?;
         if !dir_meta.is_dir() {
@@ -1523,35 +1549,53 @@ impl DirectDocsMap {
         let seps = docs_map_dir.join("seps.bin");
         let meta = docs_map_dir.join("meta.bin");
         let meta_opt = if meta.exists() { Some(meta) } else { None };
-        Self::open_paths(raw_path, &seps, meta_opt.as_deref())
+        Self::open_paths_limited(raw_path, &seps, meta_opt.as_deref(), limit)
     }
 
     pub fn open_paths(raw_path: &Path, seps_path: &Path, meta_path: Option<&Path>) -> Result<Self> {
+        Self::open_paths_limited(raw_path, seps_path, meta_path, None)
+    }
+
+    pub fn open_paths_limited(
+        raw_path: &Path,
+        seps_path: &Path,
+        meta_path: Option<&Path>,
+        limit: Option<u64>,
+    ) -> Result<Self> {
         let raw_path = local_regular_file(raw_path, "raw corpus", REFUSAL_RAW_CORPUS_REQUIRED)?;
         let seps_path = local_regular_file(seps_path, "docs map seps.bin", REFUSAL_DOCS_MAP_REQUIRED)?;
-        let seps_bytes = std::fs::read(&seps_path)
-            .with_context(|| format!("docs-map: read seps {}", seps_path.display()))?;
         let raw_len = std::fs::metadata(&raw_path)
             .with_context(|| format!("raw corpus: stat {}", raw_path.display()))?
             .len();
-        let seps_sha256 = sha256_hex(&seps_bytes);
-        let seps_bytes_len = seps_bytes.len() as u64;
+        let seps_bytes_len = std::fs::metadata(&seps_path)
+            .with_context(|| format!("docs-map: stat seps {}", seps_path.display()))?
+            .len();
+        let seps_file = File::open(&seps_path)
+            .with_context(|| format!("docs-map: open seps {}", seps_path.display()))?;
 
         // ---- XSEP v1 header/shape --------------------------------------
         const XSEP_HEADER: usize = 48;
-        if seps_bytes.len() < XSEP_HEADER || &seps_bytes[..4] != b"XSEP" {
+        let mut seps_header = [0u8; XSEP_HEADER];
+        if seps_bytes_len < XSEP_HEADER as u64 {
             return Err(refuse(
                 REFUSAL_DOCS_MAP_REQUIRED,
                 format!("docs-map seps.bin {} is not an XSEP v1 file", seps_path.display()),
             ));
         }
-        let version = xsep_u32(&seps_bytes, 4);
-        let flags = xsep_u32(&seps_bytes, 8);
-        let stride = u64::from(xsep_u32(&seps_bytes, 12));
-        let doc_count = xsep_u64(&seps_bytes, 16);
-        let corpus_bytes = xsep_u64(&seps_bytes, 24);
-        let anchor_count = xsep_u64(&seps_bytes, 32);
-        let base = xsep_u64(&seps_bytes, 40);
+        read_exact_at(&seps_file, &mut seps_header, 0, "docs map seps.bin header")?;
+        if &seps_header[..4] != b"XSEP" {
+            return Err(refuse(
+                REFUSAL_DOCS_MAP_REQUIRED,
+                format!("docs-map seps.bin {} is not an XSEP v1 file", seps_path.display()),
+            ));
+        }
+        let version = xsep_u32(&seps_header, 4);
+        let flags = xsep_u32(&seps_header, 8);
+        let stride = u64::from(xsep_u32(&seps_header, 12));
+        let doc_count = xsep_u64(&seps_header, 16);
+        let corpus_bytes = xsep_u64(&seps_header, 24);
+        let anchor_count = xsep_u64(&seps_header, 32);
+        let base = xsep_u64(&seps_header, 40);
         ensure!(
             version == 1,
             "{}: unsupported XSEP version {version}",
@@ -1586,11 +1630,35 @@ impl DirectDocsMap {
             "{}: XSEP length {seps_bytes_len} != {need}",
             REFUSAL_DOCS_MAP_REQUIRED
         );
-        ensure!(
-            corpus_bytes == raw_len,
-            "{}: docs-map corpus_bytes {corpus_bytes} != raw corpus bytes {raw_len}",
-            REFUSAL_DOCS_MAP_REQUIRED
-        );
+        let text_len = match limit {
+            Some(n) => {
+                ensure!(
+                    n >= 1 && n <= (1u64 << 43) - 1,
+                    "{}: --limit-bytes {n} outside 1..={}",
+                    REFUSAL_LIMIT_BYTES_REFUSED,
+                    (1u64 << 43) - 1
+                );
+                ensure!(
+                    n <= raw_len,
+                    "{}: --limit-bytes {n} exceeds raw corpus bytes {raw_len}",
+                    REFUSAL_LIMIT_BYTES_REFUSED
+                );
+                ensure!(
+                    corpus_bytes >= n,
+                    "{}: docs-map corpus_bytes {corpus_bytes} < requested prefix {n}; a map covering the prefix is required",
+                    REFUSAL_DOCS_MAP_COVERAGE_REFUSED
+                );
+                n
+            }
+            None => {
+                ensure!(
+                    corpus_bytes == raw_len,
+                    "{}: docs-map corpus_bytes {corpus_bytes} != raw corpus bytes {raw_len}",
+                    REFUSAL_DOCS_MAP_REQUIRED
+                );
+                raw_len
+            }
+        };
         ensure!(
             base == 0,
             "{}: XSEP base={base} (first document must start at offset 0)",
@@ -1599,11 +1667,26 @@ impl DirectDocsMap {
 
         let n = usize::try_from(doc_count)
             .map_err(|_| refuse(REFUSAL_DOCS_MAP_REQUIRED, "doc_count does not fit usize"))?;
-        let mut starts: Vec<u64> = Vec::with_capacity(n);
+        let deltas_off = XSEP_HEADER as u64;
+        let anchors_off = deltas_off
+            .checked_add(
+                4u64.checked_mul(doc_count)
+                    .ok_or_else(|| anyhow!("XSEP size overflow"))?,
+            )
+            .ok_or_else(|| anyhow!("XSEP size overflow"))?;
+        let mut starts: Vec<u64> = Vec::new();
+        let mut next_start: Option<u64> = None;
         let mut cur = base;
         let mut prev: Option<u64> = None;
         for i in 0..n {
-            let delta = u64::from(xsep_u32(&seps_bytes, XSEP_HEADER + 4 * i));
+            let mut db = [0u8; 4];
+            read_exact_at(
+                &seps_file,
+                &mut db,
+                deltas_off + 4u64 * (i as u64),
+                "docs map seps.bin delta",
+            )?;
+            let delta = u64::from(u32::from_le_bytes(db));
             if i > 0 {
                 ensure!(
                     delta > 0,
@@ -1614,10 +1697,10 @@ impl DirectDocsMap {
             cur = cur
                 .checked_add(delta)
                 .ok_or_else(|| refuse(REFUSAL_DOCS_MAP_REQUIRED, "XSEP start overflow"))?;
-            let last = i + 1 == n;
+            let last_map = i + 1 == n;
             ensure!(
-                cur < raw_len || (last && cur == raw_len),
-                "{}: XSEP doc {i} start {cur} outside raw corpus {raw_len}",
+                cur < corpus_bytes || (last_map && cur == corpus_bytes),
+                "{}: XSEP doc {i} start {cur} outside map corpus {corpus_bytes}",
                 REFUSAL_DOCS_MAP_REQUIRED
             );
             if let Some(p) = prev {
@@ -1628,48 +1711,83 @@ impl DirectDocsMap {
                 );
             }
             prev = Some(cur);
-            starts.push(cur);
+            let include = limit.is_none() || cur < text_len;
+            if include {
+                if (i as u64) % stride == 0 {
+                    let j = (i as u64) / stride;
+                    let mut ab = [0u8; 8];
+                    read_exact_at(
+                        &seps_file,
+                        &mut ab,
+                        anchors_off + 8u64 * j,
+                        "docs map seps.bin anchor",
+                    )?;
+                    let anchor = u64::from_le_bytes(ab);
+                    ensure!(
+                        anchor == cur,
+                        "{}: XSEP anchor {j} says {anchor}, delta stream {cur}",
+                        REFUSAL_DOCS_MAP_REQUIRED
+                    );
+                }
+                starts.push(cur);
+            } else {
+                next_start = Some(cur);
+                break;
+            }
         }
-        let anchors_off = XSEP_HEADER + 4 * n;
-        for j in 0..anchor_count as usize {
-            let anchor = xsep_u64(&seps_bytes, anchors_off + 8 * j);
-            ensure!(
-                anchor == starts[j * stride as usize],
-                "{}: XSEP anchor {j} says {anchor}, delta stream {}",
-                REFUSAL_DOCS_MAP_REQUIRED,
-                starts[j * stride as usize]
-            );
-        }
+        ensure!(
+            !starts.is_empty(),
+            "{}: docs map admits no document below prefix {text_len}",
+            REFUSAL_DOCS_MAP_REQUIRED
+        );
+        let included = starts.len();
+        let (hashed_seps_bytes, seps_sha256) =
+            sha256_file(&seps_path, "docs map seps.bin")?;
+        ensure!(
+            hashed_seps_bytes == seps_bytes_len,
+            "{}: seps.bin size changed while opening (stat {seps_bytes_len}, read {hashed_seps_bytes})",
+            REFUSAL_DOCS_MAP_REQUIRED
+        );
 
         let raw_file = File::open(&raw_path)
             .with_context(|| format!("raw corpus: open {}", raw_path.display()))?;
-        let mut content_end: Vec<u64> = Vec::with_capacity(n);
+        let mut full_end: Vec<u64> = Vec::with_capacity(included);
         let meta_opt: Option<(String, u64, String)>;
         let policy: String;
-        let separator_count: u64;
-        let last_partial_tail = true;
 
         if let Some(meta_path_in) = meta_path {
-            let meta_path_str = local_regular_file(meta_path_in, "docs map meta.bin", REFUSAL_DOCS_MAP_REQUIRED)?;
-            let meta_bytes_vec = std::fs::read(&meta_path_str)
-                .with_context(|| format!("docs-map: read meta {}", meta_path_str.display()))?;
+            let meta_path_str =
+                local_regular_file(meta_path_in, "docs map meta.bin", REFUSAL_DOCS_MAP_REQUIRED)?;
+            let meta_bytes_len = std::fs::metadata(&meta_path_str)
+                .with_context(|| format!("docs-map: stat meta {}", meta_path_str.display()))?
+                .len();
+            let meta_file = File::open(&meta_path_str)
+                .with_context(|| format!("docs-map: open meta {}", meta_path_str.display()))?;
             const XPM1_HEADER: usize = 68;
             const XPM1_ROW: usize = 34;
-            if meta_bytes_vec.len() < XPM1_HEADER || &meta_bytes_vec[..4] != b"XPM1" {
+            if meta_bytes_len < XPM1_HEADER as u64 {
                 return Err(refuse(
                     REFUSAL_DOCS_MAP_REQUIRED,
                     format!("docs-map meta.bin {} is not an XPM1 v1 file", meta_path_str.display()),
                 ));
             }
-            let m_ver = xsep_u32(&meta_bytes_vec, 4);
-            let m_docs = xsep_u64(&meta_bytes_vec, 8);
-            let m_corpus = xsep_u64(&meta_bytes_vec, 16);
-            let m_shards = xsep_u64(&meta_bytes_vec, 24);
-            let m_names = xsep_u64(&meta_bytes_vec, 32);
-            let name_payload = xsep_u64(&meta_bytes_vec, 40);
-            let shard_payload = xsep_u64(&meta_bytes_vec, 48);
-            let row_bytes = xsep_u32(&meta_bytes_vec, 56);
-            let partial_tail = xsep_u64(&meta_bytes_vec, 60) != 0;
+            let mut mh = [0u8; XPM1_HEADER];
+            read_exact_at(&meta_file, &mut mh, 0, "docs map meta.bin header")?;
+            if &mh[..4] != b"XPM1" {
+                return Err(refuse(
+                    REFUSAL_DOCS_MAP_REQUIRED,
+                    format!("docs-map meta.bin {} is not an XPM1 v1 file", meta_path_str.display()),
+                ));
+            }
+            let m_ver = xsep_u32(&mh, 4);
+            let m_docs = xsep_u64(&mh, 8);
+            let m_corpus = xsep_u64(&mh, 16);
+            let m_shards = xsep_u64(&mh, 24);
+            let m_names = xsep_u64(&mh, 32);
+            let name_payload = xsep_u64(&mh, 40);
+            let shard_payload = xsep_u64(&mh, 48);
+            let row_bytes = xsep_u32(&mh, 56);
+            let partial_tail = xsep_u64(&mh, 60) != 0;
             ensure!(
                 m_ver == 1,
                 "{}: unsupported XPM1 version {m_ver}",
@@ -1681,8 +1799,8 @@ impl DirectDocsMap {
                 REFUSAL_DOCS_MAP_REQUIRED
             );
             ensure!(
-                m_corpus == raw_len && m_corpus == corpus_bytes,
-                "{}: XPM1 corpus_bytes {m_corpus} != raw {raw_len}",
+                m_corpus == corpus_bytes,
+                "{}: XPM1 corpus_bytes {m_corpus} != XSEP map corpus {corpus_bytes}",
                 REFUSAL_DOCS_MAP_REQUIRED
             );
             ensure!(
@@ -1690,11 +1808,13 @@ impl DirectDocsMap {
                 "{}: XPM1 row_bytes {row_bytes} != {XPM1_ROW}",
                 REFUSAL_DOCS_MAP_REQUIRED
             );
-            ensure!(
-                partial_tail,
-                "{}: XPM1 partial_tail must be true for the A10 policy",
-                REFUSAL_DOCS_MAP_REQUIRED
-            );
+            if limit.is_none() {
+                ensure!(
+                    partial_tail,
+                    "{}: XPM1 partial_tail must be true for the A10 exact policy",
+                    REFUSAL_DOCS_MAP_REQUIRED
+                );
+            }
             let rows_off = (XPM1_HEADER as u64)
                 .checked_add(name_payload)
                 .and_then(|x| x.checked_add(6u64.checked_mul(m_names)?))
@@ -1702,18 +1822,34 @@ impl DirectDocsMap {
                 .and_then(|x| x.checked_add(6u64.checked_mul(m_shards)?))
                 .ok_or_else(|| refuse(REFUSAL_DOCS_MAP_REQUIRED, "XPM1 offset overflow"))?;
             let expect_len = rows_off
-                .checked_add((XPM1_ROW as u64).checked_mul(m_docs).ok_or_else(|| anyhow!("XPM1 size overflow"))?)
+                .checked_add(
+                    (XPM1_ROW as u64)
+                        .checked_mul(m_docs)
+                        .ok_or_else(|| anyhow!("XPM1 size overflow"))?,
+                )
                 .ok_or_else(|| anyhow!("XPM1 size overflow"))?;
             ensure!(
-                meta_bytes_vec.len() as u64 == expect_len,
-                "{}: XPM1 length {} != {expect_len}",
-                REFUSAL_DOCS_MAP_REQUIRED,
-                meta_bytes_vec.len()
+                meta_bytes_len == expect_len,
+                "{}: XPM1 length {meta_bytes_len} != {expect_len}",
+                REFUSAL_DOCS_MAP_REQUIRED
             );
-            for i in 0..n {
-                let row = rows_off as usize + XPM1_ROW * i;
-                let off = xsep_u64(&meta_bytes_vec, row);
-                let len = xsep_u64(&meta_bytes_vec, row + 8);
+            let (hashed_meta_bytes, meta_sha256) =
+                sha256_file(&meta_path_str, "docs map meta.bin")?;
+            ensure!(
+                hashed_meta_bytes == meta_bytes_len,
+                "{}: meta.bin size changed while opening (stat {meta_bytes_len}, read {hashed_meta_bytes})",
+                REFUSAL_DOCS_MAP_REQUIRED
+            );
+            for i in 0..included {
+                let mut row = [0u8; XPM1_ROW];
+                read_exact_at(
+                    &meta_file,
+                    &mut row,
+                    rows_off + (XPM1_ROW as u64) * (i as u64),
+                    "docs map meta.bin row",
+                )?;
+                let off = xsep_u64(&row, 0);
+                let len = xsep_u64(&row, 8);
                 ensure!(
                     off == starts[i],
                     "{}: XPM1 row {i} offset {off} != XSEP start {}",
@@ -1723,38 +1859,54 @@ impl DirectDocsMap {
                 let end = off
                     .checked_add(len)
                     .ok_or_else(|| refuse(REFUSAL_DOCS_MAP_REQUIRED, "XPM1 content_end overflow"))?;
-                if i + 1 < n {
+                if i + 1 < included {
                     ensure!(
-                        end
-                            .checked_add(1)
+                        end.checked_add(1)
                             .ok_or_else(|| refuse(REFUSAL_DOCS_MAP_REQUIRED, "XPM1 framing overflow"))?
                             == starts[i + 1],
                         "{}: XPM1 doc {i} end {end} + 1 != next start {}",
                         REFUSAL_DOCS_MAP_REQUIRED,
                         starts[i + 1]
                     );
+                } else if let Some(ns) = next_start {
+                    ensure!(
+                        end.checked_add(1)
+                            .ok_or_else(|| refuse(REFUSAL_DOCS_MAP_REQUIRED, "XPM1 framing overflow"))?
+                            == ns,
+                        "{}: XPM1 doc {i} end {end} + 1 != next start {ns}",
+                        REFUSAL_DOCS_MAP_REQUIRED
+                    );
+                } else if partial_tail {
+                    ensure!(
+                        end == corpus_bytes,
+                        "{}: XPM1 last doc end {end} != map corpus bytes {corpus_bytes}",
+                        REFUSAL_DOCS_MAP_REQUIRED
+                    );
                 } else {
                     ensure!(
-                        end == raw_len,
-                        "{}: XPM1 last doc end {end} != raw corpus bytes {raw_len}",
+                        end.checked_add(1)
+                            .ok_or_else(|| refuse(REFUSAL_DOCS_MAP_REQUIRED, "XPM1 framing overflow"))?
+                            == corpus_bytes,
+                        "{}: XPM1 last doc end {end} + 1 != map corpus bytes {corpus_bytes}",
                         REFUSAL_DOCS_MAP_REQUIRED
                     );
                 }
-                content_end.push(end);
+                full_end.push(end);
             }
             policy = A10_POLICY.to_string();
-            separator_count = doc_count - 1;
             meta_opt = Some((
                 meta_path_str.to_string_lossy().into_owned(),
-                meta_bytes_vec.len() as u64,
-                sha256_hex(&meta_bytes_vec),
+                meta_bytes_len,
+                meta_sha256,
             ));
         } else {
-            for i in 0..n {
-                let end = if i + 1 < n {
+            for i in 0..included {
+                let end = if i + 1 < included {
                     starts[i + 1] - 1
+                } else if let Some(ns) = next_start {
+                    ns - 1
                 } else {
-                    raw_len
+                    corpus_bytes
                 };
                 ensure!(
                     end >= starts[i],
@@ -1762,30 +1914,41 @@ impl DirectDocsMap {
                     REFUSAL_DOCS_MAP_REQUIRED,
                     starts[i]
                 );
-                if i + 1 < n {
+                if i + 1 < included {
                     ensure!(
                         end + 1 == starts[i + 1],
                         "{}: A3 doc {i} tiling mismatch",
                         REFUSAL_DOCS_MAP_REQUIRED
                     );
+                } else if next_start.is_some() {
+                    ensure!(
+                        end + 1 == next_start.unwrap(),
+                        "{}: A3 doc {i} tiling mismatch",
+                        REFUSAL_DOCS_MAP_REQUIRED
+                    );
                 } else {
                     ensure!(
-                        end == raw_len,
-                        "{}: A3 last doc end {end} != raw corpus bytes {raw_len}",
+                        end == corpus_bytes,
+                        "{}: A3 last doc end {end} != map corpus bytes {corpus_bytes}",
                         REFUSAL_DOCS_MAP_REQUIRED
                     );
                 }
-                content_end.push(end);
+                full_end.push(end);
             }
             policy = A3_POLICY.to_string();
-            separator_count = doc_count - 1;
             meta_opt = None;
         }
 
-        // Validate declared framing bytes at every non-last content end.
+        let last_partial_tail = full_end[included - 1] >= text_len;
+        let content_end: Vec<u64> = full_end
+            .into_iter()
+            .map(|end| end.min(text_len))
+            .collect();
+
+        // Validate declared framing bytes only inside the indexed prefix.
         let mut one = [0u8; 1];
-        for i in 0..n {
-            if i + 1 < n {
+        for i in 0..included {
+            if content_end[i] < text_len {
                 read_exact_at(
                     &raw_file,
                     &mut one,
@@ -1814,11 +1977,13 @@ impl DirectDocsMap {
             meta_bytes,
             meta_sha256,
             policy,
-            doc_count,
-            text_len: raw_len,
+            map_doc_count: doc_count,
+            map_corpus_bytes: corpus_bytes,
+            doc_count: included as u64,
+            text_len,
             content_start: starts,
             content_end,
-            separator_count,
+            separator_count: (included as u64).saturating_sub(1),
             last_partial_tail,
         })
     }
@@ -3885,5 +4050,179 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(e.contains(REFUSAL_TOKENIZER_POLICY_REFUSED), "{e}");
+    }
+
+    fn xsep_bytes(starts: &[u64], corpus_bytes: u64) -> Vec<u8> {
+        let doc_count = starts.len() as u64;
+        let anchor_count = doc_count.div_ceil(64);
+        let mut out = Vec::new();
+        out.extend_from_slice(b"XSEP");
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&64u32.to_le_bytes());
+        out.extend_from_slice(&doc_count.to_le_bytes());
+        out.extend_from_slice(&corpus_bytes.to_le_bytes());
+        out.extend_from_slice(&anchor_count.to_le_bytes());
+        out.extend_from_slice(&0u64.to_le_bytes());
+        let mut prev = 0u64;
+        for &s in starts {
+            out.extend_from_slice(&((s - prev) as u32).to_le_bytes());
+            prev = s;
+        }
+        for &s in starts.iter().step_by(64) {
+            out.extend_from_slice(&s.to_le_bytes());
+        }
+        out
+    }
+
+    fn xpm1_bytes(rows: &[(u64, u64)], corpus_bytes: u64, partial_tail: bool) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend_from_slice(b"XPM1");
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&(rows.len() as u64).to_le_bytes());
+        out.extend_from_slice(&corpus_bytes.to_le_bytes());
+        out.extend_from_slice(&0u64.to_le_bytes()); // shard_count
+        out.extend_from_slice(&0u64.to_le_bytes()); // name_count
+        out.extend_from_slice(&0u64.to_le_bytes()); // name_payload
+        out.extend_from_slice(&0u64.to_le_bytes()); // shard_payload
+        out.extend_from_slice(&34u32.to_le_bytes());
+        out.extend_from_slice(&u64::from(partial_tail).to_le_bytes());
+        for &(off, len) in rows {
+            out.extend_from_slice(&off.to_le_bytes());
+            out.extend_from_slice(&len.to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(&0u32.to_le_bytes());
+            out.extend_from_slice(&0u64.to_le_bytes());
+            out.extend_from_slice(&0u32.to_le_bytes());
+        }
+        out
+    }
+
+    fn prefix_fixture(with_meta: bool, partial_tail: bool) -> (tempfile::TempDir, PathBuf, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let raw = dir.path().join("raw");
+        let mut bytes = Vec::new();
+        let docs = [b"aaaaa".as_slice(), b"bbbbbbbb", b"ccc", b"dddddd"];
+        let mut starts = Vec::new();
+        let mut rows = Vec::new();
+        for (i, d) in docs.iter().enumerate() {
+            starts.push(bytes.len() as u64);
+            let off = bytes.len() as u64;
+            bytes.extend_from_slice(d);
+            rows.push((off, d.len() as u64));
+            if i + 1 < docs.len() || partial_tail {
+                if i + 1 < docs.len() {
+                    bytes.push(SEPARATOR_BYTE);
+                }
+            }
+        }
+        // The full pile-style map owns a separator after every document.
+        if !partial_tail {
+            bytes.push(SEPARATOR_BYTE);
+        }
+        std::fs::write(&raw, &bytes).unwrap();
+        let map = dir.path().join("map");
+        std::fs::create_dir_all(&map).unwrap();
+        std::fs::write(map.join("seps.bin"), xsep_bytes(&starts, bytes.len() as u64)).unwrap();
+        if with_meta {
+            std::fs::write(
+                map.join("meta.bin"),
+                xpm1_bytes(&rows, bytes.len() as u64, partial_tail),
+            )
+            .unwrap();
+        }
+        (dir, raw, map)
+    }
+
+    #[test]
+    fn direct_docs_map_limited_prefix_contract_and_refusals() {
+        let (_dir, raw, map) = prefix_fixture(true, false);
+        // N cuts inside doc 1 ([6,14)): start<10 => docs 0 and 1; end=10.
+        let m = DirectDocsMap::open_limited(&raw, &map, Some(10)).unwrap();
+        assert_eq!(m.map_doc_count, 4);
+        assert_eq!(m.map_corpus_bytes, 26);
+        assert_eq!(m.doc_count, 2);
+        assert_eq!(m.text_len, 10);
+        assert_eq!(m.content_start, vec![0, 6]);
+        assert_eq!(m.content_end, vec![5, 10]);
+        assert!(m.last_partial_tail);
+        // N == next doc start: doc 0 complete and owns the 0x1E at 5.
+        let m = DirectDocsMap::open_limited(&raw, &map, Some(6)).unwrap();
+        assert_eq!(m.doc_count, 1);
+        assert_eq!(m.content_end, vec![5]);
+        assert!(!m.last_partial_tail);
+        // N == doc 0 text end: the separator at 5 is outside the prefix.
+        let m = DirectDocsMap::open_limited(&raw, &map, Some(5)).unwrap();
+        assert_eq!(m.doc_count, 1);
+        assert_eq!(m.content_end, vec![5]);
+        assert!(m.last_partial_tail);
+        // Exact full corpus with a partial_tail=false XPM1 map is accepted
+        // only through the limited open.
+        let m = DirectDocsMap::open_limited(&raw, &map, Some(26)).unwrap();
+        assert_eq!(m.doc_count, 4);
+        assert_eq!(m.content_end, vec![5, 14, 18, 25]);
+        assert!(!m.last_partial_tail);
+        assert!(DirectDocsMap::open(&raw, &map).is_err());
+
+        let e = DirectDocsMap::open_limited(&raw, &map, Some(0)).unwrap_err().to_string();
+        assert!(e.contains(REFUSAL_LIMIT_BYTES_REFUSED), "{e}");
+        let e = DirectDocsMap::open_limited(&raw, &map, Some(27)).unwrap_err().to_string();
+        assert!(e.contains(REFUSAL_LIMIT_BYTES_REFUSED), "{e}");
+
+        // A map covering less than the requested prefix refuses by name.
+        let short = _dir.path().join("short_map");
+        std::fs::create_dir_all(&short).unwrap();
+        std::fs::write(short.join("seps.bin"), xsep_bytes(&[0, 6], 15)).unwrap();
+        let e = DirectDocsMap::open_limited(&raw, &short, Some(20)).unwrap_err().to_string();
+        assert!(e.contains(REFUSAL_DOCS_MAP_COVERAGE_REFUSED), "{e}");
+    }
+
+    #[test]
+    fn direct_docs_map_a3_covering_prefix_and_no_read_past_n() {
+        let (dir, raw, map) = prefix_fixture(false, false);
+        let m = DirectDocsMap::open_limited(&raw, &map, Some(15)).unwrap();
+        assert_eq!(m.doc_count, 2);
+        assert_eq!(m.content_end, vec![5, 14]);
+        assert!(!m.last_partial_tail);
+        let m = DirectDocsMap::open_limited(&raw, &map, Some(16)).unwrap();
+        assert_eq!(m.doc_count, 3);
+        assert_eq!(m.content_end, vec![5, 14, 16]);
+        assert!(m.last_partial_tail);
+        let m = DirectDocsMap::open_limited(&raw, &map, Some(26)).unwrap();
+        assert_eq!(m.doc_count, 4);
+        assert_eq!(m.content_end, vec![5, 14, 18, 26]);
+        assert!(m.last_partial_tail);
+
+        // Corrupt the framing byte at offset 5: N=5 never reads it, N=6 must fail.
+        let mut bytes = std::fs::read(&raw).unwrap();
+        bytes[5] = 0x00;
+        std::fs::write(&raw, &bytes).unwrap();
+        assert!(DirectDocsMap::open_limited(&raw, &map, Some(5)).is_ok());
+        let e = DirectDocsMap::open_limited(&raw, &map, Some(6)).unwrap_err().to_string();
+        assert!(e.contains(REFUSAL_TOKENIZER_POLICY_REFUSED), "{e}");
+
+        // Corrupt a meta row beyond N: only included rows are inspected.
+        let (_d2, raw2, map2) = prefix_fixture(true, false);
+        let mpath = map2.join("meta.bin");
+        let mut meta = std::fs::read(&mpath).unwrap();
+        let row2 = 68 + 34 * 2;
+        meta[row2..row2 + 8].copy_from_slice(&999u64.to_le_bytes());
+        std::fs::write(&mpath, &meta).unwrap();
+        let m = DirectDocsMap::open_limited(&raw2, &map2, Some(10)).unwrap();
+        assert_eq!(m.doc_count, 2);
+        assert!(DirectDocsMap::open_limited(&raw2, &map2, Some(16)).is_err());
+        drop(dir);
+    }
+
+    #[test]
+    fn direct_docs_map_legacy_exact_open_unchanged() {
+        let (_dir, raw, map) = prefix_fixture(true, true);
+        let m = DirectDocsMap::open(&raw, &map).unwrap();
+        assert_eq!(m.doc_count, 4);
+        assert_eq!(m.text_len, 25);
+        assert_eq!(m.content_start, vec![0, 6, 15, 19]);
+        assert_eq!(m.content_end, vec![5, 14, 18, 25]);
+        assert!(m.last_partial_tail);
+        assert_eq!(m.separator_count, 3);
     }
 }

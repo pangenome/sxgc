@@ -16,8 +16,8 @@
 use crate::docstarts::{DocStarts, M15};
 use crate::qlite::{Index, Reader};
 use crate::tier1::{Tier1, Tier1Status};
-use crate::token_build::{ensure_local_path, load_manifest_json, manifest_bound_path};
-use crate::xstk2::{Xstk2DocRow, Xstk2Index, Xstk2Occurrence};
+use crate::token_build::{ensure_local_path, load_manifest_json, manifest_bound_path, sha256_file_prefix};
+use crate::xstk2::{bytes32_to_hex, Xstk2DocRow, Xstk2Index, Xstk2Occurrence};
 use crate::token_tokenizer::{validate_content_token_ids, BuiltinTokenizer, DirectDocsMap, TokenizedDocument};
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use rayon::prelude::*;
@@ -100,25 +100,6 @@ fn sha256_hex(bytes: &[u8]) -> String {
         out.push_str(&format!("{b:02x}"));
     }
     out
-}
-
-fn sha256_file_hex(path: &std::path::Path) -> Result<String> {
-    let mut f = File::open(path).with_context(|| format!("token-view: open {}", path.display()))?;
-    let mut h = Sha256::new();
-    let mut buf = vec![0u8; 1 << 20];
-    loop {
-        let n = std::io::Read::read(&mut f, &mut buf)?;
-        if n == 0 {
-            break;
-        }
-        h.update(&buf[..n]);
-    }
-    let digest = h.finalize();
-    let mut out = String::with_capacity(64);
-    for b in digest {
-        out.push_str(&format!("{b:02x}"));
-    }
-    Ok(out)
 }
 
 struct TokenizerVocab {
@@ -983,6 +964,7 @@ impl SpanDocCache {
 struct DirectSpanMapper {
     raw_file: File,
     raw_path: String,
+    raw_extent: u64,
     docs_map: DirectDocsMap,
     tokenizer: BuiltinTokenizer,
     cache: SpanDocCache,
@@ -1044,16 +1026,65 @@ impl DirectSpanMapper {
             raw_canon.display()
         );
         let raw_meta = std::fs::metadata(&raw_canon)?;
-        let raw_bytes = raw_meta.len();
-        let raw_sha = sha256_file_hex(&raw_canon)?;
+        let raw_file_bytes = raw_meta.len();
+        let want_raw_bytes = raw_obj
+            .get("bytes")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: raw_corpus.bytes missing"))?;
+        let prefix_bound = raw_obj.get("prefix_bytes").and_then(Value::as_u64);
+        let file_field = raw_obj.get("file_bytes").and_then(Value::as_u64);
+        let raw_extent = match prefix_bound {
+            Some(pb) => {
+                ensure!(
+                    pb == want_raw_bytes,
+                    "TOKEN_INDEX_IDENTITY_MISMATCH: raw_corpus.prefix_bytes {pb} != raw_corpus.bytes {want_raw_bytes}"
+                );
+                match file_field {
+                    Some(fb) if fb == pb => ensure!(
+                        raw_file_bytes == fb,
+                        "TOKEN_INDEX_IDENTITY_MISMATCH: raw corpus {} bytes {raw_file_bytes} != bound file_bytes {fb}",
+                        raw_canon.display()
+                    ),
+                    Some(fb) => {
+                        ensure!(
+                            fb >= pb,
+                            "TOKEN_INDEX_IDENTITY_MISMATCH: raw_corpus.file_bytes {fb} < prefix_bytes {pb}"
+                        );
+                        ensure!(
+                            raw_file_bytes >= pb,
+                            "TOKEN_INDEX_IDENTITY_MISMATCH: raw corpus {} bytes {raw_file_bytes} < bound prefix_bytes {pb}",
+                            raw_canon.display()
+                        );
+                    }
+                    None => ensure!(
+                        raw_file_bytes >= pb,
+                        "TOKEN_INDEX_IDENTITY_MISMATCH: raw corpus {} bytes {raw_file_bytes} < bound prefix_bytes {pb}",
+                        raw_canon.display()
+                    ),
+                }
+                pb
+            }
+            None => {
+                ensure!(
+                    raw_file_bytes == want_raw_bytes,
+                    "TOKEN_INDEX_IDENTITY_MISMATCH: raw corpus {} bytes {raw_file_bytes} disagrees with direct binding bytes {want_raw_bytes}",
+                    raw_canon.display()
+                );
+                want_raw_bytes
+            }
+        };
         let want_raw_sha = raw_obj
             .get("sha256")
             .and_then(Value::as_str)
             .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: raw_corpus.sha256 missing"))?;
         ensure!(
-            raw_sha == want_raw_sha
-                && raw_obj.get("bytes").and_then(Value::as_u64) == Some(raw_bytes),
-            "TOKEN_INDEX_IDENTITY_MISMATCH: raw corpus {} bytes/sha disagrees with direct binding",
+            want_raw_sha == bytes32_to_hex(&index.header().identity.raw_sha256),
+            "TOKEN_INDEX_IDENTITY_MISMATCH: raw_corpus.sha256 disagrees with header identity raw_sha256"
+        );
+        let raw_sha = bytes32_to_hex(&sha256_file_prefix(&raw_canon, raw_extent)?.1);
+        ensure!(
+            raw_sha == want_raw_sha,
+            "TOKEN_INDEX_IDENTITY_MISMATCH: raw corpus {} extent [0,{raw_extent}) sha256 {raw_sha} disagrees with direct binding {want_raw_sha}",
             raw_canon.display()
         );
 
@@ -1066,6 +1097,7 @@ impl DirectSpanMapper {
             .and_then(Value::as_str)
             .ok_or_else(|| anyhow!("TOKEN_INDEX_DIRECT_BINDING_MISMATCH: docs_map.seps_path missing"))?;
         let meta_path = dm_obj.get("meta_path").and_then(Value::as_str);
+        let map_limit = prefix_bound.map(|_| raw_extent);
         let docs_map = if let Some(d) = docs_map_assert {
             ensure_local_path(d, "--docs-map")?;
             let d_canon = std::fs::canonicalize(d).unwrap_or_else(|_| std::path::PathBuf::from(d));
@@ -1075,10 +1107,15 @@ impl DirectSpanMapper {
                 d_canon.join("seps.bin") == seps_canon,
                 "TOKEN_INDEX_IDENTITY_MISMATCH: --docs-map assertion {d} disagrees with direct binding docs map {seps_path}"
             );
-            DirectDocsMap::open(&raw_canon, &d_canon)?
+            DirectDocsMap::open_limited(&raw_canon, &d_canon, map_limit)?
         } else {
             let meta_p = meta_path.map(std::path::PathBuf::from);
-            DirectDocsMap::open_paths(&raw_canon, std::path::Path::new(seps_path), meta_p.as_deref())?
+            DirectDocsMap::open_paths_limited(
+                &raw_canon,
+                std::path::Path::new(seps_path),
+                meta_p.as_deref(),
+                map_limit,
+            )?
         };
         let want_seps = dm_obj.get("seps_sha256").and_then(Value::as_str).unwrap_or("");
         let want_meta = dm_obj.get("meta_sha256").and_then(Value::as_str);
@@ -1086,10 +1123,37 @@ impl DirectSpanMapper {
             docs_map.seps_sha256 == want_seps
                 && docs_map.meta_sha256.as_deref() == want_meta
                 && docs_map.doc_count == index.header().doc_count
-                && docs_map.text_len == raw_bytes
+                && docs_map.text_len == raw_extent
                 && docs_map.policy == index.manifest().get("policy").and_then(Value::as_str).unwrap_or(""),
-            "TOKEN_INDEX_IDENTITY_MISMATCH: docs map hashes/counts/disagree with direct binding or index"
+            "TOKEN_INDEX_IDENTITY_MISMATCH: docs map hashes/counts disagree with direct binding or index"
         );
+        if let Some(v) = dm_obj.get("map_corpus_bytes").and_then(Value::as_u64) {
+            ensure!(
+                v == docs_map.map_corpus_bytes,
+                "TOKEN_INDEX_IDENTITY_MISMATCH: docs_map.map_corpus_bytes {v} disagrees with opened map corpus {}",
+                docs_map.map_corpus_bytes
+            );
+        }
+        if let Some(v) = dm_obj.get("text_len").and_then(Value::as_u64) {
+            ensure!(
+                v == raw_extent,
+                "TOKEN_INDEX_IDENTITY_MISMATCH: docs_map.text_len {v} disagrees with bound raw extent {raw_extent}"
+            );
+        }
+        if let Some(v) = dm_obj.get("map_doc_count").and_then(Value::as_u64) {
+            ensure!(
+                v == docs_map.map_doc_count,
+                "TOKEN_INDEX_IDENTITY_MISMATCH: docs_map.map_doc_count {v} disagrees with opened map {}",
+                docs_map.map_doc_count
+            );
+        }
+        if let Some(v) = dm_obj.get("last_partial_tail").and_then(Value::as_bool) {
+            ensure!(
+                v == docs_map.last_partial_tail,
+                "TOKEN_INDEX_IDENTITY_MISMATCH: docs_map.last_partial_tail {v} disagrees with opened map {}",
+                docs_map.last_partial_tail
+            );
+        }
 
         let tok = db
             .get("tokenizer")
@@ -1128,6 +1192,7 @@ impl DirectSpanMapper {
         Ok(Self {
             raw_file,
             raw_path: raw_canon.to_string_lossy().into_owned(),
+            raw_extent,
             docs_map,
             tokenizer,
             cache: SpanDocCache::new(SPAN_CACHE_MAX_TOKENS),
@@ -1138,6 +1203,11 @@ impl DirectSpanMapper {
 
     fn read_doc_bytes(&self, start: u64, end: u64) -> Result<Vec<u8>> {
         ensure!(end >= start, "TOKEN_INDEX_QUERY_INCONSISTENT: reversed doc interval");
+        ensure!(
+            end <= self.raw_extent,
+            "TOKEN_INDEX_QUERY_INCONSISTENT: doc interval end {end} beyond bound raw extent {}",
+            self.raw_extent
+        );
         let len = (end - start) as usize;
         let mut buf = vec![0u8; len];
         let mut off = start;
@@ -1171,6 +1241,12 @@ impl DirectSpanMapper {
             .content_end
             .get(di)
             .ok_or_else(|| anyhow!("TOKEN_INDEX_QUERY_INCONSISTENT: doc {} outside docs map", doc_id))?;
+        ensure!(
+            doc_start <= doc_end && doc_end <= self.raw_extent,
+            "TOKEN_INDEX_QUERY_INCONSISTENT: doc {} interval [{doc_start},{doc_end}) outside bound raw extent {}",
+            doc_id,
+            self.raw_extent
+        );
         Ok((doc_start, doc_end))
     }
 
@@ -1284,6 +1360,16 @@ impl DirectSpanMapper {
         idxs: &[usize],
     ) -> DocGroupOutcome {
         let first = idxs[0];
+        if doc_id >= index.header().doc_count {
+            return DocGroupOutcome::Err {
+                at: first,
+                err: anyhow!(
+                    "TOKEN_INDEX_QUERY_INCONSISTENT: doc {} outside index doc_count {}",
+                    doc_id,
+                    index.header().doc_count
+                ),
+            };
+        }
         let doc_row = match index.doc_row(doc_id) {
             Ok(r) => r,
             Err(err) => return DocGroupOutcome::Err { at: first, err },
@@ -2210,6 +2296,63 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(e.contains("direct tokenizer ids at global 101 disagree with pattern"), "{e}");
+    }
+
+    #[test]
+    fn map_occurrence_in_doc_confines_spans_to_prefix_extent() {
+        let tok = TokenizedDocument {
+            ids: vec![7, 8, 9],
+            byte_spans: vec![
+                crate::token_tokenizer::TokenByteSpan { start: 0, end: 2 },
+                crate::token_tokenizer::TokenByteSpan { start: 2, end: 5 },
+                crate::token_tokenizer::TokenByteSpan { start: 5, end: 6 },
+            ],
+        };
+        let row = Xstk2DocRow {
+            token_first_global: 100,
+            token_count: 3,
+            empty: false,
+            content_start: 0,
+            content_end: 0,
+            sep_pos: 0,
+        };
+        let base = Xstk2Occurrence {
+            row: 0,
+            doc_id: 0,
+            token_index_local: 0,
+            token_global_index: 100,
+            next_symbol: 8,
+            end_is_doc_end: false,
+        };
+        // The prefix map truncates this document's content_end at N=1003:
+        // the first token's span ends at 1002 and is inside, the second token's
+        // span ends at 1005 and is refused past the prefix extent.
+        let ok = DirectSpanMapper::map_occurrence_in_doc(&[7u32], &base, &tok, &row, 1000, 1003)
+            .unwrap();
+        assert_eq!(ok, (1000, 1002));
+        let occ8 = Xstk2Occurrence {
+            token_index_local: 1,
+            token_global_index: 101,
+            next_symbol: 9,
+            ..base.clone()
+        };
+        let e = DirectSpanMapper::map_occurrence_in_doc(&[8u32], &occ8, &tok, &row, 1000, 1003)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("outside doc content_end 1003"), "{e}");
+        // A doc-end occurrence on the prefix-truncated final document is
+        // refused because its byte span crosses N=1003.
+        let occ_end = Xstk2Occurrence {
+            token_index_local: 2,
+            token_global_index: 102,
+            next_symbol: SEP_TOKEN,
+            end_is_doc_end: true,
+            ..base
+        };
+        let e = DirectSpanMapper::map_occurrence_in_doc(&[9u32], &occ_end, &tok, &row, 1000, 1003)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("outside doc content_end 1003"), "{e}");
     }
 
     #[test]

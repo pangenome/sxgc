@@ -339,6 +339,26 @@ sidecar (`span_source=tier1_sidecar`). A Tier-1 sidecar is never required for
 build or query; if neither binding nor optional sidecar is available, `--op
 query` refuses `TOKEN_INDEX_SPAN_SOURCE_REQUIRED` with no fallback.
 
+The `raw_sha256` slots in `span_binding` and the header identity (and
+`direct_binding.raw_corpus.sha256`) hash the **bound raw extent**
+`[0, raw_corpus.bytes)`, not necessarily the whole file. `xsa token-build
+... --limit-bytes N` builds an index over the first `N` bytes of a larger raw
+file using a covering or exact docs map (`map_corpus_bytes >= N`,
+`raw_file_bytes >= N`): only documents with `start < N` are indexed, the last
+included document's `content_end` is `min(declared_full_end, N)`, framing bytes
+are validated only within `[0, N)`, and no document row or raw byte beyond `N`
+is read. `direct_binding.raw_corpus` records `bytes = prefix_bytes = N`,
+`file_bytes = actual raw stat size` and the prefix SHA-256; `direct_binding.
+docs_map` records `doc_count` (included), `text_len = N`, `map_doc_count`,
+`map_corpus_bytes` and exact derived `last_partial_tail`. A prefix index query
+accepts a raw file with `stat >= N` and validates the `[0, N)` prefix hash; a
+legacy exact index without these prefix fields keeps its exact file
+bytes/SHA-256 requirement. Bad limits refuse
+`TOKEN_INDEX_LIMIT_BYTES_REFUSED`; a map shorter than `N` refuses
+`TOKEN_INDEX_DOCS_MAP_COVERAGE_REFUSED`. Byte SXI2 `xsa build` full-raw prefix
+length plumbing is deferred; byte builds still take an `N`-byte raw prefix
+directly with a covering map.
+
 ### 3.8 Directory, footer, publish/resume
 
 - **Directory entry (72 B):** `u32 member_id`, `u32 codec`, `u32 flags`,
