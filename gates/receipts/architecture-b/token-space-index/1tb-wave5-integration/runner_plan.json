@@ -1,0 +1,235 @@
+{
+ "attempt_cgroup": {
+  "memory_high_bytes": 515396075520,
+  "memory_max_bytes": 549755813888,
+  "memory_oom_group": 1,
+  "memory_swap_max": 0,
+  "rlimit_as_bytes": 4398046511104,
+  "rlimit_data_bytes": 549755813888
+ },
+ "cgroup_v2": {
+  "available": true,
+  "controllers": [
+   "cpuset",
+   "cpu",
+   "io",
+   "memory",
+   "hugetlb",
+   "pids",
+   "rdma",
+   "misc"
+  ],
+  "current_cgroup": "/sys/fs/cgroup/user.slice/user-1001.slice/user@1001.service/tmux-spawn-7336084f-d6b1-4753-853c-f93c383e8ba2.scope",
+  "memory_high": 515396075520,
+  "memory_max": 549755813888,
+  "memory_oom_group": 1,
+  "memory_swap_max": 0,
+  "method": "systemd-run --user --scope"
+ },
+ "fit": {
+  "checks": {
+   "free_space_available": true,
+   "geometry_valid": true,
+   "no_fixed_output_cap": true,
+   "no_fixed_scratch_cap": true,
+   "no_fixed_stage_or_tree_rss_cap": true,
+   "no_fixed_wall_cap": true
+  },
+  "failures": [],
+  "free_space": {
+   "ok": true,
+   "output_free_bytes": 5511542169600,
+   "same_filesystem": true,
+   "scratch_free_bytes": 5511542169600
+  },
+  "geometry": {
+   "docs": 161197670,
+   "k": 7572955667,
+   "m": 7925078821,
+   "n": 245114326870,
+   "sigma": 100280,
+   "workers": 16
+  },
+  "ok": true,
+  "projections": {
+   "declared_max_stage_credit_bytes": 34359738368,
+   "declared_stage_credits": {
+    "S1": 17179869184,
+    "S2": 34359738368,
+    "S3": 34359738368,
+    "S4": 17179869184,
+    "S5": 8589934592
+   },
+   "formula_required_free_bytes": 5405301460948,
+   "free_space_safety_margin_pct": 10,
+   "ledger": {
+    "peak": 4292079883206,
+    "peak_stage": "S3",
+    "s1": 1718379450938,
+    "s2": 1883263057070,
+    "s3": 4292079883206,
+    "s4": 2089880852791,
+    "s5": 1243605400552
+   },
+   "output_bytes": 621830535837,
+   "output_required_free_bytes": 5405301460948,
+   "peak_stage": "S3",
+   "projected_tree_rss_bytes": 36507222016,
+   "required_free_bytes": 5405301460948,
+   "scratch_peak_bytes": 4292079883206,
+   "scratch_required_free_bytes": 5405301460948,
+   "wall_s": 347573
+  },
+  "resource_policy": "operator-resource-policy-v1"
+ },
+ "free_space": {
+  "free_bytes_min": 5511542169600,
+  "free_space_safety_margin_pct": 10,
+  "ok": true,
+  "output": {
+   "avail_bytes": 5511542169600,
+   "device": 66308,
+   "existing_ancestor": "/mnt/nvme2n1/erikg",
+   "f_bavail": 1345591350,
+   "f_bsize": 4096,
+   "f_frsize": 4096,
+   "path": "/mnt/nvme2n1/erikg/xstk2-1tb-w3/out/index.xstk2",
+   "total_bytes": 15360854417408
+  },
+  "output_required_free_bytes": 5405301460948,
+  "required_free_bytes": 5405301460948,
+  "same_filesystem": true,
+  "scratch": {
+   "avail_bytes": 5511542169600,
+   "device": 66308,
+   "existing_ancestor": "/mnt/nvme2n1/erikg",
+   "f_bavail": 1345591350,
+   "f_bsize": 4096,
+   "f_frsize": 4096,
+   "path": "/mnt/nvme2n1/erikg/xstk2-1tb-w3/scratch-build",
+   "total_bytes": 15360854417408
+  },
+  "scratch_required_free_bytes": 5405301460948
+ },
+ "geometry": {
+  "docs": 161197670,
+  "k": 7572955667,
+  "m": 7925078821,
+  "n": 245114326870,
+  "sigma": 100280,
+  "workers": 16
+ },
+ "launched_1tb_build": false,
+ "operator_decision_points": [
+  "Operator direction: up to 512 GiB RAM with explicit cgroup control; no fixed output/scratch/stage/tree/wall product caps.",
+  "Confirm the attempt cgroup memory.max/memory.high throttle and RLIMIT backstops before launch.",
+  "Confirm the target scratch/output filesystems clear the computed scratch+output*1.10 free-space margin.",
+  "Review cgroup page-cache/refault telemetry (memory.peak, memory.stat, memory.pressure) after any attempt.",
+  "Separate operator go-ahead required before any 1 TB build/verify/query; historical receipts stay unchanged."
+ ],
+ "output_state": {
+  "exists": false,
+  "partial_exists": false
+ },
+ "page_cache_caveat": "cgroup v2 memory.max counts file-backed page cache and mapped scratch; 512 GiB is an attempt cap, not an anonymous-only RSS cap. Record memory.peak, memory.stat workingset_refault_file/pgmajfault and memory.pressure before claiming any S2/S3 working-set feasibility.",
+ "paths": {
+  "allowed_nvme2_root": "/mnt/nvme2n1/erikg",
+  "output": "/mnt/nvme2n1/erikg/xstk2-1tb-w3/out/index.xstk2",
+  "output_exists": false,
+  "output_parent": "/mnt/nvme2n1/erikg/xstk2-1tb-w3/out",
+  "output_parent_exists": false,
+  "output_partial": "/mnt/nvme2n1/erikg/xstk2-1tb-w3/out/index.xstk2.partial",
+  "partial_exists": false,
+  "scratch": "/mnt/nvme2n1/erikg/xstk2-1tb-w3/scratch-build",
+  "scratch_empty": true,
+  "scratch_exists": false,
+  "tmp_forbidden": true,
+  "under_allowed_root": true
+ },
+ "projections": {
+  "declared_max_stage_credit_bytes": 34359738368,
+  "declared_stage_credits": {
+   "S1": 17179869184,
+   "S2": 34359738368,
+   "S3": 34359738368,
+   "S4": 17179869184,
+   "S5": 8589934592
+  },
+  "formula_required_free_bytes": 5405301460948,
+  "free_space_safety_margin_pct": 10,
+  "ledger": {
+   "peak": 4292079883206,
+   "peak_stage": "S3",
+   "s1": 1718379450938,
+   "s2": 1883263057070,
+   "s3": 4292079883206,
+   "s4": 2089880852791,
+   "s5": 1243605400552
+  },
+  "output_bytes": 621830535837,
+  "output_required_free_bytes": 5405301460948,
+  "peak_stage": "S3",
+  "projected_tree_rss_bytes": 36507222016,
+  "required_free_bytes": 5405301460948,
+  "scratch_peak_bytes": 4292079883206,
+  "scratch_required_free_bytes": 5405301460948,
+  "wall_s": 347573
+ },
+ "refusal_names": {
+  "cgroup_config": "XSTK2_1TB_CGROUP_CONFIG_REFUSED",
+  "cgroup_membership": "XSTK2_1TB_CGROUP_MEMBERSHIP_REFUSED",
+  "cgroup_oom": "XSTK2_1TB_CGROUP_OOM_REFUSED",
+  "cgroup_unavailable": "XSTK2_1TB_CGROUP_UNAVAILABLE",
+  "free_space": "XSTK2_1TB_FREE_SPACE_REFUSED",
+  "input": "XSTK2_1TB_INPUT_REFUSED",
+  "output_exists": "XSTK2_1TB_OUTPUT_EXISTS_REFUSED",
+  "path": "XSTK2_1TB_PATH_REFUSED",
+  "product": [
+   "TOKEN_INDEX_FREE_SPACE_REFUSED",
+   "TOKEN_INDEX_GLOBAL_TABLE_INVALID",
+   "TOKEN_INDEX_CAP_PROFILE_RETIRED"
+  ],
+  "retired_product": [
+   "TOKEN_INDEX_CAP_PROFILE_REFUSED",
+   "TOKEN_INDEX_OUTPUT_CAP_REFUSED",
+   "TOKEN_INDEX_SCRATCH_BUDGET_REFUSED",
+   "TOKEN_INDEX_RSS_CREDIT_REFUSED",
+   "TOKEN_INDEX_WALL_BUDGET_REFUSED"
+  ],
+  "rlimit": "XSTK2_1TB_RLIMIT_REFUSED",
+  "scratch_nonempty": "XSTK2_1TB_SCRATCH_NONEMPTY_REFUSED"
+ },
+ "resource_policy": {
+  "attempt_cgroup_memory_high_bytes": 515396075520,
+  "attempt_cgroup_memory_max_bytes": 549755813888,
+  "attempt_cgroup_memory_oom_group": 1,
+  "attempt_cgroup_memory_swap_max": 0,
+  "attempt_rlimit_as_bytes": 4398046511104,
+  "attempt_rlimit_data_bytes": 549755813888,
+  "declared_max_stage_credit_bytes": 34359738368,
+  "declared_stage_credits": {
+   "S1": 17179869184,
+   "S2": 34359738368,
+   "S3": 34359738368,
+   "S4": 17179869184,
+   "S5": 8589934592
+  },
+  "fixed_output_cap_bytes": null,
+  "fixed_scratch_cap_bytes": null,
+  "fixed_stage_rss_cap_bytes": null,
+  "fixed_tree_rss_cap_bytes": null,
+  "fixed_wall_cap_s": null,
+  "free_space_safety_margin_pct": 10,
+  "name": "operator-resource-policy-v1",
+  "projected_tree_rss_bytes": 36507222016,
+  "retired_product_refusal_names": [
+   "TOKEN_INDEX_CAP_PROFILE_REFUSED",
+   "TOKEN_INDEX_OUTPUT_CAP_REFUSED",
+   "TOKEN_INDEX_SCRATCH_BUDGET_REFUSED",
+   "TOKEN_INDEX_RSS_CREDIT_REFUSED",
+   "TOKEN_INDEX_WALL_BUDGET_REFUSED"
+  ]
+ },
+ "schema": "sxgc-xstk2-1tb-resource-preflight-v1",
+ "status": "ADMITTED"
+}
