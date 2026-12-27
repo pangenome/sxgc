@@ -1,0 +1,74 @@
+{
+  "accounting": {
+    "note": "flat scratch ledger unchanged; resident telemetry updated for parallel partition workspaces; all no-fixed-cap policy maintained",
+    "s3_resident_telemetry_bytes": 176814044487,
+    "s3_resident_telemetry_gib": 164.67,
+    "s3_scratch_ledger_bytes": 4292079883206
+  },
+  "integrated_commits": {
+    "W6_A_parallel_partition": {
+      "changed_files": [
+        "xsa/src/symbol_expansion.rs",
+        "docs/resource-policy.md"
+      ],
+      "main_commit": "400d63c8",
+      "summary": "exact-order parallel dense-id partition blocks with in-place route-sweep heap sift and bounded resident charging",
+      "worker_commit": "2b86daa46f82c204c25dbf4c433e05d29810df9f"
+    }
+  },
+  "lane": "1TB-wave6-integration",
+  "main_base_commit": "13d20129b37d35714abd662ab92064016c84225e",
+  "release_binary": {
+    "built_from_clean_head": "400d63c8",
+    "manifest_compiled_artifact_sha256": "10a31f3596f1b5c9584baedf690c41687d54091f5b398d81a39a6724b49c971c",
+    "manifest_source_git_commit": "400d63c8",
+    "path": "xsa/target/release/xsa",
+    "sha256": "10a31f3596f1b5c9584baedf690c41687d54091f5b398d81a39a6724b49c971c"
+  },
+  "risk_notes": [
+    "route_sweep remains serial dominant (~45 s of 60.1 s 100MB expansion); 1 TB wall projection ~167 h expansion/~190 h wall; partition fanout parallelization gave 116->68.6 s total (41% reduction).",
+    "1GB/10GB/100GB ladder calibration still pending; no 100GB/1TB run authorized.",
+    "No fixed caps/wall refusal; cgroup 512 GiB + disk free policy unchanged.",
+    "Verifier decision D1-D6 remains separate."
+  ],
+  "schema": "sxgc-1tb-wave6-integration-identity-v1",
+  "timestamp_utc": "2026-12-27T22:52:11Z",
+  "validation": {
+    "a3_gate": {
+      "gate_pass_mechanical": true,
+      "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca"
+    },
+    "cargo_test_release_bin_xsa": {
+      "pre_existing_failures": [
+        "build_pfp::forward::tests::forward_dense_starts_giant_and_end",
+        "chain::tests::finish_as_gb_parses_and_defaults",
+        "chain::tests::skip_fit_check_is_the_flag_and_allow_infeasible_is_a_silent_alias",
+        "chain::tests::wit_ram_over_the_memory_cap_is_refused",
+        "qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2"
+      ],
+      "result": "215 passed; 5 failed (pre-existing baseline); 2 ignored"
+    },
+    "guard": {
+      "effective_forbidden": 0,
+      "new_token_xstk2_module_class_iii": 0,
+      "raw_forbidden": 370,
+      "unmatched": 0,
+      "unregistered": 0
+    },
+    "python_tests": {
+      "gates/xstk2_1tb_cgroup_runner.py --mode plan": "PASS/ADMITTED",
+      "gates/xstk2_1tb_cgroup_runner.py --mode self-test": "PASS",
+      "xsa/tests/token_prefix_limit.py": "PASS"
+    },
+    "token_100mb": {
+      "loadavg": "155.36,151.98,141.95",
+      "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+      "note": "improved from 116.079 s W5 baseline; route_sweep still serial dominant (~45 s expansion); 1 TB wall projection ~190 h",
+      "out_bytes": 62395272,
+      "peak_rss_kb": 2347652,
+      "s4_lf_ms": 0.0,
+      "threads": 16,
+      "wall_s": 68.635
+    }
+  }
+}
