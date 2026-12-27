@@ -15,9 +15,9 @@
 
 use crate::bounded::{
     charge_s2_lift_scratch, charge_s2_parse_scratch, check_s2_lift_workspace,
-    check_s2_lift_workspace_for_profile, packed_symbol_width, CapProfile, PFP_LIFT_SORT_GRANT_BYTES,
-    PackedTape, PackedTapeWriter, PACKED_HEADER_BYTES, POSITION_LEAF_MAX, CAP_PROFILE_DEFAULT,
-    STAGE_RSS_CREDIT_BYTES, TAIL_RESIDENT_CREDIT_BYTES, TAIL_SCRATCH_CEILING_BYTES,
+    packed_symbol_width, CapProfile, PFP_LIFT_SORT_GRANT_BYTES, PackedTape, PACKED_HEADER_BYTES,
+    POSITION_LEAF_MAX, CAP_PROFILE_DEFAULT, S2_RSS_CREDIT,
+    TAIL_RESIDENT_CREDIT_BYTES, TAIL_SCRATCH_CEILING_BYTES,
 };
 use crate::build_pfp::columns::{IDS_MAGIC, INV_MAGIC, TYPE_MAGIC, HEADER as COL_HEADER, width_for as col_width_for};
 use anyhow::{anyhow, bail, ensure, Context, Result};
@@ -722,69 +722,27 @@ fn ensure_scratch_dir(path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Naming-workspace (RSS) stage credit for one `pfp_parse ids` level over `n`
-/// packed lower symbols.  The streaming decode keeps only bounded stripe
-/// buffers plus the fixed 4 GiB resident ambiguous-tail credit live, so the
-/// charge is independent of `n` (S2 design) and the declared credit is the
-/// fixed 32 GiB stage dial.  Refuses by name if the fixed charge ever exceeds
-/// the stage credit.
-fn pfp_naming_workspace_bytes_for_profile(_n: u64, profile: &CapProfile) -> Result<u64> {
-    let need = TAIL_RESIDENT_CREDIT_BYTES.saturating_add(PFP_FIXED_CONTROL_BYTES);
-    ensure!(
-        need <= profile.s2_rss_credit,
-        "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED: fixed streaming charge {need} B exceeds {} B S2 stage credit (cap_profile={})",
-        profile.s2_rss_credit,
-        profile.name
-    );
-    Ok(profile.s2_rss_credit)
+/// Declared S2 naming-workspace grant for one `pfp_parse ids` level over `n`
+/// packed lower symbols: the fixed 4 GiB ambiguous-tail resident credit plus
+/// the bounded streaming controls.  This is the workspace budget passed to
+/// `pfp_parse`; the projection is telemetry, never a fixed refusal cap.
+fn pfp_naming_workspace_bytes(_n: u64) -> u64 {
+    debug_assert!(TAIL_RESIDENT_CREDIT_BYTES + PFP_FIXED_CONTROL_BYTES <= S2_RSS_CREDIT);
+    S2_RSS_CREDIT
 }
 
-fn pfp_naming_workspace_bytes(n: u64) -> Result<u64> {
-    pfp_naming_workspace_bytes_for_profile(n, &CAP_PROFILE_DEFAULT)
-}
-
-/// Charged scratch/order-metadata allowance (`cap`) for one `pfp_parse ids`
-/// level over `n` packed lower symbols with projected occurrence/dictionary
-/// counts: ambiguous tails are capped at the declared 24 GB ceiling, and the
-/// whole parse scratch ledger is checked against the selected profile's cap.
-fn pfp_parse_scratch_bytes_for_profile(n: u64, profile: &CapProfile) -> Result<u64> {
+/// Projected scratch/order-metadata allowance for one `pfp_parse ids` level
+/// over `n` packed lower symbols with projected occurrence/dictionary counts
+/// (includes the declared 24 GB ambiguous-tail projection term).  Telemetry
+/// and physical-fit input only: there is no fixed parse scratch refusal cap.
+fn pfp_parse_scratch_bytes(n: u64) -> u64 {
     let (m, k) = crate::bounded::projected_mk(n);
     let ledger = charge_s2_parse_scratch(n, m, k, 100_280);
-    ensure!(
-        ledger <= profile.scratch_ledger_cap_bytes,
-        "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED: n={n} parse scratch {ledger} B > {} B cap (cap_profile={})",
-        profile.scratch_ledger_cap_bytes,
-        profile.name
-    );
-    Ok(ledger.max(PFP_SCRATCH_FLOOR_BYTES))
+    ledger.max(PFP_SCRATCH_FLOOR_BYTES)
 }
 
-fn pfp_parse_scratch_bytes(n: u64) -> Result<u64> {
-    pfp_parse_scratch_bytes_for_profile(n, &CAP_PROFILE_DEFAULT)
-}
-
-fn pfp_stage_budgets_for_profile(n: u64, profile: &CapProfile) -> Result<(u64, u64)> {
-    Ok((
-        pfp_naming_workspace_bytes_for_profile(n, profile)?,
-        pfp_parse_scratch_bytes_for_profile(n, profile)?,
-    ))
-}
-
-fn pfp_stage_budgets(n: u64) -> Result<(u64, u64)> {
-    pfp_stage_budgets_for_profile(n, &CAP_PROFILE_DEFAULT)
-}
-
-/// Charged ambiguous-tail check before the C++ gather allocates anything:
-/// resident credit is fixed at 4 GiB and the spilled extent is capped at the
-/// declared 24 GB ceiling.
-fn pfp_tail_credit_check(volume: u64) -> Result<()> {
-    ensure!(
-        volume <= TAIL_SCRATCH_CEILING_BYTES,
-        "TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED: tail volume {volume} B > {} B ceiling (resident credit {} B)",
-        TAIL_SCRATCH_CEILING_BYTES,
-        TAIL_RESIDENT_CREDIT_BYTES
-    );
-    Ok(())
+fn pfp_stage_budgets(n: u64) -> (u64, u64) {
+    (pfp_naming_workspace_bytes(n), pfp_parse_scratch_bytes(n))
 }
 
 /// Run the generic recursive PFP parse/lift chain on `Q` and return the P1
@@ -801,7 +759,7 @@ pub fn run_pfp_chain_with_profile(
     tape: &SymbolTape,
     scratch: &Path,
     workers: usize,
-    profile: &CapProfile,
+    _profile: &CapProfile,
 ) -> Result<(PathBuf, u64)> {
     let alphabet = tape.alphabet;
     let n = tape.symbol_count;
@@ -813,9 +771,9 @@ pub fn run_pfp_chain_with_profile(
         workers >= 1 && workers <= 256,
         "TOKEN_SPACE_EXPANSION_STAGE_FAILED: workers must be 1..=256"
     );
-    // Charge the parse grants before writing Q.ids or allocating any corpus-
-    // proportional temporary, so too-large tapes fail closed here.
-    let (p1_workspace, p1_scratch) = pfp_stage_budgets_for_profile(n, profile)?;
+    // Project the parse grants before writing Q.ids or allocating any corpus-
+    // proportional temporary; physical free space was checked at S0.
+    let (p1_workspace, p1_scratch) = pfp_stage_budgets(n);
     let root = scratch.join("symbol-expansion");
     ensure_scratch_dir(&root)?;
     let qids = if let Some(pre) = &tape.q_column {
@@ -866,7 +824,7 @@ pub fn run_pfp_chain_with_profile(
         let next = root.join(format!("l{}", level + 1));
         ensure_scratch_dir(&next)?;
         let parse_path = levels.last().unwrap().join("parse.u64");
-        let (next_workspace, next_scratch) = pfp_stage_budgets_for_profile(c.m, profile)?;
+        let (next_workspace, next_scratch) = pfp_stage_budgets(c.m);
         run_tool(
             &parse_bin,
             &[
@@ -888,23 +846,14 @@ pub fn run_pfp_chain_with_profile(
         let lower = levels[i].join("parse.u64");
         let child = &levels[i + 1];
         let out_inv = levels[i].join("inverse");
-        // Charged lift scratch allowance from the child census (wire postings +
-        // the new packed inverse + header), never a silent fixed cap.  The
-        // workspace grant passed as `memory` mirrors the C++ View/control base
-        // formula from the same census and is charged against the S2 RSS
-        // credit; current caps stay fail-closed.
+        // Project the lift scratch allowance from the child census (wire
+        // postings + the new packed inverse + header) and derive the workspace
+        // grant passed as `memory` from the C++ View/control base formula.  No
+        // fixed scratch/RSS refusal cap applies; the binary's own `fits()`
+        // checks and the runner's cgroup/RLIMIT controls remain.
         let cc = read_census(&child.join("census"))?;
         let lift_charge = charge_s2_lift_scratch(cc.n, cc.owned);
-        ensure!(
-            lift_charge <= profile.scratch_ledger_cap_bytes,
-            "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED: lift P{}->P{} charge {lift_charge} B > {} B cap (cap_profile={})",
-            i + 2,
-            i + 1,
-            profile.scratch_ledger_cap_bytes,
-            profile.name
-        );
-        let (_lift_base, lift_memory) = check_s2_lift_workspace_for_profile(
-            profile,
+        let (_lift_base, lift_memory) = check_s2_lift_workspace(
             cc.k,
             cc.m,
             cc.max_id,
@@ -5432,24 +5381,20 @@ fn expand_streaming_impl_with_profile(
         pfp_dir.join("parse.u64").exists() && inv.m == m,
         "TOKEN_INDEX_GLOBAL_TABLE_INVALID: P1 inverse length mismatch"
     );
-    // Charged fixed S3 resident credit before any corpus-proportional
+    // Project the S3 resident charge and ledger before any corpus-proportional
     // allocation (including the materialized `succ` array, transient
-    // inverse-validate bitset, leaf windows and shared bounded caches).
+    // inverse-validate bitset, leaf windows and shared bounded caches).  These
+    // are telemetry/physical-fit projections only: no fixed stage or scratch
+    // cap refuses the attempt; the runner's cgroup/RLIMIT controls enforce
+    // memory and S0 checked the physical disk fit.
     let w = workers.max(1) as u64;
     let resident = s3_resident_bytes(n, m, sigma, leaf_max, w);
-    ensure!(
-        resident <= profile.s3_rss_credit,
-        "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: streaming S3 resident charge {resident} B > {} B stage credit (n={n} m={m} k={k} workers={w} cap_profile={})",
-        profile.s3_rss_credit,
-        profile.name
-    );
     let ledger = crate::bounded::charge_stage_ledger(n, tape.doc_count, m, k, u64::from(sigma));
-    ensure!(
-        ledger.peak <= profile.scratch_ledger_cap_bytes,
-        "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED: stage {} ledger {} B > {} B cap (n={n} m={m} k={k} cap_profile={})",
-        ledger.peak_stage(),
+    eprintln!(
+        "TOKEN_SPACE_EXPANSION_RESIDENT stage=S3 charge_bytes={resident} ledger_s3_bytes={} ledger_peak_bytes={} ledger_peak_stage={} n={n} m={m} k={k} workers={w} policy={}",
+        ledger.s3,
         ledger.peak,
-        profile.scratch_ledger_cap_bytes,
+        ledger.peak_stage(),
         profile.name
     );
     // Inverse is a permutation of 1..=m (END rank 0 is unused for phrases).
@@ -6021,10 +5966,8 @@ fn finish_global_index_with_profile(
     let alphabet = tape.alphabet;
     let sigma = alphabet.sigma as usize;
     let resident = s4_resident_charge_bytes(workers, sigma);
-    ensure!(
-        resident <= profile.s4_rss_credit,
-        "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: S4 resident charge {resident} B > {} B stage credit (workers={workers} cap_profile={})",
-        profile.s4_rss_credit,
+    eprintln!(
+        "TOKEN_SPACE_EXPANSION_RESIDENT stage=S4 charge_bytes={resident} workers={workers} policy={}",
         profile.name
     );
     let s4dir = scratch.join("s4");
@@ -6459,42 +6402,37 @@ mod tests {
     }
 
     #[test]
-    fn pfp_naming_workspace_is_charged_bounded_and_preserves_small_tape_floor() {
-        // The streaming decode charges a fixed resident credit (4 GiB tail
-        // credit + bounded controls) independent of n; the declared stage
-        // credit stays the fixed 32 GiB dial for every tape, including 100 GB.
+    fn pfp_stage_projections_are_declared_and_never_refuse() {
+        // The streaming decode keeps the fixed 4 GiB ambiguous-tail resident
+        // credit plus bounded controls live; the declared S2 workspace stays
+        // the 32 GiB projection for every tape, including 100 GB.
         for n in [835_804u64, 24_270_243, 2_455_979_819, 24_559_852_098] {
-            let workspace = pfp_naming_workspace_bytes(n).unwrap();
-            assert_eq!(workspace, STAGE_RSS_CREDIT_BYTES);
+            let workspace = pfp_naming_workspace_bytes(n);
+            assert_eq!(workspace, S2_RSS_CREDIT);
             assert!(
                 TAIL_RESIDENT_CREDIT_BYTES + PFP_FIXED_CONTROL_BYTES <= workspace,
                 "n={n}"
             );
         }
-        // The parse scratch allowance still charges the declared 24 GB tail
-        // ceiling (a conservative upper bound on the single-group spill) for
-        // every tape.
-        assert!(pfp_parse_scratch_bytes(835_804).unwrap() >= TAIL_SCRATCH_CEILING_BYTES);
-        let scratch = pfp_parse_scratch_bytes(2_455_979_819).unwrap();
+        // The parse scratch projection still includes the declared 24 GB tail
+        // projection term for every tape.
+        assert!(pfp_parse_scratch_bytes(835_804) >= TAIL_SCRATCH_CEILING_BYTES);
+        let scratch = pfp_parse_scratch_bytes(2_455_979_819);
         assert!(scratch >= TAIL_SCRATCH_CEILING_BYTES);
-        assert!(scratch <= crate::bounded::SCRATCH_LEDGER_CAP_BYTES);
-        assert_eq!(pfp_stage_budgets(2_455_979_819).unwrap(), (STAGE_RSS_CREDIT_BYTES, scratch));
-        // The tail ceiling is charged before allocation and refuses above it.
-        pfp_tail_credit_check(21_299_072_720).unwrap();
-        let e = pfp_tail_credit_check(TAIL_SCRATCH_CEILING_BYTES + 1).unwrap_err().to_string();
-        assert!(e.contains("TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED"), "{e}");
+        assert_eq!(pfp_stage_budgets(2_455_979_819), (S2_RSS_CREDIT, scratch));
     }
 
     #[test]
-    fn pfp_naming_workspace_refuses_above_explicit_cap() {
-        // The streaming workspace charge never scales with n, so no symbol
-        // count can push it past the fixed 32 GiB stage credit; the scratch
-        // ledger and tail ceiling remain the fail-closed refusals with names.
-        assert_eq!(pfp_naming_workspace_bytes(u64::MAX).unwrap(), STAGE_RSS_CREDIT_BYTES);
-        let scratch_over = pfp_parse_scratch_bytes(u64::MAX).unwrap_err().to_string();
-        assert!(scratch_over.contains("TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED"), "{scratch_over}");
-        let tail_over = pfp_tail_credit_check(TAIL_SCRATCH_CEILING_BYTES + 1).unwrap_err().to_string();
-        assert!(tail_over.contains("TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED"), "{tail_over}");
+    fn pfp_stage_projections_above_retired_caps_still_admit() {
+        // No symbol count pushes the stage projection past a fixed refusal cap;
+        // projections are telemetry and the cgroup/RLIMIT controls plus the S0
+        // physical disk fit are the only limits.
+        assert_eq!(pfp_naming_workspace_bytes(u64::MAX), S2_RSS_CREDIT);
+        let scratch = pfp_parse_scratch_bytes(u64::MAX);
+        assert!(scratch >= TAIL_SCRATCH_CEILING_BYTES);
+        let (workspace, budgets_scratch) = pfp_stage_budgets(u64::MAX);
+        assert_eq!(workspace, S2_RSS_CREDIT);
+        assert_eq!(budgets_scratch, scratch);
     }
 
     fn expected_bwt_samples(tape: &SymbolTape, sa: &[u64]) -> (Vec<u32>, Vec<u64>) {
@@ -6978,7 +6916,8 @@ mod tests {
     }
 
     #[test]
-    fn s3_resident_credit_covers_bounded_worker_workspaces() {
+    fn s3_resident_projection_covers_bounded_worker_workspaces() {
+        // Declared S3 workspace projection (telemetry, not a refusal cap).
         let credit = crate::bounded::S3_RSS_CREDIT;
         let a10 = s3_resident_bytes(
             2_455_979_819,
@@ -7017,7 +6956,7 @@ mod tests {
     }
 
     #[test]
-    fn s3_resident_1tb_accounting_has_no_k_vector_and_refuses_32gib_credit() {
+    fn s3_resident_1tb_accounting_has_no_k_vector_and_exceeds_default_projection() {
         // Synthetic 1 TB linear projection counts (m and k both past u32).
         let n = 245_114_326_870u64;
         let m = 7_925_043_000u64;
@@ -7045,9 +6984,9 @@ mod tests {
             + (parents + 1) * buckets * S3_NODE_BYTES;
         assert_eq!(charge, expected);
         // The u64 block index, materialized succ, leaf windows and bounded
-        // reader caches are all charged at 1 TB, and the fixed 32 GiB credit
-        // still fails closed by name at the call site (the u32 caps are gone,
-        // the cap is not relaxed).
+        // reader caches are all charged at 1 TB.  The charge exceeds the
+        // declared 32 GiB default projection, which is telemetry only: the S3
+        // call site no longer refuses on a fixed stage credit.
         assert!(charge > crate::bounded::S3_RSS_CREDIT);
         // Boundary just past u32::MAX-1 also charges without truncation.
         let past = s3_resident_bytes(n, u64::from(u32::MAX), sigma, POSITION_LEAF_MAX, w);
@@ -7058,12 +6997,12 @@ mod tests {
 
     #[test]
     fn s3_1tb_resident_charge_is_bounded_under_512gib() {
-        // Synthetic 1 TB Pile-prefix geometry: the full charged working set
+        // Synthetic 1 TB Pile-prefix geometry: the full projected working set
         // (occurrence prefix + u64 succ + inverse-validate bitset + block
         // index + permutation bitmap + shared Q pread cache + sequential Q
         // cursor + per-layer sweep/route/partition buffers + node descriptors
-        // + 16 leaf window workspaces) stays well under a 512 GiB cgroup even
-        // before a reviewed 1 TB credit profile exists.
+        // + 16 leaf window workspaces) stays well under the 512 GiB cgroup
+        // attempt cap with no fixed product stage refusal.
         let n = 245_114_326_870u64;
         let m = 7_925_043_000u64;
         let sigma = TOKEN_ALPHABET.sigma;
@@ -7072,7 +7011,7 @@ mod tests {
         let gib512 = 512u64 * 1024 * 1024 * 1024;
         assert!(charge < gib512, "1 TB S3 resident charge {charge} >= 512 GiB");
         assert!(charge < 200_000_000_000, "1 TB S3 resident charge {charge} not comfortably bounded");
-        assert!(charge > crate::bounded::S3_RSS_CREDIT, "32 GiB fail-closed credit must still refuse 1 TB");
+        assert!(charge > crate::bounded::S3_RSS_CREDIT, "1 TB S3 charge {charge} exceeds the declared 32 GiB telemetry projection");
         // Leaf windows dominate the per-worker term: the charged window+metadata
         // workspace is explicitly carried in S3_LEAF_BYTES_PER_POS.
         let leaf_total = w * POSITION_LEAF_MAX * S3_LEAF_BYTES_PER_POS;

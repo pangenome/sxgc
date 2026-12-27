@@ -1,29 +1,32 @@
 #!/usr/bin/env python3
-"""XSTK2 1 TB cap-profile preflight and cgroup-v2 attempt runner (gate helper).
+"""XSTK2 1 TB resource-policy preflight and cgroup-v2 attempt runner (gate helper).
 
-This helper is the gate-side companion to the product `--cap-profile
-xstk2-1tb-v1` selector in `xsa/src/bounded.rs` / `xsa/src/token_build.rs`.
-It does not modify product source or read any environment-variable gate.
+Operator-approved resource policy (`docs/resource-policy.md`): no fixed
+output, scratch, stage/tree RSS or wall caps in the product.  The product
+projects scratch/output/workspace bytes and checks actual disk free space with
+a documented 10% safety margin; physical memory is enforced here with a
+dedicated cgroup v2 scope and RLIMIT backstops.  This helper does not modify
+product source or read any environment-variable gate.
 
 Modes:
-  plan / dry-run : compute the exact 1 TB profile admission, statvfs floor,
-                   path checks and cgroup-v2 capability; never launch a build.
+  plan / dry-run : compute the exact 1 TB projections, real statvfs free-space
+                   fit, path checks and cgroup-v2 capability; never launch a
+                   build.
   self-test      : run plan checks, explicit refusal-name checks and a tiny
                    dedicated-scope cgroup probe with RLIMIT_AS/DATA backstop;
                    never launches a 1 TB build.
   cgroup-probe   : internal mode run inside the transient systemd scope.
   run            : explicit operator run mode; re-execs itself inside a
-                   dedicated systemd user scope and launches `xsa token-build
-                   --cap-profile xstk2-1tb-v1` under the cgroup/RLIMIT caps.
+                   dedicated systemd user scope and launches `xsa token-build`
+                   under the cgroup/RLIMIT controls.
                    No 1 TB build is authorized or launched by this lane.
 
-The cgroup attempt cap is deliberately separate from the profile admission
-envelope: the profile admits projected geometry against the versioned caps,
-while the runner enforces a 512 GiB `memory.max` scope (and 480 GiB
-`memory.high`, zero swap, `memory.oom.group=1`) around the actual attempt.
-cgroup v2 `memory.max` counts file-backed page cache, so 512 GiB is not an
-anonymous-only RSS cap; `memory.peak`, `memory.events`, `memory.stat`
-refaults/major faults and `memory.pressure` are recorded for review.
+The 512 GiB cgroup-v2 `memory.max` (and 480 GiB `memory.high` throttle, zero
+swap, `memory.oom.group=1`) is the operator-approved attempt control, not a
+product refusal cap.  cgroup v2 `memory.max` counts file-backed page cache,
+so 512 GiB is not an anonymous-only RSS cap; `memory.peak`, `memory.events`,
+`memory.stat` refaults/major faults and `memory.pressure` are recorded for
+review.
 """
 from __future__ import annotations
 
@@ -31,6 +34,7 @@ import argparse
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -43,29 +47,26 @@ GATES = ROOT / "gates"
 sys.path.insert(0, str(GATES))
 import w119_build_run as wbr  # noqa: E402
 
-PREFLIGHT_SCHEMA = "sxgc-xstk2-1tb-cap-preflight-v1"
-SELFTEST_SCHEMA = "sxgc-xstk2-1tb-cap-selftest-v1"
-RUN_SCHEMA = "sxgc-xstk2-1tb-cap-run-v1"
+PREFLIGHT_SCHEMA = "sxgc-xstk2-1tb-resource-preflight-v1"
+SELFTEST_SCHEMA = "sxgc-xstk2-1tb-resource-selftest-v1"
+RUN_SCHEMA = "sxgc-xstk2-1tb-resource-run-v1"
 PROBE_SCHEMA = "sxgc-xstk2-1tb-cgroup-probe-v1"
 
-PROFILE_NAME = "xstk2-1tb-v1"
-DEFAULT_PROFILE_NAME = "xstk2-default-v1"
+POLICY_NAME = "operator-resource-policy-v1"
 ALLOWED_ROOT = Path("/mnt/nvme2n1/erikg")
 
-# Exact values mirrored from `xsa/src/bounded.rs` CAP_PROFILE_1TB_V1.
-OUTPUT_CAP_BYTES = 700_000_000_000
-SCRATCH_LEDGER_CAP_BYTES = 2_800_000_000_000
-STAGE_RSS_CREDIT_BYTES = 274_877_906_944  # 256 GiB
-TREE_RSS_CAP_BYTES = 549_755_813_888      # 512 GiB
-WALL_CAP_S = 432_000                      # 120 h
-FREE_SPACE_FLOOR_BYTES = 3_347_133_229_458
-S1_RSS_CREDIT = 17_179_869_184
-S2_RSS_CREDIT = 34_359_738_368
-S3_RSS_CREDIT = 274_877_906_944
-S4_RSS_CREDIT = 17_179_869_184
-S5_RSS_CREDIT = 17_179_869_184
+# Declared stage workspace projections mirrored from `xsa/src/bounded.rs`
+# (telemetry/physical-fit input only; no fixed refusal caps).
+DECLARED_STAGE_CREDITS = {
+    "S1": 17_179_869_184,   # 16 GiB
+    "S2": 34_359_738_368,   # 32 GiB
+    "S3": 34_359_738_368,   # 32 GiB
+    "S4": 17_179_869_184,   # 16 GiB
+    "S5": 8_589_934_592,    # 8 GiB
+}
+FREE_SPACE_SAFETY_MARGIN_PCT = 10
 
-# Separate attempt enforcement (not profile admission).
+# Attempt enforcement: operator-approved explicit cgroup v2 + RLIMIT controls.
 CGROUP_MEMORY_MAX_BYTES = 549_755_813_888       # 512 GiB
 CGROUP_MEMORY_HIGH_BYTES = 515_396_075_520      # 480 GiB throttle
 CGROUP_MEMORY_SWAP_MAX = 0
@@ -94,7 +95,6 @@ WALL_WAVELET_US_PER_SYM_X1000 = 69
 WALL_PACK_US_PER_SYM_X1000 = 10
 TAIL_SCRATCH_CEILING_BYTES = 24_000_000_000
 PARENT_OVERHEAD_BYTES = 2_147_483_648
-GIB = 1024 * 1024 * 1024
 
 REFUSAL_NAMES = {
     "path": "XSTK2_1TB_PATH_REFUSED",
@@ -107,23 +107,25 @@ REFUSAL_NAMES = {
     "cgroup_membership": "XSTK2_1TB_CGROUP_MEMBERSHIP_REFUSED",
     "cgroup_oom": "XSTK2_1TB_CGROUP_OOM_REFUSED",
     "rlimit": "XSTK2_1TB_RLIMIT_REFUSED",
-    "profile_admission": "XSTK2_1TB_PROFILE_ADMISSION_REFUSED",
 }
 PRODUCT_REFUSAL_NAMES = [
+    "TOKEN_INDEX_FREE_SPACE_REFUSED",
+    "TOKEN_INDEX_GLOBAL_TABLE_INVALID",
+    "TOKEN_INDEX_CAP_PROFILE_RETIRED",
+]
+RETIRED_PRODUCT_REFUSAL_NAMES = [
     "TOKEN_INDEX_CAP_PROFILE_REFUSED",
     "TOKEN_INDEX_OUTPUT_CAP_REFUSED",
     "TOKEN_INDEX_SCRATCH_BUDGET_REFUSED",
     "TOKEN_INDEX_RSS_CREDIT_REFUSED",
     "TOKEN_INDEX_WALL_BUDGET_REFUSED",
-    "TOKEN_INDEX_FREE_SPACE_REFUSED",
 ]
 OPERATOR_DECISION_POINTS = [
-    "Approve the reviewed 1 TB cap profile numbers and any later profile version.",
-    "Choose build memory.max after the 100->300 GB rehearsal (page cache counts).",
-    "Approve the 432,000 s build wall cap and any per-phase extension.",
-    "Confirm nvme2 free >= the computed scratch+output*1.10 floor before launch.",
-    "Approve S2/S3 working-set risk (Q/page-cache/refault) before a 1 TB attempt.",
-    "Separate operator go-ahead required before any 1 TB build/verify/query.",
+    "Operator direction: up to 512 GiB RAM with explicit cgroup control; no fixed output/scratch/stage/tree/wall product caps.",
+    "Confirm the attempt cgroup memory.max/memory.high throttle and RLIMIT backstops before launch.",
+    "Confirm the target scratch/output filesystems clear the computed scratch+output*1.10 free-space margin.",
+    "Review cgroup page-cache/refault telemetry (memory.peak, memory.stat, memory.pressure) after any attempt.",
+    "Separate operator go-ahead required before any 1 TB build/verify/query; historical receipts stay unchanged.",
 ]
 
 
@@ -229,91 +231,85 @@ def projected_wall_s(n: int, workers: int) -> int:
     return ceil_div(n * per_sym_x1000, 1_000_000_000)
 
 
-def profile_record() -> dict:
+def policy_record() -> dict:
     return {
-        "name": PROFILE_NAME,
-        "default_profile_name": DEFAULT_PROFILE_NAME,
-        "output_cap_bytes": OUTPUT_CAP_BYTES,
-        "scratch_ledger_cap_bytes": SCRATCH_LEDGER_CAP_BYTES,
-        "stage_rss_credit_bytes": STAGE_RSS_CREDIT_BYTES,
-        "tree_rss_cap_bytes": TREE_RSS_CAP_BYTES,
-        "wall_cap_s": WALL_CAP_S,
-        "free_space_floor_bytes": FREE_SPACE_FLOOR_BYTES,
-        "s1_rss_credit": S1_RSS_CREDIT,
-        "s2_rss_credit": S2_RSS_CREDIT,
-        "s3_rss_credit": S3_RSS_CREDIT,
-        "s4_rss_credit": S4_RSS_CREDIT,
-        "s5_rss_credit": S5_RSS_CREDIT,
+        "name": POLICY_NAME,
+        "fixed_output_cap_bytes": None,
+        "fixed_scratch_cap_bytes": None,
+        "fixed_stage_rss_cap_bytes": None,
+        "fixed_tree_rss_cap_bytes": None,
+        "fixed_wall_cap_s": None,
+        "free_space_safety_margin_pct": FREE_SPACE_SAFETY_MARGIN_PCT,
+        "declared_stage_credits": dict(DECLARED_STAGE_CREDITS),
+        "declared_max_stage_credit_bytes": max(DECLARED_STAGE_CREDITS.values()),
+        "projected_tree_rss_bytes": max(DECLARED_STAGE_CREDITS.values()) + PARENT_OVERHEAD_BYTES,
         "attempt_cgroup_memory_max_bytes": CGROUP_MEMORY_MAX_BYTES,
         "attempt_cgroup_memory_high_bytes": CGROUP_MEMORY_HIGH_BYTES,
         "attempt_cgroup_memory_swap_max": CGROUP_MEMORY_SWAP_MAX,
         "attempt_cgroup_memory_oom_group": CGROUP_MEMORY_OOM_GROUP,
         "attempt_rlimit_as_bytes": RLIMIT_AS_BYTES,
         "attempt_rlimit_data_bytes": RLIMIT_DATA_BYTES,
+        "retired_product_refusal_names": RETIRED_PRODUCT_REFUSAL_NAMES,
     }
 
 
-def admission_record(n: int, d: int, m: int, k: int, sigma: int, workers: int,
-                     free_bytes: int | None) -> dict:
+def free_space_requirements(scratch_peak: int, output: int,
+                            same_filesystem: bool) -> tuple[int, int, int]:
+    if same_filesystem:
+        required = required_free_bytes(scratch_peak, output)
+        return required, required, required
+    scratch_required = required_free_bytes(scratch_peak, 0)
+    output_required = required_free_bytes(0, output)
+    return scratch_required, output_required, scratch_required + output_required
+
+
+def fit_record(n: int, d: int, m: int, k: int, sigma: int, workers: int,
+               scratch_free: int, output_free: int, same_filesystem: bool) -> dict:
     out_bytes = projected_output_bytes(n)
     ledger = charge_stage_ledger(n, d, m, k, sigma)
-    tree_bytes = STAGE_RSS_CREDIT_BYTES + PARENT_OVERHEAD_BYTES
+    max_stage_credit = max(DECLARED_STAGE_CREDITS.values())
+    tree_bytes = max_stage_credit + PARENT_OVERHEAD_BYTES
     wall_s = projected_wall_s(n, workers)
-    formula_required = required_free_bytes(ledger["peak"], out_bytes)
-    required = max(formula_required, FREE_SPACE_FLOOR_BYTES)
-    stage_credits = {
-        "S1": S1_RSS_CREDIT, "S2": S2_RSS_CREDIT, "S3": S3_RSS_CREDIT,
-        "S4": S4_RSS_CREDIT, "S5": S5_RSS_CREDIT,
-    }
+    scratch_req, output_req, required = free_space_requirements(
+        ledger["peak"], out_bytes, same_filesystem
+    )
+    geometry_ok = n > 1 and d > 0
+    if same_filesystem:
+        free_ok = scratch_free >= required
+        free_detail = (
+            f"free {scratch_free} B on shared scratch/output filesystem < required {required} B "
+            f"= ceil((scratch_peak {ledger['peak']} + output {out_bytes}) * 1.10)"
+        )
+    else:
+        free_ok = scratch_free >= scratch_req and output_free >= output_req
+        free_detail = (
+            f"scratch free {scratch_free} B < required {scratch_req} B "
+            f"= ceil(scratch_peak {ledger['peak']} * 1.10) or output free {output_free} B "
+            f"< required {output_req} B = ceil(output {out_bytes} * 1.10)"
+        )
     failures = []
-    checks = {
-        "output_within_cap": out_bytes <= OUTPUT_CAP_BYTES,
-        "scratch_ledger_within_cap": ledger["peak"] <= SCRATCH_LEDGER_CAP_BYTES,
-        "stage_credits_within_dial": all(
-            v <= STAGE_RSS_CREDIT_BYTES for v in stage_credits.values()
-        ),
-        "tree_rss_within_cap": tree_bytes <= TREE_RSS_CAP_BYTES,
-        "wall_within_cap": wall_s <= WALL_CAP_S,
-        "free_space_available": free_bytes is not None and free_bytes >= required,
-    }
-    if not checks["output_within_cap"]:
+    if not geometry_ok:
         failures.append({
-            "code": REFUSAL_NAMES["profile_admission"],
-            "product_code": "TOKEN_INDEX_OUTPUT_CAP_REFUSED",
-            "detail": f"projected XSTK2 bytes {out_bytes} > {OUTPUT_CAP_BYTES} B cap (cap_profile={PROFILE_NAME})",
+            "code": REFUSAL_NAMES["input"],
+            "product_code": "TOKEN_INDEX_GLOBAL_TABLE_INVALID",
+            "detail": f"invalid tape geometry n={n} docs={d}",
         })
-    if not checks["scratch_ledger_within_cap"]:
-        failures.append({
-            "code": REFUSAL_NAMES["profile_admission"],
-            "product_code": "TOKEN_INDEX_SCRATCH_BUDGET_REFUSED",
-            "detail": f"stage {ledger['peak_stage']} scratch ledger {ledger['peak']} B > {SCRATCH_LEDGER_CAP_BYTES} B cap (cap_profile={PROFILE_NAME})",
-        })
-    if not checks["stage_credits_within_dial"]:
-        failures.append({
-            "code": REFUSAL_NAMES["profile_admission"],
-            "product_code": "TOKEN_INDEX_RSS_CREDIT_REFUSED",
-            "detail": "declared stage credit exceeds the profile stage RSS dial",
-        })
-    if not checks["tree_rss_within_cap"]:
-        failures.append({
-            "code": REFUSAL_NAMES["profile_admission"],
-            "product_code": "TOKEN_INDEX_RSS_CREDIT_REFUSED",
-            "detail": f"projected tree RSS {tree_bytes} B > {TREE_RSS_CAP_BYTES} B cap",
-        })
-    if not checks["wall_within_cap"]:
-        failures.append({
-            "code": REFUSAL_NAMES["profile_admission"],
-            "product_code": "TOKEN_INDEX_WALL_BUDGET_REFUSED",
-            "detail": f"projected wall {wall_s} s > {WALL_CAP_S} s cap (n={n} workers={workers} cap_profile={PROFILE_NAME})",
-        })
-    if not checks["free_space_available"]:
+    elif not free_ok:
         failures.append({
             "code": REFUSAL_NAMES["free_space"],
             "product_code": "TOKEN_INDEX_FREE_SPACE_REFUSED",
-            "detail": f"free {free_bytes} B < required {required} B (formula {formula_required} B, profile_floor {FREE_SPACE_FLOOR_BYTES} B, cap_profile={PROFILE_NAME})",
+            "detail": free_detail,
         })
+    checks = {
+        "geometry_valid": geometry_ok,
+        "free_space_available": free_ok,
+        "no_fixed_output_cap": True,
+        "no_fixed_scratch_cap": True,
+        "no_fixed_stage_or_tree_rss_cap": True,
+        "no_fixed_wall_cap": True,
+    }
     return {
-        "cap_profile": PROFILE_NAME,
+        "resource_policy": POLICY_NAME,
         "geometry": {
             "n": n, "docs": d, "m": m, "k": k, "sigma": sigma, "workers": workers,
         },
@@ -322,12 +318,21 @@ def admission_record(n: int, d: int, m: int, k: int, sigma: int, workers: int,
             "ledger": ledger,
             "peak_stage": ledger["peak_stage"],
             "scratch_peak_bytes": ledger["peak"],
-            "tree_rss_bytes": tree_bytes,
+            "declared_stage_credits": dict(DECLARED_STAGE_CREDITS),
+            "declared_max_stage_credit_bytes": max_stage_credit,
+            "projected_tree_rss_bytes": tree_bytes,
             "wall_s": wall_s,
-            "formula_required_free_bytes": formula_required,
-            "profile_free_floor_bytes": FREE_SPACE_FLOOR_BYTES,
+            "free_space_safety_margin_pct": FREE_SPACE_SAFETY_MARGIN_PCT,
+            "formula_required_free_bytes": required,
             "required_free_bytes": required,
-            "stage_credits": stage_credits,
+            "scratch_required_free_bytes": scratch_req,
+            "output_required_free_bytes": output_req,
+        },
+        "free_space": {
+            "same_filesystem": same_filesystem,
+            "scratch_free_bytes": scratch_free,
+            "output_free_bytes": output_free,
+            "ok": free_ok,
         },
         "checks": checks,
         "failures": failures,
@@ -335,13 +340,13 @@ def admission_record(n: int, d: int, m: int, k: int, sigma: int, workers: int,
     }
 
 
-def require_admission(record: dict) -> dict:
+def require_fit(record: dict) -> dict:
     if not record["ok"]:
         f = record["failures"][0]
         raise Refusal(
             f["code"],
             f"{f['product_code']}: {f['detail']}",
-            {"product_code": f["product_code"], "admission": record},
+            {"product_code": f["product_code"], "fit": record},
         )
     return record
 
@@ -750,20 +755,24 @@ def preflight_record(out_path: Path, scratch_path: Path, n: int, d: int, m: int,
     scratch_bytes = paths["scratch"]
     out_fs = statvfs_record(Path(out_bytes))
     scratch_fs = statvfs_record(Path(scratch_bytes))
+    same_filesystem = out_fs["device"] == scratch_fs["device"]
     free_min = min(out_fs["avail_bytes"], scratch_fs["avail_bytes"])
-    admission = admission_record(n, d, m, k, SIGMA, workers, free_min)
+    fit = fit_record(n, d, m, k, SIGMA, workers,
+                     scratch_fs["avail_bytes"], out_fs["avail_bytes"], same_filesystem)
     strategy = {
         "output": out_fs,
         "scratch": scratch_fs,
+        "same_filesystem": same_filesystem,
         "free_bytes_min": free_min,
-        "required_free_bytes": admission["projections"]["required_free_bytes"],
-        "formula_required_free_bytes": admission["projections"]["formula_required_free_bytes"],
-        "profile_free_floor_bytes": admission["projections"]["profile_free_floor_bytes"],
-        "ok": admission["checks"]["free_space_available"],
+        "scratch_required_free_bytes": fit["projections"]["scratch_required_free_bytes"],
+        "output_required_free_bytes": fit["projections"]["output_required_free_bytes"],
+        "required_free_bytes": fit["projections"]["required_free_bytes"],
+        "free_space_safety_margin_pct": FREE_SPACE_SAFETY_MARGIN_PCT,
+        "ok": fit["checks"]["free_space_available"],
     }
     record = {
         "schema": PREFLIGHT_SCHEMA,
-        "cap_profile": profile_record(),
+        "resource_policy": policy_record(),
         "attempt_cgroup": {
             "memory_max_bytes": CGROUP_MEMORY_MAX_BYTES,
             "memory_high_bytes": CGROUP_MEMORY_HIGH_BYTES,
@@ -773,12 +782,16 @@ def preflight_record(out_path: Path, scratch_path: Path, n: int, d: int, m: int,
             "rlimit_data_bytes": RLIMIT_DATA_BYTES,
         },
         "cgroup_v2": cgroup_probe,
-        "geometry": admission["geometry"],
-        "projections": admission["projections"],
-        "admission": admission,
+        "geometry": fit["geometry"],
+        "projections": fit["projections"],
+        "fit": fit,
         "paths": paths,
         "free_space": strategy,
-        "refusal_names": {**REFUSAL_NAMES, "product": PRODUCT_REFUSAL_NAMES},
+        "refusal_names": {
+            **REFUSAL_NAMES,
+            "product": PRODUCT_REFUSAL_NAMES,
+            "retired_product": RETIRED_PRODUCT_REFUSAL_NAMES,
+        },
         "operator_decision_points": OPERATOR_DECISION_POINTS,
         "page_cache_caveat": (
             "cgroup v2 memory.max counts file-backed page cache and mapped scratch; "
@@ -792,8 +805,8 @@ def preflight_record(out_path: Path, scratch_path: Path, n: int, d: int, m: int,
         },
         "launched_1tb_build": False,
     }
-    if not admission["ok"]:
-        f = admission["failures"][0]
+    if not fit["ok"]:
+        f = fit["failures"][0]
         raise Refusal(
             f["code"],
             f"{f['product_code']}: {f['detail']}",
@@ -842,14 +855,23 @@ def run_self_test() -> dict:
         )
         proj = pre["projections"]
         assert pre["schema"] == PREFLIGHT_SCHEMA
-        assert pre["cap_profile"]["name"] == PROFILE_NAME
+        assert pre["resource_policy"]["name"] == POLICY_NAME
+        assert pre["resource_policy"]["fixed_output_cap_bytes"] is None
+        assert pre["resource_policy"]["fixed_scratch_cap_bytes"] is None
+        assert pre["resource_policy"]["fixed_stage_rss_cap_bytes"] is None
+        assert pre["resource_policy"]["fixed_tree_rss_cap_bytes"] is None
+        assert pre["resource_policy"]["fixed_wall_cap_s"] is None
+        assert pre["resource_policy"]["free_space_safety_margin_pct"] == 10
         assert pre["attempt_cgroup"]["memory_max_bytes"] == 549_755_813_888
         assert proj["output_bytes"] == 621_830_535_837
         assert proj["scratch_peak_bytes"] == 2_484_590_573_657
         assert proj["wall_s"] == 347_573
+        assert proj["declared_max_stage_credit_bytes"] == 34_359_738_368
+        assert proj["projected_tree_rss_bytes"] == 36_507_222_016
         assert proj["formula_required_free_bytes"] == 3_417_063_220_444
         assert proj["required_free_bytes"] == 3_417_063_220_444
-        assert pre["admission"]["ok"] is True
+        assert pre["fit"]["ok"] is True
+        assert pre["free_space"]["ok"] is True
         probe = run_cgroup_probe()
         assert probe["schema"] == PROBE_SCHEMA and probe["ok"] is True
         assert probe["controls"]["memory.max"] == str(CGROUP_MEMORY_MAX_BYTES)
@@ -886,11 +908,32 @@ def run_self_test() -> dict:
         (nonempty / "partial").write_text("x")
         check_refusal(lambda: validate_paths(out, nonempty), REFUSAL_NAMES["scratch_nonempty"])
         required = pre["projections"]["required_free_bytes"]
-        low_free = admission_record(
+        low_free = fit_record(
             REFERENCE_N, REFERENCE_D, REFERENCE_M, REFERENCE_K, SIGMA,
-            DEFAULT_WORKERS, required - 1,
+            DEFAULT_WORKERS, required - 1, required - 1, True,
         )
-        check_refusal(lambda: require_admission(low_free), REFUSAL_NAMES["free_space"])
+        check_refusal(lambda: require_fit(low_free), REFUSAL_NAMES["free_space"])
+        # The 1 TB reference geometry itself exceeds the retired default
+        # output/scratch/stage/wall ceilings and is admitted on physical free
+        # space alone; the same holds for a synthetic geometry past every
+        # retired profile ceiling.
+        assert pre["fit"]["ok"] is True
+        retired_floor = {n: pre["projections"][n] for n in (
+            "output_bytes", "scratch_peak_bytes", "wall_s")}
+        assert retired_floor["output_bytes"] > 80_000_000_000
+        assert retired_floor["scratch_peak_bytes"] > 256_000_000_000
+        uncapped = fit_record(
+            280_000_000_000, 180_000_000, 9_000_000_000, 9_000_000_000, SIGMA,
+            1, 10_000_000_000_000, 10_000_000_000_000, True,
+        )
+        assert uncapped["ok"] is True
+        assert uncapped["projections"]["output_bytes"] > 700_000_000_000
+        assert uncapped["projections"]["wall_s"] > 432_000
+        assert uncapped["checks"]["no_fixed_output_cap"] is True
+        assert uncapped["checks"]["no_fixed_wall_cap"] is True
+        # Invalid geometry stays a fail-closed correctness refusal.
+        bad_geom = fit_record(1, 1, 1, 1, SIGMA, 1, 10**15, 10**15, True)
+        check_refusal(lambda: require_fit(bad_geom), REFUSAL_NAMES["input"])
         return {
             "schema": SELFTEST_SCHEMA,
             "ok": True,
@@ -900,6 +943,7 @@ def run_self_test() -> dict:
             "refusals_tested": tested,
             "notes": [
                 "No xsa build process was launched; only a tiny scoped RLIMIT/cgroup probe child ran.",
+                "No fixed output/scratch/stage/tree/wall product caps; physical disk fit + cgroup/RLIMIT enforcement.",
                 "Page-cache/refault caveat and S2/S3 working-set risk remain operator decision points.",
             ],
         }
@@ -934,11 +978,159 @@ def build_product_command(args) -> list[str]:
         "-T", str(resolve_path(Path(args.scratch))),
         "-j", str(args.threads),
         "--exec-range-ranks", "0",
-        "--cap-profile", PROFILE_NAME,
     ]
     if args.validate_against_tier1:
         cmd.extend(["--validate-against-tier1", str(resolve_path(Path(args.validate_against_tier1)))])
     return rlimit_prefix() + cmd
+
+
+def run_uncapped_build(cmd: list[str], *, out_path: Path, scratch_dir: Path,
+                       logs_dir: Path, tag: str, poll_s: float = 2.0) -> dict:
+    """Run the build with telemetry only and no fixed resource caps.
+
+    Physical memory is enforced by the dedicated cgroup scope + RLIMIT
+    backstops; the operator/gate may stop the process group explicitly.  No
+    fixed output/scratch/RSS/wall kill thresholds are applied.
+    """
+    logs_dir.mkdir(parents=True, exist_ok=True)
+    stdout_log = logs_dir / f"{tag}.stdout.log"
+    stderr_log = logs_dir / f"{tag}.stderr.log"
+    full = ["/usr/bin/time", "-v"] + [str(x) for x in cmd]
+    t0 = time.time()
+    load_start = wbr.loadavg()
+    df_start = subprocess.run(["df", "-B1", "/tmp", "/mnt/nvme2n1"], capture_output=True, text=True).stdout
+    peaks = {
+        "tree_rss_kb": 0,
+        "tree_pss_kb": 0,
+        "max_proc_rss_kb": 0,
+        "scratch_bytes": 0,
+        "scratch_dir_walk_bytes": 0,
+        "scratch_unlinked_or_mapped_bytes": 0,
+        "out_partial_bytes": 0,
+        "max_concurrent_procs": 0,
+        "main_rss_kb": 0,
+        "main_pss_kb": 0,
+    }
+    samples = []
+    stop_evt = threading.Event()
+    operator_stop = {"stopped": False, "reason": None}
+    partial_path = Path(str(out_path) + ".partial")
+    with open(stdout_log, "w") as fo, open(stderr_log, "w") as fe:
+        proc = subprocess.Popen(full, stdout=fo, stderr=fe, start_new_session=True)
+        pgid = proc.pid
+
+        def monitor():
+            while not stop_evt.is_set():
+                t = time.time() - t0
+                pids = wbr.proc_group_pids(pgid)
+                rss = 0
+                pss = 0
+                max_rss = 0
+                for pid in pids:
+                    r = wbr.proc_status_kb(pid, "VmRSS:")
+                    p = wbr.proc_pss_kb(pid)
+                    rss += r
+                    pss += p
+                    if r > max_rss:
+                        max_rss = r
+                main_rss = wbr.proc_status_kb(proc.pid, "VmRSS:")
+                main_pss = wbr.proc_pss_kb(proc.pid)
+                ext = wbr.proc_group_scratch_extents(pgid, scratch_dir) if scratch_dir.exists() else {
+                    "total_bytes": 0, "dir_walk_bytes": 0,
+                    "unlinked_or_mapped_extra_bytes": 0, "extent_count": 0}
+                scratch_b = ext["total_bytes"]
+                partial_b = partial_path.stat().st_size if partial_path.exists() else 0
+                out_b = out_path.stat().st_size if out_path.exists() else 0
+                peaks["tree_rss_kb"] = max(peaks["tree_rss_kb"], rss)
+                peaks["tree_pss_kb"] = max(peaks["tree_pss_kb"], pss)
+                peaks["max_proc_rss_kb"] = max(peaks["max_proc_rss_kb"], max_rss)
+                peaks["main_rss_kb"] = max(peaks["main_rss_kb"], main_rss)
+                peaks["main_pss_kb"] = max(peaks["main_pss_kb"], main_pss)
+                peaks["scratch_bytes"] = max(peaks["scratch_bytes"], scratch_b)
+                peaks["scratch_dir_walk_bytes"] = max(peaks["scratch_dir_walk_bytes"], ext["dir_walk_bytes"])
+                peaks["scratch_unlinked_or_mapped_bytes"] = max(
+                    peaks["scratch_unlinked_or_mapped_bytes"],
+                    ext["unlinked_or_mapped_extra_bytes"],
+                )
+                peaks["out_partial_bytes"] = max(peaks["out_partial_bytes"], partial_b)
+                peaks["max_concurrent_procs"] = max(peaks["max_concurrent_procs"], len(pids))
+                samples.append({
+                    "t_s": round(t, 2),
+                    "loadavg": wbr.loadavg(),
+                    "procs": len(pids),
+                    "tree_rss_kb": rss,
+                    "tree_pss_kb": pss,
+                    "max_proc_rss_kb": max_rss,
+                    "main_rss_kb": main_rss,
+                    "main_pss_kb": main_pss,
+                    "scratch_bytes": scratch_b,
+                    "scratch_dir_walk_bytes": ext["dir_walk_bytes"],
+                    "scratch_unlinked_or_mapped_bytes": ext["unlinked_or_mapped_extra_bytes"],
+                    "scratch_extent_count": ext["extent_count"],
+                    "out_partial_bytes": partial_b,
+                    "out_bytes": out_b,
+                })
+                stop_evt.wait(poll_s)
+
+        th = threading.Thread(target=monitor, daemon=True)
+        th.start()
+        try:
+            try:
+                rc = proc.wait()
+            except KeyboardInterrupt:
+                operator_stop["stopped"] = True
+                operator_stop["reason"] = "operator SIGINT"
+                try:
+                    os.killpg(pgid, signal.SIGKILL)
+                except OSError:
+                    pass
+                rc = proc.wait()
+        finally:
+            stop_evt.set()
+            th.join(timeout=5)
+    wall_s = time.time() - t0
+    stderr_text = stderr_log.read_text(errors="replace")
+    stdout_text = stdout_log.read_text(errors="replace")
+    time_v = wbr.parse_time_v(stderr_text)
+    journal = wbr.build_metrics_from_stderr(stderr_text)
+    out_bytes = out_path.stat().st_size if out_path.exists() else 0
+    out_sha = wbr.sha256_file(out_path) if out_path.exists() and out_path.is_file() else None
+    scratch_final = wbr.tree_bytes(scratch_dir) if scratch_dir.exists() else 0
+    df_end = subprocess.run(["df", "-B1", "/tmp", "/mnt/nvme2n1"], capture_output=True, text=True).stdout
+    ledger = wbr.reported_scratch_ledger_peaks(stderr_text)
+    return {
+        "tag": tag,
+        "command": [str(x) for x in cmd],
+        "full_command": full,
+        "rc": rc,
+        "wall_s": round(wall_s, 3),
+        "time_v": time_v,
+        "journal": journal,
+        "out_path": str(out_path),
+        "out_bytes": out_bytes,
+        "out_sha256": out_sha,
+        "scratch_dir": str(scratch_dir),
+        "scratch_peak_bytes": peaks["scratch_bytes"],
+        "scratch_dir_walk_peak_bytes": peaks["scratch_dir_walk_bytes"],
+        "scratch_unlinked_or_mapped_peak_bytes": peaks["scratch_unlinked_or_mapped_bytes"],
+        "scratch_reported_ledger_peak_bytes": ledger["scratch_peak_bytes"],
+        "scratch_reported_ledger": ledger,
+        "scratch_final_bytes": scratch_final,
+        "monitor_peaks": peaks,
+        "monitor_samples_count": len(samples),
+        "monitor_sample_interval_s": poll_s,
+        "monitor_samples": samples,
+        "operator_stop": operator_stop,
+        "loadavg_start": load_start,
+        "loadavg_end": wbr.loadavg(),
+        "df_start": df_start,
+        "df_end": df_end,
+        "stdout_log": str(stdout_log),
+        "stderr_log": str(stderr_log),
+        "stdout_tail": stdout_text[-2000:],
+        "stderr_tail": stderr_text[-4000:],
+        "nproc": os.cpu_count(),
+    }
 
 
 def run_in_scope(args) -> int:
@@ -970,12 +1162,17 @@ def run_in_scope(args) -> int:
         raise Refusal(REFUSAL_NAMES["path"], f"logs dir {logs_dir} is outside {ALLOWED_ROOT}")
     logs_dir.mkdir(parents=True, exist_ok=True)
     cmd = build_product_command(args)
-    caps = {
-        "xstk2_storage_max_bytes": OUTPUT_CAP_BYTES,
-        "scratch_order_metadata_max_bytes": SCRATCH_LEDGER_CAP_BYTES,
-        "peak_build_rss_max_gib": TREE_RSS_CAP_BYTES // GIB,
-        "peak_build_rss_max_bytes": TREE_RSS_CAP_BYTES,
-        "build_wall_max_s": WALL_CAP_S,
+    limits = {
+        "cgroup_memory_max_bytes": CGROUP_MEMORY_MAX_BYTES,
+        "cgroup_memory_high_bytes": CGROUP_MEMORY_HIGH_BYTES,
+        "cgroup_memory_swap_max": CGROUP_MEMORY_SWAP_MAX,
+        "cgroup_memory_oom_group": CGROUP_MEMORY_OOM_GROUP,
+        "rlimit_as_bytes": RLIMIT_AS_BYTES,
+        "rlimit_data_bytes": RLIMIT_DATA_BYTES,
+        "fixed_output_cap_bytes": None,
+        "fixed_scratch_cap_bytes": None,
+        "fixed_stage_or_tree_rss_cap_bytes": None,
+        "fixed_wall_cap_s": None,
     }
     membership_errors: list[str] = []
     stop = threading.Event()
@@ -992,9 +1189,9 @@ def run_in_scope(args) -> int:
     watcher = threading.Thread(target=membership_watch, daemon=True)
     watcher.start()
     try:
-        rec = wbr.run_build(
+        rec = run_uncapped_build(
             cmd, out_path=out_path, scratch_dir=scratch_path,
-            logs_dir=logs_dir, tag="xstk2_1tb_build", caps=caps, poll_s=2.0,
+            logs_dir=logs_dir, tag="xstk2_1tb_build", poll_s=2.0,
         )
     finally:
         stop.set()
@@ -1005,19 +1202,14 @@ def run_in_scope(args) -> int:
     after = cgroup_snapshot(cg)
     events = after["memory_events"]
     oom = events.get("oom", 0) or events.get("oom_kill", 0) or events.get("oom_group_kill", 0)
-    ok = (
-        rec.get("rc") == 0
-        and bool(rec.get("caps_ok"))
-        and not rec.get("cap_breach", {}).get("breached")
-        and not oom
-    )
+    ok = rec.get("rc") == 0 and not oom
     result = {
         "schema": RUN_SCHEMA,
-        "cap_profile": profile_record(),
+        "resource_policy": policy_record(),
         "cgroup": {"controls": controls, "before": before, "after": after},
         "rlimits": {"as_bytes": RLIMIT_AS_BYTES, "data_bytes": RLIMIT_DATA_BYTES},
         "preflight": pre,
-        "caps": caps,
+        "limits": limits,
         "run": rec,
         "ok": ok,
         "launched_1tb_build": True,
@@ -1035,7 +1227,7 @@ def run_outer(args) -> int:
     out = resolve_path(Path(args.output))
     scratch = resolve_path(Path(args.scratch))
     n, d, m, k = resolve_geometry(args)
-    # Fail closed on paths/admission/cgroup before creating the attempt scope.
+    # Fail closed on paths/fit/cgroup before creating the attempt scope.
     preflight_record(out, scratch, n, d, m, k, args.threads)
     build_product_command(args)
     if args.result_json:
@@ -1109,7 +1301,7 @@ def main() -> int:
         out = {
             "schema": PREFLIGHT_SCHEMA,
             "status": "REFUSED",
-            "cap_profile": profile_record(),
+            "resource_policy": policy_record(),
             "refusal": {"code": e.code, "message": str(e), "detail": e.detail},
             "launched_1tb_build": False,
         }

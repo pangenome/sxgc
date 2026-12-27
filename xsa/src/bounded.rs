@@ -1,11 +1,17 @@
-//! Bounded streaming kernels and charged-budget gates for the global token-space
+//! Bounded streaming kernels and resource projections for the global token-space
 //! index (W124; design `docs/bounded-100gb-xstk2-design-w123.md`).
 //!
-//! Every stage declares a fixed resident credit and a charged scratch/order
+//! Every stage declares a bounded resident workspace and a charged scratch/order
 //! ledger derived from `N`, `D`, `m`, `k` *before* any corpus-proportional
-//! allocation.  The ledger is checked against the accepted provisional caps and
-//! refuses by name with numbers; there is no fallback, no alternate ordering
-//! path, and no environment gate.
+//! allocation.  Those numbers are projections and telemetry only: the
+//! operator-approved resource policy imposes no fixed output, scratch,
+//! stage/tree RSS, or wall refusal caps.  Product admission checks the physical
+//! free space on the target scratch/output filesystem(s) with a documented 10%
+//! safety margin (`TOKEN_INDEX_FREE_SPACE_REFUSED` when insufficient), while
+//! physical memory is enforced by the gate runner's cgroup v2 and RLIMIT
+//! controls.  There is no fallback, no alternate ordering path, and no
+//! environment gate; correctness/format/numeric/integrity guards remain
+//! fail-closed (`docs/resource-policy.md`).
 //!
 //! Large scratch extents are streamed with bounded blocks (`pread`/`pwrite`);
 //! the internal symbol tape is packed at `ceil(word_bits / 8)` bytes per symbol
@@ -16,39 +22,33 @@ use anyhow::{anyhow, bail, ensure, Result};
 use sha2::Digest;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
-use std::os::unix::fs::FileExt;
+use std::os::unix::fs::{FileExt, MetadataExt};
 use std::path::{Path, PathBuf};
 
-// --------------------------------------------------------------- accepted caps
+// ------------------------------------------------ declared bounded projections
 
-/// Provisional cap: XSTK2 output container bytes.
-pub const XSTK2_OUTPUT_CAP_BYTES: u64 = 80_000_000_000;
-/// Provisional cap: scratch / order + metadata ledger peak bytes.
-pub const SCRATCH_LEDGER_CAP_BYTES: u64 = 256_000_000_000;
-/// Per-stage resident dial credit (binary 32 GiB).
-pub const STAGE_RSS_CREDIT_BYTES: u64 = 34_359_738_368;
-/// Provisional cap: projected build/query tree RSS (256 GiB).
-pub const TREE_RSS_CAP_BYTES: u64 = 274_877_906_944;
-/// Provisional cap: cumulative build wall seconds (24 h).
-pub const WALL_CAP_S: u64 = 86_400;
+/// Documented free-space safety margin: require 110% of the projected
+/// scratch + output bytes.  This is a physical-fit margin, not a byte cap.
+pub const FREE_SPACE_SAFETY_MARGIN_PCT: u64 = 10;
 
 /// Streaming block size for sequential scratch scans.
 pub const STREAM_BLOCK_BYTES: u64 = 64 << 20;
-/// Fixed resident credit for gathered ambiguous PFP tails (4 GiB).
+/// Declared resident credit for gathered ambiguous PFP tails (4 GiB).
 pub const TAIL_RESIDENT_CREDIT_BYTES: u64 = 4_294_967_296;
-/// Declared ceiling for the spilled ambiguous-tail extent (24 GB).
+/// Projection term for the spilled ambiguous-tail extent (24 GB).
 pub const TAIL_SCRATCH_CEILING_BYTES: u64 = 24_000_000_000;
 /// Execution-only position credit for one streaming expansion pass (2^28).
 pub const POSITION_CREDIT: u64 = 268_435_456;
 /// In-memory leaf refinement cap for one streaming S3 run (2M positions).
 /// Wave-2 leaf workspaces pre-gather 65-symbol windows + `sym_prev` per
-/// position; 2M positions x 384 charged bytes x 16 workers stays under the
-/// fixed 32 GiB S3 resident credit at the projected 100 GB geometry.
+/// position; 2M positions x 384 charged bytes x 16 workers is the declared
+/// bounded leaf workspace at the projected 100 GB geometry.
 pub const POSITION_LEAF_MAX: u64 = 2_097_152;
-/// Parent process overhead charged above the largest stage credit (~2 GiB).
+/// Parent process overhead charged above the largest stage projection (~2 GiB).
 pub const PARENT_OVERHEAD_BYTES: u64 = 2_147_483_648;
 
-/// Declared fixed resident credits per stage (`<= STAGE_RSS_CREDIT_BYTES`).
+/// Declared resident workspace projections per stage (telemetry and algorithm
+/// sizing; not admission refusal caps).
 pub const S1_RSS_CREDIT: u64 = 17_179_869_184; // 16 GiB
 pub const S2_RSS_CREDIT: u64 = 34_359_738_368; // 32 GiB
 pub const S3_RSS_CREDIT: u64 = 34_359_738_368; // 32 GiB
@@ -56,106 +56,35 @@ pub const S4_RSS_CREDIT: u64 = 17_179_869_184; // 16 GiB
 pub const S5_RSS_CREDIT: u64 = 8_589_934_592; // 8 GiB
 pub const QUERY_RSS_CREDIT: u64 = 68_719_476_736; // 64 GiB streaming open
 
-// ------------------------------------------------------------ cap profiles
+// ------------------------------------------------------------ resource policy
 
-/// Versioned build-cap profile identity and admission envelope.
-///
-/// A profile is selected only by an explicit CLI flag (`xsa token-build
-/// --cap-profile NAME`); there is no environment-variable gate. The default
-/// profile preserves the accepted provisional caps exactly, while the 1 TB
-/// profile is a separate reviewed contract (`docs/1tb-cap-profile.md`). The
-/// profile's tree-RSS ceiling is admission only: the gate runner enforces the
-/// attempt separately with a dedicated cgroup-v2 `memory.max` (512 GiB) and
-/// no-swap scope.
+/// Policy identity carried through the stage seams.  It deliberately carries no
+/// numeric caps: the operator-approved policy has no fixed output, scratch,
+/// stage/tree RSS or wall ceilings, and physical memory is enforced by the gate
+/// runner's cgroup v2 / RLIMIT controls, not by product admission.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CapProfile {
+    /// Policy label recorded in stage telemetry.
     pub name: &'static str,
-    pub output_cap_bytes: u64,
-    pub scratch_ledger_cap_bytes: u64,
-    pub stage_rss_credit_bytes: u64,
-    pub tree_rss_cap_bytes: u64,
-    pub wall_cap_s: u64,
-    /// Minimum free-space floor for the profile's reference geometry (0 = none).
-    pub free_space_floor_bytes: u64,
-    pub s1_rss_credit: u64,
-    pub s2_rss_credit: u64,
-    pub s3_rss_credit: u64,
-    pub s4_rss_credit: u64,
-    pub s5_rss_credit: u64,
 }
 
-pub const CAP_PROFILE_DEFAULT_NAME: &str = "xstk2-default-v1";
-pub const CAP_PROFILE_1TB_NAME: &str = "xstk2-1tb-v1";
-
-/// Accepted provisional A10/100 GB caps (the unchanged default).
-pub const CAP_PROFILE_DEFAULT: CapProfile = CapProfile {
-    name: CAP_PROFILE_DEFAULT_NAME,
-    output_cap_bytes: XSTK2_OUTPUT_CAP_BYTES,
-    scratch_ledger_cap_bytes: SCRATCH_LEDGER_CAP_BYTES,
-    stage_rss_credit_bytes: STAGE_RSS_CREDIT_BYTES,
-    tree_rss_cap_bytes: TREE_RSS_CAP_BYTES,
-    wall_cap_s: WALL_CAP_S,
-    free_space_floor_bytes: 0,
-    s1_rss_credit: S1_RSS_CREDIT,
-    s2_rss_credit: S2_RSS_CREDIT,
-    s3_rss_credit: S3_RSS_CREDIT,
-    s4_rss_credit: S4_RSS_CREDIT,
-    s5_rss_credit: S5_RSS_CREDIT,
+/// The single operator-approved resource policy.
+pub const RESOURCE_POLICY: CapProfile = CapProfile {
+    name: "operator-resource-policy-v1",
 };
 
-/// Reviewed 1 TB build profile (`xstk2-1tb-v1`). Changing any value or adding
-/// a profile version requires a recorded operator/Emender decision.
-pub const CAP_PROFILE_1TB_V1: CapProfile = CapProfile {
-    name: CAP_PROFILE_1TB_NAME,
-    output_cap_bytes: 700_000_000_000,
-    scratch_ledger_cap_bytes: 2_800_000_000_000,
-    stage_rss_credit_bytes: 274_877_906_944, // 256 GiB
-    tree_rss_cap_bytes: 549_755_813_888,     // 512 GiB
-    wall_cap_s: 432_000,                     // 120 h
-    free_space_floor_bytes: 3_347_133_229_458,
-    s1_rss_credit: 17_179_869_184,   // 16 GiB
-    s2_rss_credit: 34_359_738_368,   // 32 GiB
-    s3_rss_credit: 274_877_906_944,  // 256 GiB
-    s4_rss_credit: 17_179_869_184,   // 16 GiB
-    s5_rss_credit: 17_179_869_184,   // 16 GiB
-};
+/// Stage-seam alias for the single policy marker (no numeric caps).
+pub const CAP_PROFILE_DEFAULT: CapProfile = RESOURCE_POLICY;
 
-impl CapProfile {
-    pub fn stage_credits(&self) -> [(&'static str, u64); 5] {
-        [
-            ("S1", self.s1_rss_credit),
-            ("S2", self.s2_rss_credit),
-            ("S3", self.s3_rss_credit),
-            ("S4", self.s4_rss_credit),
-            ("S5", self.s5_rss_credit),
-        ]
-    }
-
-    pub fn max_stage_credit(&self) -> u64 {
-        self.stage_credits()
-            .into_iter()
-            .map(|(_, credit)| credit)
-            .max()
-            .unwrap_or(0)
-    }
-
-    pub fn projected_tree_rss_bytes(&self) -> u64 {
-        add(self.max_stage_credit(), PARENT_OVERHEAD_BYTES)
-    }
-
-    pub fn required_free_bytes(&self, scratch_peak: u64, output: u64) -> u64 {
-        required_free_bytes(scratch_peak, output).max(self.free_space_floor_bytes)
-    }
-}
-
-/// Resolve an explicit `--cap-profile` name; unknown names are refused by the
-/// caller with `TOKEN_INDEX_CAP_PROFILE_REFUSED`.
-pub fn cap_profile_by_name(name: &str) -> Option<&'static CapProfile> {
-    match name {
-        CAP_PROFILE_DEFAULT_NAME => Some(&CAP_PROFILE_DEFAULT),
-        CAP_PROFILE_1TB_NAME => Some(&CAP_PROFILE_1TB_V1),
-        _ => None,
-    }
+/// Declared per-stage resident workspace projections (telemetry only).
+pub fn declared_stage_credits() -> [(&'static str, u64); 5] {
+    [
+        ("S1", S1_RSS_CREDIT),
+        ("S2", S2_RSS_CREDIT),
+        ("S3", S3_RSS_CREDIT),
+        ("S4", S4_RSS_CREDIT),
+        ("S5", S5_RSS_CREDIT),
+    ]
 }
 
 /// A10 measured output bytes per symbol (2.5369 B/symbol, W122 accepted pin).
@@ -360,43 +289,21 @@ pub fn pfp_lift_memory_bytes(k: u64, m: u64, max_id: u64, workers: u64) -> u64 {
     memory
 }
 
-/// Charge the geometry-derived `pfp_lift` resident workspace against the fixed
-/// S2 RSS credit before spawning the binary.  `memory` is the exact `LIFT_SORT`
-/// argument passed to `pfp_lift` (`base + bounded sort/cache grant`); it is
-/// resident anonymous memory, so it is fail-closed here rather than in the
-/// scratch ledger.  The accepted 1 TB L2 census needs ~12.33 GB (well under the
-/// 32 GiB credit); a geometry whose base exceeds the credit refuses by name.
-pub fn check_s2_lift_workspace_for_profile(
-    profile: &CapProfile,
-    k: u64,
-    m: u64,
-    max_id: u64,
-    workers: u64,
-    stage: &str,
-) -> Result<(u64, u64)> {
-    let memory = pfp_lift_memory_bytes(k, m, max_id, workers);
-    let base = pfp_lift_base_bytes(k, m, max_id, workers, memory);
-    ensure!(
-        memory <= profile.s2_rss_credit,
-        "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: lift {stage} resident workspace {memory} B \
-         (base {base} B + {} B sort/cache grant) > S2 RSS credit {} B \
-         (k={k} m={m} max_id={max_id} workers={workers} cap_profile={})",
-        PFP_LIFT_SORT_GRANT_BYTES,
-        profile.s2_rss_credit,
-        profile.name
-    );
-    Ok((base, memory))
-}
-
-/// Default-profile lift workspace check (accepted 32 GiB S2 credit unchanged).
+/// Geometry-derived `pfp_lift` resident workspace grant (`base + bounded
+/// sort/cache room`).  `memory` is the exact `LIFT_SORT` argument passed to
+/// `pfp_lift`; the declared 32 GiB S2 workspace is telemetry, not a refusal
+/// cap.  The binary still performs its own `fits()` correctness checks, and the
+/// gate runner's cgroup/RLIMIT controls enforce physical memory.
 pub fn check_s2_lift_workspace(
     k: u64,
     m: u64,
     max_id: u64,
     workers: u64,
-    stage: &str,
+    _stage: &str,
 ) -> Result<(u64, u64)> {
-    check_s2_lift_workspace_for_profile(&CAP_PROFILE_DEFAULT, k, m, max_id, workers, stage)
+    let memory = pfp_lift_memory_bytes(k, m, max_id, workers);
+    let base = pfp_lift_base_bytes(k, m, max_id, workers, memory);
+    Ok((base, memory))
 }
 
 /// Charged per-stage scratch/order ledger for the bounded kernels.
@@ -448,7 +355,8 @@ pub fn charge_stage_ledger(n: u64, d: u64, m: u64, k: u64, sigma: u64) -> StageL
     // occurrence can exit a Normal stage-0 run into an Eof bucket at a given
     // depth, so the live carry is bounded by `8*m` bytes per layer); `Normal`
     // leaves keep pre-gathering their window (including `sym_prev`) from the
-    // bounded Q source.  Default caps are unchanged and still fail closed.
+    // bounded Q source.  The ledger is a projection/telemetry term, not a
+    // fixed refusal cap.
     let route_phase = 64 + mul(n, 5) + mul(m, 8);
     let perm_bitmap = add(32, n.div_ceil(8));
     let s3 = add(
@@ -480,18 +388,20 @@ pub fn charge_stage_ledger(n: u64, d: u64, m: u64, k: u64, sigma: u64) -> StageL
 /// table member).
 const ALPHABET_COUNT: u64 = 100_280;
 
-/// Worst-case projected tree RSS from declared credits (stages run sequentially;
-/// the largest stage credit plus the parent overhead).
-pub fn projected_tree_rss_bytes_for(profile: &CapProfile) -> u64 {
-    profile.projected_tree_rss_bytes()
-}
-
-/// Default-profile projected tree RSS (accepted 256 GiB profile unchanged).
+/// Worst-case projected tree RSS from the declared stage workspaces (stages run
+/// sequentially; the largest declared stage workspace plus parent overhead).
+/// Telemetry only: there is no fixed tree-RSS refusal cap.
 pub fn projected_tree_rss_bytes() -> u64 {
-    projected_tree_rss_bytes_for(&CAP_PROFILE_DEFAULT)
+    let max_credit = declared_stage_credits()
+        .into_iter()
+        .map(|(_, credit)| credit)
+        .max()
+        .unwrap_or(0);
+    add(max_credit, PARENT_OVERHEAD_BYTES)
 }
 
 /// Projected cumulative build wall seconds from the accepted per-symbol model.
+/// Telemetry only: the product has no fixed wall refusal.
 pub fn projected_wall_s(n: u64, workers: u64) -> u64 {
     let w = workers.max(1);
     let tokenize = WALL_TOKENIZE_US_PER_SYM_X1000 / w + if WALL_TOKENIZE_US_PER_SYM_X1000 % w != 0 { 1 } else { 0 };
@@ -506,27 +416,12 @@ pub fn projected_wall_s(n: u64, workers: u64) -> u64 {
     mul(n, per_sym_x1000).div_ceil(1_000_000_000)
 }
 
-/// Wall-budget refusal helper for one profile (projected cumulative wall >
-/// that profile's explicit build wall cap).
-pub fn check_wall_budget_for(profile: &CapProfile, n: u64, workers: u64) -> Result<u64> {
-    let wall = projected_wall_s(n, workers);
-    ensure!(
-        wall <= profile.wall_cap_s,
-        "TOKEN_INDEX_WALL_BUDGET_REFUSED: projected wall {wall} s > {} s cap (n={n} workers={workers} cap_profile={})",
-        profile.wall_cap_s,
-        profile.name
-    );
-    Ok(wall)
-}
-
-/// Default-profile wall-budget refusal helper (accepted 24 h cap unchanged).
-pub fn check_wall_budget(n: u64, workers: u64) -> Result<u64> {
-    check_wall_budget_for(&CAP_PROFILE_DEFAULT, n, workers)
-}
-
+/// Projected scratch/output bytes, declared workspace projections and wall
+/// estimate for one build.  These are telemetry and physical-fit inputs; they
+/// are never fixed refusal caps.
 #[derive(Clone, Debug)]
-pub struct BudgetDecision {
-    pub cap_profile: &'static str,
+pub struct ResourceProjection {
+    pub policy: &'static str,
     pub n: u64,
     pub docs: u64,
     pub m: u64,
@@ -534,145 +429,166 @@ pub struct BudgetDecision {
     pub projected_output_bytes: u64,
     pub ledger: StageLedger,
     pub peak_stage: &'static str,
+    pub stage_credits: [(&'static str, u64); 5],
     pub projected_tree_rss_bytes: u64,
     pub projected_wall_s: u64,
     pub free_bytes_required: u64,
-    pub free_bytes: u64,
-    pub s0_gate: bool,
+    pub scratch_free_bytes_required: u64,
+    pub output_free_bytes_required: u64,
+    pub scratch_free_bytes: u64,
+    pub output_free_bytes: u64,
+    pub same_filesystem: bool,
+    pub s0_fit: bool,
 }
 
-/// Charge and check one versioned cap profile *before* any allocation.
-/// `free_bytes` is the available bytes on the scratch/output filesystem.
-pub fn check_charged_budgets_for(
-    profile: &CapProfile,
+/// Compute the resource projection before any corpus-proportional allocation.
+pub fn resource_projection(
     n: u64,
     docs: u64,
     m: u64,
     k: u64,
     sigma: u64,
     workers: u64,
-    free_bytes: Option<u64>,
-) -> Result<BudgetDecision> {
-    ensure!(n > 1 && docs > 0, "TOKEN_INDEX_GLOBAL_TABLE_INVALID: invalid tape geometry");
+) -> ResourceProjection {
     let out = projected_output_bytes(n);
-    ensure!(
-        out <= profile.output_cap_bytes,
-        "TOKEN_INDEX_OUTPUT_CAP_REFUSED: projected XSTK2 bytes {out} > {} B cap (n={n} cap_profile={})",
-        profile.output_cap_bytes,
-        profile.name
-    );
     let ledger = charge_stage_ledger(n, docs, m, k, sigma);
-    ensure!(
-        ledger.peak <= profile.scratch_ledger_cap_bytes,
-        "TOKEN_INDEX_SCRATCH_BUDGET_REFUSED: stage {} scratch ledger {} B > {} B cap (n={n} docs={docs} m={m} k={k} cap_profile={})",
-        ledger.peak_stage(),
-        ledger.peak,
-        profile.scratch_ledger_cap_bytes,
-        profile.name
-    );
-    for (name, credit) in profile.stage_credits() {
-        ensure!(
-            credit <= profile.stage_rss_credit_bytes,
-            "TOKEN_INDEX_RSS_CREDIT_REFUSED: stage {name} declared credit {credit} B > {} B (cap_profile={})",
-            profile.stage_rss_credit_bytes,
-            profile.name
-        );
-    }
-    let tree = profile.projected_tree_rss_bytes();
-    ensure!(
-        tree <= profile.tree_rss_cap_bytes,
-        "TOKEN_INDEX_RSS_CREDIT_REFUSED: projected tree RSS {tree} B > {} B cap (cap_profile={})",
-        profile.tree_rss_cap_bytes,
-        profile.name
-    );
-    let wall = check_wall_budget_for(profile, n, workers)?;
-    let formula_required = required_free_bytes(ledger.peak, out);
-    let required = profile.required_free_bytes(ledger.peak, out);
-    let free = free_bytes.ok_or_else(|| {
-        anyhow!(
-            "TOKEN_INDEX_FREE_SPACE_REFUSED: free space unavailable for required {required} B (scratch_peak {} + output {out} + 10% = {formula_required}, profile_floor {}, cap_profile={})",
-            ledger.peak,
-            profile.free_space_floor_bytes,
-            profile.name
-        )
-    })?;
-    ensure!(
-        free >= required,
-        "TOKEN_INDEX_FREE_SPACE_REFUSED: free {free} B < required {required} B (scratch_peak {} + output {out} + 10% = {formula_required}, profile_floor {}, cap_profile={})",
-        ledger.peak,
-        profile.free_space_floor_bytes,
-        profile.name
-    );
-    Ok(BudgetDecision {
-        cap_profile: profile.name,
+    let stage_credits = declared_stage_credits();
+    let tree = projected_tree_rss_bytes();
+    let wall = projected_wall_s(n, workers);
+    let peak_stage = ledger.peak_stage();
+    ResourceProjection {
+        policy: RESOURCE_POLICY.name,
         n,
         docs,
         m,
         k,
         projected_output_bytes: out,
         ledger,
-        peak_stage: "S1",
+        peak_stage,
+        stage_credits,
         projected_tree_rss_bytes: tree,
         projected_wall_s: wall,
-        free_bytes_required: required,
-        free_bytes: free,
-        s0_gate: true,
-    })
+        free_bytes_required: 0,
+        scratch_free_bytes_required: 0,
+        output_free_bytes_required: 0,
+        scratch_free_bytes: 0,
+        output_free_bytes: 0,
+        same_filesystem: false,
+        s0_fit: false,
+    }
 }
 
-/// Charge and check the accepted provisional caps (default profile unchanged).
-pub fn check_charged_budgets(
+/// Required free bytes: `ceil((scratch_peak + output) * 1.10)` (10% safety
+/// margin over the projected scratch peak plus output bytes).
+pub fn required_free_bytes(scratch_peak: u64, output: u64) -> u64 {
+    let base = add(scratch_peak, output);
+    base + base / 10 + if base % 10 != 0 { 1 } else { 0 }
+}
+
+/// Free-space requirements for the target filesystem layout.  When scratch and
+/// output share a filesystem the required free is the combined 110% formula;
+/// otherwise each filesystem must clear its own 110% requirement.
+pub fn free_space_requirements(
+    scratch_peak: u64,
+    output: u64,
+    same_filesystem: bool,
+) -> (u64, u64, u64) {
+    if same_filesystem {
+        let required = required_free_bytes(scratch_peak, output);
+        (required, required, required)
+    } else {
+        let scratch_required = required_free_bytes(scratch_peak, 0);
+        let output_required = required_free_bytes(0, output);
+        (
+            scratch_required,
+            output_required,
+            add(scratch_required, output_required),
+        )
+    }
+}
+
+/// Physical disk-free fit with the documented 10% safety margin.  Refuses by
+/// `TOKEN_INDEX_FREE_SPACE_REFUSED` only when the target filesystem(s) cannot
+/// hold the projected scratch peak plus output bytes; there is no fixed byte
+/// cap or profile floor.
+pub fn check_free_space_fit(
+    proj: &mut ResourceProjection,
+    scratch_free_bytes: u64,
+    output_free_bytes: u64,
+    same_filesystem: bool,
+) -> Result<()> {
+    let (scratch_required, output_required, required) = free_space_requirements(
+        proj.ledger.peak,
+        proj.projected_output_bytes,
+        same_filesystem,
+    );
+    proj.free_bytes_required = required;
+    proj.scratch_free_bytes_required = scratch_required;
+    proj.output_free_bytes_required = output_required;
+    proj.scratch_free_bytes = scratch_free_bytes;
+    proj.output_free_bytes = output_free_bytes;
+    proj.same_filesystem = same_filesystem;
+    if same_filesystem {
+        ensure!(
+            scratch_free_bytes >= required,
+            "TOKEN_INDEX_FREE_SPACE_REFUSED: free {scratch_free_bytes} B on shared scratch/output filesystem < required {required} B = ceil((scratch_peak {} + output {}) * 1.10)",
+            proj.ledger.peak,
+            proj.projected_output_bytes
+        );
+    } else {
+        ensure!(
+            scratch_free_bytes >= scratch_required,
+            "TOKEN_INDEX_FREE_SPACE_REFUSED: scratch free {scratch_free_bytes} B < required {scratch_required} B = ceil(scratch_peak {} * 1.10)",
+            proj.ledger.peak
+        );
+        ensure!(
+            output_free_bytes >= output_required,
+            "TOKEN_INDEX_FREE_SPACE_REFUSED: output free {output_free_bytes} B < required {output_required} B = ceil(output {} * 1.10)",
+            proj.projected_output_bytes
+        );
+    }
+    proj.s0_fit = true;
+    Ok(())
+}
+
+/// Free bytes and device id for the filesystem holding `path` (or its nearest
+/// existing ancestor, since output/scratch directories may not exist yet).
+fn fs_free_and_dev(path: &Path) -> Result<(u64, u64)> {
+    let mut probe = path.to_path_buf();
+    while !probe.exists() {
+        match probe.parent() {
+            Some(parent) if parent != probe => probe = parent.to_path_buf(),
+            _ => break,
+        }
+    }
+    let fs = crate::scratchgov::fs_space(&probe)
+        .map_err(|e| anyhow!("TOKEN_INDEX_FREE_SPACE_REFUSED: {e}"))?;
+    let dev = std::fs::metadata(&probe)?.dev();
+    Ok((fs.free, dev))
+}
+
+/// S0 physical-fit check: validate geometry, project scratch/output/workspace
+/// bytes, and require the actual free space on the target scratch/output
+/// filesystem(s) to clear the documented 110% margin before allocation.
+pub fn check_resource_fit(
     n: u64,
     docs: u64,
     m: u64,
     k: u64,
     sigma: u64,
     workers: u64,
-    free_bytes: Option<u64>,
-) -> Result<BudgetDecision> {
-    check_charged_budgets_for(
-        &CAP_PROFILE_DEFAULT,
-        n,
-        docs,
-        m,
-        k,
-        sigma,
-        workers,
-        free_bytes,
-    )
-}
-
-/// Required free bytes: `ceil((scratch_peak + output) * 1.10)`.
-pub fn required_free_bytes(scratch_peak: u64, output: u64) -> u64 {
-    let base = add(scratch_peak, output);
-    base + base / 10 + if base % 10 != 0 { 1 } else { 0 }
-}
-
-/// Fail-closed output cap check for the actual container size under one profile.
-pub fn check_output_cap_for(profile: &CapProfile, actual_or_projected: u64) -> Result<()> {
+    scratch_dir: &Path,
+    out_path: &Path,
+) -> Result<ResourceProjection> {
     ensure!(
-        actual_or_projected <= profile.output_cap_bytes,
-        "TOKEN_INDEX_OUTPUT_CAP_REFUSED: XSTK2 bytes {actual_or_projected} > {} B cap (cap_profile={})",
-        profile.output_cap_bytes,
-        profile.name
+        n > 1 && docs > 0,
+        "TOKEN_INDEX_GLOBAL_TABLE_INVALID: invalid tape geometry"
     );
-    Ok(())
-}
-
-/// Default-profile output cap check (accepted 80 GB cap unchanged).
-pub fn check_output_cap(actual_or_projected: u64) -> Result<()> {
-    check_output_cap_for(&CAP_PROFILE_DEFAULT, actual_or_projected)
-}
-
-/// Fail-closed scratch extent charge: refuse before allocation if the next
-/// extent pushes the stage's live scratch beyond the charged cap.
-pub fn charge_scratch_extent(live: u64, extent: u64, charged_cap: u64, what: &str) -> Result<u64> {
-    let next = live.saturating_add(extent);
-    ensure!(
-        next <= charged_cap,
-        "TOKEN_INDEX_SCRATCH_REFUSED: {what} would raise live scratch to {next} B > charged {charged_cap} B"
-    );
-    Ok(next)
+    let mut proj = resource_projection(n, docs, m, k, sigma, workers);
+    let (scratch_free, scratch_dev) = fs_free_and_dev(scratch_dir)?;
+    let (output_free, output_dev) = fs_free_and_dev(out_path)?;
+    check_free_space_fit(&mut proj, scratch_free, output_free, scratch_dev == output_dev)?;
+    Ok(proj)
 }
 
 // ------------------------------------------------------ S1 parallel lane credit
@@ -1247,9 +1163,7 @@ pub fn hex32(d: &[u8; 32]) -> String {
 
 /// Free bytes on the filesystem holding `path` (via statvfs).
 pub fn free_bytes_on(path: &Path) -> Result<u64> {
-    let probe = if path.exists() { path.to_path_buf() } else { path.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| PathBuf::from(".")) };
-    let fs = crate::scratchgov::fs_space(&probe).map_err(|e| anyhow!("TOKEN_INDEX_FREE_SPACE_REFUSED: {e}"))?;
-    Ok(fs.free)
+    fs_free_and_dev(path).map(|(free, _dev)| free)
 }
 
 #[cfg(test)]
@@ -1266,12 +1180,8 @@ mod tests {
     const GB100_K: u64 = 758_789_866;
 
     #[test]
-    fn accepted_caps_and_thresholds_are_exact() {
-        assert_eq!(XSTK2_OUTPUT_CAP_BYTES, 80_000_000_000);
-        assert_eq!(SCRATCH_LEDGER_CAP_BYTES, 256_000_000_000);
-        assert_eq!(STAGE_RSS_CREDIT_BYTES, 32 * 1024 * 1024 * 1024);
-        assert_eq!(TREE_RSS_CAP_BYTES, 256 * 1024 * 1024 * 1024);
-        assert_eq!(WALL_CAP_S, 86_400);
+    fn declared_projections_and_thresholds_are_exact() {
+        assert_eq!(FREE_SPACE_SAFETY_MARGIN_PCT, 10);
         assert_eq!(TAIL_RESIDENT_CREDIT_BYTES, 4 * 1024 * 1024 * 1024);
         assert_eq!(TAIL_SCRATCH_CEILING_BYTES, 24_000_000_000);
         assert_eq!(POSITION_LEAF_MAX, 2_097_152);
@@ -1283,62 +1193,23 @@ mod tests {
         assert_eq!(column_width(u64::from(u32::MAX) + 1), 5);
         assert_eq!(column_width(7_925_043_000), 5);
         assert_eq!(column_width(7_205_311_299), 5);
-        assert!(S1_RSS_CREDIT <= STAGE_RSS_CREDIT_BYTES);
-        assert!(S2_RSS_CREDIT <= STAGE_RSS_CREDIT_BYTES);
-        assert!(S3_RSS_CREDIT <= STAGE_RSS_CREDIT_BYTES);
-        assert!(S4_RSS_CREDIT <= STAGE_RSS_CREDIT_BYTES);
-        assert!(S5_RSS_CREDIT <= STAGE_RSS_CREDIT_BYTES);
-        // The default profile is the accepted provisional caps, unchanged.
-        assert_eq!(CAP_PROFILE_DEFAULT_NAME, "xstk2-default-v1");
-        assert_eq!(CAP_PROFILE_DEFAULT.name, CAP_PROFILE_DEFAULT_NAME);
-        assert_eq!(CAP_PROFILE_DEFAULT.output_cap_bytes, XSTK2_OUTPUT_CAP_BYTES);
-        assert_eq!(CAP_PROFILE_DEFAULT.scratch_ledger_cap_bytes, SCRATCH_LEDGER_CAP_BYTES);
-        assert_eq!(CAP_PROFILE_DEFAULT.stage_rss_credit_bytes, STAGE_RSS_CREDIT_BYTES);
-        assert_eq!(CAP_PROFILE_DEFAULT.tree_rss_cap_bytes, TREE_RSS_CAP_BYTES);
-        assert_eq!(CAP_PROFILE_DEFAULT.wall_cap_s, WALL_CAP_S);
-        assert_eq!(CAP_PROFILE_DEFAULT.free_space_floor_bytes, 0);
-        assert_eq!(CAP_PROFILE_DEFAULT.s1_rss_credit, S1_RSS_CREDIT);
-        assert_eq!(CAP_PROFILE_DEFAULT.s2_rss_credit, S2_RSS_CREDIT);
-        assert_eq!(CAP_PROFILE_DEFAULT.s3_rss_credit, S3_RSS_CREDIT);
-        assert_eq!(CAP_PROFILE_DEFAULT.s4_rss_credit, S4_RSS_CREDIT);
-        assert_eq!(CAP_PROFILE_DEFAULT.s5_rss_credit, S5_RSS_CREDIT);
-        assert_eq!(cap_profile_by_name(CAP_PROFILE_DEFAULT_NAME), Some(&CAP_PROFILE_DEFAULT));
-        assert!(cap_profile_by_name("xstk2-unknown").is_none());
+        assert_eq!(
+            declared_stage_credits(),
+            [
+                ("S1", S1_RSS_CREDIT),
+                ("S2", S2_RSS_CREDIT),
+                ("S3", S3_RSS_CREDIT),
+                ("S4", S4_RSS_CREDIT),
+                ("S5", S5_RSS_CREDIT),
+            ]
+        );
+        assert_eq!(RESOURCE_POLICY.name, "operator-resource-policy-v1");
+        assert_eq!(CAP_PROFILE_DEFAULT, RESOURCE_POLICY);
+        assert_eq!(projected_tree_rss_bytes(), S2_RSS_CREDIT + PARENT_OVERHEAD_BYTES);
     }
 
     #[test]
-    fn one_tb_cap_profile_values_are_exact() {
-        const GIB: u64 = 1024 * 1024 * 1024;
-        assert_eq!(CAP_PROFILE_1TB_NAME, "xstk2-1tb-v1");
-        assert_eq!(CAP_PROFILE_1TB_V1.name, CAP_PROFILE_1TB_NAME);
-        assert_eq!(CAP_PROFILE_1TB_V1.output_cap_bytes, 700_000_000_000);
-        assert_eq!(CAP_PROFILE_1TB_V1.scratch_ledger_cap_bytes, 2_800_000_000_000);
-        assert_eq!(CAP_PROFILE_1TB_V1.stage_rss_credit_bytes, 256 * GIB);
-        assert_eq!(CAP_PROFILE_1TB_V1.tree_rss_cap_bytes, 512 * GIB);
-        assert_eq!(CAP_PROFILE_1TB_V1.wall_cap_s, 432_000);
-        assert_eq!(CAP_PROFILE_1TB_V1.free_space_floor_bytes, 3_347_133_229_458);
-        assert_eq!(CAP_PROFILE_1TB_V1.s1_rss_credit, 16 * GIB);
-        assert_eq!(CAP_PROFILE_1TB_V1.s2_rss_credit, 32 * GIB);
-        assert_eq!(CAP_PROFILE_1TB_V1.s3_rss_credit, 256 * GIB);
-        assert_eq!(CAP_PROFILE_1TB_V1.s4_rss_credit, 16 * GIB);
-        assert_eq!(CAP_PROFILE_1TB_V1.s5_rss_credit, 16 * GIB);
-        assert_eq!(cap_profile_by_name("xstk2-1tb-v1"), Some(&CAP_PROFILE_1TB_V1));
-        assert_eq!(
-            projected_tree_rss_bytes_for(&CAP_PROFILE_1TB_V1),
-            256 * GIB + PARENT_OVERHEAD_BYTES
-        );
-        assert_eq!(
-            projected_tree_rss_bytes_for(&CAP_PROFILE_DEFAULT),
-            32 * GIB + PARENT_OVERHEAD_BYTES
-        );
-        // The 256 GiB stage credit is admission/tree accounting, not a
-        // replacement for the separate 512 GiB cgroup attempt cap enforced by
-        // the gate runner.
-        assert!(CAP_PROFILE_1TB_V1.tree_rss_cap_bytes >= CAP_PROFILE_1TB_V1.stage_rss_credit_bytes);
-    }
-
-    #[test]
-    fn one_tb_geometry_admits_under_1tb_profile_and_default_still_refuses() {
+    fn one_tb_geometry_projects_and_fits_only_when_free_space_allows() {
         let n = 245_114_326_870u64;
         let d = 161_197_670u64;
         let m = 7_925_043_000u64;
@@ -1349,110 +1220,77 @@ mod tests {
         assert_eq!(ledger.peak, 2_484_590_573_657);
         assert_eq!(ledger.peak_stage(), "S3");
         assert_eq!(required_free_bytes(ledger.peak, out), 3_417_063_220_444);
-        let wall = projected_wall_s(n, 16);
-        assert_eq!(wall, 347_573);
-        // Default profile remains fail-closed at 1 TB (output cap first).
-        let e = check_charged_budgets(n, d, m, k, 100_280, 16, Some(6_000_000_000_000))
-            .unwrap_err()
-            .to_string();
-        assert!(e.contains("TOKEN_INDEX_OUTPUT_CAP_REFUSED"), "{e}");
-        // The 1 TB profile admits the reference geometry at 16 workers.
-        let ok = check_charged_budgets_for(
-            &CAP_PROFILE_1TB_V1,
-            n,
-            d,
-            m,
-            k,
-            100_280,
-            16,
-            Some(4_886_000_000_000),
-        )
-        .unwrap();
-        assert_eq!(ok.cap_profile, CAP_PROFILE_1TB_NAME);
-        assert_eq!(ok.projected_output_bytes, out);
-        assert_eq!(ok.ledger.peak, ledger.peak);
-        assert_eq!(ok.projected_tree_rss_bytes, 256 * 1024 * 1024 * 1024 + PARENT_OVERHEAD_BYTES);
-        assert_eq!(ok.projected_wall_s, wall);
+        let p = resource_projection(n, d, m, k, 100_280, 16);
+        assert_eq!(p.policy, RESOURCE_POLICY.name);
+        assert_eq!(p.projected_output_bytes, out);
+        assert_eq!(p.ledger.peak, ledger.peak);
+        assert_eq!(p.peak_stage, "S3");
+        assert_eq!(p.projected_tree_rss_bytes, S2_RSS_CREDIT + PARENT_OVERHEAD_BYTES);
+        assert_eq!(p.projected_wall_s, 347_573);
+        // Physical fit at the reference geometry admits with enough free space.
+        let mut ok = p.clone();
+        check_free_space_fit(&mut ok, 4_886_000_000_000, 4_886_000_000_000, true).unwrap();
+        assert!(ok.s0_fit);
         assert_eq!(ok.free_bytes_required, 3_417_063_220_444);
-        assert!(ok.s0_gate);
-        // One byte below the free-space formula refuses by name.
-        let e = check_charged_budgets_for(
-            &CAP_PROFILE_1TB_V1,
-            n,
-            d,
-            m,
-            k,
-            100_280,
-            16,
-            Some(3_417_063_220_443),
-        )
-        .unwrap_err()
-        .to_string();
-        assert!(e.contains("TOKEN_INDEX_FREE_SPACE_REFUSED"), "{e}");
-        assert!(e.contains("cap_profile=xstk2-1tb-v1"), "{e}");
-        // Output past the 700 GB profile ceiling refuses by name.
-        let e = check_charged_budgets_for(
-            &CAP_PROFILE_1TB_V1,
-            280_000_000_000,
-            180_000_000,
-            9_000_000_000,
-            9_000_000_000,
-            100_280,
-            16,
-            Some(10_000_000_000_000),
-        )
-        .unwrap_err()
-        .to_string();
-        assert!(e.contains("TOKEN_INDEX_OUTPUT_CAP_REFUSED"), "{e}");
-        // Adversarial m/k inside the output ceiling still refuses the scratch
-        // ledger by name before any allocation.
-        let e = check_charged_budgets_for(
-            &CAP_PROFILE_1TB_V1,
-            n,
-            d,
-            80_000_000_000,
-            80_000_000_000,
-            100_280,
-            16,
-            Some(10_000_000_000_000),
-        )
-        .unwrap_err()
-        .to_string();
-        assert!(e.contains("TOKEN_INDEX_SCRATCH_BUDGET_REFUSED"), "{e}");
-        // A geometry past the 1 TB profile wall ceiling refuses by name (1
-        // worker, N below output ceiling but projected wall > 432,000 s).
-        let wall_n = 275_600_000_000u64;
-        assert!(projected_output_bytes(wall_n) <= CAP_PROFILE_1TB_V1.output_cap_bytes);
-        assert!(projected_wall_s(wall_n, 1) > CAP_PROFILE_1TB_V1.wall_cap_s);
-        let e = check_wall_budget_for(&CAP_PROFILE_1TB_V1, wall_n, 1)
+        // One byte below the physical margin refuses by name, with no profile
+        // floor or fixed byte cap.
+        let mut low = p.clone();
+        let e = check_free_space_fit(&mut low, 3_417_063_220_443, 3_417_063_220_443, true)
             .unwrap_err()
             .to_string();
-        assert!(e.contains("TOKEN_INDEX_WALL_BUDGET_REFUSED"), "{e}");
+        assert!(e.contains("TOKEN_INDEX_FREE_SPACE_REFUSED"), "{e}");
+        assert!(!e.contains("cap_profile"), "{e}");
+        // Separate scratch/output filesystems split the same 110% total.
+        assert_eq!(free_space_requirements(ledger.peak, out, false).2, 3_417_063_220_444);
+        let (scratch_req, output_req, _) = free_space_requirements(ledger.peak, out, false);
+        let mut sep = p.clone();
+        check_free_space_fit(&mut sep, scratch_req, output_req, false).unwrap();
+        let mut sep_low = p.clone();
+        let e = check_free_space_fit(&mut sep_low, scratch_req - 1, output_req, false)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("TOKEN_INDEX_FREE_SPACE_REFUSED"), "{e}");
+        // Above the retired 700 GB output and 432,000 s wall profile ceilings,
+        // physical free space is the only admission limit.
+        let mut huge = resource_projection(280_000_000_000, 180_000_000, 9_000_000_000, 9_000_000_000, 100_280, 1);
+        assert!(huge.projected_output_bytes > 700_000_000_000);
+        assert!(huge.projected_wall_s > 432_000);
+        check_free_space_fit(&mut huge, 10_000_000_000_000, 10_000_000_000_000, true).unwrap();
+        assert!(huge.s0_fit);
+        // Adversarial m/k above the retired 2.8 TB scratch profile ceiling:
+        // still admitted while physical free space clears the margin.
+        let mut mks = resource_projection(n, d, 80_000_000_000, 80_000_000_000, 100_280, 16);
+        assert!(mks.ledger.peak > 2_800_000_000_000);
+        check_free_space_fit(&mut mks, 20_000_000_000_000, 20_000_000_000_000, true).unwrap();
+        assert!(mks.s0_fit);
+        let e = check_free_space_fit(&mut mks, 1_000_000_000, 1_000_000_000, true)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("TOKEN_INDEX_FREE_SPACE_REFUSED"), "{e}");
     }
 
     #[test]
-    fn hundred_gb_projection_fits_accepted_caps_with_actual_4b_ids_and_3b_bwt() {
-        let ledger = charge_stage_ledger(GB100_N, GB100_D, GB100_M, GB100_K, 100_280);
-        assert!(ledger.peak <= SCRATCH_LEDGER_CAP_BYTES, "peak {} > cap", ledger.peak);
-        let out = projected_output_bytes(GB100_N);
+    fn hundred_gb_projection_is_exact_and_fits_physical_margin() {
+        let p = resource_projection(GB100_N, GB100_D, GB100_M, GB100_K, 100_280, 8);
+        let ledger = p.ledger.clone();
+        let out = p.projected_output_bytes;
         assert!(out > 62_000_000_000 && out < 63_000_000_000, "out={out}");
-        assert!(out <= XSTK2_OUTPUT_CAP_BYTES);
-        // W126 streaming S4 stays within the 256 GB scratch cap: the wavelet
-        // ping-pong phase (2 x 3N + streamed wavelet member + samples + docs)
-        // is ~209.4 GB at the projected 100 GB tape and there is no LF extent.
+        // W126 streaming S4: the wavelet ping-pong phase (2 x 3N + streamed
+        // wavelet member + samples + docs) is ~209.4 GB at the projected
+        // 100 GB tape and there is no LF extent.
         let s4 = ledger.s4;
         assert!(s4 < 215_000_000_000, "s4={s4}");
         assert!(s4 >= 205_000_000_000, "s4={s4}");
         // S3 (Q column + L1 + 5N position/route/BWT phase + 8m carried
-        // sym_prev + samples + bitmap + docs) stays under the 256 GB cap at
-        // ~247 GB and is the stage peak.
+        // sym_prev + samples + bitmap + docs) is ~247 GB and the stage peak.
         let s3 = ledger.s3;
         assert!(s3 < 248_000_000_000, "s3={s3}");
         assert!(s3 >= 236_000_000_000, "s3={s3}");
         assert_eq!(ledger.peak_stage(), "S3");
-        let free = check_charged_budgets(GB100_N, GB100_D, GB100_M, GB100_K, 100_280, 8, Some(4_800_000_000_000)).unwrap();
-        assert!(free.s0_gate);
-        assert!(free.projected_wall_s <= WALL_CAP_S, "wall {}", free.projected_wall_s);
+        let mut fit = p.clone();
+        check_free_space_fit(&mut fit, 4_800_000_000_000, 4_800_000_000_000, true).unwrap();
+        assert!(fit.s0_fit);
+        assert!(fit.projected_wall_s > 0);
     }
 
     #[test]
@@ -1491,13 +1329,12 @@ mod tests {
         let docs = 32 + d * 16;
         let s3 = q_col + l1_columns + route_phase + samples + perm_bitmap + docs;
         assert_eq!(ledger.s3, s3);
-        // The accepted 256 GB scratch cap is unchanged: 1 TB refuses by name.
-        assert!(ledger.peak > SCRATCH_LEDGER_CAP_BYTES);
+        assert_eq!(ledger.peak, 2_484_590_573_657);
         assert_eq!(ledger.peak_stage(), "S3");
     }
 
     #[test]
-    fn one_tb_s2_parse_scratch_ledger_is_exact_and_caps_still_refuse_by_name() {
+    fn one_tb_s2_parse_scratch_ledger_is_exact_without_fixed_caps() {
         // Synthetic 1 TB L1 projection (m, k and n all past u32::MAX-1).
         let n = 245_114_326_870u64;
         let d = 161_197_670u64;
@@ -1513,33 +1350,24 @@ mod tests {
             occ_ends + naming + parse_transient + typemeta + TAIL_SCRATCH_CEILING_BYTES
         );
         assert_eq!(parse_scratch, 539_855_521_136);
-        assert!(parse_scratch > SCRATCH_LEDGER_CAP_BYTES);
         let ledger = charge_stage_ledger(n, d, m, k, 100_280);
         let q_col = 64 + n * 4;
         let l1_columns = (64 + m * 5) + (64 + k * (5 + 5)) + (64 + m * 5);
         let s2 = q_col + parse_scratch + (l1_columns + l1_columns / 2) + m * 16;
         assert_eq!(ledger.s2, s2);
         assert_eq!(ledger.s2, 1_874_068_831_468);
-        assert!(ledger.s2 > SCRATCH_LEDGER_CAP_BYTES);
-        // Current caps remain fail-closed at 1 TB: the output cap refuses
-        // first, and an adversarial m/k inside the output cap still refuses the
-        // scratch ledger by name (nothing was silently relaxed).
-        let e = check_charged_budgets(n, d, m, k, 100_280, 16, Some(6_000_000_000_000))
+        // The parse scratch and S2 ledger are projections above the retired
+        // 256 GB cap; with enough physical free space they are admitted.
+        let mut proj = resource_projection(n, d, m, k, 100_280, 16);
+        assert_eq!(proj.ledger.s2, 1_874_068_831_468);
+        check_free_space_fit(&mut proj, 20_000_000_000_000, 20_000_000_000_000, true).unwrap();
+        assert!(proj.s0_fit);
+        let mut low = resource_projection(n, d, m, k, 100_280, 16);
+        let e = check_free_space_fit(&mut low, 10_000_000_000, 10_000_000_000, true)
             .unwrap_err()
             .to_string();
-        assert!(e.contains("TOKEN_INDEX_OUTPUT_CAP_REFUSED"), "{e}");
-        let e2 = check_charged_budgets(
-            31_000_000_000,
-            100_000_000,
-            5_000_000_000,
-            5_000_000_000,
-            100_280,
-            16,
-            Some(10_000_000_000_000),
-        )
-        .unwrap_err()
-        .to_string();
-        assert!(e2.contains("TOKEN_INDEX_SCRATCH_BUDGET_REFUSED"), "{e2}");
+        assert!(e.contains("TOKEN_INDEX_FREE_SPACE_REFUSED"), "{e}");
+        assert!(!e.contains("SCRATCH_BUDGET") && !e.contains("OUTPUT_CAP"), "{e}");
     }
 
     #[test]
@@ -1571,93 +1399,131 @@ mod tests {
         let (base, memory) = check_s2_lift_workspace(k, m, max_id, workers, "P2->P1").unwrap();
         assert_eq!((base, memory), (10_178_319_160, 12_325_802_808));
         assert!(base <= memory && memory - base >= PFP_LIFT_SORT_GRANT_BYTES);
-        // The 12.33 GB workspace is covered by the current 32 GiB S2 RSS
-        // credit; the versioned 1 TB profile lane must keep it covered.
+        // The 12.33 GB workspace is covered by the declared 32 GiB S2
+        // projection; that projection is telemetry, not a refusal cap.
         assert!(memory <= S2_RSS_CREDIT);
-        // A geometry whose base crosses the S2 credit fails closed by name.
-        let e = check_s2_lift_workspace(20_000_000_000, 20_000_000_000, 9_000_000_000, 16, "P1->P0")
-            .unwrap_err()
-            .to_string();
-        assert!(e.contains("TOKEN_SPACE_EXPANSION_CREDIT_REFUSED"), "{e}");
-        assert!(e.contains("S2 RSS credit"), "{e}");
+        // A geometry whose base exceeds the declared 32 GiB projection is still
+        // admitted as a geometry-derived workspace grant (no fixed S2 cap).
+        let (base2, memory2) =
+            check_s2_lift_workspace(20_000_000_000, 20_000_000_000, 9_000_000_000, 16, "P1->P0")
+                .unwrap();
+        assert!(base2 <= memory2);
+        assert!(memory2 > S2_RSS_CREDIT);
     }
 
     #[test]
-    fn a10_projection_passes_charged_gate() {
-        let d = check_charged_budgets(A10_N, A10_D, A10_M, A10_K, 100_280, 16, Some(1_000_000_000_000)).unwrap();
-        assert!(d.projected_output_bytes <= XSTK2_OUTPUT_CAP_BYTES);
-        assert!(d.ledger.peak <= SCRATCH_LEDGER_CAP_BYTES);
-        assert!(d.projected_tree_rss_bytes <= TREE_RSS_CAP_BYTES);
-        assert!(d.projected_wall_s <= WALL_CAP_S);
-        assert!(d.free_bytes >= d.free_bytes_required);
-    }
-
-    #[test]
-    fn small_tape_passes_and_gate_charges_before_allocation() {
-        let d = check_charged_budgets(835_804, 2_209, 27_000, 25_000, 100_280, 8, Some(100_000_000_000)).unwrap();
+    fn a10_projection_fits_physical_margin() {
+        let mut d = resource_projection(A10_N, A10_D, A10_M, A10_K, 100_280, 16);
+        check_free_space_fit(&mut d, 1_000_000_000_000, 1_000_000_000_000, true).unwrap();
+        assert!(d.s0_fit);
         assert!(d.projected_output_bytes > 0);
-        assert!(d.ledger.peak <= SCRATCH_LEDGER_CAP_BYTES);
         assert!(d.free_bytes_required >= d.ledger.peak);
     }
 
     #[test]
-    fn output_cap_refuses_with_name() {
-        // 80 GB / 2.5369 B/symbol => refuse above ~31.53B symbols.
+    fn small_tape_passes_and_gate_charges_before_allocation() {
+        let mut d = resource_projection(835_804, 2_209, 27_000, 25_000, 100_280, 8);
+        check_free_space_fit(&mut d, 100_000_000_000, 100_000_000_000, true).unwrap();
+        assert!(d.s0_fit);
+        assert!(d.projected_output_bytes > 0);
+        assert!(d.free_bytes_required >= d.ledger.peak);
+    }
+
+    #[test]
+    fn no_fixed_output_or_wall_refusal() {
+        // Above the retired 80 GB output ceiling: admitted when physical free
+        // space clears the margin.
         let over_n = 32_000_000_000u64;
-        let e = check_charged_budgets(over_n, 16_000_000, 1_000_000_000, 1_000_000_000, 100_280, 8, Some(10_000_000_000_000))
-            .unwrap_err()
-            .to_string();
-        assert!(e.contains("TOKEN_INDEX_OUTPUT_CAP_REFUSED"), "{e}");
+        let mut p = resource_projection(over_n, 16_000_000, 1_000_000_000, 1_000_000_000, 100_280, 8);
+        assert!(p.projected_output_bytes > 80_000_000_000);
+        check_free_space_fit(&mut p, 10_000_000_000_000, 10_000_000_000_000, true).unwrap();
+        assert!(p.s0_fit);
+        // Above the retired 24 h wall ceiling: wall stays telemetry only.
+        let mut wall = resource_projection(70_000_000_000, 40_000_000, 2_262_000_000, 2_162_000_000, 100_280, 8);
+        assert!(wall.projected_wall_s > 86_400);
+        check_free_space_fit(&mut wall, 100_000_000_000_000, 100_000_000_000_000, true).unwrap();
+        assert!(wall.s0_fit);
     }
 
     #[test]
-    fn scratch_budget_refuses_with_name() {
-        // Huge N with m=k=N drives the S2/S3 ledger above 256 GB.
+    fn no_fixed_scratch_cap_refusal() {
+        // Huge N with m=k=N drives the S2/S3 ledger above the retired 256 GB
+        // cap; only physical free space can refuse.
         let n = 60_000_000_000u64;
-        let e = check_charged_budgets(n, 40_000_000, n / 2, n / 2, 100_280, 8, Some(100_000_000_000_000))
-            .unwrap_err()
-            .to_string();
-        assert!(
-            e.contains("TOKEN_INDEX_SCRATCH_BUDGET_REFUSED") || e.contains("TOKEN_INDEX_OUTPUT_CAP_REFUSED"),
-            "{e}"
+        let mut p = resource_projection(n, 40_000_000, n / 2, n / 2, 100_280, 8);
+        assert!(p.ledger.peak > 256_000_000_000);
+        check_free_space_fit(&mut p, 100_000_000_000_000, 100_000_000_000_000, true).unwrap();
+        assert!(p.s0_fit);
+        let mut p2 = resource_projection(
+            24_559_852_098,
+            16_119_767,
+            30_000_000_000,
+            30_000_000_000,
+            100_280,
+            8,
         );
-        let e2 = check_charged_budgets(24_559_852_098, 16_119_767, 30_000_000_000, 30_000_000_000, 100_280, 8, Some(100_000_000_000_000))
-            .unwrap_err()
-            .to_string();
-        assert!(e2.contains("TOKEN_INDEX_SCRATCH_BUDGET_REFUSED"), "{e2}");
-    }
-
-    #[test]
-    fn free_space_and_wall_refuse_with_names() {
-        let e = check_charged_budgets(A10_N, A10_D, A10_M, A10_K, 100_280, 16, Some(1_000_000_000))
+        check_free_space_fit(&mut p2, 100_000_000_000_000, 100_000_000_000_000, true).unwrap();
+        assert!(p2.s0_fit);
+        let e = check_free_space_fit(&mut p2, 1_000_000_000, 1_000_000_000, true)
             .unwrap_err()
             .to_string();
         assert!(e.contains("TOKEN_INDEX_FREE_SPACE_REFUSED"), "{e}");
-        let e = check_charged_budgets(A10_N, A10_D, A10_M, A10_K, 100_280, 16, None)
+    }
+
+    #[test]
+    fn free_space_refuses_by_name_and_wall_is_telemetry() {
+        let mut p = resource_projection(A10_N, A10_D, A10_M, A10_K, 100_280, 16);
+        let e = check_free_space_fit(&mut p, 1_000_000_000, 1_000_000_000, true)
             .unwrap_err()
             .to_string();
         assert!(e.contains("TOKEN_INDEX_FREE_SPACE_REFUSED"), "{e}");
         let wall = projected_wall_s(A10_N, 1);
-        assert!(wall > 0 && wall <= WALL_CAP_S, "wall={wall}");
-        // A tape past the 24 h wall projection refuses by name.
-        let e = check_wall_budget(70_000_000_000, 8).unwrap_err().to_string();
-        assert!(e.contains("TOKEN_INDEX_WALL_BUDGET_REFUSED"), "{e}");
-        // 100 GB at the declared 8-worker credit stays inside the wall cap.
-        assert!(check_wall_budget(GB100_N, 8).unwrap() <= WALL_CAP_S);
+        assert!(wall > 0, "wall={wall}");
+        assert!(projected_wall_s(70_000_000_000, 8) > 86_400);
+        assert!(projected_wall_s(GB100_N, 8) > 0);
     }
 
     #[test]
-    fn rss_credit_refuses_with_name() {
-        let e = charge_scratch_extent(9, 2, 10, "unit").unwrap_err().to_string();
-        assert!(e.contains("TOKEN_INDEX_SCRATCH_REFUSED"), "{e}");
-        assert_eq!(charge_scratch_extent(4, 6, 10, "unit").unwrap(), 10);
+    fn declared_workspace_projections_are_telemetry_only() {
         let tree = projected_tree_rss_bytes();
-        assert!(tree <= TREE_RSS_CAP_BYTES);
         assert_eq!(tree, S2_RSS_CREDIT + PARENT_OVERHEAD_BYTES);
-        // The RSS refusal name is emitted by the gate when a declared credit
-        // exceeds the per-stage dial.
-        let e = crate::bounded::rss_credit_refusal_name_for_test();
-        assert!(e.contains("TOKEN_INDEX_RSS_CREDIT_REFUSED"), "{e}");
+        assert_eq!(declared_stage_credits().len(), 5);
+        assert_eq!(RESOURCE_POLICY.name, "operator-resource-policy-v1");
+    }
+
+    #[test]
+    fn check_resource_fit_reads_actual_statvfs_and_refuses_only_on_free_space() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().join("out.xstk2");
+        let scratch = dir.path().join("scratch");
+        let fit = check_resource_fit(835_804, 2_209, 27_000, 25_000, 100_280, 8, &scratch, &out)
+            .unwrap();
+        assert!(fit.s0_fit);
+        assert!(fit.scratch_free_bytes > 0 && fit.output_free_bytes > 0);
+        assert!(fit.same_filesystem);
+        assert_eq!(
+            fit.free_bytes_required,
+            required_free_bytes(fit.ledger.peak, fit.projected_output_bytes)
+        );
+        // A physically impossible projection refuses with the free-space name.
+        let e = check_resource_fit(
+            1_000_000_000_000,
+            1_000_000_000,
+            40_000_000_000,
+            40_000_000_000,
+            100_280,
+            8,
+            &scratch,
+            &out,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("TOKEN_INDEX_FREE_SPACE_REFUSED"), "{e}");
+        // Invalid geometry remains a fail-closed correctness refusal.
+        let e = check_resource_fit(1, 1, 1, 1, 100_280, 8, &scratch, &out)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("TOKEN_INDEX_GLOBAL_TABLE_INVALID"), "{e}");
     }
 
     #[test]
@@ -1800,13 +1666,4 @@ mod tests {
         }
         assert_eq!(seps, <[u8; 32]>::from(sha2::Sha256::digest(&sb)));
     }
-}
-
-/// Test-visible helper so the RSS refusal name is asserted in one place.
-pub fn rss_credit_refusal_name_for_test() -> String {
-    format!(
-        "TOKEN_INDEX_RSS_CREDIT_REFUSED: stage unit declared credit {} B > {} B",
-        STAGE_RSS_CREDIT_BYTES + 1,
-        STAGE_RSS_CREDIT_BYTES
-    )
 }

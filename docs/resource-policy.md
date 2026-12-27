@@ -1,0 +1,215 @@
+# Operator-approved resource policy (no fixed caps; physical fit + cgroup control)
+
+**Status:** operator-directed policy per
+`gates/receipts/architecture-b/token-space-index/operator_resource_policy_direction_1tb.json`
+(recorded 2026-12-27). **No 1 TB build, verify, query, or asset mutation was
+performed or authorized by this change.** Historical gate receipts and
+historical cap-profile results under
+`gates/receipts/architecture-b/token-space-index/` are unchanged (read-only
+history); only new main behavior is described here. A separate operator
+go-ahead is required before any 1 TB run, and verifier decision D1-D6 remains
+outstanding.
+
+- **Product seams:** `xsa/src/bounded.rs` (projections + physical-free-space
+  fit), `xsa/src/token_build.rs` (`--cap-profile` retired; S0 fit log), and the
+  minimal cap/credit/wall call-site blocks in `xsa/src/symbol_expansion.rs`.
+- **Gate seam:** `gates/xstk2_1tb_cgroup_runner.py` (`plan`/`dry-run`,
+  `self-test`, `cgroup-probe`, explicit `run`; no 1 TB run was executed).
+- **No hidden env gate:** there is no environment-variable resource-policy or
+  cap selector.
+
+## 1. Policy (operator directive)
+
+The operator approval removes arbitrary fixed product resource caps and uses
+real system control/fit instead:
+
+| Resource | Policy |
+|---|---|
+| **Output** | No fixed output byte cap (`80 GB`, `700 GB` retired). The product projects container bytes and checks actual target filesystem capacity; format/numeric/integrity correctness checks remain fail-closed. |
+| **Scratch** | No fixed scratch ledger cap (`256 GB`, `2.8 TB` retired). The product projects the stage scratch ledger and checks actual filesystem free space with the documented safety margin below; actual peaks are recorded. |
+| **Memory / RSS** | No fixed stage/tree RSS admission cap (`32 GiB`, `256 GiB`, 512 GiB tree refusal retired). The product logs charged/resident projections, including S1 lanes, S2 workspace, S3 resident charge, S4 resident charge, and projected tree RSS. Physical memory is enforced by the gate runner's dedicated cgroup v2 hard limit and RLIMIT backstops. |
+| **Wall** | No fixed product wall refusal (`24 h`, `432,000 s` retired). The product records projected wall and actual stage/timing telemetry; the operator or gate may stop an attempt explicitly. |
+| **Correctness** | All format, numeric, overflow, invalid-input and integrity refusals remain fail-closed. Nothing is silently relaxed. |
+
+No arbitrary `256 GiB`, `32 GiB`, `256 GB`, `80 GB`, `700 GB`, `2.8 TB`,
+`24 h`, or `432 ks` product refusal remains.
+
+## 2. CLI / API
+
+- `xsa token-build ...` no longer accepts `--cap-profile`; passing it returns
+  `TOKEN_INDEX_CAP_PROFILE_RETIRED` and points at this document. The old
+  `xstk2-default-v1` and `xstk2-1tb-v1` profiles are retired and impose no
+  behavior.
+- The internal stage-seam marker `CapProfile` / `CAP_PROFILE_DEFAULT` is
+  retained only as a policy label (`operator-resource-policy-v1`) for stage
+  logs and existing `_with_profile` seams. It carries no numeric caps and no
+  refusal semantics.
+- `xsa --help` and `token-build --help` no longer advertise `--cap-profile`.
+- Default A3 and 100 MB output bytes and logical digests are unchanged (no
+  `build_provenance.cap_profile` manifest field is added).
+
+## 3. S0 physical disk-free fit
+
+Before any corpus-proportional allocation, `token_build` projects the output
+container, the stage scratch/order ledger and the declared stage workspaces
+from the exact or projected symbol/document counts:
+
+- Scratch projection: `charge_stage_ledger(n, d, m, k, sigma)` (conservative
+  upper bound over S1..S5; current 1 TB reference peak is S3 =
+  `2,484,590,573,657 B`).
+- Output projection: `ceil(n * 25,369 / 10,000)` (current 1 TB reference =
+  `621,830,535,837 B`).
+- Safety margin: `ceil((scratch_peak + output) * 1.10)` (documented 10%
+  margin). When scratch and output live on the same filesystem the combined
+  requirement applies to that filesystem; when they are on different
+  filesystems each filesystem must clear its own `110%` requirement.
+- Free space is read from `statvfs` on the actual target scratch/output
+  filesystem (nearest existing ancestor if the target directory does not exist
+  yet). Refusal happens only when physical free space is insufficient:
+  `TOKEN_INDEX_FREE_SPACE_REFUSED`, with the projected bytes, free bytes and
+  formula in the message.
+- Invalid geometry (`n <= 1` or `docs == 0`) remains
+  `TOKEN_INDEX_GLOBAL_TABLE_INVALID`.
+
+Telemetry: `TOKEN_BUILD_BUDGET` records `resource_policy`, projected output,
+scratch peak and stage, declared max stage workspace, projected tree RSS,
+projected wall, actual scratch/output free and required bytes, the 10% margin
+and `no_fixed_caps=true`. `TOKEN_SPACE_EXPANSION_RESIDENT` records the S3/S4
+resident charges; `TOKEN_BUILD_STATS` records actual wall, peak RSS and
+per-stage timings.
+
+## 4. Memory enforcement (gate runner)
+
+The product logs projections but does not refuse an attempt on a fixed
+stage/tree cap (including a 176 GiB S3 resident charge or a 512 GiB tree
+attempt). The gate runner enforces the operator-approved attempt controls:
+
+| Attempt control | Value |
+|---|---:|
+| cgroup v2 `memory.max` | **549,755,813,888 B** (512 GiB) |
+| cgroup v2 `memory.high` throttle | 515,396,075,520 B (480 GiB) |
+| cgroup v2 `memory.swap.max` | 0 |
+| cgroup v2 `memory.oom.group` | 1 |
+| `RLIMIT_AS` backstop | 4,398,046,511,104 B (4 TiB; covers mapped file extents) |
+| `RLIMIT_DATA` backstop | 549,755,813,888 B (512 GiB anonymous data) |
+
+The runner verifies the dedicated `systemd-run --user --scope` membership and
+records `memory.peak`, `memory.events` (`oom`, `oom_kill`, `oom_group_kill`),
+`memory.stat` (`workingset_refault_file`, `workingset_refault_anon`,
+`pgmajfault`, `pgfault`, file/anon), `memory.pressure`, `cpu.stat`, `loadavg`
+and meminfo. OOM events refuse with `XSTK2_1TB_CGROUP_OOM_REFUSED`; cgroup
+unavailability/config/membership failures and RLIMIT failures keep their named
+gate refusals.
+
+### cgroup page-cache caveat
+
+cgroup v2 `memory.max` charges **file-backed page cache and mapped scratch**,
+not only anonymous RSS. A 512 GiB attempt limit forces reclaim while a large Q
+column and mapped/extents are live; `workingset_refault_file` and `pgmajfault`
+must be reviewed before any wall/feasibility claim. The 512 GiB cgroup limit is
+an attempt control, not an anonymous-only RSS claim and not a product cap.
+
+## 5. Active and retired refusals
+
+Active resource-policy product refusal:
+
+- `TOKEN_INDEX_FREE_SPACE_REFUSED` — actual target filesystem free space below
+  the projected scratch + output 110% margin (or `statvfs` unavailable).
+- `TOKEN_INDEX_CAP_PROFILE_RETIRED` — explicit rejection of the retired
+  `--cap-profile` flag.
+- All correctness/format/numeric/integrity refusals are unchanged. The S1
+  bounded-window density guard and S1 lane plan still use
+  `TOKEN_INDEX_RSS_CREDIT_REFUSED` as a declared bounded-workspace guard; the
+  32-bit leaf-run slot index guard still uses
+  `TOKEN_SPACE_EXPANSION_CREDIT_REFUSED`.
+
+Retired product refusal names (no longer emitted for admission):
+
+- `TOKEN_INDEX_OUTPUT_CAP_REFUSED`
+- `TOKEN_INDEX_SCRATCH_BUDGET_REFUSED`
+- `TOKEN_INDEX_RSS_CREDIT_REFUSED` for stage/tree admission
+- `TOKEN_INDEX_WALL_BUDGET_REFUSED`
+- `TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED`,
+  `TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED`,
+  `TOKEN_SPACE_EXPANSION_TAIL_CREDIT_REFUSED`
+- `TOKEN_INDEX_CAP_PROFILE_REFUSED` (replaced by the retirement refusal)
+
+Gate-runner refusal names:
+
+- `XSTK2_1TB_PATH_REFUSED`, `XSTK2_1TB_OUTPUT_EXISTS_REFUSED`,
+  `XSTK2_1TB_SCRATCH_NONEMPTY_REFUSED`, `XSTK2_1TB_INPUT_REFUSED`,
+  `XSTK2_1TB_FREE_SPACE_REFUSED`, `XSTK2_1TB_CGROUP_UNAVAILABLE`,
+  `XSTK2_1TB_CGROUP_CONFIG_REFUSED`, `XSTK2_1TB_CGROUP_MEMBERSHIP_REFUSED`,
+  `XSTK2_1TB_CGROUP_OOM_REFUSED`, `XSTK2_1TB_RLIMIT_REFUSED`.
+  `XSTK2_1TB_PROFILE_ADMISSION_REFUSED` is retired with the cap profile.
+
+## 6. Remaining bounded-workspace declarations
+
+These values are algorithm/projection declarations, not admission caps:
+
+- S1 parallel lane plan: declared `16 GiB` planning credit (`S1_RSS_CREDIT`)
+  sizes lanes/window and in-flight document budget; lane count shrinks for
+  large documents and the emitter keeps a bounded buffered-ID window guard.
+- S2 naming workspace grant: declared `32 GiB` passed to `pfp_parse` as its
+  streaming workspace budget.
+- S3/S4 resident projections: declared `32 GiB`/`16 GiB` telemetry values used
+  for worker-dial accounting and logs.
+- Ambiguous-tail scratch projection term: `24 GB` conservative projection term
+  inside `charge_s2_parse_scratch` (not a runtime refusal).
+- `POSITION_LEAF_MAX = 2,097,152` leaf-window bound and the 32-bit leaf-run
+  slot index guard remain correctness/boundedness guards.
+
+## 7. Gate runner modes and schemas
+
+`gates/xstk2_1tb_cgroup_runner.py` mirrors the policy and projections without
+reading product source or environment gates:
+
+- `--mode plan` / `--mode dry-run` — JSON preflight
+  `sxgc-xstk2-1tb-resource-preflight-v1`: exact geometry/projections, actual
+  `statvfs` output/scratch records, same-filesystem detection, combined or
+  split `110%` free-space fit, path/placement checks (absolute paths under the
+  explicit nvme2 root `/mnt/nvme2n1/erikg`; `/tmp` refused; disjoint
+  scratch/output; no existing output or `.partial`; empty scratch), and
+  cgroup-v2 capability; never launches a build.
+- `--mode self-test` — `sxgc-xstk2-1tb-resource-selftest-v1`: preflight,
+  explicit refusal checks (`XSTK2_1TB_PATH_REFUSED`,
+  `OUTPUT_EXISTS_REFUSED`, `SCRATCH_NONEMPTY_REFUSED`,
+  `FREE_SPACE_REFUSED`, invalid geometry), retired-cap admission checks, and a
+  tiny dedicated-scope cgroup + RLIMIT probe child
+  (`sxgc-xstk2-1tb-cgroup-probe-v1`). No build is launched.
+- `--mode cgroup-probe` — internal probe run inside the transient scope.
+- `--mode run` — explicit operator run mode; re-execs inside the dedicated
+  user scope, configures/verifies the cgroup controls, wraps the product with
+  the RLIMIT backstops, and monitors telemetry only (no fixed
+  output/scratch/RSS/wall kill caps). `run` is **not executed** by this lane
+  and no 1 TB build/verify/query is authorized.
+
+## 8. Reference projections and unchanged outputs
+
+Current 1 TB reference geometry (`N = 245,114,326,870`, `docs = 161,197,670`,
+`m = 7,925,043,000`, `k = 7,205,311,300`, `sigma = 100,280`, `workers = 16`):
+
+| Quantity | Value |
+|---|---:|
+| Output projection | 621,830,535,837 B |
+| S3 scratch ledger peak | 2,484,590,573,657 B |
+| Required free (110% margin) | 3,417,063,220,444 B |
+| Wall projection (telemetry) | 347,573 s |
+| S3 resident projection (telemetry) | 176,381,236,055 B (~164.27 GiB) |
+| Projected tree RSS (declared max stage workspace + parent overhead) | 36,507,222,016 B |
+
+Default A3 and 100 MB builds keep exact output bytes and logical digests:
+A3 logical `69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca`;
+100 MB output `62,395,272 B`, logical
+`39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f`.
+
+## 9. Operator/verifier gates still required
+
+1. Separate operator go-ahead before any 1 TB build, verify or query.
+2. Confirm the cgroup `memory.max`/`memory.high` and RLIMIT backstop values for
+   the specific attempt; page cache counts toward the cgroup limit.
+3. Confirm the target filesystems clear the computed 110% free-space margin
+   and that scratch/output stay on explicit nvme2 paths (never `/tmp`).
+4. Review S2/S3 working-set/refault telemetry and the outstanding verifier
+   decision D1-D6 separately; this policy does not authorize or widen them.
+5. Historical cap-profile receipts remain unchanged and are not rewritten.

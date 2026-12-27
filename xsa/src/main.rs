@@ -392,9 +392,10 @@ fn usage() -> ! {
     eprintln!("           historical sharded XSTK1 files are refused by name (no read/migration/fallback)");
     eprintln!("           including SEP=100278 (never TERM); exact default path, named refusals, no sampling");
     eprintln!("  xsa token-build --input-mode tier1-sidecar --tokenizer-sidecar MANIFEST -o OUT.xstk2 [--container C]");
-    eprintln!("           [--corpus FILE] [--docs-map DIR] [-T SCRATCH] [-j N] [--cap-profile NAME]");
+    eprintln!("           [--corpus FILE] [--docs-map DIR] [-T SCRATCH] [-j N]");
     eprintln!("           Build one global XSTK2 v2 token-space index (one global BWT/FM/wavelet/C/SA core) from");
     eprintln!("           a locally accepted Tier-1 sidecar or the bound built-in tokenizer; atomic .partial publish");
+    eprintln!("           resource policy: no fixed output/scratch/RSS/wall caps; checks real disk free space and logs projections");
     eprintln!("  xsa sample-rows --container C --contexts FILE [--patterns-format lines|records] --k K [--docs-map DIR] [--corpus FILE [--bytes N]] [--tier1-manifest PATH] [--jsonl]");
     eprintln!("           exact systematic row positions over an arbitrary byte-context interval:");
     eprintln!("           row=lo+floor(i*N/K_eff), absolute corpus offset, LF-step cost, optional docid");
