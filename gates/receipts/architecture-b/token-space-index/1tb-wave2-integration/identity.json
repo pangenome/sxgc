@@ -1,0 +1,100 @@
+{
+  "integrated_commits": {
+    "W2_A_s3_external_workspace": {
+      "changed_files": [
+        "xsa/src/symbol_expansion.rs",
+        "xsa/src/bounded.rs"
+      ],
+      "main_commit": "6023d6c20af1a9dfdb42fe2cf6732ad0d839ac95",
+      "summary": "bounded Q/wcap pread caches (128 MiB Q, 32 MiB wcap), leaf-local 65-symbol windows, captured sym_prev carry, sequential u64 succ array, POSITION_LEAF_MAX=2,097,152, explicit S3 resident charge"
+    },
+    "W2_B_s2_parse_lift_scaling": {
+      "changed_files": [
+        "xsa/src/bounded.rs",
+        "xsa/src/symbol_expansion.rs",
+        "xsa/src/docstarts.rs",
+        "xsa/src/build_pfp/columns.rs",
+        "xsa/runtime/pfp/lift.cpp",
+        "xsa/runtime/pfp/parse.cpp"
+      ],
+      "main_commit": "fd7af76bea619cffbe8a07b411c6dc1464e787e5",
+      "summary": "geometry-derived lift workspace grant, exact S2 parse/lift charges, width-5/u64 geometry tests, dropped consumed caches/released naming records, superset XSEP fix",
+      "worker_commit": "aaa855a35e6d1b0ceb38d16aef09fc1879b55697"
+    }
+  },
+  "lane": "1TB-wave2-integration",
+  "main_base_commit": "6023d6c20af1a9dfdb42fe2cf6732ad0d839ac95",
+  "release_binary": {
+    "built_from_clean_head": "fd7af76bea619cffbe8a07b411c6dc1464e787e5",
+    "manifest_compiled_artifact_sha256": "4b343c2db0e7c887f3ee23dc415c5147814ea64e0b3fe48e1eb8b162f3b6e1f3",
+    "manifest_source_git_commit": "fd7af76bea619cffbe8a07b411c6dc1464e787e5",
+    "path": "xsa/target/release/xsa",
+    "sha256": "4b343c2db0e7c887f3ee23dc415c5147814ea64e0b3fe48e1eb8b162f3b6e1f3"
+  },
+  "schema": "sxgc-1tb-wave2-integration-identity-v1",
+  "scope_notes": [
+    "Wave-2 integration only: S3 bounded anonymous working set/leaf windows/sym_prev/succ + S2 lift workspace/charges/widths/superset XSEP.",
+    "No 1 TB build/verify/query authorized or run; no cap profile change; no 100GB/A10/1GB/10GB fresh gate in this receipt.",
+    "Residual Q page-cache I/O amplification means further external S3 redesign is required before 1TB feasibility can be claimed under a 512 GiB cgroup.",
+    "Current 80 GB output, 256 GB scratch and 32 GiB stage credit caps remain fail-closed."
+  ],
+  "scout_recommendations": {
+    "s3_io_redesign": "O1 layer-synchronous p-ordered MSD sweep with route-log radix to packed segment files, wcap removed, leaf refinement fused; estimated 15-30 TB sequential S3 I/O, 2.5-4.4 TB scratch; high implementation risk; one product path.",
+    "verifier": "Recommended decision request: order-lite bounded certificate (wavelet/C invariants, external BWT decode, LF build/orbit check, reconstructed-S oracle digest binding, all SA samples, sample-order) at 8N=1.961 TB scratch; still >24h wall; full W128 at 1TB needs 3.922 TB scratch and ~6-7+ days. Requires operator/Emender scope approval before 1TB verification."
+  },
+  "synthetic_1tb_geometry": {
+    "pfp_lift_base_bytes": 10178319160,
+    "pfp_lift_memory_bytes": 12325802808,
+    "q_4k_pages": 239369460,
+    "q_bytes": 980457307480,
+    "s2_parse_scratch_bytes": 539855521136,
+    "s2_stage_ledger_bytes": 1874068831468,
+    "s3_100gb_charge_bytes": 29090809126,
+    "s3_100gb_charge_gib": 27.09292725287378,
+    "s3_current_q_cache_bytes": 134217728,
+    "s3_resident_charge_bytes": 172077937991,
+    "s3_resident_charge_gib": 160.26006824430078,
+    "s3_resident_over_current_32gib_credit": true,
+    "s3_resident_under_512gib": true,
+    "s3_worst_case_page_touch_note": "~N * 4 KiB = 1.004 PB one-page-per-position worst case; bounded anon cache is not sufficient for proven 512 GiB cgroup page-cache feasibility"
+  },
+  "timestamp_utc": "2026-12-27T13:04:39Z",
+  "validation": {
+    "a3_gate": {
+      "gate_pass_mechanical": true,
+      "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca"
+    },
+    "cargo_test_release_bin_xsa": {
+      "pre_existing_failures": [
+        "build_pfp::forward::tests::forward_dense_starts_giant_and_end",
+        "chain::tests::finish_as_gb_parses_and_defaults",
+        "chain::tests::skip_fit_check_is_the_flag_and_allow_infeasible_is_a_silent_alias",
+        "chain::tests::wit_ram_over_the_memory_cap_is_refused",
+        "qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2"
+      ],
+      "result": "201 passed; 5 failed (all pre-existing baseline); 2 ignored"
+    },
+    "guard": {
+      "effective_forbidden": 0,
+      "new_token_xstk2_module_class_iii": 0,
+      "raw_forbidden": 370,
+      "unmatched": 0,
+      "unregistered": 0
+    },
+    "python_tests": {
+      "xsa/tests/consult_token.py": "PASS",
+      "xsa/tests/consult_token_summary.py": "PASS",
+      "xsa/tests/pfp_lift.py": "PASS (bundle d5bfd89b...)",
+      "xsa/tests/token_prefix_limit.py": "PASS"
+    },
+    "token_100mb": {
+      "loadavg": "121.73,112.11,123.63",
+      "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+      "out_bytes": 62395272,
+      "peak_rss_kb": 2921152,
+      "s4_lf_ms": 0.0,
+      "threads": 16,
+      "wall_s": 12.894
+    }
+  }
+}
