@@ -978,6 +978,10 @@ mod tests {
         assert_eq!(packed_symbol_width(8), 1);
         assert_eq!(packed_symbol_width(64), 8);
         assert_eq!(column_width(100_279), 4);
+        assert_eq!(column_width(u64::from(u32::MAX)), 4);
+        assert_eq!(column_width(u64::from(u32::MAX) + 1), 5);
+        assert_eq!(column_width(7_925_043_000), 5);
+        assert_eq!(column_width(7_205_311_299), 5);
         assert!(S1_RSS_CREDIT <= STAGE_RSS_CREDIT_BYTES);
         assert!(S2_RSS_CREDIT <= STAGE_RSS_CREDIT_BYTES);
         assert!(S3_RSS_CREDIT <= STAGE_RSS_CREDIT_BYTES);
@@ -1023,6 +1027,32 @@ mod tests {
         // S4 peak is exactly the wavelet ping-pong phase.
         assert_eq!(led.s4, wavelet_phase);
         assert_eq!(led.s4, 209_400_407_197);
+    }
+
+    #[test]
+    fn one_tb_counts_widen_pfp_columns_to_five_bytes_and_charge_exact_s3() {
+        // Synthetic 1 TB linear projection counts (m, k, n all past u32).
+        let n = 245_114_326_870u64;
+        let d = 161_197_670u64;
+        let m = 7_925_043_000u64;
+        let k = 7_205_311_300u64;
+        assert!(m > u64::from(u32::MAX) - 1 && k > u64::from(u32::MAX) - 1);
+        let ledger = charge_stage_ledger(n, d, m, k, 100_280);
+        let q_col = 64 + n * 4;
+        let parse_col = 64 + m * 5;
+        let typemeta = 64 + k * (5 + 5);
+        let inverse = 64 + m * 5;
+        let l1_columns = parse_col + typemeta + inverse;
+        let wcap = 32 + n;
+        let runs_or_bwt = 64 + n * 4;
+        let samples = n.div_ceil(64) * 8;
+        let perm_bitmap = 32 + n.div_ceil(8);
+        let docs = 32 + d * 16;
+        let s3 = q_col + l1_columns + wcap + runs_or_bwt + samples + perm_bitmap + docs;
+        assert_eq!(ledger.s3, s3);
+        // The accepted 256 GB scratch cap is unchanged: 1 TB refuses by name.
+        assert!(ledger.peak > SCRATCH_LEDGER_CAP_BYTES);
+        assert_eq!(ledger.peak_stage(), "S3");
     }
 
     #[test]

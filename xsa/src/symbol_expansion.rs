@@ -1982,28 +1982,18 @@ impl BlockWriter {
         self.buf.push(b);
         Ok(())
     }
-    /// Append one packed little-endian symbol of `width` bytes (1..=3).
+    /// Append one packed little-endian value of `width` bytes (1..=8).
     #[inline]
-    fn write_sym(&mut self, v: u32, width: usize) -> Result<()> {
+    fn write_sym(&mut self, v: u64, width: usize) -> Result<()> {
+        ensure!(
+            (1..=8).contains(&width),
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: illegal packed value width {width}"
+        );
         if self.buf.len() + width > self.cap {
             self.flush()?;
         }
-        match width {
-            1 => self.buf.push(v as u8),
-            2 => {
-                self.buf.push(v as u8);
-                self.buf.push((v >> 8) as u8);
-            }
-            3 => {
-                self.buf.push(v as u8);
-                self.buf.push((v >> 8) as u8);
-                self.buf.push((v >> 16) as u8);
-            }
-            _ => {
-                let b = v.to_le_bytes();
-                self.buf.extend_from_slice(&b[..width]);
-            }
-        }
+        let b = v.to_le_bytes();
+        self.buf.extend_from_slice(&b[..width]);
         Ok(())
     }
     fn flush(&mut self) -> Result<()> {
@@ -2604,12 +2594,12 @@ fn build_wavelet_streaming_impl(
                                     pk_byte |= 1u8 << pk_bits;
                                     running_ones += 1;
                                     if let Some(w) = o_w.as_mut() {
-                                        w.write_sym(sym, width)?;
+                                        w.write_sym(u64::from(sym), width)?;
                                     }
                                 } else {
                                     seg_z += 1;
                                     if let Some(w) = z_w.as_mut() {
-                                        w.write_sym(sym, width)?;
+                                        w.write_sym(u64::from(sym), width)?;
                                     }
                                 }
                                 pk_bits += 1;
@@ -3130,11 +3120,15 @@ fn verify_decoded_bwt_streaming(
 // fixed S3 stage credit before allocation.
 
 const S3_OCC_BLOCK: u64 = 4096;
-/// Charged per-worker leaf workspace: positions (8 B) + occurrence ids
-/// (4 B) + partition temporaries (16 B) + nested group workspace and
-/// retained successor/order scratch (36 B), with the two transient SortWs
-/// count tables charged separately below.
-const S3_LEAF_BYTES_PER_POS: u64 = 64;
+/// Charged per-worker leaf workspace with 64-bit occurrence ids: positions
+/// (8 B) + occurrence ids (8 B) + partition temporaries (20 B: `tmp_pos` 8,
+/// `tmp_occ` 8, `tmp_key` 4) + retained successor/order scratch (24 B) plus
+/// Vec capacity slack, with the transient SortWs count/group tables charged
+/// separately below.
+const S3_LEAF_BYTES_PER_POS: u64 = 96;
+/// Per-SortWs key table bytes: u64 counts + u32 touched keys + 24 B
+/// (key, start, count) groups.
+const S3_SORTWS_BYTES_PER_KEY: u64 = 8 + 4 + 24;
 const S3_RUN_BUF: usize = 32 * 1024;
 /// Minimum slice size for nested parallel group refinement within one leaf.
 /// A grain choice (not a corpus-size branch): smaller slices stay local.
@@ -3146,24 +3140,25 @@ const S3_PAR_SORT_MIN: usize = 8;
 /// Fixed S3 resident charge before any corpus-proportional allocation.  Each
 /// configured worker owns one leaf workspace (positions, occurrence ids,
 /// partition temporaries, nested group workspace) plus outer/inner SortWs
-/// count tables; the occurrence prefix, block index, permutation bitmap and
-/// inverse-validate bitmap are charged once.
+/// count/group tables; the occurrence prefix, u64 block index and permutation
+/// bitmap are charged once.  The k-sized census transients were removed
+/// (strides are read from the file-backed TypeView; parse frequencies are
+/// counted in the occurrence-prefix array before it is filled), and the
+/// inverse-validate bitmap is dominated by the occurrence prefix.
 fn s3_resident_bytes(
     n: u64,
     m: u64,
-    k: u64,
     sigma: u32,
     leaf_max: u64,
     workers: u64,
 ) -> u64 {
     let w = workers.max(1);
     (m + 1) * 8
-        + k * 8
-        + k * 4
+        + n.div_ceil(S3_OCC_BLOCK) * 8
         + n.div_ceil(64) * 8
-        + n.div_ceil(S3_OCC_BLOCK) * 4
-        + m.div_ceil(8)
-        + w * (leaf_max * S3_LEAF_BYTES_PER_POS + 2 * sigma as u64 * 8 + 4096)
+        + w * (leaf_max * S3_LEAF_BYTES_PER_POS
+            + 2 * sigma as u64 * S3_SORTWS_BYTES_PER_KEY
+            + 4096)
 }
 
 fn mmap_readonly(path: &Path) -> Result<memmap2::Mmap> {
@@ -3298,7 +3293,7 @@ struct OccIndex {
     occ_start: Vec<u64>,
     m: u64,
     terminal_occ: u64,
-    block_occ: Vec<u32>,
+    block_occ: Vec<u64>,
     nb: u64,
 }
 
@@ -3314,15 +3309,7 @@ impl OccIndex {
         );
         let m = ids.m;
         let k = ids.k;
-        ensure!(
-            m <= u64::from(u32::MAX) - 1,
-            "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: occurrence count {m} exceeds the 32-bit occurrence index cap"
-        );
-        ensure!(
-            k <= u64::from(u32::MAX) - 1,
-            "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: dictionary size {k} exceeds the 32-bit word cap"
-        );
-        let mut strides: Vec<u64> = Vec::with_capacity(k as usize);
+        // Dictionary census validation with no k-sized resident vectors.
         let mut owned_distinct = 0u64;
         let mut total_stride = 0u64;
         let mut freq_sum = 0u64;
@@ -3333,10 +3320,6 @@ impl OccIndex {
                 f >= 1 && s >= 1,
                 "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad PFP word census entry"
             );
-            ensure!(
-                f <= u64::from(u32::MAX),
-                "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: word frequency {f} exceeds 32-bit counter"
-            );
             freq_sum = freq_sum
                 .checked_add(f)
                 .ok_or_else(|| anyhow!("TOKEN_INDEX_GLOBAL_TABLE_INVALID: frequency sum overflow"))?;
@@ -3346,7 +3329,6 @@ impl OccIndex {
             total_stride = total_stride
                 .checked_add(f.checked_mul(s).ok_or_else(|| anyhow!("TOKEN_INDEX_GLOBAL_TABLE_INVALID: stride product overflow"))?)
                 .ok_or_else(|| anyhow!("TOKEN_INDEX_GLOBAL_TABLE_INVALID: total stride overflow"))?;
-            strides.push(s);
         }
         ensure!(
             freq_sum == m,
@@ -3360,8 +3342,36 @@ impl OccIndex {
             ty.freq(ty.terminal) == 1,
             "TOKEN_INDEX_GLOBAL_TABLE_INVALID: repeated terminal word"
         );
-        let mut counts: Vec<u32> = vec![0u32; k as usize];
+        // Every word has frequency >= 1 and the frequencies sum to m, so the
+        // prefix array (m + 1 u64) is large enough to double as the per-word
+        // parse-frequency counter before it is filled with occurrence starts.
+        ensure!(
+            k <= m,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: dictionary larger than occurrence count"
+        );
         let mut occ_start: Vec<u64> = vec![0u64; m as usize + 1];
+        for occ in 0..m {
+            let id = ids.id(occ);
+            ensure!(
+                id < k,
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: parse id outside dictionary"
+            );
+            let terminal = id == ty.terminal;
+            ensure!(
+                terminal == (occ + 1 == m),
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: terminal phrase must be the last occurrence"
+            );
+            occ_start[id as usize] = occ_start[id as usize]
+                .checked_add(1)
+                .ok_or_else(|| anyhow!("TOKEN_INDEX_GLOBAL_TABLE_INVALID: parse id frequency overflow"))?;
+        }
+        for id in 0..k {
+            ensure!(
+                occ_start[id as usize] == ty.freq(id),
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: parse id frequency mismatch"
+            );
+        }
+        occ_start[..k as usize].fill(0);
         let mut pos = 0u64;
         for occ in 0..m {
             let id = ids.id(occ);
@@ -3369,16 +3379,8 @@ impl OccIndex {
                 id < k,
                 "TOKEN_INDEX_GLOBAL_TABLE_INVALID: parse id outside dictionary"
             );
-            counts[id as usize] = counts[id as usize]
-                .checked_add(1)
-                .ok_or_else(|| anyhow!("TOKEN_INDEX_GLOBAL_TABLE_INVALID: parse id frequency overflow"))?;
-            let terminal = id == ty.terminal;
-            ensure!(
-                terminal == (occ + 1 == m),
-                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: terminal phrase must be the last occurrence"
-            );
-            let stride = strides[id as usize];
-            let rl = if terminal { stride } else { stride + PFP_W };
+            let stride = ty.stride(id);
+            let rl = if id == ty.terminal { stride } else { stride + PFP_W };
             ensure!(
                 pos.checked_add(stride).map(|v| v <= n).unwrap_or(false)
                     && pos.checked_add(rl).map(|v| v <= n).unwrap_or(false),
@@ -3392,16 +3394,8 @@ impl OccIndex {
             "TOKEN_INDEX_GLOBAL_TABLE_INVALID: owned-offset coverage mismatch"
         );
         occ_start[m as usize] = n;
-        drop(strides);
-        for id in 0..k {
-            ensure!(
-                u64::from(counts[id as usize]) == ty.freq(id),
-                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: parse id frequency mismatch"
-            );
-        }
-        drop(counts);
         let nb = n.div_ceil(S3_OCC_BLOCK);
-        let mut block_occ: Vec<u32> = vec![0u32; nb as usize];
+        let mut block_occ: Vec<u64> = vec![0u64; nb as usize];
         {
             let mut o = 0u64;
             for b in 0..nb {
@@ -3409,7 +3403,7 @@ impl OccIndex {
                 while o + 1 <= m && occ_start[(o + 1) as usize] <= p {
                     o += 1;
                 }
-                block_occ[b as usize] = o as u32;
+                block_occ[b as usize] = o;
             }
         }
         Ok((
@@ -3419,18 +3413,18 @@ impl OccIndex {
     }
 
     #[inline]
-    fn win_len(&self, p: u64, occ: u32) -> u64 {
+    fn win_len(&self, p: u64, occ: u64) -> u64 {
         let o = occ as usize;
-        let end = self.occ_start[o + 1] + if (o as u64) == self.terminal_occ { 0 } else { PFP_W };
+        let end = self.occ_start[o + 1] + if occ == self.terminal_occ { 0 } else { PFP_W };
         end - p
     }
 
     #[inline]
-    fn occ_of(&self, p: u64) -> u32 {
+    fn occ_of(&self, p: u64) -> u64 {
         let b = (p / S3_OCC_BLOCK) as usize;
-        let mut l = self.block_occ[b] as u64;
+        let mut l = self.block_occ[b];
         let mut r = if b + 1 < self.nb as usize {
-            self.block_occ[b + 1] as u64
+            self.block_occ[b + 1]
         } else {
             self.m
         };
@@ -3442,14 +3436,13 @@ impl OccIndex {
                 r = mid - 1;
             }
         }
-        l as u32
+        l
     }
 
     #[inline]
-    fn succ(&self, occ: u32, inv: &InvView) -> u64 {
-        let o = u64::from(occ);
-        if o + 1 < self.m {
-            inv.rank(o + 1)
+    fn succ(&self, occ: u64, inv: &InvView) -> u64 {
+        if occ + 1 < self.m {
+            inv.rank(occ + 1)
         } else {
             0
         }
@@ -3669,7 +3662,7 @@ impl S3Ctx {
         u64::from(self.wcap[32 + p as usize])
     }
     #[inline]
-    fn succ(&self, occ: u32) -> u64 {
+    fn succ(&self, occ: u64) -> u64 {
         self.occ.succ(occ, &self.inv)
     }
     /// Exact total-order comparator on two owned-window positions.  `start` is
@@ -3678,9 +3671,9 @@ impl S3Ctx {
     fn cmp_from(
         &self,
         p: u64,
-        op: u32,
+        op: u64,
         q: u64,
-        oq: u32,
+        oq: u64,
         start: u64,
     ) -> std::cmp::Ordering {
         use std::cmp::Ordering;
@@ -3735,7 +3728,7 @@ impl S3Ctx {
         }
         p.cmp(&q)
     }
-    fn cmp_total(&self, p: u64, op: u32, q: u64, oq: u32) -> std::cmp::Ordering {
+    fn cmp_total(&self, p: u64, op: u64, q: u64, oq: u64) -> std::cmp::Ordering {
         self.cmp_from(p, op, q, oq, 0)
     }
 }
@@ -3745,10 +3738,10 @@ struct SortWs {
     touched: Vec<u32>,
     groups: Vec<(u32, usize, usize)>,
     tmp_pos: Vec<u64>,
-    tmp_occ: Vec<u32>,
+    tmp_occ: Vec<u64>,
     tmp_key: Vec<u32>,
-    succ_recs: Vec<(u64, u64, u32)>,
-    order_recs: Vec<(u64, u32)>,
+    succ_recs: Vec<(u64, u64, u64)>,
+    order_recs: Vec<(u64, u64)>,
 }
 
 impl SortWs {
@@ -3766,7 +3759,7 @@ impl SortWs {
     }
 }
 
-fn sort_by_succ_p(pos: &mut [u64], occs: &mut [u32], ctx: &S3Ctx, ws: &mut SortWs) -> Result<()> {
+fn sort_by_succ_p(pos: &mut [u64], occs: &mut [u64], ctx: &S3Ctx, ws: &mut SortWs) -> Result<()> {
     ws.succ_recs.clear();
     for (&p, &o) in pos.iter().zip(occs.iter()) {
         ws.succ_recs.push((ctx.succ(o), p, o));
@@ -3789,7 +3782,7 @@ fn sort_by_succ_p(pos: &mut [u64], occs: &mut [u32], ctx: &S3Ctx, ws: &mut SortW
 
 fn comparator_sort(
     pos: &mut [u64],
-    occs: &mut [u32],
+    occs: &mut [u64],
     ctx: &S3Ctx,
     start: u64,
     ws: &mut SortWs,
@@ -3823,7 +3816,7 @@ fn comparator_sort(
 
 /// Verify adjacent positions are strictly increasing with the exact comparator
 /// starting at the shared prefix depth already established for the slice.
-fn verify_cmp_from(pos: &[u64], occs: &[u32], ctx: &S3Ctx, start: u64) -> Result<()> {
+fn verify_cmp_from(pos: &[u64], occs: &[u64], ctx: &S3Ctx, start: u64) -> Result<()> {
     for i in 1..pos.len() {
         ensure!(
             ctx.cmp_from(pos[i - 1], occs[i - 1], pos[i], occs[i], start)
@@ -3836,7 +3829,7 @@ fn verify_cmp_from(pos: &[u64], occs: &[u32], ctx: &S3Ctx, start: u64) -> Result
 
 /// Eof/Emit runs have identical finite windows (same content and length), so
 /// the exact total order is (successor phrase rank, position).
-fn verify_succ_p(pos: &[u64], occs: &[u32], ctx: &S3Ctx) -> Result<()> {
+fn verify_succ_p(pos: &[u64], occs: &[u64], ctx: &S3Ctx) -> Result<()> {
     for i in 1..pos.len() {
         let a = (ctx.succ(occs[i - 1]), pos[i - 1]);
         let b = (ctx.succ(occs[i]), pos[i]);
@@ -3856,7 +3849,7 @@ fn verify_succ_p(pos: &[u64], occs: &[u32], ctx: &S3Ctx) -> Result<()> {
 /// and identical-window successor groups directly.
 fn sort_slice(
     pos: &mut [u64],
-    occs: &mut [u32],
+    occs: &mut [u64],
     lo: usize,
     hi: usize,
     depth: u64,
@@ -3945,9 +3938,9 @@ fn sort_slice(
         let sigma = ctx.sigma as usize;
         {
             let mut p_slices: Vec<&mut [u64]> = Vec::with_capacity(groups.len());
-            let mut o_slices: Vec<&mut [u32]> = Vec::with_capacity(groups.len());
+            let mut o_slices: Vec<&mut [u64]> = Vec::with_capacity(groups.len());
             let mut p_rest: &mut [u64] = &mut pos[lo..hi];
-            let mut o_rest: &mut [u32] = &mut occs[lo..hi];
+            let mut o_rest: &mut [u64] = &mut occs[lo..hi];
             for &(_k, _gs, gc) in &groups {
                 let (a, b) = p_rest.split_at_mut(gc);
                 p_slices.push(a);
@@ -4000,7 +3993,7 @@ fn sort_slice(
     }
     // Every group is ordered: verify the adjacent group boundaries at their
     // shared prefix depth.
-    let mut prev: Option<(u64, u32)> = None;
+    let mut prev: Option<(u64, u64)> = None;
     for &(_k, gs, gc) in &ws.groups {
         let a = lo + gs;
         let b = a + gc;
@@ -4019,7 +4012,7 @@ fn sort_slice(
 fn sort_leaf(
     kind: &RunKind,
     pos: &mut [u64],
-    occs: &mut [u32],
+    occs: &mut [u64],
     ctx: &S3Ctx,
     ws: &mut SortWs,
 ) -> Result<()> {
@@ -4036,7 +4029,14 @@ fn sort_leaf(
     }
 }
 
-fn child_kind_of(kind: &RunKind, bucket: usize) -> Result<RunKind> {
+/// Byte width of the successor phrase rank for Eof-run MSD distribution
+/// (`inv.rank` lies in `1..=m`): geometry-derived width, one uniform path for
+/// every `m` (5 bytes once `m` exceeds 2^32).
+fn s3_succ_bytes(m: u64) -> u8 {
+    (((u64::BITS - m.max(1).leading_zeros()) + 7) / 8).clamp(1, 8) as u8
+}
+
+fn child_kind_of(kind: &RunKind, bucket: usize, succ_bytes: u8) -> Result<RunKind> {
     match kind {
         RunKind::Normal { depth, stage } => {
             if *stage == 0 {
@@ -4050,7 +4050,11 @@ fn child_kind_of(kind: &RunKind, bucket: usize) -> Result<RunKind> {
             }
         }
         RunKind::Eof { stage } => {
-            if *stage == 3 {
+            ensure!(
+                *stage < succ_bytes,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: Eof distribution stage overflow"
+            );
+            if *stage + 1 == succ_bytes {
                 Ok(RunKind::Emit)
             } else {
                 Ok(RunKind::Eof { stage: stage + 1 })
@@ -4061,6 +4065,7 @@ fn child_kind_of(kind: &RunKind, bucket: usize) -> Result<RunKind> {
 }
 
 fn distribute_run(run: &Run, ctx: &S3Ctx) -> Result<Vec<Run>> {
+    let succ_bytes = s3_succ_bytes(ctx.m);
     let nbuckets: usize = match &run.kind {
         RunKind::Normal { stage, .. } => {
             if *stage == 0 {
@@ -4143,7 +4148,7 @@ fn distribute_run(run: &Run, ctx: &S3Ctx) -> Result<Vec<Run>> {
                 RunKind::Eof { stage } => {
                     let o = ctx.occ.occ_of(p);
                     let succ = ctx.succ(o);
-                    let shift = 8 * (3 - *stage as u32);
+                    let shift = 8 * (u32::from(succ_bytes) - 1 - u32::from(*stage));
                     ((succ >> shift) & 0xff) as usize
                 }
                 RunKind::Emit => unreachable!(),
@@ -4216,7 +4221,7 @@ fn distribute_run(run: &Run, ctx: &S3Ctx) -> Result<Vec<Run>> {
             .map(|(path, count)| RunSeg { path: Some(path), lo: 0, hi: 0, count })
             .collect();
         let id = ctx.next_run_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        children.push(Run { id, segments, count, kind: child_kind_of(&run.kind, b)? });
+        children.push(Run { id, segments, count, kind: child_kind_of(&run.kind, b, succ_bytes)? });
     }
     for seg in &run.segments {
         if let Some(path) = &seg.path {
@@ -4228,14 +4233,14 @@ fn distribute_run(run: &Run, ctx: &S3Ctx) -> Result<Vec<Run>> {
 
 struct LeafOut {
     positions: Vec<u64>,
-    first: (u64, u32),
-    last: (u64, u32),
+    first: (u64, u64),
+    last: (u64, u64),
 }
 
 fn process_run(run: Run, ctx: &S3Ctx, ws: &mut SortWs) -> Result<Vec<Item>> {
     if run.kind == RunKind::Emit || run.count <= 1 {
         let positions = read_run_segments(&run.segments, run.count)?;
-        let occs: Vec<u32> = positions
+        let occs: Vec<u64> = positions
             .iter()
             .map(|&p| {
                 ensure!(
@@ -4244,7 +4249,7 @@ fn process_run(run: Run, ctx: &S3Ctx, ws: &mut SortWs) -> Result<Vec<Item>> {
                 );
                 Ok(ctx.occ.occ_of(p))
             })
-            .collect::<Result<Vec<u32>>>()?;
+            .collect::<Result<Vec<u64>>>()?;
         if run.kind == RunKind::Emit {
             verify_succ_p(&positions, &occs, ctx)?;
         }
@@ -4264,7 +4269,7 @@ fn process_run(run: Run, ctx: &S3Ctx, ws: &mut SortWs) -> Result<Vec<Item>> {
                 "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion is not a permutation"
             );
         }
-        let mut occs: Vec<u32> = positions.iter().map(|&p| ctx.occ.occ_of(p)).collect();
+        let mut occs: Vec<u64> = positions.iter().map(|&p| ctx.occ.occ_of(p)).collect();
         sort_leaf(&run.kind, &mut positions, &mut occs, ctx, ws)?;
         let first = (positions[0], occs[0]);
         let last = (*positions.last().unwrap(), *occs.last().unwrap());
@@ -4315,6 +4320,23 @@ fn expand_streaming_impl(
         pfp_dir.join("parse.u64").exists() && inv.m == m,
         "TOKEN_INDEX_GLOBAL_TABLE_INVALID: P1 inverse length mismatch"
     );
+    // Charged fixed S3 resident credit before any corpus-proportional
+    // allocation (the inverse-validate bitmap is dominated by the prefix).
+    let w = workers.max(1) as u64;
+    let resident = s3_resident_bytes(n, m, sigma, leaf_max, w);
+    ensure!(
+        resident <= crate::bounded::S3_RSS_CREDIT,
+        "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: streaming S3 resident charge {resident} B > {} B stage credit (n={n} m={m} k={k} workers={w})",
+        crate::bounded::S3_RSS_CREDIT
+    );
+    let ledger = crate::bounded::charge_stage_ledger(n, tape.doc_count, m, k, u64::from(sigma));
+    ensure!(
+        ledger.peak <= crate::bounded::SCRATCH_LEDGER_CAP_BYTES,
+        "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED: stage {} ledger {} B > {} B cap (n={n} m={m} k={k})",
+        ledger.peak_stage(),
+        ledger.peak,
+        crate::bounded::SCRATCH_LEDGER_CAP_BYTES
+    );
     // Inverse is a permutation of 1..=m (END rank 0 is unused for phrases).
     {
         let seen_bits = m.div_ceil(8) as usize;
@@ -4334,22 +4356,6 @@ fn expand_streaming_impl(
             seen[at] |= bit;
         }
     }
-    // Charged fixed S3 resident credit before any allocation.
-    let w = workers.max(1) as u64;
-    let resident = s3_resident_bytes(n, m, k, sigma, leaf_max, w);
-    ensure!(
-        resident <= crate::bounded::S3_RSS_CREDIT,
-        "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: streaming S3 resident charge {resident} B > {} B stage credit (n={n} m={m} k={k} workers={w})",
-        crate::bounded::S3_RSS_CREDIT
-    );
-    let ledger = crate::bounded::charge_stage_ledger(n, tape.doc_count, m, k, u64::from(sigma));
-    ensure!(
-        ledger.peak <= crate::bounded::SCRATCH_LEDGER_CAP_BYTES,
-        "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED: stage {} ledger {} B > {} B cap (n={n} m={m} k={k})",
-        ledger.peak_stage(),
-        ledger.peak,
-        crate::bounded::SCRATCH_LEDGER_CAP_BYTES
-    );
     let s3dir = scratch.join("s3");
     fs::create_dir_all(&s3dir)?;
     let (occ, owned_distinct) = OccIndex::build(n, &ids, &ty)?;
@@ -4438,7 +4444,7 @@ fn expand_streaming_impl(
         kind: RunKind::Normal { depth: 0, stage: 0 },
     }));
     let mut global_rank = 0u64;
-    let mut prev_last: Option<(u64, u32)> = None;
+    let mut prev_last: Option<(u64, u64)> = None;
     let mut emitted_dup_check = 0u64;
     let mut emit_syms: Vec<u32> = Vec::new();
     pool.install(|| -> Result<()> {
@@ -5055,6 +5061,16 @@ pub fn write_u32_le_tape(path: &Path, symbols: &[u32]) -> Result<()> {
 mod tests {
     use super::*;
 
+    fn write_test_column(path: &Path, magic: &[u8; 8], fields: &[(usize, u64)], payload: &[u8]) {
+        let mut buf = vec![0u8; COL_HEADER as usize];
+        buf[0..8].copy_from_slice(magic);
+        for &(at, v) in fields {
+            buf[at..at + 8].copy_from_slice(&v.to_le_bytes());
+        }
+        buf.extend_from_slice(payload);
+        fs::write(path, buf).unwrap();
+    }
+
     fn naive_sa_q(tape: &SymbolTape) -> Vec<u64> {
         let q = tape.index_order_tape();
         let n = q.len();
@@ -5352,26 +5368,143 @@ mod tests {
         let a10 = s3_resident_bytes(
             2_455_979_819,
             79_406_147,
-            76_441_782,
             TOKEN_ALPHABET.sigma,
             POSITION_LEAF_MAX,
             16,
         );
         assert!(a10 <= credit, "A10 S3 resident charge {a10} > {credit}");
-        let (pm, pk) = crate::bounded::projected_mk(24_559_852_098);
+        let (pm, _pk) = crate::bounded::projected_mk(24_559_852_098);
         let projected = s3_resident_bytes(
             24_559_852_098,
             pm,
-            pk,
             TOKEN_ALPHABET.sigma,
             POSITION_LEAF_MAX,
             16,
         );
         assert!(projected <= credit, "100GB projected charge {projected} > {credit}");
-        // Worker scaling charges both outer and nested SortWs count tables.
-        let one = s3_resident_bytes(0, 0, 0, 0, POSITION_LEAF_MAX, 1);
-        let sixteen = s3_resident_bytes(0, 0, 0, 0, POSITION_LEAF_MAX, 16);
+        // Worker scaling charges both outer and nested SortWs count/group tables.
+        let one = s3_resident_bytes(0, 0, 0, POSITION_LEAF_MAX, 1);
+        let sixteen = s3_resident_bytes(0, 0, 0, POSITION_LEAF_MAX, 16);
         assert_eq!(sixteen - one, 15 * (POSITION_LEAF_MAX * S3_LEAF_BYTES_PER_POS + 4096));
+    }
+
+    #[test]
+    fn s3_resident_1tb_accounting_has_no_k_vector_and_refuses_32gib_credit() {
+        // Synthetic 1 TB linear projection counts (m and k both past u32).
+        let n = 245_114_326_870u64;
+        let m = 7_925_043_000u64;
+        let k = 7_205_311_300u64;
+        assert!(m > u64::from(u32::MAX) - 1 && k > u64::from(u32::MAX) - 1);
+        let sigma = TOKEN_ALPHABET.sigma;
+        let w = 16u64;
+        let charge = s3_resident_bytes(n, m, sigma, POSITION_LEAF_MAX, w);
+        let expected = (m + 1) * 8
+            + n.div_ceil(S3_OCC_BLOCK) * 8
+            + n.div_ceil(64) * 8
+            + w * (POSITION_LEAF_MAX * S3_LEAF_BYTES_PER_POS
+                + 2 * sigma as u64 * S3_SORTWS_BYTES_PER_KEY
+                + 4096);
+        assert_eq!(charge, expected);
+        // The u64 block index and leaf workspace are both charged at 1 TB,
+        // and the fixed 32 GiB credit still fails closed by name at the call
+        // site (the u32 caps are gone, the cap is not relaxed).
+        assert!(charge > crate::bounded::S3_RSS_CREDIT);
+        // Boundary just past u32::MAX-1 also charges without truncation.
+        let past = s3_resident_bytes(n, u64::from(u32::MAX), sigma, POSITION_LEAF_MAX, w);
+        let past_plus = s3_resident_bytes(n, u64::from(u32::MAX) + 1, sigma, POSITION_LEAF_MAX, w);
+        assert_eq!(past_plus - past, 8);
+    }
+
+    #[test]
+    fn occ_index_u64_geometry_arithmetic_stays_64_bit() {
+        let occ = OccIndex {
+            occ_start: vec![5_000_000_000, 5_000_000_100],
+            m: 1,
+            terminal_occ: 0,
+            block_occ: vec![4_294_967_296, 4_294_967_296],
+            nb: 2,
+        };
+        assert_eq!(occ.win_len(4_999_999_990, 0), 110);
+        // `occ_of` returns the u64 block position without 32-bit truncation
+        // when the block range is empty (l == r).
+        assert_eq!(occ.occ_of(1234), 4_294_967_296);
+        // Terminal occurrence ids past u32 return successor rank 0.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("inverse");
+        write_test_column(&path, INV_MAGIC, &[(8, 1), (16, 1)], &[1]);
+        let inv = InvView::open(&path).unwrap();
+        let big = OccIndex {
+            occ_start: vec![0, 1],
+            m: 4_294_967_297,
+            terminal_occ: 4_294_967_296,
+            block_occ: vec![0],
+            nb: 1,
+        };
+        assert_eq!(big.succ(4_294_967_296, &inv), 0);
+    }
+
+    #[test]
+    fn occ_index_build_reuses_prefix_for_census_and_reads_strides_from_typeview() {
+        // Tiny census: m=4, k=3, n=15; terminal word id 2 is the last
+        // occurrence and carries the 8-symbol window tail.
+        let dir = tempfile::tempdir().unwrap();
+        let ids_path = dir.path().join("parse.u64");
+        write_test_column(&ids_path, IDS_MAGIC, &[(8, 4), (16, 3), (24, 1)], &[0, 1, 0, 2]);
+        let ty_path = dir.path().join("typemeta");
+        write_test_column(
+            &ty_path,
+            TYPE_MAGIC,
+            &[(8, 3), (16, 4), (24, 15), (32, 2), (40, 1), (48, 1)],
+            &[2, 1, 1, 2, 3, 8],
+        );
+        let ids = IdsView::open(&ids_path).unwrap();
+        let ty = TypeView::open(&ty_path).unwrap();
+        let (occ, owned) = OccIndex::build(15, &ids, &ty).unwrap();
+        assert_eq!(owned, 13);
+        assert_eq!(occ.occ_start, vec![0, 2, 5, 7, 15]);
+        assert_eq!(occ.block_occ, vec![0]);
+        assert_eq!(occ.occ_of(0), 0);
+        assert_eq!(occ.occ_of(3), 1);
+        assert_eq!(occ.occ_of(7), 3);
+        assert_eq!(occ.win_len(0, 0), 10);
+        assert_eq!(occ.win_len(5, 2), 10);
+        assert_eq!(occ.win_len(7, 3), 8);
+        // A parse frequency mismatch is still refused by name.
+        write_test_column(&ids_path, IDS_MAGIC, &[(8, 4), (16, 3), (24, 1)], &[0, 0, 0, 2]);
+        let ids_bad = IdsView::open(&ids_path).unwrap();
+        let e = OccIndex::build(15, &ids_bad, &ty).err().unwrap().to_string();
+        assert!(e.contains("parse id frequency mismatch"), "{e}");
+    }
+
+    #[test]
+    fn packed_width_five_reads_and_writes_roundtrip() {
+        let bytes = [0x78u8, 0x56, 0x34, 0x12, 0x9a];
+        let value = 0x9a_1234_5678u64;
+        assert_eq!(read_packed_at(&bytes, 0, 5), value);
+        let mut out = Vec::new();
+        write_packed(&mut out, value, 5);
+        assert_eq!(out, bytes);
+        // IdsView accepts a width-5 geometry (k past u32) and reads 5 B ids.
+        let dir = tempfile::tempdir().unwrap();
+        let ids_path = dir.path().join("parse.u64");
+        let k = u64::from(u32::MAX) + 5;
+        assert_eq!(col_width_for(k - 1), 5);
+        let id0 = u64::from(u32::MAX);
+        let id1 = (1u64 << 32) + 1;
+        let mut payload = Vec::new();
+        payload.extend_from_slice(&id0.to_le_bytes()[..5]);
+        payload.extend_from_slice(&id1.to_le_bytes()[..5]);
+        write_test_column(&ids_path, IDS_MAGIC, &[(8, 2), (16, k), (24, 5)], &payload);
+        let ids = IdsView::open(&ids_path).unwrap();
+        assert_eq!(ids.id(0), id0);
+        assert_eq!(ids.id(1), id1);
+        // BlockWriter width-5 path writes the same little-endian value.
+        let bw_path = dir.path().join("packed5.bin");
+        let f = File::create(&bw_path).unwrap();
+        let mut w = BlockWriter::new(f.try_clone().unwrap(), 0, 16);
+        w.write_sym(value, 5).unwrap();
+        w.flush().unwrap();
+        assert_eq!(fs::read(&bw_path).unwrap(), bytes);
     }
 
     #[test]
