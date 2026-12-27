@@ -213,9 +213,15 @@ def synthetic_xpm1_case(td: Path) -> None:
     assert dbc["docs_map"]["corpus_bytes"] == len(raw)
     assert dbc["docs_map"]["last_partial_tail"] is True
     assert dbc["docs_policy"]["last_partial_tail"] is True
-    assert dbe["raw_corpus"]["file_bytes"] == n
-    assert dbe["docs_map"]["map_doc_count"] == 3
-    assert dbe["docs_map"]["map_corpus_bytes"] == n
+    # Legacy exact build (no --limit-bytes) keeps the original manifest shape:
+    # no prefix-only fields are added.
+    assert "file_bytes" not in dbe["raw_corpus"]
+    assert "prefix_bytes" not in dbe["raw_corpus"]
+    assert "map_doc_count" not in dbe["docs_map"]
+    assert "map_corpus_bytes" not in dbe["docs_map"]
+    assert "text_len" not in dbe["docs_map"]
+    assert dbe["raw_corpus"]["bytes"] == n
+    assert dbe["docs_map"]["corpus_bytes"] == n
 
     # Named limit / coverage refusals (no output published).
     for bad, code in [("0", "TOKEN_INDEX_LIMIT_BYTES_REFUSED"),

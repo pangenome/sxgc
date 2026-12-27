@@ -1640,7 +1640,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             }
             None => Value::Null,
         };
-        json!({
+        let mut db = json!({
             "schema": "sxgc-arch-b-token-index-direct-binding-v1",
             "raw_corpus": {
                 "path": raw_canon.to_string_lossy().into_owned(),
@@ -1703,7 +1703,21 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             "token_id_stream_sha256_recomputed": direct_stream_sha.clone().unwrap_or_default(),
             "token_counts_sha256_recomputed": direct_counts_sha.clone().unwrap_or_default(),
             "docs_sha256": identity_hex.get("docs_sha256").and_then(Value::as_str).unwrap_or(""),
-        })
+        });
+        // Legacy exact builds keep the original manifest shape byte-for-byte;
+        // prefix fields appear only when --limit-bytes selects a prefix extent.
+        if a.limit_bytes.is_none() {
+            if let Some(raw) = db.get_mut("raw_corpus").and_then(Value::as_object_mut) {
+                raw.remove("file_bytes");
+                raw.remove("prefix_bytes");
+            }
+            if let Some(dm) = db.get_mut("docs_map").and_then(Value::as_object_mut) {
+                dm.remove("map_doc_count");
+                dm.remove("map_corpus_bytes");
+                dm.remove("text_len");
+            }
+        }
+        db
     } else {
         Value::Null
     };
