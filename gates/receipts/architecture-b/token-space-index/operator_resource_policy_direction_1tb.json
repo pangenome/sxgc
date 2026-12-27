@@ -1,0 +1,14 @@
+{
+  "directive": {
+    "algorithm": "Approve S3-LAYERFLAT (flat p-ordered residue + bounded-fanout dense ID renumbering + leaf-run spools), retire PFP L1 scratch files after prelude, and replace arbitrary caps as above.",
+    "correctness": "Keep format/numeric/integrity fail-closed checks and no-silent-relaxation principle; historical receipts unchanged.",
+    "memory": "Use up to 512 GiB RAM with explicit control (cgroup v2 memory.max, no swap, oom.group; RLIMIT backstop); do not impose arbitrary 32/256 GiB product stage credits.",
+    "output": "No fixed output byte cap; check actual disk capacity and format correctness.",
+    "scratch_disk": "No fixed 256 GB/2.8 TB scratch cap; compute projection and check actual filesystem free space; record real peak.",
+    "wall": "No fixed product wall refusal; record stage times; operator/gate may stop explicitly."
+  },
+  "operator_statement": "Listen, we can use up to 512 gigabytes of RAM in this case, but it is good to be able to con to control it. Um, I don't think that our cap should be 256 gigs. I, I don't think we should have caps. We should just try to get this to fit on the system in question. ... This is an excellent plan, let's do all these things. Use sub-agents to execute them.",
+  "recorded_utc": "2026-12-27T19:08:01Z",
+  "schema": "sxgc-operator-resource-policy-direction-1tb-v1",
+  "scope": "Implementation and A3/100MB/1GB/10GB validation plus cgroup/disk preflight; no 1 TB build/verify/query authorized; verifier decision D1-D6 remains separate."
+}
