@@ -311,19 +311,26 @@ pub fn charge_stage_ledger(n: u64, d: u64, m: u64, k: u64, sigma: u64) -> StageL
     let s1 = add(add(s_tape, q_col), docs);
     let parse_scratch = charge_s2_parse_scratch(n, m, k, sigma);
     let s2 = add(add(q_col, parse_scratch), add(higher_levels, lift_postings));
-    // W126 streaming S3: Q column + L1 columns + compact window-length bytes
-    // (`wcap`, 1 B/symbol) + position runs / BWT packed extent (4 B/symbol,
-    // covering the delta-encoded run peak and the sequential BWT emit) +
-    // samples + streamed permutation bitmap + docs spool.  The bounded Q/wcap
-    // pread caches, materialized `succ` array and leaf window workspaces are
-    // anonymous resident memory charged in S3's `s3_resident_bytes` credit,
-    // not in this scratch-extent ledger.
-    let wcap = 32 + mul(n, 1);
-    let runs_or_bwt = add(64, mul(n, 4));
+    // W3 layer-synchronous p-sweep S3: Q column + L1 columns + the bounded
+    // position/route phase (per-parent p-ordered route streams consumed by the
+    // stable radix partition, packed child segments and the sequential BWT
+    // emit; the wcap extent is gone because `win_len` derives from the resident
+    // occurrence prefix).  Live position scratch is charged as 5 B/symbol: a
+    // parent segment (delta-varint p, <= 3 B/symbol) is hole-punched as the
+    // global p-sweep consumes it while the per-parent route stream carries the
+    // same delta stream plus a bucket field (<= 2 B/symbol), so
+    // live <= parent_total + bucket_bytes <= 5 B/symbol; the partition phase
+    // retires each parent's route stream as its children are written and the
+    // BWT emit (3 B/symbol) overlaps retired leaf extents.  The bounded Q pread
+    // cache, sequential Q/occurrence cursors, per-parent merge/route buffers,
+    // radix partition buffers and node descriptors are anonymous resident
+    // memory charged in S3's `s3_resident_bytes` credit, not in this
+    // scratch-extent ledger.
+    let route_phase = 64 + mul(n, 5);
     let perm_bitmap = add(32, n.div_ceil(8));
     let s3 = add(
-        add(add(add(add(q_col, l1_columns), wcap), runs_or_bwt), samples),
-        add(perm_bitmap, docs),
+        add(add(add(add(q_col, l1_columns), route_phase), samples), perm_bitmap),
+        docs,
     );
     // W126 streaming S4: the streamed wavelet member lives beside the
     // ping-pong BWT files (2 x 3 B/symbol) and samples; the decoded BWT is
@@ -1131,8 +1138,8 @@ mod tests {
         let s4 = ledger.s4;
         assert!(s4 < 215_000_000_000, "s4={s4}");
         assert!(s4 >= 205_000_000_000, "s4={s4}");
-        // S3 (Q column + L1 + wcap + 4N run/BWT peak + samples + bitmap + docs)
-        // stays under the 256 GB cap at ~240.6 GB and is the stage peak.
+        // S3 (Q column + L1 + 5N position/route/BWT phase + samples + bitmap +
+        // docs) stays under the 256 GB cap at ~240 GB and is the stage peak.
         let s3 = ledger.s3;
         assert!(s3 < 246_000_000_000, "s3={s3}");
         assert!(s3 >= 236_000_000_000, "s3={s3}");
@@ -1172,12 +1179,11 @@ mod tests {
         let typemeta = 64 + k * (5 + 5);
         let inverse = 64 + m * 5;
         let l1_columns = parse_col + typemeta + inverse;
-        let wcap = 32 + n;
-        let runs_or_bwt = 64 + n * 4;
+        let route_phase = 64 + n * 5;
         let samples = n.div_ceil(64) * 8;
         let perm_bitmap = 32 + n.div_ceil(8);
         let docs = 32 + d * 16;
-        let s3 = q_col + l1_columns + wcap + runs_or_bwt + samples + perm_bitmap + docs;
+        let s3 = q_col + l1_columns + route_phase + samples + perm_bitmap + docs;
         assert_eq!(ledger.s3, s3);
         // The accepted 256 GB scratch cap is unchanged: 1 TB refuses by name.
         assert!(ledger.peak > SCRATCH_LEDGER_CAP_BYTES);

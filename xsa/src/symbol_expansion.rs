@@ -22,11 +22,13 @@ use crate::build_pfp::columns::{IDS_MAGIC, INV_MAGIC, TYPE_MAGIC, HEADER as COL_
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use rayon::prelude::*;
 use sha2::{Digest, Sha256};
+use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::os::unix::fs::FileExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
 use std::time::Instant;
 
 pub const PFP_W: u64 = 8;
@@ -1910,10 +1912,9 @@ const STREAM_IO_BUF: usize = 1 << 20;
 const S3_CACHE_BLOCK_BYTES: usize = 4096;
 const S3_CACHE_SHARDS: usize = 64;
 const S3_Q_CACHE_SLOTS: usize = 32768;
-const S3_WCAP_CACHE_SLOTS: usize = 8192;
 const S3_CACHE_SLOT_OVERHEAD: u64 = 8;
-const S3_READER_CACHE_BYTES: u64 = (S3_CACHE_BLOCK_BYTES as u64 + S3_CACHE_SLOT_OVERHEAD)
-    * (S3_Q_CACHE_SLOTS as u64 + S3_WCAP_CACHE_SLOTS as u64);
+const S3_READER_CACHE_BYTES: u64 =
+    (S3_CACHE_BLOCK_BYTES as u64 + S3_CACHE_SLOT_OVERHEAD) * S3_Q_CACHE_SLOTS as u64;
 
 struct CacheShard {
     tags: Vec<u64>,
@@ -3333,8 +3334,8 @@ fn verify_decoded_bwt_streaming(
 // fixed S3 stage credit before allocation.
 
 const S3_OCC_BLOCK: u64 = 4096;
-/// Pre-gathered leaf window length: `PREFIX_CUTOFF + 1` symbols (the cap used
-/// by the whole-file `wcap` extent) plus one captured `sym_prev` per position.
+/// Pre-gathered leaf window length: `PREFIX_CUTOFF + 1` symbols plus one
+/// captured `sym_prev` per position (the whole-file `wcap` extent is retired).
 const S3_WINDOW_SYMS: usize = (PREFIX_CUTOFF + 1) as usize;
 /// Charged per-worker leaf workspace with 64-bit occurrence ids and aligned
 /// pre-gathered windows: original positions (8 B) + occurrence ids (8 B) +
@@ -3349,7 +3350,6 @@ const S3_LEAF_BYTES_PER_POS: u64 = 384;
 /// Per-SortWs key table bytes: u64 counts + u32 touched keys + 24 B
 /// (key, start, count) groups.
 const S3_SORTWS_BYTES_PER_KEY: u64 = 8 + 4 + 24;
-const S3_RUN_BUF: usize = 32 * 1024;
 /// Minimum slice size for nested parallel group refinement within one leaf.
 /// A grain choice (not a corpus-size branch): smaller slices stay local.
 #[cfg(not(test))]
@@ -3361,12 +3361,16 @@ const S3_PAR_SORT_MIN: usize = 8;
 /// configured worker owns one leaf workspace (positions, occurrence ids,
 /// captured `sym_prev`, pre-gathered windows/slot order, partition
 /// temporaries, nested group workspace) plus outer/inner SortWs count/group
-/// tables; the occurrence prefix, materialized sequential `succ` array, u64
-/// block index, permutation bitmap, transient inverse-validate bitset and the
-/// shared bounded `Q`/`wcap` pread caches are charged once.  The k-sized
-/// census transients were removed (strides are read from the file-backed
-/// TypeView; parse frequencies are counted in the occurrence-prefix array
-/// before it is filled).
+/// tables and the per-bucket stable partition buffers plus the route reader
+/// streaming buffer.  One layer's per-parent sweep state (route/segment
+/// buffers and merge-heap entries) is charged for the bounded active parent
+/// count `n / (leaf_max + 1)`, and one layer's child node descriptors are
+/// charged for `(parents + 1) * max_buckets`.  The occurrence prefix,
+/// materialized sequential `succ` array, u64 block index, permutation bitmap,
+/// transient inverse-validate bitset, the Q pread cache and the sequential Q
+/// cursor ring are charged once.  No `wcap` cache/extent exists (window
+/// lengths resolve from the resident occurrence prefix with a monotone
+/// cursor).
 fn s3_resident_bytes(
     n: u64,
     m: u64,
@@ -3375,15 +3379,22 @@ fn s3_resident_bytes(
     workers: u64,
 ) -> u64 {
     let w = workers.max(1);
+    let parents = s3_parent_bound(n, leaf_max);
+    let buckets = s3_max_buckets(sigma);
     (m + 1) * 8
         + m * 8
         + m.div_ceil(8)
         + n.div_ceil(S3_OCC_BLOCK) * 8
         + n.div_ceil(64) * 8
         + S3_READER_CACHE_BYTES
+        + (S3_QCUR_RING * S3_CACHE_BLOCK_BYTES) as u64
+        + parents * (S3_ROUTE_BUF as u64 + S3_SEG_BUF as u64 + S3_HEAP_BYTES)
         + w * (leaf_max * S3_LEAF_BYTES_PER_POS
             + 2 * sigma as u64 * S3_SORTWS_BYTES_PER_KEY
+            + buckets * S3_PART_BUF as u64
+            + S3_ROUTERD_BUF
             + 4096)
+        + (parents + 1) * buckets * S3_NODE_BYTES
 }
 
 fn mmap_readonly(path: &Path) -> Result<memmap2::Mmap> {
@@ -3646,6 +3657,10 @@ impl OccIndex {
         end - p
     }
 
+    /// Block-indexed occurrence lookup (independent cross-check of the
+    /// monotone `OccCursor` used by the layer p-sweeps; unit tests compare the
+    /// two).
+    #[allow(dead_code)]
     #[inline]
     fn occ_of(&self, p: u64) -> u64 {
         let b = (p / S3_OCC_BLOCK) as usize;
@@ -3676,78 +3691,229 @@ impl OccIndex {
     }
 }
 
-/// Build the 1 B/position capped window-length scratch extent (`wcap`, cap 65)
-/// sequentially from the occurrence prefix and return its bounded pread view.
-fn build_wcap(path: &Path, n: u64, occ: &OccIndex) -> Result<BoundedColumn> {
-    let f = OpenOptions::new()
-        .create(true)
-        .truncate(true)
-        .read(true)
-        .write(true)
-        .open(path)?;
-    {
-        let mut h = [0u8; 32];
-        h[0..8].copy_from_slice(b"XSWCAP01");
-        h[8..16].copy_from_slice(&n.to_le_bytes());
-        f.write_all_at(&h, 0)?;
+/// Monotone occurrence cursor for an ascending-`p` sweep.  `occ_start` is
+/// resident, so a p-ordered sweep resolves the owning occurrence (and from it
+/// `win_len`) in O(1) amortized without the retired `wcap` extent or a random
+/// lookup.
+struct OccCursor {
+    occ: u64,
+}
+
+impl OccIndex {
+    #[inline]
+    fn cursor(&self) -> OccCursor {
+        OccCursor { occ: 0 }
     }
-    {
-        let mut w = BlockWriter::new(f.try_clone()?, 32, STREAM_IO_BUF);
-        let m = occ.m;
-        for o in 0..m {
-            let start = occ.occ_start[o as usize];
-            let stride = occ.occ_start[o as usize + 1] - start;
-            let rl = stride + if o == occ.terminal_occ { 0 } else { PFP_W };
-            let mut k = 0u64;
-            while k < stride {
-                let v = (rl - k).min(65) as u8;
-                w.write_byte(v)?;
-                k += 1;
+    /// Advance the monotone cursor to the occurrence owning `p`.  `p` must be
+    /// non-decreasing across calls and `< n` (callers validate tape positions
+    /// before calling).
+    #[inline]
+    fn advance(&self, cur: &mut OccCursor, p: u64) -> u64 {
+        let mut o = cur.occ;
+        while o + 1 <= self.m && self.occ_start[(o + 1) as usize] <= p {
+            o += 1;
+        }
+        cur.occ = o;
+        o
+    }
+}
+
+/// Bounded ring-buffered sequential cursor over the global Q symbol source.
+/// One layer sweep visits positions in ascending `p`, so `p + depth` moves
+/// monotonically within the bounded lookahead window of the sweep; the
+/// four-block ring loads each touched 4 KiB Q block at most once per layer and
+/// never performs the per-run random page gather of the retired distribution.
+const S3_QCUR_RING: usize = 4;
+
+struct QCursor<'a> {
+    q: &'a QSource,
+    tags: [u64; S3_QCUR_RING],
+    data: Vec<u8>,
+}
+
+impl<'a> QCursor<'a> {
+    fn new(q: &'a QSource) -> Self {
+        Self {
+            q,
+            tags: [u64::MAX; S3_QCUR_RING],
+            data: vec![0u8; S3_QCUR_RING * S3_CACHE_BLOCK_BYTES],
+        }
+    }
+    #[inline]
+    fn get(&mut self, i: u64) -> Result<u32> {
+        match self.q {
+            QSource::Mem(v) => {
+                ensure!(
+                    i < v.len() as u64,
+                    "TOKEN_INDEX_GLOBAL_TABLE_INVALID: Q symbol index {i} outside in-memory tape"
+                );
+                Ok(v[i as usize])
+            }
+            QSource::Column(c) => {
+                ensure!(
+                    i < c.elems,
+                    "TOKEN_INDEX_GLOBAL_TABLE_INVALID: Q symbol index {i} outside Q extent {}",
+                    c.elems
+                );
+                let block = i / c.elems_per_block;
+                let within = (i % c.elems_per_block) as usize;
+                let slot = (block as usize) % S3_QCUR_RING;
+                if self.tags[slot] != block {
+                    let start = block * c.elems_per_block;
+                    let nelem = c.elems.saturating_sub(start).min(c.elems_per_block) as usize;
+                    let base = slot * S3_CACHE_BLOCK_BYTES;
+                    read_at_full(
+                        &c.file,
+                        c.header + start * c.width as u64,
+                        &mut self.data[base..base + nelem * c.width],
+                    )?;
+                    self.tags[slot] = block;
+                }
+                Ok(read_packed_at(
+                    &self.data,
+                    slot * S3_CACHE_BLOCK_BYTES + within * c.width,
+                    c.width,
+                ) as u32)
             }
         }
-        w.flush()?;
     }
-    ensure!(
-        f.metadata()?.len() == 32 + n,
-        "TOKEN_INDEX_GLOBAL_TABLE_INVALID: wcap extent mismatch"
-    );
-    drop(f);
-    BoundedColumn::open(path, 32, 1, n, S3_WCAP_CACHE_SLOTS)
 }
 
-/// Delta-varint run reader (bounded blocks; positions ascending).
-struct LebReader {
-    f: File,
+/// Per-parent route stream write buffer; `S3_ROUTE_BUF` bytes per parent.
+const S3_ROUTE_BUF: usize = 1024;
+/// Per-parent segment merge pread buffer.
+const S3_SEG_BUF: usize = 1024;
+/// Per-bucket stable partition buffer.
+const S3_PART_BUF: usize = 8 * 1024;
+/// Charged node/child descriptor bound per node.
+const S3_NODE_BYTES: u64 = 64;
+/// Charged merge-heap entry (position + parent index).
+const S3_HEAP_BYTES: u64 = 24;
+/// Per-worker route-reader streaming buffer charged in `s3_resident_bytes`.
+const S3_ROUTERD_BUF: u64 = 64 * 1024;
+
+/// Maximum distribution bucket count for one symbol-digit stage (stage 0 uses
+/// the high 8 bits of the symbol, stage 1 the low 8 bits).
+#[inline]
+fn s3_max_buckets(sigma: u32) -> u64 {
+    1 + (((sigma.saturating_sub(1)) >> 8) as u64 + 1)
+}
+
+/// Worst-case active parent-run count for one layer (every run has count >
+/// `leaf_max`, so at most `n / (leaf_max + 1)` runs are distributed).
+#[inline]
+fn s3_parent_bound(n: u64, leaf_max: u64) -> u64 {
+    (n / leaf_max.saturating_add(1)).max(1)
+}
+
+#[inline]
+fn varint_len(mut v: u64) -> u64 {
+    let mut n = 1u64;
+    while v >= 0x80 {
+        n += 1;
+        v >>= 7;
+    }
+    n
+}
+
+#[inline]
+fn push_varint(buf: &mut Vec<u8>, mut v: u64) {
+    while v >= 0x80 {
+        buf.push((v as u8) | 0x80);
+        v >>= 7;
+    }
+    buf.push(v as u8);
+}
+
+/// Scratch segment file handle: the backing file is removed when the last
+/// node/reader reference drops, so retired layer extents leave no residue.
+struct SegFile {
+    path: PathBuf,
+}
+
+impl Drop for SegFile {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
+/// Sequential delta-varint segment reader over a bounded byte range of one
+/// packed segment file.  Positions are ascending: the first delta is the
+/// absolute position (`prev` starts at 0) and later deltas add to it.  Parent
+/// run files (`punch = true`, base 0) release their consumed prefix with
+/// `fallocate(PUNCH_HOLE | KEEP_SIZE)` as the sweep advances, so the live
+/// parent+route extent stays within `s3_resident_bytes`' charged bound.
+struct SegReader {
+    file: File,
+    base: u64,
+    end: u64,
+    pos: u64,
     buf: Vec<u8>,
-    pos: usize,
-    len: usize,
+    bpos: usize,
+    blen: usize,
     prev: u64,
     left: u64,
-    eof: bool,
+    punched: u64,
+    punch: bool,
 }
 
-impl LebReader {
-    fn open(path: &Path, count: u64) -> Result<Self> {
-        let f = File::open(path).with_context(|| format!("open run {}", path.display()))?;
-        Ok(Self { f, buf: vec![0u8; 64 * 1024], pos: 0, len: 0, prev: 0, left: count, eof: false })
+impl SegReader {
+    fn open(path: &Path, off: u64, len: u64, count: u64, punch: bool) -> Result<Self> {
+        let file = File::open(path).with_context(|| format!("open segment {}", path.display()))?;
+        let file_len = file.metadata()?.len();
+        ensure!(
+            off.checked_add(len).map(|e| e <= file_len).unwrap_or(false),
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: segment range {off}+{len} outside {} ({file_len} B)",
+            path.display()
+        );
+        Ok(Self {
+            file,
+            base: off,
+            end: off + len,
+            pos: off,
+            buf: vec![0u8; S3_SEG_BUF],
+            bpos: 0,
+            blen: 0,
+            prev: 0,
+            left: count,
+            punched: off,
+            punch: punch && off == 0,
+        })
     }
     #[inline]
     fn read_byte(&mut self) -> Result<u8> {
-        if self.pos >= self.len {
-            if self.eof {
-                bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: truncated run extent");
+        if self.bpos >= self.blen {
+            if self.pos >= self.end {
+                bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: truncated segment extent");
             }
-            let n = self.f.read(&mut self.buf)?;
-            if n == 0 {
-                self.eof = true;
-                bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: truncated run extent");
-            }
-            self.pos = 0;
-            self.len = n;
+            let want = (self.end - self.pos).min(S3_SEG_BUF as u64) as usize;
+            read_at_full(&self.file, self.pos, &mut self.buf[..want])?;
+            self.bpos = 0;
+            self.blen = want;
+            self.punch_consumed(self.pos);
+            self.pos += want as u64;
         }
-        let b = self.buf[self.pos];
-        self.pos += 1;
+        let b = self.buf[self.bpos];
+        self.bpos += 1;
         Ok(b)
+    }
+    fn punch_consumed(&mut self, upto: u64) {
+        if !self.punch {
+            return;
+        }
+        let aligned = upto & !4095u64;
+        if aligned > self.punched {
+            let len = aligned - self.punched;
+            unsafe {
+                libc::fallocate(
+                    std::os::unix::io::AsRawFd::as_raw_fd(&self.file),
+                    libc::FALLOC_FL_PUNCH_HOLE | libc::FALLOC_FL_KEEP_SIZE,
+                    self.punched as libc::off_t,
+                    len as libc::off_t,
+                );
+            }
+            self.punched = aligned;
+        }
     }
     fn next(&mut self) -> Result<Option<u64>> {
         if self.left == 0 {
@@ -3764,43 +3930,40 @@ impl LebReader {
             shift += 7;
             ensure!(
                 shift < 64,
-                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: varint overflow in run"
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: varint overflow in segment"
             );
         }
         let p = self
             .prev
             .checked_add(v)
-            .ok_or_else(|| anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: run position overflow"))?;
+            .ok_or_else(|| anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: position overflow in segment"))?;
         self.prev = p;
         self.left -= 1;
         Ok(Some(p))
     }
 }
 
-struct RunWriter {
-    f: Option<File>,
+/// One per-parent p-ordered route stream during a layer sweep: records are
+/// `(bucket: u16 LE, delta-p varint)` where the delta is relative to the
+/// parent's previous position (first record's delta is the absolute position).
+struct ParentRoute {
     path: PathBuf,
+    file: Option<File>,
     buf: Vec<u8>,
-    cap: usize,
     prev: u64,
-    count: u64,
 }
 
-impl RunWriter {
-    fn new(path: PathBuf, cap: usize) -> Self {
-        Self { f: None, path, buf: Vec::with_capacity(cap), cap, prev: 0, count: 0 }
+impl ParentRoute {
+    fn new(path: PathBuf) -> Self {
+        Self { path, file: None, buf: Vec::with_capacity(S3_ROUTE_BUF), prev: 0 }
     }
     #[inline]
-    fn push(&mut self, p: u64) -> Result<()> {
-        let mut d = p - self.prev;
+    fn push(&mut self, bucket: u16, p: u64) -> Result<()> {
+        let d = p - self.prev;
         self.prev = p;
-        self.count += 1;
-        while d >= 0x80 {
-            self.buf.push((d as u8) | 0x80);
-            d >>= 7;
-        }
-        self.buf.push(d as u8);
-        if self.buf.len() >= self.cap {
+        self.buf.extend_from_slice(&bucket.to_le_bytes());
+        push_varint(&mut self.buf, d);
+        if self.buf.len() >= S3_ROUTE_BUF {
             self.flush()?;
         }
         Ok(())
@@ -3809,38 +3972,158 @@ impl RunWriter {
         if self.buf.is_empty() {
             return Ok(());
         }
-        if self.f.is_none() {
-            let f = OpenOptions::new().create(true).truncate(true).write(true).open(&self.path)?;
-            self.f = Some(f);
+        if self.file.is_none() {
+            self.file = Some(
+                OpenOptions::new()
+                    .create(true)
+                    .truncate(true)
+                    .write(true)
+                    .open(&self.path)?,
+            );
         }
-        self.f.as_mut().unwrap().write_all(&self.buf)?;
+        self.file.as_mut().unwrap().write_all(&self.buf)?;
         self.buf.clear();
         Ok(())
     }
-    fn finish(mut self) -> Result<u64> {
-        self.flush()?;
-        Ok(self.count)
+    fn finish(mut self) -> Result<()> {
+        self.flush()
     }
 }
 
-fn read_run_segments(segments: &[RunSeg], total: u64) -> Result<Vec<u64>> {
-    let mut out = Vec::with_capacity(total as usize);
-    for seg in segments {
-        match &seg.path {
-            None => out.extend(seg.lo..seg.hi),
-            Some(path) => {
-                let mut r = LebReader::open(path, seg.count)?;
-                while let Some(p) = r.next()? {
-                    out.push(p);
-                }
-            }
-        }
+/// Sequential reader over one parent's route stream.
+struct RouteReader {
+    f: File,
+    pos: u64,
+    end: u64,
+    buf: Vec<u8>,
+    bpos: usize,
+    blen: usize,
+    prev: u64,
+    left: u64,
+}
+
+impl RouteReader {
+    fn open(path: &Path, count: u64) -> Result<Self> {
+        let f = File::open(path).with_context(|| format!("open route {}", path.display()))?;
+        let end = f.metadata()?.len();
+        Ok(Self {
+            f,
+            pos: 0,
+            end,
+            buf: vec![0u8; S3_ROUTERD_BUF as usize],
+            bpos: 0,
+            blen: 0,
+            prev: 0,
+            left: count,
+        })
     }
-    ensure!(
-        out.len() as u64 == total,
-        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: run length mismatch"
-    );
-    Ok(out)
+    #[inline]
+    fn read_byte(&mut self) -> Result<u8> {
+        if self.bpos >= self.blen {
+            if self.pos >= self.end {
+                bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: truncated route stream");
+            }
+            let want = (self.end - self.pos).min(self.buf.len() as u64) as usize;
+            read_at_full(&self.f, self.pos, &mut self.buf[..want])?;
+            self.bpos = 0;
+            self.blen = want;
+            self.pos += want as u64;
+        }
+        let b = self.buf[self.bpos];
+        self.bpos += 1;
+        Ok(b)
+    }
+    fn next(&mut self) -> Result<Option<(u16, u64)>> {
+        if self.left == 0 {
+            return Ok(None);
+        }
+        let lo = self.read_byte()?;
+        let hi = self.read_byte()?;
+        let bucket = u16::from_le_bytes([lo, hi]);
+        let mut v = 0u64;
+        let mut shift = 0u32;
+        loop {
+            let b = self.read_byte()?;
+            v |= u64::from(b & 0x7f) << shift;
+            if b & 0x80 == 0 {
+                break;
+            }
+            shift += 7;
+            ensure!(
+                shift < 64,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: varint overflow in route stream"
+            );
+        }
+        let p = self
+            .prev
+            .checked_add(v)
+            .ok_or_else(|| anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: route position overflow"))?;
+        self.prev = p;
+        self.left -= 1;
+        Ok(Some((bucket, p)))
+    }
+}
+
+/// Work-list node in final-rank order: a run still to distribute at some
+/// `(kind)` layer or a resolved leaf whose exact-order output is emitted in
+/// list order.  `file == None` is the implicit root position range `0..n`.
+#[derive(Clone)]
+enum Node {
+    Run {
+        kind: RunKind,
+        file: Option<Arc<SegFile>>,
+        off: u64,
+        len: u64,
+        count: u64,
+    },
+    Leaf {
+        kind: RunKind,
+        file: Option<Arc<SegFile>>,
+        off: u64,
+        len: u64,
+        count: u64,
+    },
+}
+
+/// One nonempty child bucket produced by the stable partition of a parent's
+/// p-ordered route stream.  Children are returned in bucket order so the
+/// ordered node list keeps the exact lexicographic MSD order.
+struct ChildDesc {
+    kind: RunKind,
+    file: Arc<SegFile>,
+    off: u64,
+    len: u64,
+    count: u64,
+}
+
+/// Flush one bucket's partition buffer to its packed leaf-file region or its
+/// parent's packed run-file region (children are laid out contiguously in
+/// bucket order, so each child keeps its ascending-p exact record stream).
+fn flush_child_bucket(
+    b: usize,
+    buf: &mut Vec<u8>,
+    is_leaf_b: &[bool],
+    leaf_file: Option<&(File, Arc<SegFile>)>,
+    leaf_write_pos: &mut [u64],
+    run_file: Option<&(File, Arc<SegFile>)>,
+    run_write_pos: &mut [u64],
+) -> Result<()> {
+    if buf.is_empty() {
+        return Ok(());
+    }
+    if is_leaf_b[b] {
+        let (f, _) = leaf_file.expect("leaf file exists for leaf bucket");
+        let off = leaf_write_pos[b];
+        f.write_all_at(buf, off)?;
+        leaf_write_pos[b] = off + buf.len() as u64;
+    } else {
+        let (f, _) = run_file.expect("run file exists for run bucket");
+        let off = run_write_pos[b];
+        f.write_all_at(buf, off)?;
+        run_write_pos[b] = off + buf.len() as u64;
+    }
+    buf.clear();
+    Ok(())
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -3850,24 +4133,10 @@ enum RunKind {
     Emit,
 }
 
-/// One ordered segment of a run: an implicit root position range or a
-/// self-contained delta-varint extent written by one distribution lane.
-#[derive(Clone, Debug)]
-struct RunSeg {
-    path: Option<PathBuf>,
-    lo: u64,
-    hi: u64,
-    count: u64,
-}
-
-#[derive(Clone, Debug)]
-struct Run {
-    id: u64,
-    segments: Vec<RunSeg>,
-    count: u64,
-    kind: RunKind,
-}
-
+/// Streaming S3 context: resident occurrence prefix + materialized `succ`,
+/// bounded Q source, and scratch directories for packed child segments
+/// (`workdir`) and per-parent route streams (`route_dir`).  There is no
+/// `wcap` extent: `win_len` resolves through the resident `occ_start` cursor.
 struct S3Ctx {
     n: u64,
     m: u64,
@@ -3877,16 +4146,16 @@ struct S3Ctx {
     q: QSource,
     occ: OccIndex,
     succ: Vec<u64>,
-    wcap: BoundedColumn,
     workdir: PathBuf,
+    route_dir: PathBuf,
     leaf_max: u64,
     next_run_id: std::sync::atomic::AtomicU64,
 }
 
 impl S3Ctx {
-    #[inline]
-    fn wcap_at(&self, p: u64) -> Result<u64> {
-        self.wcap.get(p)
+    fn next_seg_path(&self, tag: &str) -> PathBuf {
+        let id = self.next_run_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.workdir.join(format!("{tag}{id}.bin"))
     }
     #[inline]
     fn succ(&self, occ: u64) -> u64 {
@@ -4344,171 +4613,405 @@ fn child_kind_of(kind: &RunKind, bucket: usize, succ_bytes: u8) -> Result<RunKin
     }
 }
 
-fn distribute_run(run: &Run, ctx: &S3Ctx) -> Result<Vec<Run>> {
-    let succ_bytes = s3_succ_bytes(ctx.m);
-    let nbuckets: usize = match &run.kind {
+/// Discover one layer's routes: heap-merge the p-sorted parent run segments in
+/// globally ascending `p` order (or the implicit root range) and write each
+/// position's child bucket to its parent's p-ordered route stream.  A single
+/// monotone occurrence cursor (`occ_start`) and one sequential Q cursor serve
+/// the whole layer, so `Q[p+depth]` and `win_len` never do per-run random page
+/// gathers; Eof stages read only the materialized `succ` array (no Q).
+fn write_layer_routes(
+    kind: &RunKind,
+    parents: &[Node],
+    routes: &mut [ParentRoute],
+    ctx: &S3Ctx,
+    succ_bytes: u8,
+) -> Result<()> {
+    let nbuckets: usize = match kind {
         RunKind::Normal { stage, .. } => {
             if *stage == 0 {
-                1 + (((ctx.sigma - 1) >> 8) as usize + 1)
+                1 + (((ctx.sigma.saturating_sub(1)) >> 8) as usize + 1)
             } else {
                 1 + 256
             }
         }
         RunKind::Eof { .. } => 256,
-        RunKind::Emit => bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: Emit run is never distributed"),
+        RunKind::Emit => {
+            bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: Emit run is never distributed")
+        }
     };
-    // Split the ordered input into contiguous lane segments: implicit root
-    // ranges are partitioned directly; multi-segment runs keep segment order
-    // and balance contiguous groups by count. Each lane's per-bucket files are
-    // self-contained delta-varint segments; concatenating lanes in order is
-    // byte-for-byte the sequential stable distribution order.
-    let mut lane_segs: Vec<Vec<RunSeg>> = Vec::new();
-    if run.segments.len() == 1 && run.segments[0].path.is_none() && ctx.workers > 1 {
-        let seg = &run.segments[0];
-        let total = seg.hi - seg.lo;
-        let lanes = ctx.workers.min(total.max(1) as usize).max(1);
-        let step = total.div_ceil(lanes as u64);
-        for l in 0..lanes {
-            let lo = seg.lo + step * l as u64;
-            let hi = (lo + step).min(seg.hi);
-            if lo < hi {
-                lane_segs.push(vec![RunSeg { path: None, lo, hi, count: hi - lo }]);
-            }
-        }
-        if lane_segs.is_empty() {
-            lane_segs.push(run.segments.clone());
-        }
-    } else if run.segments.len() > 1 && ctx.workers > 1 {
-        let target = run.count.div_ceil(ctx.workers as u64).max(1);
-        let mut cur: Vec<RunSeg> = Vec::new();
-        let mut acc = 0u64;
-        for seg in &run.segments {
-            cur.push(seg.clone());
-            acc += seg.count;
-            if acc >= target {
-                lane_segs.push(std::mem::take(&mut cur));
-                acc = 0;
-            }
-        }
-        if !cur.is_empty() {
-            lane_segs.push(cur);
-        }
-    } else {
-        lane_segs.push(run.segments.clone());
+    struct Stream {
+        rd: Option<SegReader>,
+        implicit: Option<u64>,
+        count: u64,
+        emitted: u64,
     }
-    let lanes = lane_segs.len();
-    let writer_cap = (16 * 1024 * 1024 / (nbuckets * lanes).max(1)).clamp(4096, S3_RUN_BUF);
-    let distribute_lane = |segs: Vec<RunSeg>| -> Result<Vec<(usize, PathBuf, u64)>> {
-        let mut writers: Vec<Option<RunWriter>> = (0..nbuckets).map(|_| None).collect();
-        let mut feed = |p: u64| -> Result<()> {
-            let b: usize = match &run.kind {
-                RunKind::Normal { depth, stage } => {
-                    let depth = *depth;
-                    let wl = if depth < 65 {
-                        ctx.wcap_at(p)?
+    let mut streams: Vec<Stream> = Vec::with_capacity(parents.len());
+    for node in parents {
+        let (file, off, len, count) = match node {
+            Node::Run { file, off, len, count, .. } => (file, *off, *len, *count),
+            _ => bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: layer contains a non-run node"),
+        };
+        match file {
+            None => streams.push(Stream { rd: None, implicit: Some(0), count, emitted: 0 }),
+            Some(sf) => streams.push(Stream {
+                rd: Some(SegReader::open(&sf.path, off, len, count, true)?),
+                implicit: None,
+                count,
+                emitted: 0,
+            }),
+        }
+    }
+    use std::cmp::Reverse;
+    use std::collections::BinaryHeap;
+    let mut heap: BinaryHeap<Reverse<(u64, usize)>> = BinaryHeap::new();
+    for (i, s) in streams.iter_mut().enumerate() {
+        if let Some(rd) = s.rd.as_mut() {
+            if let Some(p) = rd.next()? {
+                heap.push(Reverse((p, i)));
+            }
+        } else if let Some(p) = s.implicit {
+            if p < ctx.n {
+                heap.push(Reverse((p, i)));
+            }
+        }
+    }
+    let mut occ_cur = ctx.occ.cursor();
+    let mut qcur = QCursor::new(&ctx.q);
+    let mut last_p: Option<u64> = None;
+    while let Some(Reverse((p, i))) = heap.pop() {
+        ensure!(
+            p < ctx.n,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion is not a permutation"
+        );
+        if let Some(lp) = last_p {
+            ensure!(
+                p > lp,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: parent runs are not disjoint ascending positions"
+            );
+        }
+        last_p = Some(p);
+        let occ = ctx.occ.advance(&mut occ_cur, p);
+        let bucket: usize = match kind {
+            RunKind::Normal { depth, stage } => {
+                let wl = ctx.occ.win_len(p, occ);
+                if wl <= *depth {
+                    0
+                } else {
+                    let s = qcur.get(p + *depth)?;
+                    ensure!(
+                        s < ctx.sigma,
+                        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: symbol outside alphabet in expansion"
+                    );
+                    if *stage == 0 {
+                        1 + (s >> 8) as usize
                     } else {
-                        let o = ctx.occ.occ_of(p);
-                        ctx.occ.win_len(p, o)
-                    };
-                    if wl <= depth {
-                        0
-                    } else {
-                        let s = ctx.q.get(p + depth)?;
-                        ensure!(
-                            s < ctx.sigma,
-                            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: symbol outside alphabet in expansion"
-                        );
-                        if *stage == 0 {
-                            1 + (s >> 8) as usize
-                        } else {
-                            1 + (s & 0xff) as usize
-                        }
+                        1 + (s & 0xff) as usize
                     }
                 }
-                RunKind::Eof { stage } => {
-                    let o = ctx.occ.occ_of(p);
-                    let succ = ctx.succ(o);
-                    let shift = 8 * (u32::from(succ_bytes) - 1 - u32::from(*stage));
-                    ((succ >> shift) & 0xff) as usize
-                }
-                RunKind::Emit => unreachable!(),
-            };
+            }
+            RunKind::Eof { stage } => {
+                let succ = ctx.succ(occ);
+                let shift = 8 * (u32::from(succ_bytes) - 1 - u32::from(*stage));
+                ((succ >> shift) & 0xff) as usize
+            }
+            RunKind::Emit => {
+                bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: Emit run is never distributed")
+            }
+        };
+        ensure!(
+            bucket < nbuckets && bucket <= u16::MAX as usize,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: distribution bucket overflow"
+        );
+        routes[i].push(bucket as u16, p)?;
+        streams[i].emitted += 1;
+        let s = &mut streams[i];
+        if let Some(rd) = s.rd.as_mut() {
+            if let Some(np) = rd.next()? {
+                heap.push(Reverse((np, i)));
+            }
+        } else if let Some(imp) = s.implicit.as_mut() {
+            *imp += 1;
+            if *imp < ctx.n {
+                heap.push(Reverse((*imp, i)));
+            }
+        }
+    }
+    for s in &streams {
+        ensure!(
+            s.emitted == s.count,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: run length mismatch"
+        );
+        if let Some(rd) = &s.rd {
+            ensure!(
+                rd.left == 0,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: run length mismatch"
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Partition one parent's p-ordered route stream by child bucket with a stable
+/// LSD radix digit pass (count loop + stable scatter) into bounded packed
+/// child segments: leaf children are packed into one shared leaf file per
+/// parent and run children into one shared run file per parent, both laid out
+/// contiguously in bucket order.  This keeps inode count bounded by the active
+/// parent runs (<= N / leaf_max) instead of per child, and every child keeps
+/// ascending-`p` exact order because the partition is stable.
+fn partition_parent(
+    parent_kind: &RunKind,
+    route: &Path,
+    count: u64,
+    succ_bytes: u8,
+    ctx: &S3Ctx,
+) -> Result<Vec<ChildDesc>> {
+    let nbuckets: usize = match parent_kind {
+        RunKind::Normal { stage, .. } => {
+            if *stage == 0 {
+                1 + (((ctx.sigma.saturating_sub(1)) >> 8) as usize + 1)
+            } else {
+                1 + 256
+            }
+        }
+        RunKind::Eof { .. } => 256,
+        RunKind::Emit => {
+            bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: Emit run is never distributed")
+        }
+    };
+    let mut counts = vec![0u64; nbuckets];
+    let mut bytesv = vec![0u64; nbuckets];
+    let mut prevp = vec![0u64; nbuckets];
+    {
+        let mut rr = RouteReader::open(route, count)?;
+        let mut seen = 0u64;
+        while let Some((b, p)) = rr.next()? {
+            let b = b as usize;
             ensure!(
                 b < nbuckets,
                 "TOKEN_SPACE_EXPANSION_ORDER_INVALID: distribution bucket overflow"
             );
-            if writers[b].is_none() {
-                let id = ctx.next_run_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                writers[b] = Some(RunWriter::new(ctx.workdir.join(format!("r{id}.run")), writer_cap));
-            }
-            writers[b].as_mut().unwrap().push(p)?;
-            Ok(())
-        };
-        for seg in segs {
-            match &seg.path {
-                None => {
-                    for p in seg.lo..seg.hi {
-                        feed(p)?;
-                    }
-                }
-                Some(path) => {
-                    let mut rd = LebReader::open(path, seg.count)?;
-                    while let Some(p) = rd.next()? {
-                        feed(p)?;
-                    }
-                }
-            }
+            ensure!(
+                p < ctx.n,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion is not a permutation"
+            );
+            ensure!(
+                p >= prevp[b],
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: child run positions are not ascending"
+            );
+            let d = p - prevp[b];
+            prevp[b] = p;
+            counts[b] += 1;
+            bytesv[b] += varint_len(d);
+            seen += 1;
         }
-        drop(feed);
-        let mut out = Vec::new();
-        for (b, w) in writers.into_iter().enumerate() {
-            if let Some(w) = w {
-                let path = w.path.clone();
-                let count = w.finish()?;
-                ensure!(
-                    count > 0,
-                    "TOKEN_SPACE_EXPANSION_ORDER_INVALID: child run count mismatch"
-                );
-                out.push((b, path, count));
-            }
-        }
-        Ok(out)
-    };
-    let lane_results: Vec<Vec<(usize, PathBuf, u64)>> = if lanes > 1 {
-        lane_segs
-            .into_par_iter()
-            .map(distribute_lane)
-            .collect::<Result<Vec<_>>>()?
-    } else {
-        vec![distribute_lane(lane_segs.into_iter().next().unwrap())?]
-    };
-    let mut bucket_segs: Vec<Vec<(PathBuf, u64)>> = vec![Vec::new(); nbuckets];
-    let mut bucket_counts = vec![0u64; nbuckets];
-    for lane_out in lane_results {
-        for (b, path, count) in lane_out {
-            bucket_segs[b].push((path, count));
-            bucket_counts[b] += count;
-        }
+        ensure!(
+            seen == count,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: route record count {seen} != parent count {count}"
+        );
     }
-    let mut children = Vec::new();
+    let mut kinds: Vec<Option<RunKind>> = vec![None; nbuckets];
+    let mut is_leaf_b = vec![false; nbuckets];
+    let mut leaf_file: Option<(File, Arc<SegFile>)> = None;
+    let mut run_file: Option<(File, Arc<SegFile>)> = None;
+    let mut leaf_offsets = vec![0u64; nbuckets];
+    let mut leaf_write_pos = vec![0u64; nbuckets];
+    let mut run_offsets = vec![0u64; nbuckets];
+    let mut run_write_pos = vec![0u64; nbuckets];
+    let mut leaf_len = 0u64;
+    let mut run_len = 0u64;
     for b in 0..nbuckets {
-        let count = bucket_counts[b];
-        if count == 0 {
+        if counts[b] == 0 {
             continue;
         }
-        let segments: Vec<RunSeg> = bucket_segs[b]
-            .drain(..)
-            .map(|(path, count)| RunSeg { path: Some(path), lo: 0, hi: 0, count })
-            .collect();
-        let id = ctx.next_run_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        children.push(Run { id, segments, count, kind: child_kind_of(&run.kind, b, succ_bytes)? });
+        let ck = child_kind_of(parent_kind, b, succ_bytes)?;
+        let is_leaf = ck == RunKind::Emit || counts[b] <= 1 || counts[b] <= ctx.leaf_max;
+        if is_leaf {
+            if leaf_file.is_none() {
+                let path = ctx.next_seg_path("lf");
+                let f = OpenOptions::new()
+                    .create(true)
+                    .truncate(true)
+                    .read(true)
+                    .write(true)
+                    .open(&path)?;
+                leaf_file = Some((f, Arc::new(SegFile { path })));
+            }
+            leaf_offsets[b] = leaf_len;
+            leaf_write_pos[b] = leaf_len;
+            leaf_len += bytesv[b];
+        } else {
+            if run_file.is_none() {
+                let path = ctx.next_seg_path("rn");
+                let f = OpenOptions::new()
+                    .create(true)
+                    .truncate(true)
+                    .read(true)
+                    .write(true)
+                    .open(&path)?;
+                run_file = Some((f, Arc::new(SegFile { path })));
+            }
+            run_offsets[b] = run_len;
+            run_write_pos[b] = run_len;
+            run_len += bytesv[b];
+        }
+        is_leaf_b[b] = is_leaf;
+        kinds[b] = Some(ck);
     }
-    for seg in &run.segments {
-        if let Some(path) = &seg.path {
-            let _ = fs::remove_file(path);
+    {
+        let mut rr = RouteReader::open(route, count)?;
+        let mut prev = vec![0u64; nbuckets];
+        let mut bufs: Vec<Vec<u8>> = vec![Vec::new(); nbuckets];
+        while let Some((b, p)) = rr.next()? {
+            let b = b as usize;
+            let d = p - prev[b];
+            prev[b] = p;
+            if bufs[b].capacity() == 0 {
+                bufs[b] = Vec::with_capacity(S3_PART_BUF);
+            }
+            push_varint(&mut bufs[b], d);
+            if bufs[b].len() >= S3_PART_BUF {
+                flush_child_bucket(
+                    b,
+                    &mut bufs[b],
+                    &is_leaf_b,
+                    leaf_file.as_ref(),
+                    &mut leaf_write_pos,
+                    run_file.as_ref(),
+                    &mut run_write_pos,
+                )?;
+            }
+        }
+        for b in 0..nbuckets {
+            if counts[b] > 0 {
+                flush_child_bucket(
+                    b,
+                    &mut bufs[b],
+                    &is_leaf_b,
+                    leaf_file.as_ref(),
+                    &mut leaf_write_pos,
+                    run_file.as_ref(),
+                    &mut run_write_pos,
+                )?;
+            }
         }
     }
-    Ok(children)
+    let mut descs = Vec::new();
+    for b in 0..nbuckets {
+        if counts[b] == 0 {
+            continue;
+        }
+        let ck = kinds[b].clone().unwrap();
+        if is_leaf_b[b] {
+            ensure!(
+                leaf_write_pos[b] == leaf_offsets[b] + bytesv[b],
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: child leaf segment extent mismatch"
+            );
+            let (_f, arc) = leaf_file.as_ref().unwrap();
+            descs.push(ChildDesc {
+                kind: ck,
+                file: arc.clone(),
+                off: leaf_offsets[b],
+                len: bytesv[b],
+                count: counts[b],
+            });
+        } else {
+            ensure!(
+                run_write_pos[b] == run_offsets[b] + bytesv[b],
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: child run segment extent mismatch"
+            );
+            let (_f, arc) = run_file.as_ref().unwrap();
+            descs.push(ChildDesc {
+                kind: ck,
+                file: arc.clone(),
+                off: run_offsets[b],
+                len: bytesv[b],
+                count: counts[b],
+            });
+        }
+    }
+    if leaf_file.is_some() {
+        ensure!(
+            leaf_len > 0,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty leaf segment file"
+        );
+    }
+    if run_file.is_some() {
+        ensure!(
+            run_len > 0,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty run segment file"
+        );
+    }
+    drop(leaf_file);
+    drop(run_file);
+    let _ = fs::remove_file(route);
+    Ok(descs)
+}
+
+/// Process one layer: route the parent runs in a global ascending-`p` sweep,
+/// stably partition every parent route stream into packed child segments, and
+/// return each parent's children in bucket order.
+fn process_layer(
+    kind: &RunKind,
+    parents: Vec<Node>,
+    ctx: &S3Ctx,
+    pool: &rayon::ThreadPool,
+) -> Result<Vec<Vec<Node>>> {
+    let succ_bytes = s3_succ_bytes(ctx.m);
+    let p_count = parents.len();
+    ensure!(
+        p_count > 0,
+        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty distribution layer"
+    );
+    let mut counts: Vec<u64> = Vec::with_capacity(p_count);
+    let mut routes: Vec<ParentRoute> = Vec::with_capacity(p_count);
+    let mut route_paths: Vec<PathBuf> = Vec::with_capacity(p_count);
+    for (i, node) in parents.iter().enumerate() {
+        match node {
+            Node::Run { count, .. } => counts.push(*count),
+            _ => bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: layer contains a non-run node"),
+        }
+        let path = ctx.route_dir.join(format!("r{i}.rt"));
+        routes.push(ParentRoute::new(path.clone()));
+        route_paths.push(path);
+    }
+    write_layer_routes(kind, &parents, &mut routes, ctx, succ_bytes)?;
+    for r in routes {
+        r.finish()?;
+    }
+    drop(parents);
+    let descs: Vec<Vec<ChildDesc>> = pool.install(|| {
+        route_paths
+            .par_iter()
+            .enumerate()
+            .map(|(i, path)| partition_parent(kind, path, counts[i], succ_bytes, ctx))
+            .collect::<Result<Vec<_>>>()
+    })?;
+    let mut out = Vec::with_capacity(descs.len());
+    for pd in descs {
+        let mut children = Vec::with_capacity(pd.len());
+        for d in pd {
+            let is_leaf = d.kind == RunKind::Emit || d.count <= 1 || d.count <= ctx.leaf_max;
+            if is_leaf {
+                children.push(Node::Leaf {
+                    kind: d.kind,
+                    file: Some(d.file),
+                    off: d.off,
+                    len: d.len,
+                    count: d.count,
+                });
+            } else {
+                children.push(Node::Run {
+                    kind: d.kind,
+                    file: Some(d.file),
+                    off: d.off,
+                    len: d.len,
+                    count: d.count,
+                });
+            }
+        }
+        out.push(children);
+    }
+    Ok(out)
 }
 
 struct LeafOut {
@@ -4524,122 +5027,128 @@ fn capture_sym_prev(ctx: &S3Ctx, p: u64) -> Result<u32> {
     ctx.q.get(prev)
 }
 
-fn process_run(run: Run, ctx: &S3Ctx, ws: &mut SortWs) -> Result<Vec<Item>> {
-    if run.kind == RunKind::Emit || run.count <= 1 {
-        let positions = read_run_segments(&run.segments, run.count)?;
-        let occs: Vec<u64> = positions
-            .iter()
-            .map(|&p| {
-                ensure!(
-                    p < ctx.n,
-                    "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion is not a permutation"
-                );
-                Ok(ctx.occ.occ_of(p))
-            })
-            .collect::<Result<Vec<u64>>>()?;
+fn read_leaf_positions(node: &Node, _ctx: &S3Ctx) -> Result<Vec<u64>> {
+    let (file, off, len, count) = match node {
+        Node::Leaf { file, off, len, count, .. } => (file, *off, *len, *count),
+        _ => bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: expected a leaf node"),
+    };
+    let mut out = Vec::with_capacity(count as usize);
+    match file {
+        None => {
+            for p in 0..count {
+                out.push(p);
+            }
+        }
+        Some(sf) => {
+            let mut rd = SegReader::open(&sf.path, off, len, count, false)?;
+            while let Some(p) = rd.next()? {
+                out.push(p);
+            }
+        }
+    }
+    ensure!(
+        out.len() as u64 == count,
+        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf run count mismatch"
+    );
+    Ok(out)
+}
+
+/// Resolve one leaf exactly: read its ascending-`p` positions, join occurrence
+/// ids with the monotone resident cursor, capture `sym_prev`/windows, and sort
+/// with the exact `sort_slice`/`LeafView` comparator (`SORT_LEAF=32`,
+/// `PREFIX_CUTOFF=64`; equal-window groups use `(succ, p)`).
+fn process_leaf(node: &Node, ctx: &S3Ctx) -> Result<LeafOut> {
+    let (kind, count) = match node {
+        Node::Leaf { kind, count, .. } => (kind.clone(), *count),
+        _ => bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: expected a leaf node"),
+    };
+    let positions = read_leaf_positions(node, ctx)?;
+    for &p in &positions {
+        ensure!(
+            p < ctx.n,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion is not a permutation"
+        );
+    }
+    let mut oc = ctx.occ.cursor();
+    let mut occs = Vec::with_capacity(positions.len());
+    for &p in &positions {
+        occs.push(ctx.occ.advance(&mut oc, p));
+    }
+    if kind == RunKind::Emit || count <= 1 {
         let mut syms: Vec<u32> = Vec::with_capacity(positions.len());
         for &p in &positions {
             syms.push(capture_sym_prev(ctx, p)?);
         }
-        if run.kind == RunKind::Emit {
+        if kind == RunKind::Emit {
             verify_succ_p(&positions, &occs, ctx)?;
         }
         let first = (positions[0], occs[0]);
         let last = (*positions.last().unwrap(), *occs.last().unwrap());
-        return Ok(vec![Item::Leaf(LeafOut { positions, syms, first, last })]);
+        return Ok(LeafOut { positions, syms, first, last });
     }
-    if run.count <= ctx.leaf_max {
-        let positions = read_run_segments(&run.segments, run.count)?;
-        ensure!(
-            positions.len() as u64 == run.count,
-            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf run count mismatch"
-        );
-        for &p in &positions {
-            ensure!(
-                p < ctx.n,
-                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion is not a permutation"
-            );
+    let len = positions.len();
+    ensure!(
+        len <= u32::MAX as usize,
+        "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: leaf run count {len} exceeds 32-bit slot index"
+    );
+    let mut sym_prev = vec![0u32; len];
+    let eof_leaf = matches!(kind, RunKind::Eof { .. });
+    let mut wlen: Vec<u64> = Vec::new();
+    let mut windows: Vec<u32> = Vec::new();
+    if eof_leaf {
+        for i in 0..len {
+            sym_prev[i] = capture_sym_prev(ctx, positions[i])?;
         }
-        let len = positions.len();
-        ensure!(
-            len <= u32::MAX as usize,
-            "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: leaf run count {len} exceeds 32-bit slot index"
-        );
-        let occs: Vec<u64> = positions.iter().map(|&p| ctx.occ.occ_of(p)).collect();
-        let mut sym_prev = vec![0u32; len];
-        // Eof ordering uses only the materialized succ rank + position; its
-        // finite windows are identical, so only Normal leaves need pre-gathered
-        // symbol windows (still capturing sym_prev for the emit).
-        let eof_leaf = matches!(run.kind, RunKind::Eof { .. });
-        let mut wlen: Vec<u64> = Vec::new();
-        let mut windows: Vec<u32> = Vec::new();
-        if eof_leaf {
-            for i in 0..len {
-                sym_prev[i] = capture_sym_prev(ctx, positions[i])?;
-            }
-        } else {
-            wlen = vec![0u64; len];
-            windows = vec![0u32; len * S3_WINDOW_SYMS];
-            let mut gather = [0u32; S3_WINDOW_SYMS + 1];
-            for i in 0..len {
-                let p = positions[i];
-                let o = occs[i];
-                let wl = ctx.occ.win_len(p, o);
-                wlen[i] = wl;
-                let take = wl.min(S3_WINDOW_SYMS as u64) as usize;
-                let base = i * S3_WINDOW_SYMS;
-                if p == 0 {
-                    sym_prev[i] = ctx.q.get(ctx.n - 1)?;
-                    if take > 0 {
-                        ctx.q.fill(0, &mut windows[base..base + take])?;
-                    }
-                } else {
-                    ctx.q.fill(p - 1, &mut gather[..take + 1])?;
-                    sym_prev[i] = gather[0];
-                    windows[base..base + take].copy_from_slice(&gather[1..take + 1]);
+    } else {
+        wlen = vec![0u64; len];
+        windows = vec![0u32; len * S3_WINDOW_SYMS];
+        let mut gather = [0u32; S3_WINDOW_SYMS + 1];
+        for i in 0..len {
+            let p = positions[i];
+            let o = occs[i];
+            let wl = ctx.occ.win_len(p, o);
+            wlen[i] = wl;
+            let take = wl.min(S3_WINDOW_SYMS as u64) as usize;
+            let base = i * S3_WINDOW_SYMS;
+            if p == 0 {
+                sym_prev[i] = ctx.q.get(ctx.n - 1)?;
+                if take > 0 {
+                    ctx.q.fill(0, &mut windows[base..base + take])?;
                 }
+            } else {
+                ctx.q.fill(p - 1, &mut gather[..take + 1])?;
+                sym_prev[i] = gather[0];
+                windows[base..base + take].copy_from_slice(&gather[1..take + 1]);
             }
         }
-        let view = LeafView {
-            pos: &positions,
-            occ: &occs,
-            wlen: &wlen,
-            win: &windows,
-        };
-        let mut slots: Vec<u32> = (0..len as u32).collect();
-        sort_leaf(&run.kind, &mut slots, ctx, &view, ws)?;
-        let mut out_pos: Vec<u64> = Vec::with_capacity(len);
-        let mut out_occ: Vec<u64> = Vec::with_capacity(len);
-        let mut out_sym: Vec<u32> = Vec::with_capacity(len);
-        for &s in &slots {
-            let i = s as usize;
-            out_pos.push(positions[i]);
-            out_occ.push(occs[i]);
-            out_sym.push(sym_prev[i]);
-        }
-        let first = (out_pos[0], out_occ[0]);
-        let last = (*out_pos.last().unwrap(), *out_occ.last().unwrap());
-        return Ok(vec![Item::Leaf(LeafOut {
-            positions: out_pos,
-            syms: out_sym,
-            first,
-            last,
-        })]);
     }
-    let children = distribute_run(&run, ctx)?;
-    Ok(children.into_iter().map(Item::Run).collect())
+    let view = LeafView { pos: &positions, occ: &occs, wlen: &wlen, win: &windows };
+    let mut slots: Vec<u32> = (0..len as u32).collect();
+    let mut ws = SortWs::new(ctx.sigma as usize);
+    sort_leaf(&kind, &mut slots, ctx, &view, &mut ws)?;
+    let mut out_pos: Vec<u64> = Vec::with_capacity(len);
+    let mut out_occ: Vec<u64> = Vec::with_capacity(len);
+    let mut out_sym: Vec<u32> = Vec::with_capacity(len);
+    for &s in &slots {
+        let i = s as usize;
+        out_pos.push(positions[i]);
+        out_occ.push(occs[i]);
+        out_sym.push(sym_prev[i]);
+    }
+    let first = (out_pos[0], out_occ[0]);
+    let last = (*out_pos.last().unwrap(), *out_occ.last().unwrap());
+    Ok(LeafOut { positions: out_pos, syms: out_sym, first, last })
 }
 
-enum Item {
-    Run(Run),
-    Leaf(LeafOut),
-}
-
-/// Streaming S3: external stable MSD distribution expansion + sequential
-/// BWT/SA-sample emit. Returns the packed BWT, SA-samples member file, symbol
-/// counts and the BWT digest checked against the decoded wavelet BWT. The Q
-/// column and PFP column directory are retired at the end (phase inputs deleted
-/// as outputs complete).
+/// Streaming S3: layer-synchronous p-ordered MSD expansion + sequential
+/// BWT/SA-sample emit.  Each distribution layer heap-merges the active p-sorted
+/// parent runs into one globally ascending-`p` sweep served by a monotone
+/// occurrence cursor and a bounded sequential Q cursor (no `wcap` extent, no
+/// per-run random Q page gather), writes per-parent p-ordered route streams,
+/// and stably partitions them into packed child segments.  Returns the packed
+/// BWT, SA-samples member file, symbol counts and the BWT digest checked
+/// against the decoded wavelet BWT.  The Q column and PFP column directory are
+/// retired at the end (phase inputs deleted as outputs complete).
 pub fn expand_streaming(
     tape: &SymbolTape,
     pfp_dir: &Path,
@@ -4722,7 +5231,6 @@ fn expand_streaming_impl(
     let terminal_occ = m - 1;
     drop(ids);
     drop(ty);
-    let wcap = build_wcap(&s3dir.join("wcap.bin"), n, &occ)?;
     // Q symbol source over the bounded pread cache (no whole-file mmap and no
     // sequential whole-file warmup that would fill a capped page cache).
     let q = QSource::open(tape)?;
@@ -4740,7 +5248,7 @@ fn expand_streaming_impl(
     fs::create_dir_all(samples_path.parent().unwrap())?;
     let sample_count = (n + SA_STRIDE - 1) / SA_STRIDE;
     {
-        let mut sf = OpenOptions::new()
+        let sf = OpenOptions::new()
             .create(true)
             .truncate(true)
             .read(true)
@@ -4769,6 +5277,8 @@ fn expand_streaming_impl(
         .collect();
     let pdf_dir = s3dir.join("runs");
     fs::create_dir_all(&pdf_dir)?;
+    let route_dir = s3dir.join("route");
+    fs::create_dir_all(&route_dir)?;
     let ctx = S3Ctx {
         n,
         m,
@@ -4778,8 +5288,8 @@ fn expand_streaming_impl(
         q,
         occ,
         succ,
-        wcap,
         workdir: pdf_dir,
+        route_dir,
         leaf_max,
         next_run_id: std::sync::atomic::AtomicU64::new(1),
     };
@@ -4787,115 +5297,145 @@ fn expand_streaming_impl(
         .num_threads(workers.max(1))
         .build()
         .map_err(|e| anyhow!("TOKEN_SPACE_EXPANSION_STAGE_FAILED: S3 worker pool: {e}"))?;
-    let mut items: std::collections::VecDeque<Item> = std::collections::VecDeque::new();
-    items.push_back(Item::Run(Run {
-        id: 0,
-        segments: vec![RunSeg { path: None, lo: 0, hi: n, count: n }],
-        count: n,
-        kind: RunKind::Normal { depth: 0, stage: 0 },
-    }));
+    let mut nodes: VecDeque<Node> = VecDeque::new();
+    let root_kind = RunKind::Normal { depth: 0, stage: 0 };
+    if n <= leaf_max {
+        nodes.push_back(Node::Leaf { kind: root_kind, file: None, off: 0, len: n, count: n });
+    } else {
+        nodes.push_back(Node::Run { kind: root_kind, file: None, off: 0, len: n, count: n });
+    }
     let mut global_rank = 0u64;
     let mut prev_last: Option<(u64, u64)> = None;
     let mut emitted_dup_check = 0u64;
-    pool.install(|| -> Result<()> {
-    while let Some(front) = items.front() {
-        if matches!(front, Item::Leaf(_)) {
-            let Item::Leaf(leaf) = items.pop_front().unwrap() else { unreachable!() };
-            if let Some((lp, lo)) = prev_last {
-                ensure!(
-                    ctx.cmp_total(lp, lo, leaf.first.0, leaf.first.1)?
-                        == std::cmp::Ordering::Less,
-                    "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion order not strict across leaf boundary at rank {global_rank}"
-                );
+    let batch_cap = workers.max(1);
+    loop {
+        // Emit the maximal leading leaf prefix of the ordered node list in
+        // parallel batches, preserving exact rank order.
+        loop {
+            let mut batch: Vec<Node> = Vec::new();
+            while batch.len() < batch_cap {
+                match nodes.front() {
+                    Some(Node::Leaf { .. }) => {
+                        if let Some(nd) = nodes.pop_front() {
+                            batch.push(nd);
+                        }
+                    }
+                    _ => break,
+                }
             }
-            prev_last = Some(leaf.last);
-            let len = leaf.positions.len();
-            ensure!(
-                leaf.syms.len() == len,
-                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: captured BWT symbol count {}/{} mismatch",
-                leaf.syms.len(),
-                len
-            );
-            // Streamed permutation bitmap: atomic bit set on disjoint words for
-            // large leaves, sequential for tiny leaves; either way a duplicate
-            // position refuses by name before any BWT/sample byte is emitted.
-            if len >= 8192 {
-                let dup = leaf.positions.par_iter().any(|&p| {
-                    let word = &perm_bits[(p / 64) as usize];
-                    let bit = 1u64 << (p % 64);
-                    word.fetch_or(bit, std::sync::atomic::Ordering::Relaxed) & bit != 0
-                });
-                ensure!(
-                    !dup,
-                    "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion is not a permutation"
-                );
-            } else {
-                for &p in &leaf.positions {
-                    let word = &perm_bits[(p / 64) as usize];
-                    let bit = 1u64 << (p % 64);
+            if batch.is_empty() {
+                break;
+            }
+            let outs: Vec<LeafOut> = pool.install(|| {
+                batch
+                    .par_iter()
+                    .map(|nd| process_leaf(nd, &ctx))
+                    .collect::<Result<Vec<_>>>()
+            })?;
+            drop(batch);
+            for leaf in outs {
+                if let Some((lp, lo)) = prev_last {
                     ensure!(
-                        word.fetch_or(bit, std::sync::atomic::Ordering::Relaxed) & bit == 0,
+                        ctx.cmp_total(lp, lo, leaf.first.0, leaf.first.1)?
+                            == std::cmp::Ordering::Less,
+                        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion order not strict across leaf boundary at rank {global_rank}"
+                    );
+                }
+                prev_last = Some(leaf.last);
+                let len = leaf.positions.len();
+                ensure!(
+                    leaf.syms.len() == len,
+                    "TOKEN_SPACE_EXPANSION_ORDER_INVALID: captured BWT symbol count {}/{} mismatch",
+                    leaf.syms.len(),
+                    len
+                );
+                // Streamed permutation bitmap: atomic bit set on disjoint
+                // words for large leaves, sequential for tiny leaves; either
+                // way a duplicate position refuses by name before any
+                // BWT/sample byte is emitted.
+                if len >= 8192 {
+                    let dup = leaf.positions.par_iter().any(|&p| {
+                        let word = &perm_bits[(p / 64) as usize];
+                        let bit = 1u64 << (p % 64);
+                        word.fetch_or(bit, std::sync::atomic::Ordering::Relaxed) & bit != 0
+                    });
+                    ensure!(
+                        !dup,
                         "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion is not a permutation"
                     );
-                }
-            }
-            for (idx, (&p, &sym)) in leaf.positions.iter().zip(leaf.syms.iter()).enumerate() {
-                ensure!(
-                    (sym as usize) < sigma as usize,
-                    "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol outside alphabet"
-                );
-                counts[sym as usize] += 1;
-                bwt_writer.push(sym)?;
-                bwt_hash_buf.extend_from_slice(&sym.to_le_bytes());
-                if bwt_hash_buf.len() >= (1 << 20) {
-                    bwt_hasher.update(&bwt_hash_buf);
-                    bwt_hash_buf.clear();
-                }
-                let r = global_rank + idx as u64;
-                if r % SA_STRIDE == 0 {
-                    let sa_r = (p + 1) % n;
-                    ensure!(
-                        sa_r < n,
-                        "TOKEN_INDEX_SA_SAMPLE_OUT_OF_RANGE: SA_R out of range"
-                    );
-                    samples_writer.write(&sa_r.to_le_bytes())?;
-                }
-                emitted_dup_check += 1;
-            }
-            global_rank += leaf.positions.len() as u64;
-            continue;
-        }
-        // Collect up to `workers` run items from the front (stop at a leaf).
-        let mut batch: Vec<Run> = Vec::new();
-        while batch.len() < workers.max(1) {
-            match items.front() {
-                Some(Item::Run(_)) => {
-                    if let Some(Item::Run(r)) = items.pop_front() {
-                        batch.push(r);
+                } else {
+                    for &p in &leaf.positions {
+                        let word = &perm_bits[(p / 64) as usize];
+                        let bit = 1u64 << (p % 64);
+                        ensure!(
+                            word.fetch_or(bit, std::sync::atomic::Ordering::Relaxed) & bit == 0,
+                            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion is not a permutation"
+                        );
                     }
                 }
-                _ => break,
+                for (idx, (&p, &sym)) in leaf.positions.iter().zip(leaf.syms.iter()).enumerate() {
+                    ensure!(
+                        (sym as usize) < sigma as usize,
+                        "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol outside alphabet"
+                    );
+                    counts[sym as usize] += 1;
+                    bwt_writer.push(sym)?;
+                    bwt_hash_buf.extend_from_slice(&sym.to_le_bytes());
+                    if bwt_hash_buf.len() >= (1 << 20) {
+                        bwt_hasher.update(&bwt_hash_buf);
+                        bwt_hash_buf.clear();
+                    }
+                    let r = global_rank + idx as u64;
+                    if r % SA_STRIDE == 0 {
+                        let sa_r = (p + 1) % n;
+                        ensure!(
+                            sa_r < n,
+                            "TOKEN_INDEX_SA_SAMPLE_OUT_OF_RANGE: SA_R out of range"
+                        );
+                        samples_writer.write(&sa_r.to_le_bytes())?;
+                    }
+                    emitted_dup_check += 1;
+                }
+                global_rank += leaf.positions.len() as u64;
             }
         }
-        if batch.is_empty() {
-            continue;
-        }
-        let sigma_ws = sigma as usize;
-        let mut results: Vec<Vec<Item>> = batch
-            .into_par_iter()
-            .map(|run| {
-                let mut ws = SortWs::new(sigma_ws);
-                process_run(run, &ctx, &mut ws)
-            })
-            .collect::<Result<Vec<_>>>()?;
-        for res in results.iter_mut().rev() {
-            for item in res.drain(..).rev() {
-                items.push_front(item);
+        // Pick the layer of the first pending run in final-rank order.
+        let next_kind = nodes.iter().find_map(|nd| match nd {
+            Node::Run { kind, .. } => Some(kind.clone()),
+            _ => None,
+        });
+        let Some(kind) = next_kind else {
+            break;
+        };
+        // Extract all runs of this layer in node order and substitute their
+        // bucket-ordered children at the same list positions.
+        let old: Vec<Node> = nodes.drain(..).collect();
+        let mut template: Vec<Option<Node>> = Vec::with_capacity(old.len());
+        let mut parents: Vec<Node> = Vec::new();
+        for nd in old {
+            if matches!(&nd, Node::Run { kind: k, .. } if *k == kind) {
+                parents.push(nd);
+                template.push(None);
+            } else {
+                template.push(Some(nd));
             }
         }
+        let children = process_layer(&kind, parents, &ctx, &pool)?;
+        let mut child_iter = children.into_iter();
+        let mut rebuilt: VecDeque<Node> = VecDeque::with_capacity(template.len() + 16);
+        for t in template {
+            match t {
+                Some(nd) => rebuilt.push_back(nd),
+                None => {
+                    let cs = child_iter.next().expect("one child vector per parent");
+                    for c in cs {
+                        rebuilt.push_back(c);
+                    }
+                }
+            }
+        }
+        nodes = rebuilt;
     }
-    Ok(())
-    })?;
     ensure!(
         global_rank == n && emitted_dup_check == n,
         "TOKEN_SPACE_EXPANSION_ORDER_INVALID: emitted rank count {} != {n}",
@@ -4926,8 +5466,8 @@ fn expand_streaming_impl(
     drop(ctx);
     let _ = fs::remove_file(&qids);
     let _ = fs::remove_dir_all(scratch.join("symbol-expansion"));
-    let _ = fs::remove_file(&s3dir.join("wcap.bin"));
     let _ = fs::remove_dir_all(&s3dir.join("runs"));
+    let _ = fs::remove_dir_all(&s3dir.join("route"));
     let samples = SamplesFileRef {
         path: samples_path,
         n,
@@ -5703,6 +6243,236 @@ mod tests {
         }
     }
 
+    fn synthetic_s3_ctx(dir: &Path, q: Vec<u32>, occ_start: Vec<u64>) -> S3Ctx {
+        let n = q.len() as u64;
+        let m = (occ_start.len() - 1) as u64;
+        let terminal_occ = m - 1;
+        let nb = n.div_ceil(S3_OCC_BLOCK);
+        let mut block_occ = vec![0u64; nb as usize];
+        let mut o = 0u64;
+        for b in 0..nb {
+            let p = b * S3_OCC_BLOCK;
+            while o + 1 <= m && occ_start[(o + 1) as usize] <= p {
+                o += 1;
+            }
+            block_occ[b as usize] = o;
+        }
+        let workdir = dir.join("runs");
+        let route_dir = dir.join("route");
+        fs::create_dir_all(&workdir).unwrap();
+        fs::create_dir_all(&route_dir).unwrap();
+        let occ = OccIndex { occ_start, m, terminal_occ, block_occ, nb };
+        let succ = vec![0u64; m as usize];
+        S3Ctx {
+            n,
+            m,
+            sigma: TOKEN_ALPHABET.sigma,
+            workers: 1,
+            terminal_occ,
+            q: QSource::Mem(q),
+            occ,
+            succ,
+            workdir,
+            route_dir,
+            leaf_max: 2,
+            next_run_id: std::sync::atomic::AtomicU64::new(1),
+        }
+    }
+
+    #[test]
+    fn occ_cursor_matches_occ_of_and_win_len_without_wcap() {
+        let occ_start = vec![0u64, 3, 7, 10, 15];
+        let occ = OccIndex { occ_start, m: 4, terminal_occ: 3, block_occ: vec![0, 3], nb: 2 };
+        let n = 15u64;
+        let mut cur = occ.cursor();
+        for p in 0..n {
+            let o = occ.advance(&mut cur, p);
+            let expected = (0..occ.m)
+                .filter(|&x| occ.occ_start[x as usize] <= p)
+                .max()
+                .unwrap();
+            assert_eq!(o, expected, "cursor occ p={p}");
+            let expect_wl = occ.occ_start[(expected + 1) as usize]
+                + if expected == occ.terminal_occ { 0 } else { PFP_W }
+                - p;
+            assert_eq!(occ.win_len(p, o), expect_wl, "win_len p={p}");
+        }
+        let mut cur2 = occ.cursor();
+        for p in 0..n {
+            let o = occ.advance(&mut cur2, p);
+            assert_eq!(occ.occ_of(p), o, "occ_of vs cursor p={p}");
+        }
+    }
+
+    #[test]
+    fn s3_q_cursor_ring_matches_column_across_block_boundaries() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("q.col");
+        let elems = 4096u64;
+        let vals: Vec<u32> = (0..elems).map(|i| ((i * 37 + 11) % 100_280) as u32).collect();
+        let mut payload = Vec::new();
+        for v in &vals {
+            payload.extend_from_slice(&v.to_le_bytes());
+        }
+        write_test_column(&path, IDS_MAGIC, &[(8, elems), (16, 100_280), (24, 4)], &payload);
+        let col = BoundedColumn::from_file(
+            File::open(&path).unwrap(),
+            COL_HEADER,
+            4,
+            elems,
+            S3_Q_CACHE_SLOTS,
+        )
+        .unwrap();
+        let q = QSource::Column(col);
+        let mut cur = QCursor::new(&q);
+        // Ascending sweep with a bounded lookahead and one-symbol lookback:
+        // the exact access shape of a layer p-sweep across 4 KiB block edges.
+        for p in 0..elems {
+            assert_eq!(cur.get(p).unwrap(), vals[p as usize], "p={p}");
+            if p + 1 < elems {
+                assert_eq!(cur.get(p + 1).unwrap(), vals[p as usize + 1], "lookahead p={p}");
+            }
+            if p > 0 {
+                assert_eq!(cur.get(p - 1).unwrap(), vals[p as usize - 1], "lookback p={p}");
+            }
+        }
+    }
+
+    #[test]
+    fn s3_route_log_stable_partition_matches_old_distribution_order() {
+        // 300 parents at one layer (composite child ids parent_idx * 393
+        // exceed 2^16); the stable route-log partition must reproduce the old
+        // distribute_run order: children in bucket order, each child's
+        // positions ascending-p in parent input order.
+        let dir = tempfile::tempdir().unwrap();
+        let n = 4096u64;
+        let q: Vec<u32> = (0..n)
+            .map(|i| (((i * 977 + 13) % 300) * 256 + 1) as u32)
+            .collect();
+        let ctx = synthetic_s3_ctx(dir.path(), q.clone(), vec![0, n]);
+        let kind = RunKind::Normal { depth: 0, stage: 0 };
+        let succ_bytes = s3_succ_bytes(ctx.m);
+        let parents_n = 300usize;
+        let mut parents = Vec::new();
+        let mut parent_pos: Vec<Vec<u64>> = Vec::new();
+        for i in 0..parents_n {
+            let ps: Vec<u64> = (0..n).filter(|p| (*p as usize) % parents_n == i).collect();
+            let path = dir.path().join(format!("parent{i}.seg"));
+            let mut bytes = Vec::new();
+            let mut prev = 0u64;
+            for &p in &ps {
+                push_varint(&mut bytes, p - prev);
+                prev = p;
+            }
+            fs::write(&path, &bytes).unwrap();
+            parents.push(Node::Run {
+                kind: kind.clone(),
+                file: Some(Arc::new(SegFile { path })),
+                off: 0,
+                len: bytes.len() as u64,
+                count: ps.len() as u64,
+            });
+            parent_pos.push(ps);
+        }
+        let route_paths: Vec<PathBuf> =
+            (0..parents_n).map(|i| ctx.route_dir.join(format!("r{i}.rt"))).collect();
+        let mut routes: Vec<ParentRoute> =
+            route_paths.iter().cloned().map(ParentRoute::new).collect();
+        write_layer_routes(&kind, &parents, &mut routes, &ctx, succ_bytes).unwrap();
+        for r in routes {
+            r.finish().unwrap();
+        }
+        let nbuckets = 1 + (((ctx.sigma - 1) >> 8) as usize + 1);
+        let mut saw_big_child_id = false;
+        for i in 0..parents_n {
+            let descs = partition_parent(
+                &kind,
+                &route_paths[i],
+                parent_pos[i].len() as u64,
+                succ_bytes,
+                &ctx,
+            )
+            .unwrap();
+            let mut expected: Vec<(usize, Vec<u64>)> = Vec::new();
+            for b in 0..nbuckets {
+                let ps: Vec<u64> = parent_pos[i]
+                    .iter()
+                    .copied()
+                    .filter(|&p| b == 1 + (q[p as usize] >> 8) as usize)
+                    .collect();
+                if !ps.is_empty() {
+                    expected.push((b, ps));
+                }
+            }
+            assert_eq!(descs.len(), expected.len(), "parent {i} child count");
+            for (d, (b, ps)) in descs.iter().zip(expected.iter()) {
+                assert_eq!(d.kind, child_kind_of(&kind, *b, succ_bytes).unwrap());
+                assert_eq!(d.count, ps.len() as u64);
+                if i * nbuckets + *b > 65_535 {
+                    saw_big_child_id = true;
+                }
+                let mut rd =
+                    SegReader::open(&d.file.path, d.off, d.len, d.count, false).unwrap();
+                let mut got = Vec::new();
+                while let Some(p) = rd.next().unwrap() {
+                    got.push(p);
+                }
+                assert_eq!(&got, ps, "parent {i} bucket {b} stable ascending-p order");
+            }
+        }
+        assert!(saw_big_child_id, "test must exercise composite child ids > 2^16");
+    }
+
+    #[test]
+    fn streaming_expansion_multi_layer_child_id_beyond_u16_matches_reference() {
+        // 300 distinct first-symbol high-byte groups repeated five times: with
+        // leaf_max=2 the depth-0 stage-1 and depth-1 stage-0 layers each hold
+        // >256 parents, so the composite child identity parent_idx * 393
+        // exceeds 2^16 and multiple depth/stage layers are forced.
+        let alpha = TOKEN_ALPHABET;
+        let mut s: Vec<u32> = Vec::new();
+        for _round in 0..5 {
+            for h in 1..=300u32 {
+                s.push(h * 256 + 1);
+            }
+        }
+        s.push(alpha.sep_id);
+        s.push(alpha.term_id);
+        let tape = SymbolTape::from_symbols(alpha, s, None).unwrap();
+        let scratch_ref = tempfile::tempdir().unwrap();
+        let (l1r, levelsr) = run_pfp_chain(&tape, scratch_ref.path(), 1).unwrap();
+        let (expected, _) = expand_owned_offsets(&tape, &l1r, levelsr, 1).unwrap();
+        let (exp_bwt, exp_samples) = expected_bwt_samples(&tape, &expected);
+        let exp_digest = <[u8; 32]>::from(Sha256::digest(
+            exp_bwt.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<u8>>(),
+        ));
+        for workers in [2usize, 3] {
+            for leaf_max in [2u64, 3u64, 8u64] {
+                let scratch = tempfile::tempdir().unwrap();
+                let (l1, levels) = run_pfp_chain(&tape, scratch.path(), 1).unwrap();
+                let order =
+                    expand_streaming_impl(&tape, &l1, levels, workers, scratch.path(), leaf_max)
+                        .unwrap();
+                let mut got_bwt = Vec::new();
+                order
+                    .bwt
+                    .for_each_block(1024, |_, syms| {
+                        got_bwt.extend_from_slice(syms);
+                        Ok(())
+                    })
+                    .unwrap();
+                assert_eq!(got_bwt, exp_bwt, "bwt mismatch leaf_max={leaf_max}");
+                let sb = fs::read(&order.samples.path).unwrap();
+                let got_samples: Vec<u64> = sb[32..]
+                    .chunks_exact(8)
+                    .map(|c| u64::from_le_bytes(c.try_into().unwrap()))
+                    .collect();
+                assert_eq!(got_samples, exp_samples, "samples mismatch leaf_max={leaf_max}");
+                assert_eq!(order.bwt_sha256, exp_digest);
+            }
+        }
+    }
+
     #[test]
     fn s3_resident_credit_covers_bounded_worker_workspaces() {
         let credit = crate::bounded::S3_RSS_CREDIT;
@@ -5723,12 +6493,21 @@ mod tests {
             16,
         );
         assert!(projected <= credit, "100GB projected charge {projected} > {credit}");
-        // Worker scaling charges both outer and nested SortWs count/group tables.
+        // Worker scaling charges the leaf workspace plus outer/inner SortWs
+        // tables, the per-bucket stable partition buffers and the route-reader
+        // streaming buffer.
         let one = s3_resident_bytes(0, 0, 0, POSITION_LEAF_MAX, 1);
         let sixteen = s3_resident_bytes(0, 0, 0, POSITION_LEAF_MAX, 16);
-        assert_eq!(sixteen - one, 15 * (POSITION_LEAF_MAX * S3_LEAF_BYTES_PER_POS + 4096));
-        // The shared bounded readers are charged exactly once (worker count
-        // does not duplicate the Q/wcap caches).
+        let buckets = s3_max_buckets(0);
+        assert_eq!(
+            sixteen - one,
+            15 * (POSITION_LEAF_MAX * S3_LEAF_BYTES_PER_POS
+                + buckets * S3_PART_BUF as u64
+                + S3_ROUTERD_BUF
+                + 4096)
+        );
+        // The shared bounded Q cache, sequential Q cursor and layer directory
+        // descriptors are charged once (worker count does not duplicate them).
         assert_eq!(sixteen - one, s3_resident_bytes(1, 1, 0, POSITION_LEAF_MAX, 16)
             - s3_resident_bytes(1, 1, 0, POSITION_LEAF_MAX, 1));
     }
@@ -5743,15 +6522,22 @@ mod tests {
         let sigma = TOKEN_ALPHABET.sigma;
         let w = 16u64;
         let charge = s3_resident_bytes(n, m, sigma, POSITION_LEAF_MAX, w);
+        let parents = s3_parent_bound(n, POSITION_LEAF_MAX);
+        let buckets = s3_max_buckets(sigma);
         let expected = (m + 1) * 8
             + m * 8
             + m.div_ceil(8)
             + n.div_ceil(S3_OCC_BLOCK) * 8
             + n.div_ceil(64) * 8
             + S3_READER_CACHE_BYTES
+            + (S3_QCUR_RING * S3_CACHE_BLOCK_BYTES) as u64
+            + parents * (S3_ROUTE_BUF as u64 + S3_SEG_BUF as u64 + S3_HEAP_BYTES)
             + w * (POSITION_LEAF_MAX * S3_LEAF_BYTES_PER_POS
                 + 2 * sigma as u64 * S3_SORTWS_BYTES_PER_KEY
-                + 4096);
+                + buckets * S3_PART_BUF as u64
+                + S3_ROUTERD_BUF
+                + 4096)
+            + (parents + 1) * buckets * S3_NODE_BYTES;
         assert_eq!(charge, expected);
         // The u64 block index, materialized succ, leaf windows and bounded
         // reader caches are all charged at 1 TB, and the fixed 32 GiB credit
@@ -5769,9 +6555,10 @@ mod tests {
     fn s3_1tb_resident_charge_is_bounded_under_512gib() {
         // Synthetic 1 TB Pile-prefix geometry: the full charged working set
         // (occurrence prefix + u64 succ + inverse-validate bitset + block
-        // index + permutation bitmap + shared Q/wcap pread caches + 16 leaf
-        // window workspaces) stays well under a 512 GiB cgroup even before a
-        // reviewed 1 TB credit profile exists.
+        // index + permutation bitmap + shared Q pread cache + sequential Q
+        // cursor + per-layer sweep/route/partition buffers + node descriptors
+        // + 16 leaf window workspaces) stays well under a 512 GiB cgroup even
+        // before a reviewed 1 TB credit profile exists.
         let n = 245_114_326_870u64;
         let m = 7_925_043_000u64;
         let sigma = TOKEN_ALPHABET.sigma;
@@ -5828,8 +6615,6 @@ mod tests {
         // equal: the comparator must read the tail through the bounded Q
         // reader and still pick the exact first differing symbol.
         let dir = tempfile::tempdir().unwrap();
-        let wcap_path = dir.path().join("wcap.bin");
-        fs::write(&wcap_path, vec![0u8; 32 + 100]).unwrap();
         let mut qv = vec![1u32; 100];
         qv[95] = 2;
         let occ = OccIndex {
@@ -5848,8 +6633,8 @@ mod tests {
             q: QSource::Mem(qv),
             occ,
             succ: vec![0],
-            wcap: BoundedColumn::open(&wcap_path, 32, 1, 100, 1).unwrap(),
             workdir: dir.path().to_path_buf(),
+            route_dir: dir.path().to_path_buf(),
             leaf_max: 4,
             next_run_id: std::sync::atomic::AtomicU64::new(1),
         };
@@ -5882,8 +6667,8 @@ mod tests {
                 nb: 1,
             },
             succ: vec![0],
-            wcap: BoundedColumn::open(&wcap_path, 32, 1, 100, 1).unwrap(),
             workdir: dir.path().to_path_buf(),
+            route_dir: dir.path().to_path_buf(),
             leaf_max: 4,
             next_run_id: std::sync::atomic::AtomicU64::new(1),
         };
