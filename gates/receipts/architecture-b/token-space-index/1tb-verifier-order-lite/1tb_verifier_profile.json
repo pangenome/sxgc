@@ -1,0 +1,384 @@
+{
+  "schema": "sxgc-1tb-verifier-order-lite-profile-v1",
+  "lane": "1TB verifier order-lite preflight (reviewable option; no 1 TB run)",
+  "base_main": "abdd16df",
+  "timestamp_utc": "2026-12-27T14:07:09Z",
+  "scope_note": "Planning/profile artifact only. Full --certificate-scope remains the default and is unchanged except additive certificate v2 fields, the default O(1) LF orbit cycle check and optional reconstructed-S oracle binding. No 1 TB build/verify/query was run and no operator/Emender acceptance is claimed.",
+  "measurement_basis": {
+    "accepted_100gb_verifier_json": "gates/receipts/architecture-b/token-space-index/100gb-gate-w130/verifier_100gb.json",
+    "accepted_100gb_verifier_json_sha256": "448ddab2fcec5792658cbb1943912ff01e3be1813d7dada2e8417c9228e2ea89",
+    "n_100gb": 24511432687,
+    "docs_100gb": 16119767,
+    "tokens_100gb": 24495312919,
+    "timings_s_100gb": {
+      "docs_tables": 0.107133,
+      "wavelet_check": 5.17364,
+      "wavelet_decode": 249.39548,
+      "lf_build": 1200.607568,
+      "lf_traversal": 41421.526351,
+      "tier1_stream_compare": 2e-06,
+      "q_build": 18.449089,
+      "total": 63581.889965
+    },
+    "sample_order_certificate_100gb": {
+      "pairs_checked": 382991135,
+      "strictly_ordered": true,
+      "total_lcp_symbols": 2482486334,
+      "max_lcp": 202392,
+      "wall_s": 145.083032
+    },
+    "order_certificate_100gb": {
+      "mode": "full",
+      "pairs_checked": 24511432686,
+      "strictly_ordered": true,
+      "total_lcp_symbols": 17080096759205,
+      "max_lcp": 1378455,
+      "wall_s": 16895.07773
+    },
+    "streaming_100gb": {
+      "credit_bytes": 25769803776,
+      "accounted_peak_bytes": 25623000646,
+      "scratch_peak_bytes": 392182922992,
+      "rank_buckets": 731,
+      "rank_bucket_entry_bytes": 8,
+      "lf_block_cache": {
+        "hits": 9246318271,
+        "misses": 15360862200
+      },
+      "q_block_cache": {
+        "hits": 34273848558338,
+        "misses": 24345613614
+      }
+    },
+    "a3_accepted_basis": {
+      "receipt": "gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/a3_verifier_streaming.json",
+      "receipt_sha256": "1d7f11a26886574b81c610e3cf6d97c7b4b942d8ead7db304dbcecd6d1bc71c0",
+      "sequence_sha256": "7424bb34830a3cfe5b20ccc41692ebe9927d0b69b5f5da5d50c01e40b07abd54",
+      "n": 835804,
+      "sa_samples": 13060,
+      "order_pairs": 835803
+    },
+    "a10_accepted_basis": {
+      "receipt": "gates/receipts/architecture-b/token-space-index/bounded-verifier-w128/a10_verifier_streaming_default_credit24g.json",
+      "receipt_sha256": "095b7a43a505470cbff72bce0ae50b268c1ada42702d1fa02f6c6d3bdbe3ae6a",
+      "sequence_sha256": "cf8535cab97c3bab6c6966381e138713220a3e08187591e523b897d99e01f93c",
+      "n": 2455979819,
+      "sa_samples": 38374685,
+      "peak_rss_kb": 24950268,
+      "timings_s": {
+        "docs_tables": 0.01189,
+        "wavelet_check": 0.49226,
+        "wavelet_decode": 15.505781,
+        "lf_build": 105.16245,
+        "lf_traversal": 846.878151,
+        "tier1_stream_compare": 60.512669,
+        "q_build": 0.983149,
+        "total": 2049.0126
+      }
+    }
+  },
+  "projection_1tb": {
+    "geometry": {
+      "n": 245114326870,
+      "doc_count": 161197670,
+      "token_count": 244953129190,
+      "assumption": "10x the measured 100 GB container (N = 10 x 24,511,432,687)",
+      "lf_row_bytes": 5,
+      "pos_row_bytes": 5,
+      "lf_width_5_until_n": 1099511627776,
+      "n_headroom_below_2^38": 29763580074,
+      "rank_buckets": {
+        "bits_n": 38,
+        "want_buckets": 7305,
+        "B": 4096,
+        "bl": 12,
+        "shift": 26,
+        "rows_per_bucket": 67108864,
+        "n_buckets": 3653,
+        "packed64": true,
+        "entry_bytes": 8,
+        "row_mask": 67108863
+      }
+    },
+    "scratch": {
+      "lf_bytes": 1225571634350,
+      "q_bytes": 735342980610,
+      "rank_bucket_bytes": 1960914614960,
+      "full_scope_peak_bytes": 3921829229920,
+      "full_scope_peak_tb": 3.9218,
+      "order_lite_peak_bytes": 1960914614960,
+      "order_lite_peak_tb": 1.9609,
+      "order_lite_decode_peak_bytes": 1470685961220,
+      "order_lite_peak_formula": "8N (BWT 3N + LF 5N during LF build; LF 5N + Q 3N during traversal)",
+      "full_scope_peak_formula": "16N (LF 5N + Q 3N + rank buckets 8N during traversal)",
+      "container_bytes": 621774864683,
+      "fused_order_lite_option_not_implemented": {
+        "formula": "5N + N/8",
+        "bytes": 1256210925209,
+        "note": "would require a new fused decode->LF verifier path; not implemented"
+      }
+    },
+    "memory": {
+      "credit_bytes_default": 25769803776,
+      "hard_process_rss_cap_bytes": 34359738368,
+      "hard_tree_rss_cap_bytes": 274877906944,
+      "permutation_bitmap_bytes_legacy": 30639290859,
+      "permutation_bitmap_gib_legacy": 28.54,
+      "bucket_writer_buffers_bytes": 957612032,
+      "bucket_writer_buffers_gib": 0.892,
+      "orbit_cycle_check_extra_bytes": 0,
+      "lf_cache_budget_full_bytes": 24653054520,
+      "lf_cache_slots_full": 6007079,
+      "lf_cache_alloc_full_bytes": 24653052224,
+      "accounted_peak_full_orbit_bytes": 25625097992,
+      "accounted_peak_order_lite_orbit_bytes": 25625096904,
+      "accounted_le_credit": {
+        "full_orbit": true,
+        "order_lite_orbit": true
+      },
+      "tree_rss_projection_gib": 26,
+      "legacy_bitmap_charge_total_bytes": 31605045171,
+      "legacy_bitmap_refuses_24gib_credit": true,
+      "legacy_bitmap_refusal_name": "W128_VERIFIER_CREDIT_REFUSED what=permutation_bitmap",
+      "note": "O(1) orbit check removes the N/8 permutation bitmap charge at 1 TB; no hard RSS cap is raised (24 GiB default credit <= 32 GiB process RSS, 26 GiB tree RSS <= 256 GiB cap). Legacy --cycle-check bitmap would refuse at 24 GiB credit; 32 GiB credit would breach the 32 GiB RSS cap."
+    },
+    "wall": {
+      "cap_s_current": 86400,
+      "measured_100gb_total_s": 63581.889965,
+      "full_scope_linear_total_s": 635818.89965,
+      "full_scope_linear_total_days": 7.359,
+      "order_lite_stage_sum_s": 430218.93204000004,
+      "order_lite_stage_sum_days": 4.979,
+      "order_lite_conservative_total_s": 466683.6314400001,
+      "order_lite_conservative_total_days": 5.401,
+      "order_lite_stages_s": {
+        "docs_tables": 1.07,
+        "wavelet_check": 51.74,
+        "wavelet_decode": 2493.95,
+        "lf_build": 12006.08,
+        "lf_traversal_incl_q_build": 414215.26,
+        "sample_order_certificate": 1450.83,
+        "reconstructed_s_oracle_digest": 0.0,
+        "tier1_stream_compare": 0.0,
+        "full_order_certificate": 168950.78,
+        "other_100gb_timing_remainder": 36464.7
+      },
+      "fits_86400s_cap": false,
+      "over_24h_risk": "Even order-lite does not fit 86,400 s: the single-threaded bounded-RSS LF orbit walk alone projects ~4.8 days at the 100 GB cached-pread cost; actual 1 TB NVMe-miss risk under a 512 GiB cgroup is uncalibrated.",
+      "nvme_miss_risk": {
+        "note": "At 1 TB the 1.2256 TB LF extent exceeds a 512 GiB cgroup page cache, so the 100 GB cached-pread model is optimistic; random 4 KiB preads will partly hit NVMe.",
+        "optimistic_model": {
+          "miss_fraction": 0.6242430829530856,
+          "measured_miss_cost_ns": 2014.0,
+          "implied_base_step_ns": 426.085,
+          "projected_lf_traversal_s_10x": 414215.26351,
+          "projected_lf_traversal_days": 4.794
+        },
+        "nvme_miss_sensitivity": [
+          {
+            "miss_fraction": 0.1,
+            "miss_cost_us": 20.0,
+            "lf_traversal_s": 594668.2,
+            "lf_traversal_days": 6.9
+          },
+          {
+            "miss_fraction": 0.4,
+            "miss_cost_us": 50.0,
+            "lf_traversal_s": 5006726.1,
+            "lf_traversal_days": 57.9
+          }
+        ]
+      }
+    },
+    "fd_limit": {
+      "full_scope_open_bucket_files": 3653,
+      "full_scope_required_soft_nofile": 3717,
+      "recommended_soft_nofile": 4096,
+      "order_lite_open_bucket_files": 0,
+      "order_lite_approximate_total_fds": 8,
+      "refusal_name": "W128_VERIFIER_FD_LIMIT_REFUSED"
+    }
+  },
+  "caps": {
+    "current_verifier_profile_caps": {
+      "credit_bytes_default": 25769803776,
+      "hard_process_rss_max_bytes": 34359738368,
+      "hard_tree_rss_max_bytes": 274877906944,
+      "verifier_wall_max_s": 86400,
+      "temporary_verifier_scratch_max_bytes": 429496729600,
+      "no_tmp": true,
+      "no_cap_relaxation": true
+    },
+    "requested_1tb_amendments_if_approved": {
+      "certificate_scope": "order-lite (explicit flag; full remains default)",
+      "cycle_check": "orbit (default; legacy bitmap only in full scope)",
+      "oracle_binding": "mandatory in order-lite (--oracle-meta or both digest flags)",
+      "credit_bytes": 25769803776,
+      "process_rss_cap_bytes": 34359738368,
+      "tree_rss_cap_bytes": 274877906944,
+      "verifier_scratch_cap_bytes_min": 2157006076456,
+      "verifier_wall_cap_s_min": "calibration required before fixing (order-lite optimistic >= 4.98 days)",
+      "free_space_gate": "per-device decision; order-lite combined 1.10x = 2.841 TB; full combined 1.10x = 4.998 TB",
+      "nofile_soft_limit": ">= 4096 only if full-scope rank buckets are used; order-lite needs none"
+    },
+    "fail_closed_refusals": [
+      "W128_VERIFIER_CREDIT_REFUSED",
+      "W128_VERIFIER_LF_ORBIT_REFUSED",
+      "W128_VERIFIER_S_TILING_REFUSED",
+      "W128_VERIFIER_SCOPE_REFUSED",
+      "W128_VERIFIER_ORACLE_BINDING_REFUSED",
+      "W128_VERIFIER_ORACLE_DIGEST_MISMATCH",
+      "W128_VERIFIER_FD_LIMIT_REFUSED"
+    ]
+  },
+  "free_space_placement": {
+    "statvfs_live": {
+      "/mnt/nvme2n1": {
+        "exists": true,
+        "path": "/mnt/nvme2n1",
+        "total_bytes": 15360854417408,
+        "avail_bytes": 5515250675712,
+        "use_pct": 64.1,
+        "f_frsize": 4096
+      },
+      "/mnt/nvme1n1": {
+        "exists": true,
+        "path": "/mnt/nvme1n1",
+        "total_bytes": 15360854417408,
+        "avail_bytes": 8750964277248,
+        "use_pct": 43.03,
+        "f_frsize": 4096
+      },
+      "/tmp": {
+        "exists": true,
+        "path": "/tmp",
+        "total_bytes": 15239634198528,
+        "avail_bytes": 1114548854784,
+        "use_pct": 92.69,
+        "f_frsize": 4096
+      }
+    },
+    "gates_110": {
+      "order_lite_scratch_only": {
+        "formula": "ceil(8N x 1.10)",
+        "required_bytes": 2157006076456
+      },
+      "order_lite_container_plus_scratch": {
+        "formula": "ceil((container 621774864683 + 8N) x 1.10)",
+        "required_bytes": 2840958427608
+      },
+      "full_scratch_only": {
+        "formula": "ceil(16N x 1.10)",
+        "required_bytes": 4314012152912
+      },
+      "full_container_plus_scratch": {
+        "formula": "ceil((container 621774864683 + 16N) x 1.10)",
+        "required_bytes": 4997964504064
+      }
+    },
+    "post_build_assumption": {
+      "free_low_bytes": 4500000000000,
+      "free_high_bytes": 4900000000000,
+      "source": "wave-2 verifier scout assumption after a 1 TB build"
+    },
+    "verdicts": {
+      "order_lite_scratch_only_vs_4.9tb": true,
+      "order_lite_combined_vs_4.9tb": true,
+      "full_scratch_only_vs_4.9tb": true,
+      "full_combined_vs_4.9tb": false,
+      "full_combined_vs_4.5tb": false,
+      "order_lite_combined_headroom_vs_4.9tb_bytes": 2059041572392,
+      "full_combined_over_4.9tb_by_bytes": 97964504064
+    },
+    "placement_recommendation": "order-lite scratch on nvme2 (fresh empty dir) with container on nvme1 or nvme2; full W128 combined 4.998 TB exceeds a 4.5-4.9 TB post-build nvme2 budget and requires an explicit per-device placement/accounting decision. /tmp is never used."
+  },
+  "calibration_authorization_request": {
+    "requested": "read-only order-lite run of the modified verifier on the existing 100 GB container (if retained) under a cgroup memory.max well below the 122.8 GB LF extent (e.g. 48-64 GiB) to measure real NVMe miss latency and validate the 1 TB wall model, plus optional A3/A10 evidence already collected",
+    "not_authorized_here": true,
+    "no_1tb_run": true
+  },
+  "source_checks": {
+    "verifier_src": "gates/xstk2_global_verify_streaming_w128.cpp",
+    "verifier_src_sha256": "f1919272cec6055652898fa4257b9466e2b85835d6841adb44bc64e3f722718f",
+    "refusal_names_present": {
+      "W128_VERIFIER_CREDIT_REFUSED": true,
+      "W128_VERIFIER_LF_ORBIT_REFUSED": true,
+      "W128_VERIFIER_S_TILING_REFUSED": true,
+      "W128_VERIFIER_SCOPE_REFUSED": true,
+      "W128_VERIFIER_ORACLE_BINDING_REFUSED": true,
+      "W128_VERIFIER_ORACLE_DIGEST_MISMATCH": true,
+      "W128_VERIFIER_FD_LIMIT_REFUSED": true
+    },
+    "all_refusal_names_present": true,
+    "default_credit_24gib_present": true,
+    "credit_floor_512mib_present": true,
+    "certificate_scope_flag_present": true,
+    "cycle_check_flag_present": true,
+    "oracle_meta_flag_present": true,
+    "no_whole_n_bitmap_on_orbit_path": true
+  },
+  "product_source_unchanged_vs_base": {
+    "base": "abdd16df",
+    "xsa_diff_names": [],
+    "ok": true
+  },
+  "validation_evidence": {
+    "verifier_binary_path": "/mnt/nvme2n1/erikg/1tb-verifier-order-lite/bin/xstk2_global_verify_streaming_w128",
+    "verifier_binary_sha256": "e84884eccb81c8a37da0c74003b013e4631aa22bb82daa06e881c72f81e2b628",
+    "tests_json": "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/tests.json",
+    "tests_ok": true,
+    "tests_summary": {
+      "binary_present": true,
+      "orbit_selftest": true,
+      "blockcache_selftest": true,
+      "a3_assets": true,
+      "a3_oracle_counts_sha": true,
+      "a3_full_old_fields_equal_accepted": true,
+      "a3_full_tier1_and_oracle_binding": true,
+      "a3_full_lf_orbit_check": true,
+      "a3_full_scope_metadata": true,
+      "skip_tier1_not_hardcoded_true": true,
+      "a3_order_lite_retained_field_parity": true,
+      "a3_order_lite_skips_8n_buckets_and_full_order": true,
+      "legacy_bitmap_cycle_check_compat": true,
+      "fail_closed_named_refusals": true,
+      "full_mode_fd_limit_refusal": true,
+      "a10_order_lite_retained_field_parity": true,
+      "a10_order_lite_scope_and_binding": true,
+      "orbit_selftest_output": true
+    },
+    "a10_order_lite_json": "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/a10_order_lite.json",
+    "a10_order_lite_sha256": "7cd2da1234709cb97ab75c0f78f189f14b7ebfc6a5faa267eac86fcb036ae5d5",
+    "a10_order_lite_summary": {
+      "n": 2455979819,
+      "order_certificate": {
+        "mode": "skipped",
+        "scope": "order-lite",
+        "skipped": true,
+        "pairs_checked": 0,
+        "strictly_ordered": null,
+        "total_lcp_symbols": 0,
+        "max_lcp": 0,
+        "wall_s": 0,
+        "skip_reason": "certificate-scope=order-lite omits 8N rank buckets and the all-(N-1) adjacent-rank/LCP certificate"
+      },
+      "streaming_scratch_peak_bytes": 17191858733,
+      "streaming_accounted_peak_bytes": 25642800592,
+      "rank_buckets": 0,
+      "reconstructed_s_digest": "81c17b4a8c1496aec14594abc952ba60babe85ec8a5e322837f4852b3d0b9ffb",
+      "matches_oracle_token_stream": true,
+      "sequence_sha256": "cf8535cab97c3bab6c6966381e138713220a3e08187591e523b897d99e01f93c",
+      "timings_s": {
+        "docs_tables": 0.013699,
+        "wavelet_check": 0.643205,
+        "wavelet_decode": 16.548244,
+        "lf_build": 130.37333,
+        "lf_traversal": 706.479368,
+        "tier1_stream_compare": 3e-06,
+        "q_build": 1.037663,
+        "total": 870.812457
+      },
+      "peak_rss_kb": 24971596
+    }
+  }
+}

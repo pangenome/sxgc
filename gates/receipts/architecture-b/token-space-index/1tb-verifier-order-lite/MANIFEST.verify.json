@@ -1,0 +1,31 @@
+{
+ "files": 23,
+ "manifest_sha256": "6e39e754604c1de08118558976c33efc9146730ac60b7a33b1f9764bd64356b2",
+ "note": "MANIFEST.sha256 covers all receipt files except itself and this verify report",
+ "ok": true,
+ "paths": [
+  "1tb_verifier_profile.json",
+  "a10_order_lite.json",
+  "a3_full_bitmap.json",
+  "a3_full_skip_oracle.json",
+  "a3_full_stream_oracle.json",
+  "a3_order_lite_oracle.json",
+  "decision_request.json",
+  "guard_evidence.json",
+  "guard_report_raw.json",
+  "identity.json",
+  "logs/a10_order_lite.stderr.log",
+  "logs/a3_full_bitmap.stderr.log",
+  "logs/a3_full_skip_oracle.stderr.log",
+  "logs/a3_full_stream_oracle.stderr.log",
+  "logs/a3_order_lite_oracle.stderr.log",
+  "logs/guard_report.stderr.log",
+  "logs/guard_report.stdout.log",
+  "logs/w129_recheck.run.log",
+  "README.md",
+  "tests.json",
+  "w129_recheck_live_a3.json",
+  "w129_recheck_summary.json",
+  "w129_recheck_verifier_profile.json"
+ ]
+}

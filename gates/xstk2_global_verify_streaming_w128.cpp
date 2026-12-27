@@ -26,14 +26,50 @@
 //   * SA-sample order certificate (consecutive sampled ranks) and full
 //     adjacent-rank strict-order + lcp-summary certificate on Q through
 //     per-thread bounded block caches (`pread` blocks);
+//   * independent reconstructed-S binding: while the LF/Q traversal streams
+//     reconstructed S, pack content token ids into the oracle's 17-bit
+//     LSB-first token-id stream digest (SEP/TERM skipped; SEP-after-every-doc
+//     and TERM-last tiling checked against the token_counts array) and compare
+//     it to a provided oracle meta/expected `token_id_stream_sha256` and
+//     `token_counts_sha256`.
 //
 // Certificate fields and all deterministic values/hashes are identical to the
-// W119/W122/W126 verifier; only timings/peak-RSS differ and an extra
-// `streaming` object records credit/cache/scratch accounting.
+// W119/W122/W126 verifier; only timings/peak-RSS differ and extra additive
+// fields (`certificate_version`, `certificate_scope`, `reconstructed_s_binding`,
+// `reconstructed_s_digest`, `matches_oracle_token_stream`,
+// `tier1_stream_comparison`, `lf_cycle_check`, `streaming` keys) are clearly
+// versioned as certificate v2.  The pre-existing `bwt_inversion` and `lf`
+// objects keep their exact W119/W128 shape in full mode.
 //
-// Memory: all working buffers, block caches and the permutation bitmap are
-// explicitly charged to `--credit-bytes` (default 24 GiB, inside the <= 32 GiB
-// verifier stage-credit intent); exceeding the credit refuses fail-closed with
+// 1 TB options (gate-only; default `--certificate-scope full` is unchanged):
+//
+//   * `--cycle-check orbit` (default) replaces the N/8 permutation bitmap with
+//     an O(1) LF orbit-length check from the TERM row.  The LF build already
+//     proves LF is a bijection (histogram == C table, per-symbol ranks in
+//     disjoint contiguous C intervals), so the orbit from row n-1 has length n
+//     iff LF is one n-cycle.  Early return to the TERM row before n steps or
+//     non-closure at n steps refuses with `W128_VERIFIER_LF_ORBIT_REFUSED`.
+//     `--cycle-check bitmap` keeps the legacy N/8 bitmap path (`permutation_bitmap`
+//     charge) for exact legacy accounting/field compatibility.
+//   * `--certificate-scope order-lite` skips the `8N` rank-range bucket files,
+//     the `positions` map and the all-(N-1) adjacent-rank/LCP certificate.
+//     Delta vs full W128 (1 TB): scratch peak drops from `16N = 3.922 TB` to
+//     `8N = 1.961 TB` (BWT 3N + LF 5N during LF build; LF 5N + Q 3N during
+//     traversal); wall no longer pays the full-order certificate (~1.7e5 s at
+//     100 GB x10 optimistic) but the single-threaded LF orbit walk still
+//     projects >24 h at 1 TB (~4.8 days at 100 GB calibrated miss cost; NVMe
+//     miss risk under a 512 GiB cgroup is uncalibrated).  Retained: docs/C/
+//     wavelet invariants, external BWT decode, LF build + orbit cycle check,
+//     reconstructed-S oracle digest binding, all 1/64 SA samples against the
+//     LF cycle, and the sample-order certificate on Q.  order-lite requires
+//     an oracle binding (`--oracle-meta` or the two oracle digest flags);
+//     missing/invalid binding refuses `W128_VERIFIER_ORACLE_BINDING_REFUSED`,
+//     digest mismatch refuses `W128_VERIFIER_ORACLE_DIGEST_MISMATCH`, invalid
+//     scope/flag combinations refuse `W128_VERIFIER_SCOPE_REFUSED`.
+//
+// Memory: all working buffers and block caches are explicitly charged to
+// `--credit-bytes` (default 24 GiB, inside the <= 32 GiB verifier stage-credit
+// intent); exceeding the credit refuses fail-closed with
 // `W128_VERIFIER_CREDIT_REFUSED`.  No mmap of container/scratch data is used,
 // so process RSS is bounded by the charged credit, independent of N.
 //
@@ -45,6 +81,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -57,9 +94,11 @@
 #include <memory>
 #include <mutex>
 #include <numeric>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <sys/mman.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <thread>
 #include <unistd.h>
@@ -199,6 +238,237 @@ struct Budget {
         need(n <= cur, "budget release underflow");
         cur -= n;
     }
+};
+
+// ---------------------------------------------------------------- LF cycle check
+
+enum class CycleCheckMode { Orbit, Bitmap };
+
+// LF construction proves LF is a bijection (each row writes C[sym]+rank[sym] and
+// the BWT histogram equals C, so every value in [0,n) is used exactly once).
+// Therefore the orbit from the TERM row (row n-1) has length n iff LF is a
+// single n-cycle.  Orbit mode needs O(1) memory; bitmap mode keeps the legacy
+// N/8 visited-rows allocation for exact accounting compatibility.
+struct SingleCycleGuard {
+    CycleCheckMode mode = CycleCheckMode::Orbit;
+    u64 n = 0;
+    u64 start = 0;
+    u64 steps = 0;
+    vector<u8> bitmap;
+    u64 bitmap_bytes_ = 0;
+
+    void init(CycleCheckMode m, u64 n_, Budget& budget) {
+        mode = m;
+        n = n_;
+        start = n_ - 1;
+        steps = 0;
+        if (mode == CycleCheckMode::Bitmap) {
+            bitmap_bytes_ = (n + 7) / 8;
+            bitmap.assign(bitmap_bytes_, 0);
+            budget.charge(bitmap.capacity(), "permutation_bitmap");
+        }
+    }
+    inline u64 step(u64 row, u64 lfval) {
+        ++steps;
+        const u64 next = lfval;
+        if (mode == CycleCheckMode::Bitmap) {
+            u8& bm = bitmap[row >> 3];
+            u8 mask = static_cast<u8>(1u << (row & 7));
+            need((bm & mask) == 0, "LF cycle revisited a row (not a single n-cycle)");
+            bm |= mask;
+            if (steps == n) need(next == start, "LF cycle does not close at TERM row");
+            return next;
+        }
+        if (steps == n) {
+            if (next != start) {
+                throw std::runtime_error(
+                    "W128_VERIFIER_LF_ORBIT_REFUSED reason=not_closed_at_n start=" +
+                    std::to_string(start) + " next=" + std::to_string(next) +
+                    " steps=" + std::to_string(steps));
+            }
+        } else if (next == start) {
+            throw std::runtime_error(
+                "W128_VERIFIER_LF_ORBIT_REFUSED reason=early_return step=" +
+                std::to_string(steps) + " start=" + std::to_string(start));
+        }
+        return next;
+    }
+    void finish() const {
+        if (steps != n) {
+            throw std::runtime_error("W128_VERIFIER_LF_ORBIT_REFUSED reason=step_count steps=" +
+                                     std::to_string(steps) + " n=" + std::to_string(n));
+        }
+        if (mode == CycleCheckMode::Bitmap) {
+            u64 visited = 0;
+            for (u64 i = 0; i < n; ++i) {
+                if (bitmap[i >> 3] & (1u << (i & 7))) ++visited;
+            }
+            need(visited == n, "LF cycle did not visit all rows (not a single n-cycle)");
+        }
+    }
+    u64 bitmap_bytes() const { return bitmap_bytes_; }
+    void destroy(Budget& budget) {
+        if (bitmap_bytes_) {
+            vector<u8>().swap(bitmap);
+            budget.release(bitmap_bytes_);
+            bitmap_bytes_ = 0;
+        }
+    }
+};
+
+// ---------------------------------------------------------------- reconstructed S stream
+
+// Streamed token_counts reader (bounded pread block cache; no whole-docs array).
+struct CountsReader {
+    int fd = -1;
+    u64 docs = 0;
+    static constexpr u64 BLK = 1u << 18;
+    vector<u8> raw;
+    u64 base = 0, len = 0;
+    void init(const string& path, u64 docs_) {
+        docs = docs_;
+        fd = ::open(path.c_str(), O_RDONLY);
+        need(fd >= 0, "open counts failed: " + path);
+        struct stat st {};
+        need(::fstat(fd, &st) == 0, "fstat counts failed");
+        need(static_cast<u64>(st.st_size) == docs * 4, "token_counts extent != 4*doc_count");
+        raw.resize(BLK * 4);
+        base = 0;
+        len = 0;
+    }
+    inline u32 get(u64 i) {
+        need(i < docs, "counts index out of range");
+        if (i < base || i >= base + len) {
+            base = (i / BLK) * BLK;
+            len = std::min<u64>(BLK, docs - base);
+            pread_exact(fd, raw.data(), len * 4, base * 4, "counts read");
+        }
+        return ld32(raw.data() + (i - base) * 4);
+    }
+    u64 bytes() const { return raw.capacity(); }
+    void destroy() {
+        if (fd >= 0) ::close(fd);
+        fd = -1;
+        vector<u8>().swap(raw);
+    }
+};
+
+// SEP-after-every-doc / TERM-last tiling state machine over reconstructed S.
+struct DocTiler {
+    CountsReader* rd = nullptr;
+    const vector<u32>* vc = nullptr;
+    u64 docs = 0;
+    u64 doc_idx = 0, doc_left = 0;
+    u64 content_seen = 0, sep_seen = 0;
+    bool term_seen = false;
+
+    inline u32 get(u64 i) const { return rd ? rd->get(i) : (*vc)[i]; }
+    void init_reader(CountsReader* r, u64 docs_) {
+        rd = r; vc = nullptr; docs = docs_;
+        doc_idx = 0; content_seen = 0; sep_seen = 0; term_seen = false;
+        doc_left = docs > 0 ? get(0) : 0;
+    }
+    void init_vec(const vector<u32>* v) {
+        rd = nullptr; vc = v; docs = v->size();
+        doc_idx = 0; content_seen = 0; sep_seen = 0; term_seen = false;
+        doc_left = docs > 0 ? get(0) : 0;
+    }
+    // Returns true when sym is a content token id (< SEP).
+    inline bool put(u64 t, u64 n, u32 sym) {
+        if (term_seen) {
+            throw std::runtime_error("W128_VERIFIER_S_TILING_REFUSED reason=symbol_after_term step=" +
+                                     std::to_string(t) + " sym=" + std::to_string(sym));
+        }
+        if (sym == TERM) {
+            if (!(t + 1 == n && doc_idx == docs && doc_left == 0)) {
+                throw std::runtime_error(
+                    "W128_VERIFIER_S_TILING_REFUSED reason=term_not_last_or_docs_incomplete step=" +
+                    std::to_string(t) + " doc_idx=" + std::to_string(doc_idx) +
+                    " docs=" + std::to_string(docs));
+            }
+            term_seen = true;
+            return false;
+        }
+        if (sym == SEP) {
+            if (!(doc_idx < docs && doc_left == 0)) {
+                throw std::runtime_error(
+                    "W128_VERIFIER_S_TILING_REFUSED reason=sep_before_doc_complete step=" +
+                    std::to_string(t) + " doc_idx=" + std::to_string(doc_idx) +
+                    " doc_left=" + std::to_string(doc_left));
+            }
+            ++sep_seen;
+            ++doc_idx;
+            if (doc_idx < docs) doc_left = get(doc_idx);
+            return false;
+        }
+        if (!(doc_idx < docs && doc_left > 0)) {
+            throw std::runtime_error(
+                "W128_VERIFIER_S_TILING_REFUSED reason=content_outside_doc step=" +
+                std::to_string(t) + " doc_idx=" + std::to_string(doc_idx) +
+                " doc_left=" + std::to_string(doc_left));
+        }
+        --doc_left;
+        ++content_seen;
+        return true;
+    }
+    void finish(u64 want_tokens) const {
+        need(term_seen, "W128_VERIFIER_S_TILING_REFUSED reason=missing_term");
+        need(doc_idx == docs && doc_left == 0,
+             "W128_VERIFIER_S_TILING_REFUSED reason=docs_incomplete doc_idx=" +
+                 std::to_string(doc_idx) + " docs=" + std::to_string(docs));
+        need(sep_seen == docs, "W128_VERIFIER_S_TILING_REFUSED reason=sep_count seen=" +
+                                    std::to_string(sep_seen) + " docs=" + std::to_string(docs));
+        need(content_seen == want_tokens,
+             "W128_VERIFIER_S_TILING_REFUSED reason=content_count seen=" +
+                 std::to_string(content_seen) + " expected=" + std::to_string(want_tokens));
+    }
+};
+
+// Oracle token_id_stream_sha256 scheme: content token ids (0..=100277) packed
+// LSB-first as 17-bit fields in document order; SEP/TERM are not in the stream;
+// the final partial byte is zero-padded (identical to gates/token_space_stream_oracle_w123.py).
+struct TokenStreamHasher {
+    SHA256_CTX ctx;
+    vector<u8> buf;
+    u64 len = 0, acc = 0;
+    u32 bits = 0;
+    void init() {
+        SHA256_Init(&ctx);
+        buf.assign(1u << 20, 0);
+        len = 0;
+        acc = 0;
+        bits = 0;
+    }
+    inline void put(u32 id) {
+        acc |= (u64(id) & 0x1FFFFu) << bits;
+        bits += 17;
+        while (bits >= 8) {
+            buf[len++] = static_cast<u8>(acc & 0xFFu);
+            acc >>= 8;
+            bits -= 8;
+            if (len == buf.size()) {
+                SHA256_Update(&ctx, buf.data(), static_cast<size_t>(len));
+                len = 0;
+            }
+        }
+    }
+    string finish() {
+        if (len) {
+            SHA256_Update(&ctx, buf.data(), static_cast<size_t>(len));
+            len = 0;
+        }
+        if (bits) {
+            u8 b = static_cast<u8>(acc & 0xFFu);
+            SHA256_Update(&ctx, &b, 1);
+            acc = 0;
+            bits = 0;
+        }
+        u8 d[32];
+        SHA256_Final(d, &ctx);
+        return hex32(d);
+    }
+    u64 bytes() const { return buf.capacity(); }
+    void destroy() { vector<u8>().swap(buf); }
 };
 
 // ---------------------------------------------------------------- scratch files
@@ -503,6 +773,202 @@ static DocTables verify_docs_tables(const Container& c, const string& counts_pat
     out.docs_ok = dok;
     out.starts_ok = sok;
     return out;
+}
+
+// ---------------------------------------------------------------- oracle binding
+
+static string trim_ws(const string& s) {
+    size_t a = 0, b = s.size();
+    while (a < b && std::isspace(static_cast<unsigned char>(s[a]))) ++a;
+    while (b > a && std::isspace(static_cast<unsigned char>(s[b - 1]))) --b;
+    return s.substr(a, b - a);
+}
+
+static string lower_hex(const string& s) {
+    string o = s;
+    for (char& c : o) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return o;
+}
+
+static bool is_hex64(const string& s) {
+    if (s.size() != 64) return false;
+    for (char c : s) {
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) return false;
+    }
+    return true;
+}
+
+// Minimal flat-key extraction for the W123 oracle meta JSON (no JSON library).
+static bool json_find_string(const string& js, const string& key, string& out) {
+    const string pat = "\"" + key + "\"";
+    size_t p = 0;
+    while ((p = js.find(pat, p)) != string::npos) {
+        size_t q = p + pat.size();
+        while (q < js.size() && std::isspace(static_cast<unsigned char>(js[q]))) ++q;
+        if (q < js.size() && js[q] == ':') {
+            ++q;
+            while (q < js.size() && std::isspace(static_cast<unsigned char>(js[q]))) ++q;
+            if (q < js.size() && js[q] == '"') {
+                size_t e = js.find('"', q + 1);
+                if (e == string::npos) return false;
+                out = js.substr(q + 1, e - q - 1);
+                return true;
+            }
+            return false;
+        }
+        p += pat.size();
+    }
+    return false;
+}
+
+static bool json_find_u64(const string& js, const string& key, u64& out) {
+    const string pat = "\"" + key + "\"";
+    size_t p = 0;
+    while ((p = js.find(pat, p)) != string::npos) {
+        size_t q = p + pat.size();
+        while (q < js.size() && std::isspace(static_cast<unsigned char>(js[q]))) ++q;
+        if (q < js.size() && js[q] == ':') {
+            ++q;
+            while (q < js.size() && std::isspace(static_cast<unsigned char>(js[q]))) ++q;
+            if (q < js.size() && (std::isdigit(static_cast<unsigned char>(js[q])) || js[q] == '-')) {
+                size_t e = q;
+                while (e < js.size() && (std::isdigit(static_cast<unsigned char>(js[e])) || js[e] == '-')) ++e;
+                if (js[q] != '-') {
+                    out = std::strtoull(js.substr(q, e - q).c_str(), nullptr, 10);
+                    return true;
+                }
+                return false;
+            }
+            return false;
+        }
+        p += pat.size();
+    }
+    return false;
+}
+
+struct OracleBinding {
+    bool provided = false;
+    bool has_token_stream = false;
+    bool has_token_counts = false;
+    string source;
+    string expected_token_stream_sha256;
+    string expected_token_counts_sha256;
+};
+
+static OracleBinding load_oracle_binding(const string& meta_path,
+                                         const string& cli_stream_sha,
+                                         const string& cli_counts_sha,
+                                         const Container& c, const DocTables& dt,
+                                         bool mandatory) {
+    OracleBinding b;
+    const bool any_cli = !cli_stream_sha.empty() || !cli_counts_sha.empty();
+    if (meta_path.empty() && !any_cli) {
+        if (mandatory) {
+            throw std::runtime_error(
+                "W128_VERIFIER_ORACLE_BINDING_REFUSED reason=missing_binding "
+                "certificate-scope=order-lite requires --oracle-meta or "
+                "--oracle-token-stream-sha256 and --oracle-token-counts-sha256");
+        }
+        return b;
+    }
+    b.provided = true;
+    string meta_stream, meta_counts;
+    bool meta_has_stream = false, meta_has_counts = false;
+    if (!meta_path.empty()) {
+        std::ifstream f(meta_path);
+        if (!f) {
+            throw std::runtime_error("W128_VERIFIER_ORACLE_BINDING_REFUSED "
+                                     "reason=oracle_meta_open path=" + meta_path);
+        }
+        std::stringstream ss;
+        ss << f.rdbuf();
+        const string js = ss.str();
+        string raw;
+        if (!json_find_string(js, "token_id_stream_sha256", raw)) {
+            throw std::runtime_error("W128_VERIFIER_ORACLE_BINDING_REFUSED "
+                                     "reason=oracle_meta_missing_token_id_stream_sha256 path=" + meta_path);
+        }
+        meta_stream = lower_hex(trim_ws(raw));
+        if (!is_hex64(meta_stream)) {
+            throw std::runtime_error("W128_VERIFIER_ORACLE_BINDING_REFUSED "
+                                     "reason=oracle_meta_invalid_token_id_stream_sha256 path=" + meta_path);
+        }
+        meta_has_stream = true;
+        if (json_find_string(js, "token_counts_sha256", raw)) {
+            meta_counts = lower_hex(trim_ws(raw));
+            if (!is_hex64(meta_counts)) {
+                throw std::runtime_error("W128_VERIFIER_ORACLE_BINDING_REFUSED "
+                                         "reason=oracle_meta_invalid_token_counts_sha256 path=" + meta_path);
+            }
+            meta_has_counts = true;
+        }
+        u64 v = 0;
+        if (json_find_u64(js, "token_count", v) && v != c.tokens) {
+            throw std::runtime_error("W128_VERIFIER_ORACLE_BINDING_REFUSED "
+                                     "reason=token_count_mismatch meta=" + std::to_string(v) +
+                                     " container=" + std::to_string(c.tokens));
+        }
+        if (json_find_u64(js, "doc_count", v) && v != c.docs) {
+            throw std::runtime_error("W128_VERIFIER_ORACLE_BINDING_REFUSED "
+                                     "reason=doc_count_mismatch meta=" + std::to_string(v) +
+                                     " container=" + std::to_string(c.docs));
+        }
+        if (json_find_u64(js, "docs_processed", v) && v != c.docs) {
+            throw std::runtime_error("W128_VERIFIER_ORACLE_BINDING_REFUSED "
+                                     "reason=docs_processed_mismatch meta=" + std::to_string(v) +
+                                     " container=" + std::to_string(c.docs));
+        }
+    }
+    string cli_stream = lower_hex(trim_ws(cli_stream_sha));
+    string cli_counts = lower_hex(trim_ws(cli_counts_sha));
+    if (!cli_stream_sha.empty() && !is_hex64(cli_stream)) {
+        throw std::runtime_error("W128_VERIFIER_ORACLE_BINDING_REFUSED "
+                                 "reason=invalid_cli_token_stream_sha256");
+    }
+    if (!cli_counts_sha.empty() && !is_hex64(cli_counts)) {
+        throw std::runtime_error("W128_VERIFIER_ORACLE_BINDING_REFUSED "
+                                 "reason=invalid_cli_token_counts_sha256");
+    }
+    if (meta_has_stream) {
+        if (!cli_stream.empty() && cli_stream != meta_stream) {
+            throw std::runtime_error("W128_VERIFIER_ORACLE_BINDING_REFUSED "
+                                     "reason=token_stream_digest_conflict meta=" + meta_stream +
+                                     " cli=" + cli_stream);
+        }
+        b.expected_token_stream_sha256 = meta_stream;
+        b.has_token_stream = true;
+    } else if (!cli_stream.empty()) {
+        b.expected_token_stream_sha256 = cli_stream;
+        b.has_token_stream = true;
+    }
+    if (meta_has_counts) {
+        if (!cli_counts.empty() && cli_counts != meta_counts) {
+            throw std::runtime_error("W128_VERIFIER_ORACLE_BINDING_REFUSED "
+                                     "reason=token_counts_digest_conflict meta=" + meta_counts +
+                                     " cli=" + cli_counts);
+        }
+        b.expected_token_counts_sha256 = meta_counts;
+        b.has_token_counts = true;
+    } else if (!cli_counts.empty()) {
+        b.expected_token_counts_sha256 = cli_counts;
+        b.has_token_counts = true;
+    }
+    if (b.has_token_counts && b.expected_token_counts_sha256 != dt.token_counts_sha) {
+        throw std::runtime_error("W128_VERIFIER_ORACLE_BINDING_REFUSED "
+                                 "reason=oracle_token_counts_sha256_mismatch oracle=" +
+                                 b.expected_token_counts_sha256 + " container=" + dt.token_counts_sha);
+    }
+    if (mandatory && !b.has_token_stream) {
+        throw std::runtime_error("W128_VERIFIER_ORACLE_BINDING_REFUSED "
+                                 "reason=missing_token_stream_binding");
+    }
+    if (mandatory && !b.has_token_counts) {
+        throw std::runtime_error("W128_VERIFIER_ORACLE_BINDING_REFUSED "
+                                 "reason=missing_token_counts_binding");
+    }
+    b.source = (!meta_path.empty() ? "oracle_meta" : "cli_digest");
+    if (!meta_path.empty() && any_cli) b.source += "+cli";
+    return b;
 }
 
 // ---------------------------------------------------------------- wavelet view
@@ -1096,7 +1562,9 @@ static int cmd_verify(const vector<string>& args) {
     need(args.size() >= 6,
          "usage: verify CONTAINER STREAM17 COUNTS DOCS TOKENS --scratch-dir DIR [--threads N] "
          "[--order full|sample|none] [--sample-order all|sample|none] [--credit-bytes N] "
-         "[--json-out FILE] [--dump-sa FILE] [--dump-q FILE] [--skip-tier1-compare] [--keep-scratch]");
+         "[--json-out FILE] [--dump-sa FILE] [--dump-q FILE] [--skip-tier1-compare] [--keep-scratch] "
+         "[--certificate-scope full|order-lite] [--cycle-check orbit|bitmap] "
+         "[--oracle-meta FILE] [--oracle-token-stream-sha256 HEX] [--oracle-token-counts-sha256 HEX]");
     const string cont_path = args[1];
     const string stream_path = args[2];
     const string counts_path = args[3];
@@ -1105,14 +1573,18 @@ static int cmd_verify(const vector<string>& args) {
     u32 threads = 32;
     string order_mode = "full";
     string sample_order = "all";
+    string certificate_scope = "full";
+    string cycle_check = "orbit";
+    string oracle_meta_path, oracle_stream_sha, oracle_counts_sha;
     string json_out, dump_sa, dump_q, scratch_dir;
     u64 credit = 24ULL << 30;
     bool skip_tier1 = false;
     bool keep_scratch = false;
+    bool order_explicit = false;
     for (size_t i = 6; i < args.size(); ++i) {
         const string& a = args[i];
         if (a == "--threads") threads = static_cast<u32>(std::stoi(args[++i]));
-        else if (a == "--order") order_mode = args[++i];
+        else if (a == "--order") { order_mode = args[++i]; order_explicit = true; }
         else if (a == "--sample-order") sample_order = args[++i];
         else if (a == "--json-out") json_out = args[++i];
         else if (a == "--dump-sa") dump_sa = args[++i];
@@ -1121,6 +1593,11 @@ static int cmd_verify(const vector<string>& args) {
         else if (a == "--credit-bytes") credit = std::stoull(args[++i]);
         else if (a == "--skip-tier1-compare") skip_tier1 = true;
         else if (a == "--keep-scratch") keep_scratch = true;
+        else if (a == "--certificate-scope") certificate_scope = args[++i];
+        else if (a == "--cycle-check") cycle_check = args[++i];
+        else if (a == "--oracle-meta") oracle_meta_path = args[++i];
+        else if (a == "--oracle-token-stream-sha256") oracle_stream_sha = args[++i];
+        else if (a == "--oracle-token-counts-sha256") oracle_counts_sha = args[++i];
         else need(false, "unknown arg " + a);
     }
     need(threads >= 1 && threads <= 256, "threads 1..256");
@@ -1130,6 +1607,24 @@ static int cmd_verify(const vector<string>& args) {
          "order must be full|sample|none");
     need(sample_order == "all" || sample_order == "sample" || sample_order == "none",
          "sample-order must be all|sample|none");
+    need(certificate_scope == "full" || certificate_scope == "order-lite",
+         "W128_VERIFIER_SCOPE_REFUSED reason=invalid_certificate_scope value=" + certificate_scope);
+    need(cycle_check == "orbit" || cycle_check == "bitmap",
+         "W128_VERIFIER_SCOPE_REFUSED reason=invalid_cycle_check value=" + cycle_check);
+    const bool order_lite = (certificate_scope == "order-lite");
+    const CycleCheckMode cycle_mode =
+        (cycle_check == "orbit") ? CycleCheckMode::Orbit : CycleCheckMode::Bitmap;
+    if (order_lite) {
+        need(!order_explicit || order_mode == "none",
+             "W128_VERIFIER_SCOPE_REFUSED reason=order_flag_conflicts_with_order_lite order=" + order_mode);
+        order_mode = "none";
+        need(sample_order != "none",
+             "W128_VERIFIER_SCOPE_REFUSED reason=sample_order_required_in_order_lite");
+        need(cycle_mode == CycleCheckMode::Orbit,
+             "W128_VERIFIER_SCOPE_REFUSED reason=bitmap_cycle_check_not_allowed_in_order_lite");
+        need(dump_sa.empty(),
+             "W128_VERIFIER_SCOPE_REFUSED reason=dump_sa_requires_full_certificate_scope");
+    }
 
     const double t_all = now_s();
     Budget budget;
@@ -1147,7 +1642,9 @@ static int cmd_verify(const vector<string>& args) {
     need(n < (1ULL << 40), "n exceeds streaming verifier position width (2^40)");
     std::cerr << "[verify-w128] n=" << n << " docs=" << c.docs << " tokens=" << c.tokens
               << " policy=" << c.policy_id << " input_mode=" << c.input_mode << " credit=" << credit
-              << " threads=" << threads << " scratch=" << scratch_dir << "\n";
+              << " threads=" << threads << " scratch=" << scratch_dir
+              << " certificate_scope=" << certificate_scope << " cycle_check=" << cycle_check
+              << " order=" << order_mode << " sample_order=" << sample_order << "\n";
 
     // 1) docs / token_starts / counts tables
     double t0 = now_s();
@@ -1155,6 +1652,16 @@ static int cmd_verify(const vector<string>& args) {
     const double docs_s = now_s() - t0;
     need(dt.docs_ok && dt.starts_ok,
          "docs/token_starts tables disagree with token_counts/independent tiling");
+    // Oracle binding is validated before expensive stages (fail-closed).
+    OracleBinding binding = load_oracle_binding(oracle_meta_path, oracle_stream_sha,
+                                                oracle_counts_sha, c, dt, order_lite);
+    if (binding.provided) {
+        std::cerr << "[verify-w128] oracle binding source=" << binding.source
+                  << " expected_token_stream_sha256=" << binding.expected_token_stream_sha256
+                  << " expected_token_counts_sha256="
+                  << (binding.has_token_counts ? binding.expected_token_counts_sha256 : string("-"))
+                  << "\n";
+    }
 
     // 2) C table
     const Member& cm = c.member(32);
@@ -1239,25 +1746,37 @@ static int cmd_verify(const vector<string>& args) {
 
     // 7) LF single-cycle traversal: S digest, SA samples, Q, rank->pos buckets
     t0 = now_s();
-    // choose rank-range buckets
-    const u64 MAX_BUCKET_ROWS = 1ULL << 25;
-    u64 want_buckets = (n + MAX_BUCKET_ROWS - 1) / MAX_BUCKET_ROWS;
-    u64 B = 1;
-    while (B < want_buckets && B < 4096) B <<= 1;
-    u32 bl = 0;
-    {
-        u64 t = B;
-        while (t > 1) { t >>= 1; ++bl; }
-    }
+    // choose rank-range buckets (skipped entirely in order-lite scope)
+    u64 rows_per_bucket = 0, n_buckets = 0, row_mask = 0;
+    u32 shift = 0, entry_bytes = 0;
+    bool packed64 = false;
     const u32 bits_n = bit_length(n - 1);
-    const u32 shift = bits_n > bl ? bits_n - bl : 0;
-    const u64 rows_per_bucket = 1ULL << shift;
-    const u64 n_buckets = (n + rows_per_bucket - 1) / rows_per_bucket;
-    need(n_buckets <= B, "bucket count invariant");
-    const u64 row_mask = shift ? ((1ULL << shift) - 1) : 0;
-    const bool packed64 = (u64(shift) + bits_n) <= 64;
-    const u32 entry_bytes = packed64 ? 8 : (4 + pos_width);
-    if (!packed64) need(shift <= 32, "rank bucket row_low does not fit u32");
+    if (!order_lite) {
+        const u64 MAX_BUCKET_ROWS = 1ULL << 25;
+        u64 want_buckets = (n + MAX_BUCKET_ROWS - 1) / MAX_BUCKET_ROWS;
+        u64 B = 1;
+        while (B < want_buckets && B < 4096) B <<= 1;
+        u32 bl = 0;
+        {
+            u64 t = B;
+            while (t > 1) { t >>= 1; ++bl; }
+        }
+        shift = bits_n > bl ? bits_n - bl : 0;
+        rows_per_bucket = 1ULL << shift;
+        n_buckets = (n + rows_per_bucket - 1) / rows_per_bucket;
+        need(n_buckets <= B, "bucket count invariant");
+        row_mask = shift ? ((1ULL << shift) - 1) : 0;
+        packed64 = (u64(shift) + bits_n) <= 64;
+        entry_bytes = packed64 ? 8 : (4 + pos_width);
+        if (!packed64) need(shift <= 32, "rank bucket row_low does not fit u32");
+        struct rlimit rl {};
+        if (::getrlimit(RLIMIT_NOFILE, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY) {
+            need(n_buckets + 64 <= rl.rlim_cur,
+                 "W128_VERIFIER_FD_LIMIT_REFUSED n_buckets=" + std::to_string(n_buckets) +
+                     " soft_limit=" + std::to_string(static_cast<u64>(rl.rlim_cur)) +
+                     " required=" + std::to_string(n_buckets + 64));
+        }
+    }
 
     // Q file (3-byte symbols) with Q[n-1]=TERM; descending writes streamed
     auto q_file = std::make_unique<ScratchFile>();
@@ -1268,7 +1787,7 @@ static int cmd_verify(const vector<string>& args) {
     budget.charge(qw.bytes(), "q_writer_buffer");
     qw.put(n - 1, TERM);
 
-    // bucket files + buffered writers
+    // bucket files + buffered writers (full scope only)
     vector<std::unique_ptr<ScratchFile>> bucket_files;
     vector<BucketWriter> bucket_writers(n_buckets);
     u64 bucket_buf_bytes = 0;
@@ -1282,10 +1801,9 @@ static int cmd_verify(const vector<string>& args) {
     }
     budget.charge(bucket_buf_bytes, "bucket_writer_buffers");
 
-    // permutation bitmap
-    const u64 bm_bytes = (n + 7) / 8;
-    vector<u8> bitmap(bm_bytes, 0);
-    budget.charge(bitmap.capacity(), "permutation_bitmap");
+    // LF single-cycle guard: O(1) orbit-length check (default) or legacy N/8 bitmap
+    SingleCycleGuard cyc;
+    cyc.init(cycle_mode, n, budget);
 
     // LF bounded block cache (full remaining credit minus other stage buffers)
     auto lf_cache = std::make_unique<BlockCache>();
@@ -1297,7 +1815,8 @@ static int cmd_verify(const vector<string>& args) {
         lf_cache->init(lf_file->fd, lf_file->size, lf_budget, budget, "lf_block_cache");
     }
     std::cerr << "[verify-w128] LF cache slots=" << lf_cache->slots << " bytes=" << lf_cache->alloc_bytes
-              << " (cache_block=" << CACHE_BLOCK << ")\n";
+              << " (cache_block=" << CACHE_BLOCK << ") cycle_check=" << cycle_check
+              << " permutation_bitmap_bytes=" << cyc.bitmap_bytes() << "\n";
 
     SHA256_CTX sctx;
     SHA256_Init(&sctx);
@@ -1307,6 +1826,18 @@ static int cmd_verify(const vector<string>& args) {
     size_t hlen = 0;
     u64 sample_checked = 0, sample_bad = 0;
     u32 last_sym = 0;
+    // Streamed SEP-after-every-doc / TERM-last tiling + oracle 17-bit content
+    // token stream digest over reconstructed S.
+    CountsReader counts_rd;
+    counts_rd.init(counts_path, c.docs);
+    const u64 counts_rd_bytes = counts_rd.bytes();
+    budget.charge(counts_rd_bytes, "counts_reader_buffer");
+    DocTiler tiler;
+    tiler.init_reader(&counts_rd, c.docs);
+    TokenStreamHasher tsh;
+    tsh.init();
+    const u64 tsh_bytes = tsh.bytes();
+    budget.charge(tsh_bytes, "token_stream_sha_buffer");
     {
         u64 row = n - 1;
         for (u64 t = 0; t < n; ++t) {
@@ -1315,10 +1846,8 @@ static int cmd_verify(const vector<string>& args) {
             need(lfval < n, "LF index out of range");
             u32 sym = cl.lookup(lfval);
             need(sym < ALPHABET, "LF index out of range");
-            u8& bm = bitmap[row >> 3];
-            u8 mask = static_cast<u8>(1u << (row & 7));
-            need((bm & mask) == 0, "LF cycle revisited a row (not a single n-cycle)");
-            bm |= mask;
+            u64 next = cyc.step(row, lfval);
+            if (tiler.put(t, n, sym)) tsh.put(sym);
             if ((row & (SA_STRIDE - 1)) == 0) {
                 u64 k = row / SA_STRIDE;
                 u8 s8[8];
@@ -1340,60 +1869,79 @@ static int cmd_verify(const vector<string>& args) {
             } else {
                 last_sym = sym;
             }
-            u64 b = row >> shift;
-            u64 row_low = row & row_mask;
-            need(b < n_buckets, "bucket index out of range");
-            bucket_writers[b].append(row_low, s, pos_width);
-            u64 next = lfval;
-            if (t + 1 == n) {
-                need(next == n - 1, "LF cycle does not close at TERM row");
-            } else {
-                row = next;
+            if (!order_lite) {
+                u64 b = row >> shift;
+                u64 row_low = row & row_mask;
+                need(b < n_buckets, "bucket index out of range");
+                bucket_writers[b].append(row_low, s, pos_width);
             }
+            if (t + 1 < n) row = next;
         }
     }
+    cyc.finish();
     if (hlen > 0) SHA256_Update(&sctx, hbuf.data(), hlen);
     qw.finish();
     for (auto& bw : bucket_writers) bw.finish();
     u8 sdig[32];
     SHA256_Final(sdig, &sctx);
     const string seq_sha = hex32(sdig);
+    tiler.finish(c.tokens);
+    const string reconstructed_s_digest = tsh.finish();
     need(last_sym == TERM, "reconstructed S does not end with TERM");
     need(sample_bad == 0, "SA sample disagrees with LF cycle: bad=" + std::to_string(sample_bad));
     need(sample_checked == scnt, "SA sample check count mismatch");
-    {
-        u64 visited = 0;
-        for (u64 i = 0; i < n; ++i) {
-            if (bitmap[i >> 3] & (1u << (i & 7))) ++visited;
-        }
-        need(visited == n, "LF cycle did not visit all rows (not a single n-cycle)");
-    }
     const u64 lf_hits = lf_cache->hits;
     const u64 lf_misses = lf_cache->misses;
+    const u64 lf_visited_steps = cyc.steps;
+    const u64 permutation_bitmap_bytes = cyc.bitmap_bytes();
     lf_cache->destroy(budget);
     lf_cache.reset();
     budget.release(hbuf.capacity());
-    vector<u8>().swap(bitmap);
-    budget.release(bm_bytes);
+    cyc.destroy(budget);
     lf_file->remove();
     lf_file.reset();
     // release bucket writer buffers (files stay open for order stage)
     budget.release(bucket_buf_bytes);
     for (auto& bw : bucket_writers) vector<u8>().swap(bw.buf);
+    counts_rd.destroy();
+    budget.release(counts_rd_bytes);
+    tsh.destroy();
+    budget.release(tsh_bytes);
     const double traversal_s = now_s() - t0;
     const double q_build_s = qw.flush_s;
     budget.release(qw.bytes());
     vector<u8>().swap(qw.buf);
     std::cerr << "[verify-w128] LF traversal S/pos/samples wall=" << traversal_s
               << "s sample_checked=" << sample_checked << " seq_sha256=" << seq_sha
+              << " reconstructed_s_digest=" << reconstructed_s_digest
+              << " lf_orbit_visited_steps=" << lf_visited_steps
               << " lf_cache_hits=" << lf_hits << " lf_cache_misses=" << lf_misses
               << " buckets=" << n_buckets << " entry_bytes=" << entry_bytes
               << " rss_kb=" << proc_status_kb("VmRSS:") << " scratch_peak=" << scratch.peak_bytes << "\n";
+
+    // Independent reconstructed-S binding to the provided oracle digest.
+    string oracle_matches_json = "null";
+    string oracle_compare_status = "not_provided";
+    string token_counts_match_oracle_json = "null";
+    if (binding.provided) {
+        if (reconstructed_s_digest != binding.expected_token_stream_sha256) {
+            throw std::runtime_error(
+                "W128_VERIFIER_ORACLE_DIGEST_MISMATCH expected=" +
+                binding.expected_token_stream_sha256 + " reconstructed_s_digest=" +
+                reconstructed_s_digest);
+        }
+        oracle_matches_json = "true";
+        oracle_compare_status = "matched";
+        if (binding.has_token_counts) token_counts_match_oracle_json = "true";
+    }
+    std::cerr << "[verify-w128] reconstructed-S oracle binding status=" << oracle_compare_status
+              << " matches_oracle_token_stream=" << oracle_matches_json << "\n";
 
     // 8) compare reconstructed S to accepted Tier-1 stream + SEP/doc + TERM
     t0 = now_s();
     u64 symbols_checked = 0;
     u64 mismatches = 0;
+    string tier1_compare_status = "skipped";
     if (skip_tier1) {
         symbols_checked = c.tokens + c.docs;
         std::cerr << "[verify-w128] Tier-1 stream comparison explicitly skipped (calibration only)\n";
@@ -1442,13 +1990,14 @@ static int cmd_verify(const vector<string>& args) {
              "reconstructed S mismatches Tier-1 stream/SEP: " + std::to_string(mismatches));
         need(mismatches == 0,
              "reconstructed S mismatches Tier-1 stream/SEP: " + std::to_string(mismatches));
+        tier1_compare_status = "matched";
         ::close(sfd);
         budget.release(qbuf.capacity());
         budget.release(counts.capacity() * sizeof(u32));
     }
     const double compare_s = now_s() - t0;
     std::cerr << "[verify-w128] S == Tier1 stream+SEP+TERM checked=" << symbols_checked
-              << " wall=" << compare_s << "s\n";
+              << " status=" << tier1_compare_status << " wall=" << compare_s << "s\n";
 
     // ---- Q bounded per-thread caches for order certificates
     budget.charge(1ULL, "order_start");
@@ -1519,7 +2068,10 @@ static int cmd_verify(const vector<string>& args) {
     }
 
     // 10) full / sampled override order certificate on the rank->position map
+    // (skipped entirely in order-lite scope)
     PairStats full_order_res;
+    double cmp_wall = 0;
+    if (!order_lite) {
     // positions array (reused across buckets)
     vector<u8> posbuf(positions_bytes, 0);
     budget.charge(posbuf.capacity(), "positions_array");
@@ -1564,7 +2116,6 @@ static int cmd_verify(const vector<string>& args) {
     budget.charge(bucket_rd.capacity(), "bucket_read_buffer");
     u64 prev_last = 0;
     bool have_prev = false;
-    double cmp_wall = 0;
 
     for (u64 b = 0; b < n_buckets; ++b) {
         u64 base = b * rows_per_bucket;
@@ -1713,6 +2264,7 @@ static int cmd_verify(const vector<string>& args) {
         need(dump_sa_written == n, "dump-sa count mismatch");
         ::close(dump_sa_fd);
     }
+    }  // end !order_lite order certificate
 
     // 11) optional Q dump (u32 LE) for A3 direct-SA calibration
     if (!dump_q.empty()) {
@@ -1759,6 +2311,7 @@ static int cmd_verify(const vector<string>& args) {
     // ---- JSON (W119 field names/semantics + streaming accounting)
     string js = "{";
     js += "\"ok\": true,";
+    js += "\"certificate_version\": 2,";
     js += "\"n\": " + std::to_string(n) + ",";
     js += "\"doc_count\": " + std::to_string(c.docs) + ",";
     js += "\"token_count\": " + std::to_string(c.tokens) + ",";
@@ -1778,10 +2331,47 @@ static int cmd_verify(const vector<string>& args) {
     js += "], \"ones\": [";
     for (u32 i = 0; i < w.levels; ++i) { if (i) js += ","; js += std::to_string(w.ones_per_level[i]); }
     js += "], \"padding_ok\": true},";
+    const string tier1_matches_json = (tier1_compare_status == "matched") ? "true" : "null";
     js += "\"bwt_inversion\": {\"sequence_sha256\": \"" + seq_sha +
-          "\", \"sequence_matches_tier1_stream\": true, \"mismatches\": 0, \"symbols_checked\": " +
-          std::to_string(symbols_checked) + "},";
+          "\", \"sequence_matches_tier1_stream\": " + tier1_matches_json +
+          ", \"mismatches\": 0, \"symbols_checked\": " + std::to_string(symbols_checked) + "},";
+    js += "\"tier1_stream_comparison\": {\"status\": \"" + tier1_compare_status +
+          "\", \"symbols_checked\": " + std::to_string(symbols_checked) +
+          ", \"mismatches\": 0},";
+    js += "\"reconstructed_s_digest\": \"" + reconstructed_s_digest + "\",";
+    js += "\"matches_oracle_token_stream\": " + oracle_matches_json + ",";
     js += "\"lf\": {\"single_cycle\": true, \"steps\": " + std::to_string(n) + "},";
+    js += "\"lf_cycle_check\": {\"mode\": \"" + cycle_check + "\", \"visited_steps\": " +
+          std::to_string(lf_visited_steps) +
+          ", \"closed_at_step_n\": true, \"early_return\": false, "
+          "\"permutation_bitmap_bytes\": " + std::to_string(permutation_bitmap_bytes) + "},";
+    js += "\"certificate_scope\": {\"scope\": \"" + certificate_scope +
+          "\", \"default_scope\": \"full\", \"full_w128_equivalent\": " +
+          string(order_lite ? "false" : "true") +
+          ", \"retained_checks\": [\"container_open_docs_c_wavelet\", \"wavelet_inverse_decode_bwt\", "
+          "\"lf_build\", \"lf_single_cycle_orbit\", \"reconstructed_s_oracle_digest\", "
+          "\"sa_samples_all\", \"sample_order_certificate\"], \"skipped_checks\": " +
+          string(order_lite ? "[\"rank_range_buckets_8N\", \"positions_array\", "
+                              "\"full_adjacent_order_certificate\", \"lcp_summary\"]"
+                            : "[]") +
+          ", \"note\": \"full is the unchanged default; order-lite requires a supplied oracle binding\"},";
+    js += "\"reconstructed_s_binding\": {";
+    js += "\"schema\": \"sxgc-w128-reconstructed-s-oracle-binding-v1\",";
+    js += "\"reconstructed_s_digest\": \"" + reconstructed_s_digest + "\",";
+    js += "\"reconstructed_s_digest_algorithm\": \"sha256(17-bit LSB-first content token id stream; SEP/TERM skipped; SEP-after-every-doc and TERM-last tiling)\",";
+    js += "\"expected_token_id_stream_sha256\": " +
+          (binding.has_token_stream ? "\"" + binding.expected_token_stream_sha256 + "\"" : "null") + ",";
+    js += "\"expected_token_counts_sha256\": " +
+          (binding.has_token_counts ? "\"" + binding.expected_token_counts_sha256 + "\"" : "null") + ",";
+    js += "\"token_counts_sha256\": \"" + dt.token_counts_sha + "\",";
+    js += "\"token_counts_match_oracle\": " + token_counts_match_oracle_json + ",";
+    js += "\"oracle_binding_source\": " +
+          (binding.provided ? "\"" + binding.source + "\"" : "null") + ",";
+    js += "\"matches_oracle_token_stream\": " + oracle_matches_json + ",";
+    js += "\"comparison_status\": \"" + oracle_compare_status + "\",";
+    js += "\"content_symbols\": " + std::to_string(c.tokens) + ",";
+    js += "\"sep_symbols\": " + std::to_string(c.docs) + ",";
+    js += "\"sep_after_every_doc\": true, \"term_last\": true, \"tiling_status\": \"ok\"},";
     js += "\"sa_samples\": {\"count\": " + std::to_string(scnt) +
           ", \"checked_against_lf_cycle\": " + std::to_string(sample_checked) +
           ", \"all_consistent\": true},";
@@ -1790,12 +2380,19 @@ static int cmd_verify(const vector<string>& args) {
           ", \"total_lcp_symbols\": " + std::to_string(sample_order_res.total_lcp) +
           ", \"max_lcp\": " + std::to_string(sample_order_res.max_lcp) +
           ", \"wall_s\": " + std::to_string(sample_order_wall) + "},";
-    js += "\"order_certificate\": {\"mode\": \"" + order_mode + "\", \"pairs_checked\": " +
-          std::to_string(full_order_res.pairs) + ", \"strictly_ordered\": " +
-          string(full_order_res.bad == 0 ? "true" : "false") +
-          ", \"total_lcp_symbols\": " + std::to_string(full_order_res.total_lcp) +
-          ", \"max_lcp\": " + std::to_string(full_order_res.max_lcp) +
-          ", \"wall_s\": " + std::to_string(cmp_wall) + "},";
+    if (!order_lite) {
+        js += "\"order_certificate\": {\"mode\": \"" + order_mode + "\", \"pairs_checked\": " +
+              std::to_string(full_order_res.pairs) + ", \"strictly_ordered\": " +
+              string(full_order_res.bad == 0 ? "true" : "false") +
+              ", \"total_lcp_symbols\": " + std::to_string(full_order_res.total_lcp) +
+              ", \"max_lcp\": " + std::to_string(full_order_res.max_lcp) +
+              ", \"wall_s\": " + std::to_string(cmp_wall) + "},";
+    } else {
+        js += "\"order_certificate\": {\"mode\": \"skipped\", \"scope\": \"order-lite\", "
+              "\"skipped\": true, \"pairs_checked\": 0, \"strictly_ordered\": null, "
+              "\"total_lcp_symbols\": 0, \"max_lcp\": 0, \"wall_s\": 0, "
+              "\"skip_reason\": \"certificate-scope=order-lite omits 8N rank buckets and the all-(N-1) adjacent-rank/LCP certificate\"},";
+    }
     js += "\"timings_s\": {\"docs_tables\": " + std::to_string(docs_s) +
           ", \"wavelet_check\": " + std::to_string(wavelet_check_s) +
           ", \"wavelet_decode\": " + std::to_string(decode_s) +
@@ -1807,7 +2404,10 @@ static int cmd_verify(const vector<string>& args) {
     js += "\"threads\": " + std::to_string(threads) + ",";
     js += "\"peak_rss_kb\": " + std::to_string(peak_rss) + ",";
     js += "\"streaming\": {";
-    js += "\"schema\": \"sxgc-w128-streaming-verifier-v1\",";
+    js += "\"schema\": \"sxgc-w128-streaming-verifier-v2\",";
+    js += "\"certificate_scope\": \"" + certificate_scope + "\",";
+    js += "\"cycle_check\": \"" + cycle_check + "\",";
+    js += "\"permutation_bitmap_bytes\": " + std::to_string(permutation_bitmap_bytes) + ",";
     js += "\"credit_bytes\": " + std::to_string(credit) + ",";
     js += "\"credit_gib\": " + std::to_string(double(credit) / double(1ULL << 30)) + ",";
     js += "\"accounted_peak_bytes\": " + std::to_string(budget.peak) + ",";
@@ -1904,10 +2504,163 @@ static int cmd_blockcache_selftest(const vector<string>& args) {
     return ok ? 0 : 1;
 }
 
+// ---------------------------------------------------------------- orbit/tiling selftest
+
+static string ref_token_stream_sha(const vector<u32>& ids) {
+    vector<u8> out;
+    u64 acc = 0;
+    u32 bits = 0;
+    for (u32 id : ids) {
+        acc |= (u64(id) & 0x1FFFFu) << bits;
+        bits += 17;
+        while (bits >= 8) {
+            out.push_back(static_cast<u8>(acc & 0xFFu));
+            acc >>= 8;
+            bits -= 8;
+        }
+    }
+    if (bits) out.push_back(static_cast<u8>(acc & 0xFFu));
+    u8 d[32];
+    SHA256(out.data(), out.size(), d);
+    return hex32(d);
+}
+
+static int cmd_orbit_selftest(const vector<string>&) {
+    u64 orbit_cases = 0, orbit_passed = 0;
+    u64 bitmap_mode_bytes = 0;
+    auto run_orbit = [&](const string& name, CycleCheckMode mode, const vector<u64>& lf,
+                         bool expect_ok, const string& expect_err) {
+        const u64 n = lf.size();
+        need(n >= 2, "orbit selftest n");
+        ++orbit_cases;
+        Budget b;
+        b.limit = 1ULL << 30;
+        SingleCycleGuard g;
+        g.init(mode, n, b);
+        if (mode == CycleCheckMode::Bitmap) bitmap_mode_bytes = g.bitmap_bytes();
+        bool ok = true;
+        string err;
+        try {
+            u64 row = n - 1;
+            for (u64 t = 0; t < n; ++t) {
+                u64 next = g.step(row, lf[row]);
+                if (t + 1 < n) row = next;
+            }
+            g.finish();
+        } catch (const std::exception& e) {
+            ok = false;
+            err = e.what();
+        }
+        const u64 steps = g.steps;
+        g.destroy(b);
+        if (expect_ok) {
+            need(ok, "orbit selftest " + name + " expected pass, got: " + err);
+            need(steps == n, "orbit selftest " + name + " step count");
+        } else {
+            need(!ok, "orbit selftest " + name + " expected refusal");
+            need(err.find(expect_err) != string::npos,
+                 "orbit selftest " + name + " wrong refusal: " + err);
+        }
+        ++orbit_passed;
+    };
+    {
+        vector<u64> lf(17);
+        for (u64 i = 0; i < 17; ++i) lf[i] = (i == 16) ? 0 : i + 1;
+        run_orbit("full_cycle_orbit", CycleCheckMode::Orbit, lf, true, "");
+        run_orbit("full_cycle_bitmap", CycleCheckMode::Bitmap, lf, true, "");
+    }
+    {
+        vector<u64> lf(8);
+        for (u64 i = 0; i < 8; ++i) lf[i] = i;  // fixed point at TERM row
+        run_orbit("fixed_point_early_return", CycleCheckMode::Orbit, lf, false,
+                  "W128_VERIFIER_LF_ORBIT_REFUSED reason=early_return");
+    }
+    {
+        vector<u64> lf = {1, 2, 3, 4, 6, 7, 0, 5};  // start n-1=7 -> 5 -> 7 (2-cycle)
+        run_orbit("short_cycle_early_return", CycleCheckMode::Orbit, lf, false,
+                  "W128_VERIFIER_LF_ORBIT_REFUSED reason=early_return");
+        run_orbit("short_cycle_bitmap", CycleCheckMode::Bitmap, lf, false,
+                  "LF cycle revisited a row");
+    }
+    {
+        vector<u64> lf = {0, 0, 1, 2, 3, 4, 5, 6};  // chain 7..0 -> 0, not closed at n
+        run_orbit("chain_not_closed", CycleCheckMode::Orbit, lf, false,
+                  "W128_VERIFIER_LF_ORBIT_REFUSED reason=not_closed_at_n");
+    }
+
+    u64 tiling_cases = 0, tiling_passed = 0;
+    auto run_tiling_refusal = [&](const string& name, const vector<u32>& counts,
+                                  const vector<u32>& seq, u64 n_decl, u32 want_tokens,
+                                  const string& expect_err) {
+        ++tiling_cases;
+        DocTiler t;
+        t.init_vec(&counts);
+        bool refused = false;
+        string err;
+        try {
+            for (u64 i = 0; i < seq.size(); ++i) t.put(i, n_decl, seq[i]);
+            t.finish(want_tokens);
+        } catch (const std::exception& e) {
+            refused = true;
+            err = e.what();
+        }
+        need(refused, "tiling selftest " + name + " expected refusal");
+        need(err.find("W128_VERIFIER_S_TILING_REFUSED") != string::npos &&
+                 err.find(expect_err) != string::npos,
+             "tiling selftest " + name + " wrong refusal: " + err);
+        ++tiling_passed;
+    };
+    string token_stream_sha;
+    bool digest_ok = false;
+    {
+        ++tiling_cases;
+        const vector<u32> counts = {3, 0, 2};
+        const vector<u32> seq = {5, 6, 7, SEP, SEP, 8, 9, SEP, TERM};
+        const vector<u32> content = {5, 6, 7, 8, 9};
+        DocTiler t;
+        t.init_vec(&counts);
+        TokenStreamHasher h;
+        h.init();
+        for (u64 i = 0; i < seq.size(); ++i) {
+            if (t.put(i, seq.size(), seq[i])) h.put(seq[i]);
+        }
+        t.finish(5);
+        token_stream_sha = h.finish();
+        h.destroy();
+        const string ref = ref_token_stream_sha(content);
+        digest_ok = (token_stream_sha == ref) && !token_stream_sha.empty();
+        need(digest_ok, "token stream digest selftest mismatch");
+        ++tiling_passed;
+    }
+    run_tiling_refusal("sep_before_doc_complete", {3}, {5, SEP, TERM}, 3, 1,
+                       "reason=sep_before_doc_complete");
+    run_tiling_refusal("term_not_last", {1}, {5, TERM, SEP}, 3, 1,
+                       "reason=term_not_last_or_docs_incomplete");
+    run_tiling_refusal("symbol_after_term", {0}, {SEP, TERM, 5}, 2, 0,
+                       "reason=symbol_after_term");
+    run_tiling_refusal("content_outside_doc", {1}, {5, 6, SEP, TERM}, 4, 2,
+                       "reason=content_outside_doc");
+    run_tiling_refusal("missing_term", {0}, {SEP}, 1, 0, "reason=missing_term");
+
+    bool ok = orbit_passed == orbit_cases && tiling_passed == tiling_cases && digest_ok;
+    std::cout << "{\"ok\": " << (ok ? "true" : "false")
+              << ", \"orbit_cases\": " << orbit_cases
+              << ", \"orbit_passed\": " << orbit_passed
+              << ", \"orbit_mode_memory_bytes\": 0"
+              << ", \"bitmap_mode_bytes_small_n17\": " << bitmap_mode_bytes
+              << ", \"tiling_cases\": " << tiling_cases
+              << ", \"tiling_passed\": " << tiling_passed
+              << ", \"token_stream_digest_matches_reference\": "
+              << (digest_ok ? "true" : "false")
+              << ", \"token_stream_sha256\": \"" << token_stream_sha << "\"}\n";
+    return ok ? 0 : 1;
+}
+
 int main(int argc, char** argv) {
     try {
         if (argc < 2) {
-            std::cerr << "usage: verify CONTAINER STREAM17 COUNTS DOCS TOKENS ... | blockcache-selftest DIR\n";
+            std::cerr << "usage: verify CONTAINER STREAM17 COUNTS DOCS TOKENS ... | "
+                         "blockcache-selftest DIR | orbit-selftest\n";
             return 2;
         }
         string mode = argv[1];
@@ -1916,6 +2669,7 @@ int main(int argc, char** argv) {
         for (int i = 2; i < argc; ++i) args.emplace_back(argv[i]);
         if (mode == "verify") return cmd_verify(args);
         if (mode == "blockcache-selftest") return cmd_blockcache_selftest(args);
+        if (mode == "orbit-selftest") return cmd_orbit_selftest(args);
         std::cerr << "unknown mode " << mode << "\n";
         return 2;
     } catch (const std::exception& e) {

@@ -1,0 +1,54 @@
+{
+  "schema": "sxgc-1tb-verifier-order-lite-w129-recheck-v1",
+  "purpose": "read-only re-run of the unchanged existing Python W128/verifier harness against the modified verifier (no accepted receipt modified)",
+  "harness": "gates/token_space_xstk2_w129_preflight.py",
+  "harness_sha256": "f57a7766c560fc6d48c701292096a770e677cfe32df3fcb67206af42c7607381",
+  "command": "python3 gates/token_space_xstk2_w129_preflight.py --out-dir /mnt/nvme2n1/erikg/1tb-verifier-order-lite/w129_recheck4/out --work-dir /mnt/nvme2n1/erikg/1tb-verifier-order-lite/w129_recheck4/work --xsa /home/erikg/sxgc/xsa/target/release/xsa",
+  "out_dir": "/mnt/nvme2n1/erikg/1tb-verifier-order-lite/w129_recheck4/out",
+  "run_log": "/mnt/nvme2n1/erikg/1tb-verifier-order-lite/w129_recheck4/run.log",
+  "run_log_sha256": "591c9b7b35e4813c55d599040533306b080ee84d4f4b844c3e1198b728c7f798",
+  "wall_s": 343.3,
+  "all_ok": false,
+  "checks": {
+    "w128_verifier_profile_checks_ok": true,
+    "w128_verifier_profile_problems": [],
+    "live_a3_streaming_verifier_ok": true,
+    "live_a3_certificate_equals_w128_accepted_a3": true,
+    "live_a3_certificate_diffs": [],
+    "live_a3_credit_floor_refused": true,
+    "live_a3_charged_credit_refused_named_code": true,
+    "fresh_a3_gate_ok": true,
+    "oracle_calibration_ok": true,
+    "no_mutation_ok": true,
+    "no_100gb_output_ok": true,
+    "no_tmp_scratch": true,
+    "guard_effective_forbidden": 0,
+    "guard_baseline_matches": 370,
+    "guard_unmatched": 0,
+    "guard_new_token_module": 0,
+    "guard_raw_report_sha256": "3c6a72bdbd8631520848fc227ed9c45a17b9a6709c7e88f071b9a399a00bc64c"
+  },
+  "live_a3_details": {
+    "sequence_sha256": null,
+    "order_pairs_checked": null,
+    "order_strictly_ordered": null,
+    "sa_samples_checked": null,
+    "lf_single_cycle": null,
+    "peak_rss_kb": 36776,
+    "accounted_peak_bytes": null,
+    "scratch_peak_bytes": null,
+    "wall_s": null
+  },
+  "all_ok_false_reasons_environment_not_verifier": {
+    "asset_problems": [
+      "raw100_canonical_size_sha256"
+    ],
+    "assets_verified_ok": false,
+    "product_build_ledger_recheck_ok": false,
+    "product_build_ledger_note": "W129 harness expects pre-wave-2 POSITION_LEAF_MAX=4194304; base abdd16df wave-2 S3 commit 6023d6c2 intentionally sets POSITION_LEAF_MAX=2097152 (ledger peak/output/free reproduced exactly true)",
+    "guard_product_source_unchanged_vs_w129_base_463d9252": false,
+    "guard_note": "W129 harness compares xsa diff against its older base 463d9252; base abdd16df includes wave-1/wave-2 product commits, while effective_forbidden=0, 370 baseline matches, 0 unmatched, 0 new token-module hits",
+    "raw100_note": "canonical /mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt is absent on the host at run time; nvme2 copy /mnt/nvme2n1/erikg/pile-head100.txt exists and was not modified"
+  },
+  "conclusion": "W128 verifier profile recheck, live A3 certificate 33-field equality (0 diffs), credit refusals, fresh A3 gate, oracle calibration and no-mutation all pass; overall W129 all_ok is false only on pre-existing base/environment drift (missing nvme1 raw100 file, wave-2 POSITION_LEAF_MAX, old-base xsa diff)."
+}

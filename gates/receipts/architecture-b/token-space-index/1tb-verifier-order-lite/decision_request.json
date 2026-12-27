@@ -1,0 +1,90 @@
+{
+  "schema": "sxgc-1tb-verifier-order-lite-decision-request-v1",
+  "title": "1 TB verifier certificate scope and cap-profile decision request",
+  "status": "awaiting operator/Emender decision; no 1 TB verification authorized",
+  "recommended_option": {
+    "name": "order-lite + reconstructed-S oracle digest binding",
+    "scope_flag": "--certificate-scope order-lite --cycle-check orbit --oracle-meta <oracle_meta.json>",
+    "proves": [
+      "container open/members/logical digest, docs/token_starts/token_counts tiling",
+      "C table + wavelet rank-block/zeros/padding invariants",
+      "inverse 17-level wavelet decode to external BWT",
+      "LF build (histogram == C, per-symbol ranks) + O(1) single N-cycle orbit check from TERM row",
+      "reconstructed S 17-bit LSB-first token stream digest == oracle token_id_stream_sha256",
+      "SEP-after-every-doc + TERM-last tiling; oracle token_counts_sha256 equality",
+      "all 1/64 SA samples against the LF cycle",
+      "sample-order certificate on Q"
+    ],
+    "drops_vs_full_w128": [
+      "rank-range bucket files (8N scratch) and positions array",
+      "all-(N-1) adjacent-rank strict-order + LCP summary certificate"
+    ],
+    "resources_1tb": {
+      "scratch_peak": 1960914614960,
+      "scratch_1_10x": 2157006076456,
+      "combined_1_10x": 2840958427608,
+      "memory_credit": 25769803776,
+      "process_rss_bound": "24 GiB (<= 32 GiB cap)",
+      "wall_optimistic_days": 4.98,
+      "wall_conservative_days": 5.4,
+      "wall_exceeds_24h": true
+    },
+    "theorem_to_accept": "The LF build already proves LF is a bijection (histogram == C, disjoint per-symbol rank intervals covering [0,N)); a single N-cycle orbit from TERM plus reconstructed S == independent oracle token stream implies the reconstructed suffix order is the true suffix order under the XSTK2 reversed/cyclic orientation (R=reverse(S), Q=rotate_left(R,1), TERM unique and numerically largest)."
+  },
+  "full_w128_1tb_status": {
+    "scratch_peak_bytes": 3921829229920,
+    "scratch_1_10x": 4314012152912,
+    "combined_1_10x": 4997964504064,
+    "wall_linear_days": 7.36,
+    "bitmap_credit_refusal_removed_by_orbit_check": true,
+    "blockers": [
+      "combined 1.10x free space 4.998 TB exceeds the 4.5-4.9 TB post-build nvme2 assumption",
+      "requires verifier scratch cap > 4.32 TB scratch-only / ~5.0 TB combined",
+      "requires RLIMIT_NOFILE >= 4096 for 3653 bucket files (named FD refusal added)",
+      "wall >= 7.36 days optimistic and NVMe-miss sensitive; wall cap amendment required"
+    ]
+  },
+  "decisions_requested": [
+    {
+      "id": "D1-certificate-scope",
+      "question": "Approve order-lite + mandatory reconstructed-S oracle digest binding as the 1 TB verifier certificate scope, or require full W128 / a new external-memory order verifier?",
+      "options": [
+        "order-lite (recommended)",
+        "full W128 with amended caps",
+        "external-memory full order verifier (new lane)"
+      ],
+      "owner": "Emender (primary) + operator"
+    },
+    {
+      "id": "D2-cap-profile",
+      "question": "Approve a versioned 1 TB verifier cap profile: credit 24 GiB, process RSS <= 32 GiB, tree RSS <= 256 GiB, scratch cap >= 2.16 TB scratch-only / 2.84 TB combined (order-lite), wall cap fixed only after calibration?",
+      "owner": "operator"
+    },
+    {
+      "id": "D3-free-space-placement",
+      "question": "Decide per-device free-space accounting/placement for order-lite (2.841 TB combined 1.10x clears 4.5-4.9 TB) and whether full W128 (4.998 TB combined) is excluded without a >=5.0 TB free guarantee or container/scratch on separate devices.",
+      "owner": "operator"
+    },
+    {
+      "id": "D4-fd-limit",
+      "question": "If full-scope buckets are ever authorized at 1 TB, approve RLIMIT_NOFILE >= 4096 (3653 bucket FDs; the verifier refuses fail-closed otherwise). Order-lite needs no raise.",
+      "owner": "operator"
+    },
+    {
+      "id": "D5-calibration",
+      "question": "Authorize a read-only cgroup-constrained calibration run of the modified verifier on the existing 100 GB container (memory.max 48-64 GiB) to price NVMe miss latency and validate the 1 TB wall model before fixing a wall cap.",
+      "owner": "operator"
+    },
+    {
+      "id": "D6-1tb-run",
+      "question": "Separate explicit go-ahead required before any actual 1 TB build/verify/query (not implied by this preflight).",
+      "owner": "operator + Emender"
+    }
+  ],
+  "not_claimed": [
+    "no operator/Emender acceptance claimed",
+    "no 1 TB build/verify/query/container/raw tokenization",
+    "no cap relaxation",
+    "no 100 GB gate rerun"
+  ]
+}

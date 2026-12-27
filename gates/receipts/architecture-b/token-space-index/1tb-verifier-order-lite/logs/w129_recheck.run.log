@@ -1,0 +1,14 @@
+[w129] start loadavg=91.81 112.09 131.22
+[w129] verifying canonical assets (read-only) ...
+[w129] assets ok=False
+[w129] w128 verifier profile recheck ok=True
+[w129] disk plan ok=True combined_required=765469959831
+[w129] oracle hash check + read-only A3/A10 calibration ...
+[w129] oracle hash+calibration ok=True
+[w129] fresh bounded A3 product gate ...
+[w129] a3 gate ok=True
+[w129] live A3 streaming verifier re-calibration ...
+[w129] live verifier ok=True
+[w129] guard ok=False effective=0
+[w129] receipt manifest ok=True files=137
+[w129] all_ok=False wall_s=343.3

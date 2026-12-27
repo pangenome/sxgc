@@ -1,0 +1,37 @@
+{
+  "schema": "sxgc-1tb-verifier-order-lite-guard-evidence-v1",
+  "raw_report": "guard_report_raw.json",
+  "raw_report_sha256": "3c6a72bdbd8631520848fc227ed9c45a17b9a6709c7e88f071b9a399a00bc64c",
+  "raw_scanned_files": 193,
+  "raw_hits_total": 650,
+  "raw_by_class": {
+    "i": 134,
+    "ii": 146,
+    "iii": 370,
+    "unregistered": 0
+  },
+  "raw_forbidden": 370,
+  "raw_unregistered": 0,
+  "class_iii_hits": 370,
+  "baseline_class_iii_hits": 560,
+  "exact_pre_existing_baseline_matches": 370,
+  "unmatched_new_or_changed_class_iii": 0,
+  "new_token_xstk2_module_class_iii": 0,
+  "effective_forbidden": 0,
+  "effective_status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION",
+  "operator_approval": "gates/receipts/architecture-b/token-space-index/w104_guard_baseline_exception_approval.json",
+  "operator_approval_sha256": "1ea28727cb0e8d0cea9bb9dd5d299288b8d9bb1318154e0c7cd5d440874138a4",
+  "baseline_report": "gates/receipts/architecture-b/token-space-index/format-guard-w101/guard_report.json",
+  "baseline_report_sha256": "5622f85f7befc61610080afd112461743846486e9ca05f2ca20ae67b179b5b31",
+  "new_gate_files_static_scan": {
+    "files": [
+      "gates/xstk2_global_verify_streaming_w128.cpp",
+      "gates/token_space_order_lite_verifier_test.py",
+      "gates/token_space_1tb_verifier_preflight.py"
+    ],
+    "sharded_pattern_hits": 0,
+    "note": "grep for semantic-shard/per-shard/2^30 patterns over the new/changed gate files returned 0 hits; guard scan roots are xsa/src and xsa/runtime (product source unchanged vs base abdd16df)."
+  },
+  "product_source_unchanged_vs_base_abdd16df": true,
+  "note": "All 370 class-iii hits are exact W101/W104 baseline matches; 0 new token/XSTK2 module hits; effective_forbidden 0 under the existing operator-approved narrow W104 exception. The raw report hash differs from the W126/W127/W128 receipt baseline because main moved (wave-1/wave-2 product commits) before this lane."
+}

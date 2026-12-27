@@ -1,0 +1,35 @@
+[verify-w128] n=2455979819 docs=1606585 tokens=2454373233 policy=2 input_mode=2 credit=25769803776 threads=32 scratch=/mnt/nvme2n1/erikg/1tb-verifier-order-lite/a10/scratch certificate_scope=order-lite cycle_check=orbit order=none sample_order=all
+[verify-w128] oracle binding source=oracle_meta expected_token_stream_sha256=81c17b4a8c1496aec14594abc952ba60babe85ec8a5e322837f4852b3d0b9ffb expected_token_counts_sha256=5c8c4f4bdeca008d8d971cd42b8a52e1dd9d0e8659216a5d9031ad775a90d9b1
+[verify-w128] wavelet invariants ok: levels=17 rank_blocks=81546212 wall=0.643205s
+[verify-w128] wavelet decode -> BWT wall=16.5482s rss_kb=19164 scratch_live=7367939457
+[verify-w128] LF built wall=130.373s rss_kb=19800 scratch_live=9823919276
+[verify-w128] LF cache slots=2398418 bytes=9843107520 (cache_block=4096) cycle_check=orbit permutation_bitmap_bytes=0
+[verify-w128] LF traversal S/pos/samples wall=706.479s sample_checked=38374685 seq_sha256=cf8535cab97c3bab6c6966381e138713220a3e08187591e523b897d99e01f93c reconstructed_s_digest=81c17b4a8c1496aec14594abc952ba60babe85ec8a5e322837f4852b3d0b9ffb lf_orbit_visited_steps=2455979819 lf_cache_hits=2453581401 lf_cache_misses=2398418 buckets=0 entry_bytes=0 rss_kb=31548 scratch_peak=17191858733
+[verify-w128] reconstructed-S oracle binding status=matched matches_oracle_token_stream=true
+[verify-w128] Tier-1 stream comparison explicitly skipped (calibration only)
+[verify-w128] S == Tier1 stream+SEP+TERM checked=2455979818 status=skipped wall=2.54996e-06s
+[verify-w128] Q per-thread caches: threads=32 total_alloc=25612638208 slots/thread=195028 q_blocks=1798814 rss_kb=80316
+[verify-w128] sample-order pairs=38374684 bad=0 total_lcp=134311905 max_lcp=26183 wall=12.9131s
+	Command being timed: "/mnt/nvme2n1/erikg/1tb-verifier-order-lite/bin/xstk2_global_verify_streaming_w128 verify /mnt/nvme2n1/erikg/w126/a10/out/a10.xstk2 - /mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a10/A10_tier1_token_counts.u32 1606585 2454373233 --threads 32 --certificate-scope order-lite --sample-order all --skip-tier1-compare --oracle-meta gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a10_meta.json --credit-bytes 25769803776 --scratch-dir /mnt/nvme2n1/erikg/1tb-verifier-order-lite/a10/scratch --json-out /mnt/nvme2n1/erikg/1tb-verifier-order-lite/a10/a10_order_lite.json"
+	User time (seconds): 952.15
+	System time (seconds): 719.91
+	Percent of CPU this job got: 192%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 14:30.82
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 24971596
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 8719153
+	Voluntary context switches: 25414
+	Involuntary context switches: 4361
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 91143048
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

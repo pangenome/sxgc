@@ -1,0 +1,131 @@
+{
+  "schema": "sxgc-1tb-verifier-order-lite-identity-v1",
+  "lane": "1TB verifier order-lite + reconstructed-S oracle binding preflight (reviewable option; no 1TB run)",
+  "main_base_commit": "abdd16dfff98b076c563a5fc17a797aec10f213d",
+  "main_base_subject": "receipt: 1TB wave-2 integration, S3 workspace and S2 scaling validation + next-lane scouts",
+  "worktree": "/home/erikg/worktrees/sxgc/pi-worktree-6f8e0a14-9ca9-40d4-af73-0d080f6f6d36-s0-0",
+  "one_writer": true,
+  "no_push_merge": true,
+  "changed_files": [
+    "gates/xstk2_global_verify_streaming_w128.cpp",
+    "gates/token_space_order_lite_verifier_test.py",
+    "gates/token_space_1tb_verifier_preflight.py",
+    "docs/1tb-verifier-order-lite-preflight.md",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/README.md",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/identity.json",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/1tb_verifier_profile.json",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/decision_request.json",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/tests.json",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/a3_full_stream_oracle.json",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/a3_full_skip_oracle.json",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/a3_order_lite_oracle.json",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/a3_full_bitmap.json",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/a10_order_lite.json",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/w129_recheck_summary.json",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/w129_recheck_verifier_profile.json",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/w129_recheck_live_a3.json",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/guard_report_raw.json",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/guard_evidence.json",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/logs/",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/MANIFEST.sha256",
+    "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/MANIFEST.verify.json"
+  ],
+  "source_hashes": {
+    "gates/xstk2_global_verify_streaming_w128.cpp": "f1919272cec6055652898fa4257b9466e2b85835d6841adb44bc64e3f722718f",
+    "gates/token_space_order_lite_verifier_test.py": "d3ffbcd206b3085c8da420d550e960d3c40a7c1441f48a960260dd9038e5b532",
+    "gates/token_space_1tb_verifier_preflight.py": "6ca50ff0dff93397d8fbaed06ebbe1101388f469420e0d821c3f92cb7f302421",
+    "docs/1tb-verifier-order-lite-preflight.md": "9857ef99000cf43493d756844339a778c60589321f0254285f00d2db8ce1e11d"
+  },
+  "verifier_binary": {
+    "path": "/mnt/nvme2n1/erikg/1tb-verifier-order-lite/bin/xstk2_global_verify_streaming_w128",
+    "sha256": "e84884eccb81c8a37da0c74003b013e4631aa22bb82daa06e881c72f81e2b628",
+    "build_command": "g++ -O3 -std=c++20 -Wno-deprecated-declarations gates/xstk2_global_verify_streaming_w128.cpp -lcrypto -pthread -o ...",
+    "deterministic_rebuild": true
+  },
+  "validation": {
+    "tests_json": "tests.json",
+    "tests_ok": true,
+    "a3_old_fields_equal_accepted_w128": true,
+    "a3_w129_33_field_certificate_compare": "exact (0 diffs)",
+    "a3_order_lite_retained_parity": true,
+    "a3_order_lite_scratch_delta_equals_8n": true,
+    "a3_oracle_digest": "90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672",
+    "a10_order_lite_run": {
+      "wall_s_internal": 870.812457,
+      "wall_time_v": "14:30.82",
+      "peak_rss_kb": 24971596,
+      "accounted_peak_bytes": 25642800592,
+      "scratch_peak_bytes": 17191858733,
+      "scratch_delta_vs_accepted_full_equals_8n": true,
+      "matches_oracle_token_stream": true,
+      "sequence_sha256": "cf8535cab97c3bab6c6966381e138713220a3e08187591e523b897d99e01f93c"
+    },
+    "w129_recheck": {
+      "summary": "w129_recheck_summary.json",
+      "verifier_profile_ok": true,
+      "live_a3_ok": true,
+      "live_a3_certificate_equals_accepted": true,
+      "no_mutation_ok": true,
+      "all_ok": false,
+      "all_ok_false_reasons": "pre-existing base/environment drift only (missing nvme1 raw100 file; wave-2 POSITION_LEAF_MAX; W129 old base xsa diff)"
+    },
+    "guard": {
+      "raw_by_class": {
+        "i": 134,
+        "ii": 146,
+        "iii": 370,
+        "unregistered": 0
+      },
+      "raw_forbidden": 370,
+      "baseline_matches": 370,
+      "unmatched": 0,
+      "new_token_module": 0,
+      "effective_forbidden": 0,
+      "raw_report_sha256": "3c6a72bdbd8631520848fc227ed9c45a17b9a6709c7e88f071b9a399a00bc64c"
+    },
+    "product_source_unchanged_vs_base": true,
+    "loadavg_test": [
+      "135.91",
+      "137.81",
+      "134.13"
+    ]
+  },
+  "projections_1tb": {
+    "n": 245114326870,
+    "order_lite_scratch_peak_bytes": 1960914614960,
+    "full_scratch_peak_bytes": 3921829229920,
+    "order_lite_scratch_1_10x_bytes": 2157006076456,
+    "order_lite_combined_1_10x_bytes": 2840958427608,
+    "full_combined_1_10x_bytes": 4997964504064,
+    "order_lite_wall_optimistic_days": 4.979,
+    "order_lite_wall_conservative_days": 5.401,
+    "full_wall_linear_days": 7.359,
+    "credit_bytes": 25769803776,
+    "hard_process_rss_cap_bytes": 34359738368,
+    "hard_tree_rss_cap_bytes": 274877906944,
+    "verifier_wall_cap_s": 86400,
+    "verifier_scratch_cap_bytes": 429496729600,
+    "full_n_buckets": 3653,
+    "full_required_soft_nofile": 3717,
+    "recommended_soft_nofile": 4096
+  },
+  "approval_requirements": [
+    "D1 operator/Emender certificate-scope approval: order-lite + mandatory reconstructed-S oracle digest binding (or full W128 / new external-memory verifier)",
+    "D2 operator versioned 1 TB verifier cap profile (credit 24 GiB, RSS <=32 GiB, tree <=256 GiB, scratch cap >=2.16 TB scratch-only / 2.84 TB combined order-lite, wall cap after calibration)",
+    "D3 operator free-space/placement decision (order-lite combined 2.841 TB clears 4.5-4.9 TB; full combined 4.998 TB excluded without >=5.0 TB or separate devices)",
+    "D4 operator RLIMIT_NOFILE >=4096 if full-scope buckets ever authorized at 1 TB",
+    "D5 operator calibration authorization (read-only cgroup-constrained run on existing 100 GB container, memory.max 48-64 GiB)",
+    "D6 separate explicit operator go-ahead before any actual 1 TB build/verify/query"
+  ],
+  "explicit_non_authorization": [
+    "no 1 TB build/verify/query/container/raw tokenization",
+    "no 100 GB gate rerun",
+    "no product source edit",
+    "no Tier-1/Tier-2/raw/map/tokenizer or accepted receipt mutation",
+    "no cap relaxation",
+    "no operator/Emender acceptance claimed",
+    "no 1 TB Tier-2/G4/Pile/serving/scale claim",
+    "no push/merge"
+  ],
+  "timestamp_utc": "2026-12-27T14:08:08Z"
+}

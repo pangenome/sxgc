@@ -1,0 +1,12 @@
+[verify-w128] n=835804 docs=2209 tokens=833594 policy=1 input_mode=2 credit=25769803776 threads=8 scratch=/mnt/nvme2n1/erikg/1tb-verifier-order-lite/test_work_final3/scratch certificate_scope=order-lite cycle_check=orbit order=none sample_order=all
+[verify-w128] oracle binding source=oracle_meta expected_token_stream_sha256=90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672 expected_token_counts_sha256=96af9eec4f83d3172164e00392888939921813e4eb4008f6a413a5ac149447ff
+[verify-w128] wavelet invariants ok: levels=17 rank_blocks=27761 wall=0.00168298s
+[verify-w128] wavelet decode -> BWT wall=0.129967s rss_kb=12840 scratch_live=2507412
+[verify-w128] LF built wall=0.0574715s rss_kb=14292 scratch_live=2507412
+[verify-w128] LF cache slots=613 bytes=2515776 (cache_block=4096) cycle_check=orbit permutation_bitmap_bytes=0
+[verify-w128] LF traversal S/pos/samples wall=0.110092s sample_checked=13060 seq_sha256=7424bb34830a3cfe5b20ccc41692ebe9927d0b69b5f5da5d50c01e40b07abd54 reconstructed_s_digest=90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672 lf_orbit_visited_steps=835804 lf_cache_hits=836007 lf_cache_misses=613 buckets=0 entry_bytes=0 rss_kb=25260 scratch_peak=5014824
+[verify-w128] reconstructed-S oracle binding status=matched matches_oracle_token_stream=true
+[verify-w128] Tier-1 stream comparison explicitly skipped (calibration only)
+[verify-w128] S == Tier1 stream+SEP+TERM checked=835803 status=skipped wall=1.08033e-06s
+[verify-w128] Q per-thread caches: threads=8 total_alloc=20126208 slots/thread=613 q_blocks=613 rss_kb=25324
+[verify-w128] sample-order pairs=13059 bad=0 total_lcp=8200 max_lcp=18 wall=0.0105987s
