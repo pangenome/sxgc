@@ -9,12 +9,15 @@
 //! direct-SA path, no per-shard terminator, no codec chooser and no fallback.
 //! Historical sharded XSTK1 files are refused by the reader by name.
 
-use crate::bounded::{DocsSpoolWriter, PackedTape, PackedTapeWriter, S1ParallelPlan};
+use crate::bounded::{
+    DocsSpoolWriter, PackedTape, PackedTapeWriter, S1ParallelPlan, CAP_PROFILE_DEFAULT,
+    CAP_PROFILE_DEFAULT_NAME,
+};
 use crate::docstarts::{DocStarts, M15};
 use crate::qlite::Reader;
 use crate::symbol_expansion::{
-    build_generic_global_index, packed_tape_sequence_sha256, write_q_ids_from_packed, SymbolTape,
-    TOKEN_ALPHABET,
+    build_generic_global_index_with_profile, packed_tape_sequence_sha256, write_q_ids_from_packed,
+    SymbolTape, TOKEN_ALPHABET,
 };
 use crate::tier1::Tier1;
 use crate::token_tokenizer::{
@@ -40,7 +43,7 @@ use std::time::Instant;
 const USAGE: &str = "xsa token-build (--input-mode tier1-sidecar --tokenizer-sidecar MANIFEST | \
 --input-mode builtin-tokenizer --tokenizer TOKENIZER_JSON --tokenizer-config CONFIG_JSON \
 --corpus RAW --docs-map DIR [--limit-bytes N] [--validate-against-tier1 MANIFEST]) \
--o OUT.xstk2 [--container C] [-T SCRATCH] [-j N] [--exec-range-ranks N]";
+-o OUT.xstk2 [--container C] [-T SCRATCH] [-j N] [--exec-range-ranks N] [--cap-profile NAME]";
 
 const LANE: &str = "W104";
 
@@ -70,6 +73,7 @@ struct Args {
     emit_tier1: Option<String>,
     refresh_tier1: Option<String>,
     exec_range_ranks: u64,
+    cap_profile: &'static crate::bounded::CapProfile,
 }
 
 fn next_arg(args: &[String], i: &mut usize, what: &str) -> Result<String> {
@@ -98,6 +102,7 @@ fn parse_args(args: &[String]) -> Result<Option<Args>> {
         emit_tier1: None,
         refresh_tier1: None,
         exec_range_ranks: 0,
+        cap_profile: &CAP_PROFILE_DEFAULT,
     };
     let mut i = 0usize;
     while i < args.len() {
@@ -166,6 +171,18 @@ fn parse_args(args: &[String]) -> Result<Option<Args>> {
             }
             "--refresh-tier1" => {
                 a.refresh_tier1 = Some(next_arg(args, &mut i, "--refresh-tier1")?);
+            }
+            "--cap-profile" => {
+                let name = next_arg(args, &mut i, "--cap-profile")?;
+                a.cap_profile = crate::bounded::cap_profile_by_name(&name).ok_or_else(|| {
+                    anyhow!(
+                        "TOKEN_INDEX_CAP_PROFILE_REFUSED: unknown --cap-profile {name:?}; known profiles: {} ({}), {} ({})",
+                        crate::bounded::CAP_PROFILE_DEFAULT_NAME,
+                        "accepted provisional caps",
+                        crate::bounded::CAP_PROFILE_1TB_NAME,
+                        "reviewed 1 TB build profile"
+                    )
+                })?;
             }
             "--help" | "-h" => {
                 println!("{USAGE}");
@@ -846,9 +863,10 @@ impl ProductTapeSink {
     }
 }
 
-/// S0 charged-budget gate: charge the accepted provisional caps from the
+/// S0 charged-budget gate: charge the selected cap profile from the
 /// projected or actual symbol count *before* any corpus-proportional allocation.
 fn s0_budget_check(
+    profile: &crate::bounded::CapProfile,
     n: u64,
     docs: u64,
     workers: usize,
@@ -857,7 +875,8 @@ fn s0_budget_check(
 ) -> Result<crate::bounded::BudgetDecision> {
     let (m, k) = crate::bounded::projected_mk(n);
     let free = crate::bounded::free_bytes_on(scratch_dir).ok();
-    let d = crate::bounded::check_charged_budgets(
+    let d = crate::bounded::check_charged_budgets_for(
+        profile,
         n,
         docs,
         m,
@@ -867,14 +886,15 @@ fn s0_budget_check(
         free,
     )?;
     eprintln!(
-        "TOKEN_BUILD_BUDGET phase={phase} s0_gate=true n={n} docs={docs} proj_m={m} proj_k={k} \
+        "TOKEN_BUILD_BUDGET phase={phase} cap_profile={} s0_gate=true n={n} docs={docs} proj_m={m} proj_k={k} \
          output_projection_bytes={} scratch_peak_bytes={} peak_stage={} rss_credit_bytes={} \
          projected_tree_rss_bytes={} projected_wall_s={} free_required_bytes={} free_bytes={} \
          caps_ok=true",
+        profile.name,
         d.projected_output_bytes,
         d.ledger.peak,
         d.ledger.peak_stage(),
-        crate::bounded::STAGE_RSS_CREDIT_BYTES,
+        profile.stage_rss_credit_bytes,
         d.projected_tree_rss_bytes,
         d.projected_wall_s,
         d.free_bytes_required,
@@ -1138,6 +1158,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         // S0: charge the accepted caps from the exact sidecar counts before any
         // corpus-proportional allocation.
         s0_budget_check(
+            a.cap_profile,
             token_count.saturating_add(n_docs).saturating_add(1),
             n_docs,
             a.threads,
@@ -1273,7 +1294,14 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         {
             let proj_tokens = ((docs_map.text_len as u128) * 2_454_373_233u128 / 10_000_000_000u128) as u64;
             let n_proj = proj_tokens.saturating_add(n_docs).saturating_add(1);
-            s0_budget_check(n_proj, n_docs, a.threads, &scratch.dir, "pre_tokenize_direct_projection")?;
+            s0_budget_check(
+                a.cap_profile,
+                n_proj,
+                n_docs,
+                a.threads,
+                &scratch.dir,
+                "pre_tokenize_direct_projection",
+            )?;
         }
         if let Some(manifest_path) = validation_manifest.clone() {
             let mj = sidecar_manifest_json.as_ref().unwrap();
@@ -1448,7 +1476,14 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     let token_count = tape.token_count;
     let symbol_count = tape.symbol_count;
     // S0 re-charge on the actual symbol count before the PFP/expansion stages.
-    s0_budget_check(symbol_count, n_docs, a.threads, &scratch.dir, "post_tokenize_actual")?;
+    s0_budget_check(
+        a.cap_profile,
+        symbol_count,
+        n_docs,
+        a.threads,
+        &scratch.dir,
+        "post_tokenize_actual",
+    )?;
     let policy_id = policy_id_from_name(&policy_name)?;
 
     // ----------------------------------------------------------- identity binding
@@ -1555,8 +1590,13 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         n_docs, token_count, symbol_count, a.exec_range_ranks
     );
     let t_exp = Instant::now();
-    let (global_index, exp_stats) =
-        build_generic_global_index(&tape, &scratch.dir, a.threads, a.exec_range_ranks)?;
+    let (global_index, exp_stats) = build_generic_global_index_with_profile(
+        &tape,
+        &scratch.dir,
+        a.threads,
+        a.exec_range_ranks,
+        a.cap_profile,
+    )?;
     let expansion_total_ms = t_exp.elapsed().as_secs_f64() * 1e3;
 
     // ------------------------------------------------------------- manifest extras
@@ -1758,17 +1798,27 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             "policy": tier1.policy_name(),
         }));
     }
-    extra.insert("build_provenance".into(), json!({
-        "expansion_engine": "generic_symbol_pfp_recursive_lift_owned_offset_prefix_radix",
-        "pfp_levels": exp_stats.pfp_levels,
-        "parse_l1_m": exp_stats.parse_l1_m,
-        "parse_l1_k": exp_stats.parse_l1_k,
-        "owned_distinct_strides": exp_stats.owned_distinct_strides,
-        "owned_offsets": exp_stats.owned_offsets,
-        "radix_symbol_buckets": exp_stats.radix_symbol_buckets,
-        "wavelet_chunks_total": global_index.wavelet_chunks_total,
-        "direct_suffix_oracle_in_builder": false,
-    }));
+    extra.insert("build_provenance".into(), {
+        let mut provenance = json!({
+            "expansion_engine": "generic_symbol_pfp_recursive_lift_owned_offset_prefix_radix",
+            "pfp_levels": exp_stats.pfp_levels,
+            "parse_l1_m": exp_stats.parse_l1_m,
+            "parse_l1_k": exp_stats.parse_l1_k,
+            "owned_distinct_strides": exp_stats.owned_distinct_strides,
+            "owned_offsets": exp_stats.owned_offsets,
+            "radix_symbol_buckets": exp_stats.radix_symbol_buckets,
+            "wavelet_chunks_total": global_index.wavelet_chunks_total,
+            "direct_suffix_oracle_in_builder": false,
+        });
+        // The default manifest shape stays byte-for-byte unchanged; only a
+        // non-default explicit profile records its identity here.
+        if a.cap_profile.name != CAP_PROFILE_DEFAULT_NAME {
+            if let Some(obj) = provenance.as_object_mut() {
+                obj.insert("cap_profile".into(), json!(a.cap_profile.name));
+            }
+        }
+        provenance
+    });
 
     // --------------------------------------------------------- pack XSTK2 file
     let t_pack = Instant::now();
@@ -2275,6 +2325,9 @@ mod tests {
             "/tmp/o.xstk2".to_string(),
         ];
         assert!(parse_args(&base).unwrap().is_some());
+        let base_parsed = parse_args(&base).unwrap().unwrap();
+        assert_eq!(base_parsed.cap_profile.name, CAP_PROFILE_DEFAULT_NAME);
+        assert_eq!(base_parsed.cap_profile, &CAP_PROFILE_DEFAULT);
         let missing = vec!["-o".to_string(), "/tmp/o.xstk2".to_string()];
         let e = parse_args(&missing).err().unwrap().to_string();
         assert!(e.contains("TOKEN_INDEX_INPUT_MODE_REQUIRED"), "{e}");
@@ -2366,5 +2419,33 @@ mod tests {
         ];
         let e = parse_args(&cross_a).err().unwrap().to_string();
         assert!(e.contains("TOKEN_INDEX_INPUT_MODE_REQUIRED"), "{e}");
+        // Default profile is the accepted provisional caps, unchanged.
+        let default = parse_args(&base).unwrap().unwrap();
+        assert_eq!(default.cap_profile.name, "xstk2-default-v1");
+        assert_eq!(default.cap_profile.output_cap_bytes, 80_000_000_000);
+        assert_eq!(default.cap_profile.scratch_ledger_cap_bytes, 256_000_000_000);
+        assert_eq!(default.cap_profile.wall_cap_s, 86_400);
+        // Explicit 1 TB profile selector resolves to the reviewed contract.
+        let mut one_tb = base.clone();
+        one_tb.extend(["--cap-profile".to_string(), "xstk2-1tb-v1".to_string()]);
+        let parsed = parse_args(&one_tb).unwrap().unwrap();
+        assert_eq!(parsed.cap_profile.name, "xstk2-1tb-v1");
+        assert_eq!(parsed.cap_profile.output_cap_bytes, 700_000_000_000);
+        assert_eq!(parsed.cap_profile.scratch_ledger_cap_bytes, 2_800_000_000_000);
+        assert_eq!(parsed.cap_profile.s3_rss_credit, 274_877_906_944);
+        assert_eq!(parsed.cap_profile.tree_rss_cap_bytes, 549_755_813_888);
+        assert_eq!(parsed.cap_profile.wall_cap_s, 432_000);
+        // Unknown profile names are refused by name, never silently ignored.
+        let mut unknown = base.clone();
+        unknown.extend(["--cap-profile".to_string(), "xstk2-1tb-v2".to_string()]);
+        let e = parse_args(&unknown).err().unwrap().to_string();
+        assert!(e.contains("TOKEN_INDEX_CAP_PROFILE_REFUSED"), "{e}");
+        assert!(e.contains("xstk2-1tb-v2"), "{e}");
+        assert!(e.contains("xstk2-1tb-v1"), "{e}");
+        // A missing value is refused by the option parser.
+        let mut missing = base.clone();
+        missing.push("--cap-profile".to_string());
+        let e = parse_args(&missing).err().unwrap().to_string();
+        assert!(e.contains("--cap-profile needs a value"), "{e}");
     }
 }

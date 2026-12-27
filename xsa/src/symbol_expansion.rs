@@ -14,8 +14,9 @@
 //! the finite PFP representative window, successor phrase rank and position.
 
 use crate::bounded::{
-    charge_s2_lift_scratch, charge_s2_parse_scratch, check_s2_lift_workspace, packed_symbol_width,
-    PFP_LIFT_SORT_GRANT_BYTES, PackedTape, PackedTapeWriter, PACKED_HEADER_BYTES, POSITION_LEAF_MAX,
+    charge_s2_lift_scratch, charge_s2_parse_scratch, check_s2_lift_workspace,
+    check_s2_lift_workspace_for_profile, packed_symbol_width, CapProfile, PFP_LIFT_SORT_GRANT_BYTES,
+    PackedTape, PackedTapeWriter, PACKED_HEADER_BYTES, POSITION_LEAF_MAX, CAP_PROFILE_DEFAULT,
     STAGE_RSS_CREDIT_BYTES, TAIL_RESIDENT_CREDIT_BYTES, TAIL_SCRATCH_CEILING_BYTES,
 };
 use crate::build_pfp::columns::{IDS_MAGIC, INV_MAGIC, TYPE_MAGIC, HEADER as COL_HEADER, width_for as col_width_for};
@@ -727,33 +728,50 @@ fn ensure_scratch_dir(path: &Path) -> Result<()> {
 /// charge is independent of `n` (S2 design) and the declared credit is the
 /// fixed 32 GiB stage dial.  Refuses by name if the fixed charge ever exceeds
 /// the stage credit.
-fn pfp_naming_workspace_bytes(_n: u64) -> Result<u64> {
+fn pfp_naming_workspace_bytes_for_profile(_n: u64, profile: &CapProfile) -> Result<u64> {
     let need = TAIL_RESIDENT_CREDIT_BYTES.saturating_add(PFP_FIXED_CONTROL_BYTES);
     ensure!(
-        need <= STAGE_RSS_CREDIT_BYTES,
-        "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED: fixed streaming charge {need} B exceeds {} B stage credit",
-        STAGE_RSS_CREDIT_BYTES
+        need <= profile.s2_rss_credit,
+        "TOKEN_SPACE_EXPANSION_WORKSPACE_REFUSED: fixed streaming charge {need} B exceeds {} B S2 stage credit (cap_profile={})",
+        profile.s2_rss_credit,
+        profile.name
     );
-    Ok(STAGE_RSS_CREDIT_BYTES)
+    Ok(profile.s2_rss_credit)
+}
+
+fn pfp_naming_workspace_bytes(n: u64) -> Result<u64> {
+    pfp_naming_workspace_bytes_for_profile(n, &CAP_PROFILE_DEFAULT)
 }
 
 /// Charged scratch/order-metadata allowance (`cap`) for one `pfp_parse ids`
 /// level over `n` packed lower symbols with projected occurrence/dictionary
 /// counts: ambiguous tails are capped at the declared 24 GB ceiling, and the
-/// whole parse scratch ledger is checked against the accepted 256 GB cap.
-fn pfp_parse_scratch_bytes(n: u64) -> Result<u64> {
+/// whole parse scratch ledger is checked against the selected profile's cap.
+fn pfp_parse_scratch_bytes_for_profile(n: u64, profile: &CapProfile) -> Result<u64> {
     let (m, k) = crate::bounded::projected_mk(n);
     let ledger = charge_s2_parse_scratch(n, m, k, 100_280);
     ensure!(
-        ledger <= crate::bounded::SCRATCH_LEDGER_CAP_BYTES,
-        "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED: n={n} parse scratch {ledger} B > {} B cap",
-        crate::bounded::SCRATCH_LEDGER_CAP_BYTES
+        ledger <= profile.scratch_ledger_cap_bytes,
+        "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED: n={n} parse scratch {ledger} B > {} B cap (cap_profile={})",
+        profile.scratch_ledger_cap_bytes,
+        profile.name
     );
     Ok(ledger.max(PFP_SCRATCH_FLOOR_BYTES))
 }
 
+fn pfp_parse_scratch_bytes(n: u64) -> Result<u64> {
+    pfp_parse_scratch_bytes_for_profile(n, &CAP_PROFILE_DEFAULT)
+}
+
+fn pfp_stage_budgets_for_profile(n: u64, profile: &CapProfile) -> Result<(u64, u64)> {
+    Ok((
+        pfp_naming_workspace_bytes_for_profile(n, profile)?,
+        pfp_parse_scratch_bytes_for_profile(n, profile)?,
+    ))
+}
+
 fn pfp_stage_budgets(n: u64) -> Result<(u64, u64)> {
-    Ok((pfp_naming_workspace_bytes(n)?, pfp_parse_scratch_bytes(n)?))
+    pfp_stage_budgets_for_profile(n, &CAP_PROFILE_DEFAULT)
 }
 
 /// Charged ambiguous-tail check before the C++ gather allocates anything:
@@ -776,6 +794,15 @@ pub fn run_pfp_chain(
     scratch: &Path,
     workers: usize,
 ) -> Result<(PathBuf, u64)> {
+    run_pfp_chain_with_profile(tape, scratch, workers, &CAP_PROFILE_DEFAULT)
+}
+
+pub fn run_pfp_chain_with_profile(
+    tape: &SymbolTape,
+    scratch: &Path,
+    workers: usize,
+    profile: &CapProfile,
+) -> Result<(PathBuf, u64)> {
     let alphabet = tape.alphabet;
     let n = tape.symbol_count;
     ensure!(
@@ -788,7 +815,7 @@ pub fn run_pfp_chain(
     );
     // Charge the parse grants before writing Q.ids or allocating any corpus-
     // proportional temporary, so too-large tapes fail closed here.
-    let (p1_workspace, p1_scratch) = pfp_stage_budgets(n)?;
+    let (p1_workspace, p1_scratch) = pfp_stage_budgets_for_profile(n, profile)?;
     let root = scratch.join("symbol-expansion");
     ensure_scratch_dir(&root)?;
     let qids = if let Some(pre) = &tape.q_column {
@@ -839,7 +866,7 @@ pub fn run_pfp_chain(
         let next = root.join(format!("l{}", level + 1));
         ensure_scratch_dir(&next)?;
         let parse_path = levels.last().unwrap().join("parse.u64");
-        let (next_workspace, next_scratch) = pfp_stage_budgets(c.m)?;
+        let (next_workspace, next_scratch) = pfp_stage_budgets_for_profile(c.m, profile)?;
         run_tool(
             &parse_bin,
             &[
@@ -869,13 +896,15 @@ pub fn run_pfp_chain(
         let cc = read_census(&child.join("census"))?;
         let lift_charge = charge_s2_lift_scratch(cc.n, cc.owned);
         ensure!(
-            lift_charge <= crate::bounded::SCRATCH_LEDGER_CAP_BYTES,
-            "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED: lift P{}->P{} charge {lift_charge} B > {} B cap",
+            lift_charge <= profile.scratch_ledger_cap_bytes,
+            "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED: lift P{}->P{} charge {lift_charge} B > {} B cap (cap_profile={})",
             i + 2,
             i + 1,
-            crate::bounded::SCRATCH_LEDGER_CAP_BYTES
+            profile.scratch_ledger_cap_bytes,
+            profile.name
         );
-        let (_lift_base, lift_memory) = check_s2_lift_workspace(
+        let (_lift_base, lift_memory) = check_s2_lift_workspace_for_profile(
+            profile,
             cc.k,
             cc.m,
             cc.max_id,
@@ -5156,9 +5185,29 @@ pub fn expand_streaming(
     workers: usize,
     scratch: &Path,
 ) -> Result<StreamedOrder> {
-    expand_streaming_impl(tape, pfp_dir, pfp_levels, workers, scratch, POSITION_LEAF_MAX)
+    expand_streaming_with_profile(tape, pfp_dir, pfp_levels, workers, scratch, &CAP_PROFILE_DEFAULT)
 }
 
+fn expand_streaming_with_profile(
+    tape: &SymbolTape,
+    pfp_dir: &Path,
+    pfp_levels: u64,
+    workers: usize,
+    scratch: &Path,
+    profile: &CapProfile,
+) -> Result<StreamedOrder> {
+    expand_streaming_impl_with_profile(
+        tape,
+        pfp_dir,
+        pfp_levels,
+        workers,
+        scratch,
+        POSITION_LEAF_MAX,
+        profile,
+    )
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
 fn expand_streaming_impl(
     tape: &SymbolTape,
     pfp_dir: &Path,
@@ -5166,6 +5215,26 @@ fn expand_streaming_impl(
     workers: usize,
     scratch: &Path,
     leaf_max: u64,
+) -> Result<StreamedOrder> {
+    expand_streaming_impl_with_profile(
+        tape,
+        pfp_dir,
+        pfp_levels,
+        workers,
+        scratch,
+        leaf_max,
+        &CAP_PROFILE_DEFAULT,
+    )
+}
+
+fn expand_streaming_impl_with_profile(
+    tape: &SymbolTape,
+    pfp_dir: &Path,
+    pfp_levels: u64,
+    workers: usize,
+    scratch: &Path,
+    leaf_max: u64,
+    profile: &CapProfile,
 ) -> Result<StreamedOrder> {
     let t0 = Instant::now();
     let n = tape.symbol_count;
@@ -5186,17 +5255,19 @@ fn expand_streaming_impl(
     let w = workers.max(1) as u64;
     let resident = s3_resident_bytes(n, m, sigma, leaf_max, w);
     ensure!(
-        resident <= crate::bounded::S3_RSS_CREDIT,
-        "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: streaming S3 resident charge {resident} B > {} B stage credit (n={n} m={m} k={k} workers={w})",
-        crate::bounded::S3_RSS_CREDIT
+        resident <= profile.s3_rss_credit,
+        "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: streaming S3 resident charge {resident} B > {} B stage credit (n={n} m={m} k={k} workers={w} cap_profile={})",
+        profile.s3_rss_credit,
+        profile.name
     );
     let ledger = crate::bounded::charge_stage_ledger(n, tape.doc_count, m, k, u64::from(sigma));
     ensure!(
-        ledger.peak <= crate::bounded::SCRATCH_LEDGER_CAP_BYTES,
-        "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED: stage {} ledger {} B > {} B cap (n={n} m={m} k={k})",
+        ledger.peak <= profile.scratch_ledger_cap_bytes,
+        "TOKEN_SPACE_EXPANSION_SCRATCH_REFUSED: stage {} ledger {} B > {} B cap (n={n} m={m} k={k} cap_profile={})",
         ledger.peak_stage(),
         ledger.peak,
-        crate::bounded::SCRATCH_LEDGER_CAP_BYTES
+        profile.scratch_ledger_cap_bytes,
+        profile.name
     );
     // Inverse is a permutation of 1..=m (END rank 0 is unused for phrases).
     // Materialize the single sequential u64 `succ` array (succ[occ] =
@@ -5730,14 +5801,39 @@ fn finish_global_index(
     scratch: &Path,
     workers: usize,
 ) -> Result<(GlobalIndexBuild, S4Timings)> {
+    finish_global_index_with_profile(
+        tape,
+        bwt,
+        samples,
+        counts,
+        bwt_sha256,
+        exec_range_ranks,
+        scratch,
+        workers,
+        &CAP_PROFILE_DEFAULT,
+    )
+}
+
+fn finish_global_index_with_profile(
+    tape: &SymbolTape,
+    bwt: PackedTape,
+    samples: SamplesFileRef,
+    counts: Vec<u64>,
+    bwt_sha256: [u8; 32],
+    exec_range_ranks: u64,
+    scratch: &Path,
+    workers: usize,
+    profile: &CapProfile,
+) -> Result<(GlobalIndexBuild, S4Timings)> {
     let n = tape.symbol_count;
     let alphabet = tape.alphabet;
     let sigma = alphabet.sigma as usize;
     let resident = s4_resident_charge_bytes(workers, sigma);
     ensure!(
-        resident <= crate::bounded::S4_RSS_CREDIT,
-        "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: S4 resident charge {resident} B > {} B stage credit (workers={workers})",
-        crate::bounded::S4_RSS_CREDIT
+        resident <= profile.s4_rss_credit,
+        "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: S4 resident charge {resident} B > {} B stage credit (workers={workers} cap_profile={})",
+        profile.s4_rss_credit,
+        profile.name
     );
     let s4dir = scratch.join("s4");
     fs::create_dir_all(&s4dir)?;
@@ -5873,9 +5969,27 @@ pub fn build_generic_global_index(
     workers: usize,
     exec_range_ranks: u64,
 ) -> Result<(GlobalIndexBuild, ExpansionStats)> {
-    let (l1, levels) = run_pfp_chain(tape, scratch, workers)?;
-    let order = expand_streaming(tape, &l1, levels, workers, scratch)?;
-    let (build, timings) = finish_global_index(
+    build_generic_global_index_with_profile(
+        tape,
+        scratch,
+        workers,
+        exec_range_ranks,
+        &CAP_PROFILE_DEFAULT,
+    )
+}
+
+/// Profile-selected generic symbol pipeline: every stage budget check uses the
+/// explicit cap profile (default wraps the accepted provisional caps).
+pub fn build_generic_global_index_with_profile(
+    tape: &SymbolTape,
+    scratch: &Path,
+    workers: usize,
+    exec_range_ranks: u64,
+    profile: &CapProfile,
+) -> Result<(GlobalIndexBuild, ExpansionStats)> {
+    let (l1, levels) = run_pfp_chain_with_profile(tape, scratch, workers, profile)?;
+    let order = expand_streaming_with_profile(tape, &l1, levels, workers, scratch, profile)?;
+    let (build, timings) = finish_global_index_with_profile(
         tape,
         order.bwt,
         order.samples,
@@ -5884,6 +5998,7 @@ pub fn build_generic_global_index(
         exec_range_ranks,
         scratch,
         workers,
+        profile,
     )?;
     let mut stats = order.stats;
     stats.s4_wavelet_ms = timings.wavelet_ms;
