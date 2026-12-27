@@ -1,0 +1,26 @@
+{
+  "base_main_commit": "a16e787587605128d478080c3ba375d60a9ed966",
+  "decision_points": [
+    "D7: approve S3-LAYERFLAT algorithm lane implementation/unit+A3+100MB+1GB+10GB ladder work (no 1TB run).",
+    "D8: approve/reject versioned 1TB S3 ledger rewrite (estimate 2.7-3.1 TB) and xstk2-1tb-v1 version bump + nvme2 free floor confirmation.",
+    "D9: decide whether 100GB default caps remain (needs <=~250GB ladder evidence with L1 retirement+bitpacking) or explicit reviewed 100GB amendment (~280-320GB ledger + matching credit).",
+    "D10: authorize/decline wall calibration/review on 100GB before any 1TB run.",
+    "Verifier D1-D6 remains separate/outstanding in 1tb-verifier-order-lite/decision_request.json."
+  ],
+  "notes": [
+    "Scout memo saved verbatim; no code changes or 1TB authorization implied."
+  ],
+  "projected_1tb": {
+    "flat_stream_peak_depth1_bytes": 2370000000000,
+    "flat_stream_peak_depth3_bytes": "2.74-2.79 TB tight against 2.8 TB ledger; upper G~1e11 may need 3.0-3.2 TB ledger review",
+    "residual_depth64_positions": "0.29% N ~7.1e8 (~2.9 TB random pages)",
+    "s3_io_tb": "~40 TB sequential",
+    "s3_resident_gib": "~188 GiB worst (<256 GiB 1TB S3 credit)",
+    "s3_wall_hours": "~5.5-11 h lower bound before CPU/host load; calibrate ladder"
+  },
+  "recommended_lane": "S3-LAYERFLAT: flat p-ordered residue stream + bounded-fanout dense child-id renumbering (P=4096 partitions, in-partition radix by (low parent id,bucket), running global base) + per-layer sorted leaf-run spools; retire PFP L1 before flat phase; residual depth-64 comparator leaves only ~0.29% N",
+  "schema": "sxgc-1tb-deep-residue-scout-v1",
+  "scope": "read-only design scout; no edits/builds/1TB runs/asset mutation",
+  "scout_run": "11f27945-17be-4c4c-b134-bdb83b2abe6e",
+  "timestamp_utc": "2026-12-27T16:48:14Z"
+}
