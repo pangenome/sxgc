@@ -15,7 +15,7 @@
 
 use crate::bounded::{
     charge_s2_lift_scratch, charge_s2_parse_scratch, check_s2_lift_workspace,
-    packed_symbol_width, CapProfile, PFP_LIFT_SORT_GRANT_BYTES, PackedTape, PACKED_HEADER_BYTES,
+    packed_symbol_width, CapProfile, PFP_LIFT_SORT_GRANT_BYTES, PackedTape, PackedTapeWriter, PACKED_HEADER_BYTES,
     POSITION_LEAF_MAX, CAP_PROFILE_DEFAULT, S2_RSS_CREDIT,
     TAIL_RESIDENT_CREDIT_BYTES, TAIL_SCRATCH_CEILING_BYTES,
 };

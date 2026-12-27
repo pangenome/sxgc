@@ -334,35 +334,23 @@ pub fn charge_stage_ledger(n: u64, d: u64, m: u64, k: u64, sigma: u64) -> StageL
     let s1 = add(add(s_tape, q_col), docs);
     let parse_scratch = charge_s2_parse_scratch(n, m, k, sigma);
     let s2 = add(add(q_col, parse_scratch), add(higher_levels, lift_postings));
-    // W3 layer-synchronous p-sweep S3: Q column + L1 columns + the bounded
-    // position/route phase (per-parent p-ordered route streams consumed by the
-    // stable radix partition, packed child segments and the sequential BWT
-    // emit; the wcap extent is gone because `win_len` derives from the resident
-    // occurrence prefix).  Live position scratch is charged as 5 B/symbol: a
-    // parent segment (delta-varint p, <= 3 B/symbol) is hole-punched as the
-    // global p-sweep consumes it while the per-parent route stream carries the
-    // same delta stream plus a bucket field (<= 2 B/symbol), so
-    // live <= parent_total + bucket_bytes <= 5 B/symbol; the partition phase
-    // retires each parent's route stream as its children are written and the
-    // BWT emit (3 B/symbol) overlaps retired leaf extents.  The bounded Q pread
-    // cache, sequential Q/occurrence cursors, per-parent merge/route buffers,
-    // radix partition buffers and node descriptors are anonymous resident
-    // memory charged in S3's `s3_resident_bytes` credit, not in this
-    // scratch-extent ledger.
-    // W4 carried `sym_prev` phase: succ-resolved children (`Eof`/`Emit`)
-    // capture `Q[p-1]` once in the p-ordered sweep and carry it as a u32 in
-    // the parent route record and child leaf segment (one position per
-    // occurrence can exit a Normal stage-0 run into an Eof bucket at a given
-    // depth, so the live carry is bounded by `8*m` bytes per layer); `Normal`
-    // leaves keep pre-gathering their window (including `sym_prev`) from the
-    // bounded Q source.  The ledger is a projection/telemetry term, not a
-    // fixed refusal cap.
-    let route_phase = 64 + mul(n, 5) + mul(m, 8);
+    // W5 S3-LAYERFLAT: the PFP L1 columns are retired before the flat phase,
+    // so the S3 scratch peak is the larger of the prelude (Q + L1 + samples +
+    // bitmap + docs) and the flat phase: Q column (4N) + bounded p-ordered
+    // route extent (conservative 10 B/active record) + accumulated rank-ordered
+    // leaf spool (3N BWT symbols + 0.25N samples/descriptor allowance) +
+    // samples + bitmap + docs. Hole-punching consumed route frames and
+    // active-shard prefixes keeps the live scratch bounded by this charge.
+    // This is a projection/telemetry term for the physical disk-free check,
+    // not a fixed refusal cap. Bounded Q caches, cursors, partition/shard
+    // workspaces and the residual leaf comparator are resident and charged in
+    // S3's `s3_resident_bytes` projection.
     let perm_bitmap = add(32, n.div_ceil(8));
-    let s3 = add(
-        add(add(add(add(q_col, l1_columns), route_phase), samples), perm_bitmap),
-        docs,
-    );
+    let prelude = add(add(add(add(q_col, l1_columns), samples), perm_bitmap), docs);
+    let flat_route = add(64, mul(n, 10));
+    let flat_spool = add(64, mul(n, 13) / 4);
+    let flat_phase = add(add(add(add(add(q_col, flat_route), flat_spool), samples), perm_bitmap), docs);
+    let s3 = prelude.max(flat_phase);
     // W126 streaming S4: the streamed wavelet member lives beside the
     // ping-pong BWT files (2 x 3 B/symbol) and samples; the decoded BWT is
     // verified by one sequential digest pass, so no LF permutation extent is
@@ -1217,9 +1205,9 @@ mod tests {
         let out = projected_output_bytes(n);
         let ledger = charge_stage_ledger(n, d, m, k, 100_280);
         assert_eq!(out, 621_830_535_837);
-        assert_eq!(ledger.peak, 2_484_590_573_657);
+        assert_eq!(ledger.peak, 4_292_079_883_206);
         assert_eq!(ledger.peak_stage(), "S3");
-        assert_eq!(required_free_bytes(ledger.peak, out), 3_417_063_220_444);
+        assert_eq!(required_free_bytes(ledger.peak, out), 5_405_301_460_948);
         let p = resource_projection(n, d, m, k, 100_280, 16);
         assert_eq!(p.policy, RESOURCE_POLICY.name);
         assert_eq!(p.projected_output_bytes, out);
@@ -1229,19 +1217,19 @@ mod tests {
         assert_eq!(p.projected_wall_s, 347_573);
         // Physical fit at the reference geometry admits with enough free space.
         let mut ok = p.clone();
-        check_free_space_fit(&mut ok, 4_886_000_000_000, 4_886_000_000_000, true).unwrap();
+        check_free_space_fit(&mut ok, 6_000_000_000_000, 6_000_000_000_000, true).unwrap();
         assert!(ok.s0_fit);
-        assert_eq!(ok.free_bytes_required, 3_417_063_220_444);
+        assert_eq!(ok.free_bytes_required, 5_405_301_460_948);
         // One byte below the physical margin refuses by name, with no profile
         // floor or fixed byte cap.
         let mut low = p.clone();
-        let e = check_free_space_fit(&mut low, 3_417_063_220_443, 3_417_063_220_443, true)
+        let e = check_free_space_fit(&mut low, 5_405_301_460_947, 5_405_301_460_947, true)
             .unwrap_err()
             .to_string();
         assert!(e.contains("TOKEN_INDEX_FREE_SPACE_REFUSED"), "{e}");
         assert!(!e.contains("cap_profile"), "{e}");
         // Separate scratch/output filesystems split the same 110% total.
-        assert_eq!(free_space_requirements(ledger.peak, out, false).2, 3_417_063_220_444);
+        assert_eq!(free_space_requirements(ledger.peak, out, false).2, 5_405_301_460_948);
         let (scratch_req, output_req, _) = free_space_requirements(ledger.peak, out, false);
         let mut sep = p.clone();
         check_free_space_fit(&mut sep, scratch_req, output_req, false).unwrap();
@@ -1281,11 +1269,11 @@ mod tests {
         let s4 = ledger.s4;
         assert!(s4 < 215_000_000_000, "s4={s4}");
         assert!(s4 >= 205_000_000_000, "s4={s4}");
-        // S3 (Q column + L1 + 5N position/route/BWT phase + 8m carried
-        // sym_prev + samples + bitmap + docs) is ~247 GB and the stage peak.
+        // S3-LAYERFLAT flat phase (Q + 10N route + 3.25N leaf spool +
+        // samples + bitmap + docs) is ~430 GB and the stage peak.
         let s3 = ledger.s3;
-        assert!(s3 < 248_000_000_000, "s3={s3}");
-        assert!(s3 >= 236_000_000_000, "s3={s3}");
+        assert!(s3 < 432_000_000_000, "s3={s3}");
+        assert!(s3 >= 428_000_000_000, "s3={s3}");
         assert_eq!(ledger.peak_stage(), "S3");
         let mut fit = p.clone();
         check_free_space_fit(&mut fit, 4_800_000_000_000, 4_800_000_000_000, true).unwrap();
@@ -1323,13 +1311,14 @@ mod tests {
         let typemeta = 64 + k * (5 + 5);
         let inverse = 64 + m * 5;
         let l1_columns = parse_col + typemeta + inverse;
-        let route_phase = 64 + n * 5 + m * 8;
         let samples = n.div_ceil(64) * 8;
         let perm_bitmap = 32 + n.div_ceil(8);
         let docs = 32 + d * 16;
-        let s3 = q_col + l1_columns + route_phase + samples + perm_bitmap + docs;
+        let prelude = q_col + l1_columns + samples + perm_bitmap + docs;
+        let flat_phase = q_col + (64 + n * 10) + (64 + (n * 13) / 4) + samples + perm_bitmap + docs;
+        let s3 = prelude.max(flat_phase);
         assert_eq!(ledger.s3, s3);
-        assert_eq!(ledger.peak, 2_484_590_573_657);
+        assert_eq!(ledger.peak, 4_292_079_883_206);
         assert_eq!(ledger.peak_stage(), "S3");
     }
 

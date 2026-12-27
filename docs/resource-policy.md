@@ -55,8 +55,12 @@ container, the stage scratch/order ledger and the declared stage workspaces
 from the exact or projected symbol/document counts:
 
 - Scratch projection: `charge_stage_ledger(n, d, m, k, sigma)` (conservative
-  upper bound over S1..S5; current 1 TB reference peak is S3 =
-  `2,484,590,573,657 B`).
+  upper bound over S1..S5; current 1 TB reference peak is S3-LAYERFLAT =
+  `4,292,079,883,206 B`: Q column 4N + 10 B/active-record route extent +
+  3.25N leaf spool + samples/bitmap/docs; PFP L1 is retired before the flat
+  phase. The flat-phase projection is ~4.29 TB and the declared 10% free-space
+  margin covers the measured 4.2–4.7 TB range; hole-punching keeps the live
+  scratch bounded by this charge).
 - Output projection: `ceil(n * 25,369 / 10,000)` (current 1 TB reference =
   `621,830,535,837 B`).
 - Safety margin: `ceil((scratch_peak + output) * 1.10)` (documented 10%
@@ -153,7 +157,8 @@ These values are algorithm/projection declarations, not admission caps:
 - S2 naming workspace grant: declared `32 GiB` passed to `pfp_parse` as its
   streaming workspace budget.
 - S3/S4 resident projections: declared `32 GiB`/`16 GiB` telemetry values used
-  for worker-dial accounting and logs.
+  for worker-dial accounting and logs; the actual S3-LAYERFLAT charge is
+  ~150.25 GiB at the 1 TB reference geometry (reported in TOKEN_SPACE_EXPANSION_RESIDENT).
 - Ambiguous-tail scratch projection term: `24 GB` conservative projection term
   inside `charge_s2_parse_scratch` (not a runtime refusal).
 - `POSITION_LEAF_MAX = 2,097,152` leaf-window bound and the 32-bit leaf-run
@@ -192,16 +197,22 @@ Current 1 TB reference geometry (`N = 245,114,326,870`, `docs = 161,197,670`,
 | Quantity | Value |
 |---|---:|
 | Output projection | 621,830,535,837 B |
-| S3 scratch ledger peak | 2,484,590,573,657 B |
-| Required free (110% margin) | 3,417,063,220,444 B |
+| S3 scratch ledger peak | 4,292,079,883,206 B |
+| Required free (110% margin) | 5,405,301,460,948 B |
 | Wall projection (telemetry) | 347,573 s |
-| S3 resident projection (telemetry) | 176,381,236,055 B (~164.27 GiB) |
-| Projected tree RSS (declared max stage workspace + parent overhead) | 36,507,222,016 B |
+| S3 resident projection (telemetry) | 161,324,860,821 B (~150.25 GiB) |
+| Legacy declared stage-credit projection (telemetry; S3-LAYERFLAT resident above is authoritative) | 36,507,222,016 B |
 
 Default A3 and 100 MB builds keep exact output bytes and logical digests:
 A3 logical `69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca`;
 100 MB output `62,395,272 B`, logical
 `39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f`.
+
+**Wall warning:** the 100 MB LAYERFLAT expansion takes ~100–121 s versus
+~19 s for the previous per-parent path because partition fanout is processed
+sequentially; the old 347,573 s wall model is stale. There is no wall refusal
+cap, but parallelizing partition fanout and measuring the 1→10→100 GB ladder
+is required before any 1 TB wall estimate or launch.
 
 ## 9. Operator/verifier gates still required
 
