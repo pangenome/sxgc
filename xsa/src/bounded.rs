@@ -40,8 +40,11 @@ pub const TAIL_RESIDENT_CREDIT_BYTES: u64 = 4_294_967_296;
 pub const TAIL_SCRATCH_CEILING_BYTES: u64 = 24_000_000_000;
 /// Execution-only position credit for one streaming expansion pass (2^28).
 pub const POSITION_CREDIT: u64 = 268_435_456;
-/// In-memory leaf refinement cap for one streaming S3 run (4M positions).
-pub const POSITION_LEAF_MAX: u64 = 4_194_304;
+/// In-memory leaf refinement cap for one streaming S3 run (2M positions).
+/// Wave-2 leaf workspaces pre-gather 65-symbol windows + `sym_prev` per
+/// position; 2M positions x 384 charged bytes x 16 workers stays under the
+/// fixed 32 GiB S3 resident credit at the projected 100 GB geometry.
+pub const POSITION_LEAF_MAX: u64 = 2_097_152;
 /// Parent process overhead charged above the largest stage credit (~2 GiB).
 pub const PARENT_OVERHEAD_BYTES: u64 = 2_147_483_648;
 
@@ -188,7 +191,10 @@ pub fn charge_stage_ledger(n: u64, d: u64, m: u64, k: u64, sigma: u64) -> StageL
     // W126 streaming S3: Q column + L1 columns + compact window-length bytes
     // (`wcap`, 1 B/symbol) + position runs / BWT packed extent (4 B/symbol,
     // covering the delta-encoded run peak and the sequential BWT emit) +
-    // samples + streamed permutation bitmap + docs spool.
+    // samples + streamed permutation bitmap + docs spool.  The bounded Q/wcap
+    // pread caches, materialized `succ` array and leaf window workspaces are
+    // anonymous resident memory charged in S3's `s3_resident_bytes` credit,
+    // not in this scratch-extent ledger.
     let wcap = 32 + mul(n, 1);
     let runs_or_bwt = add(64, mul(n, 4));
     let perm_bitmap = add(32, n.div_ceil(8));
@@ -973,7 +979,7 @@ mod tests {
         assert_eq!(WALL_CAP_S, 86_400);
         assert_eq!(TAIL_RESIDENT_CREDIT_BYTES, 4 * 1024 * 1024 * 1024);
         assert_eq!(TAIL_SCRATCH_CEILING_BYTES, 24_000_000_000);
-        assert_eq!(POSITION_LEAF_MAX, 4_194_304);
+        assert_eq!(POSITION_LEAF_MAX, 2_097_152);
         assert_eq!(packed_symbol_width(17), 3);
         assert_eq!(packed_symbol_width(8), 1);
         assert_eq!(packed_symbol_width(64), 8);

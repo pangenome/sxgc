@@ -1896,10 +1896,191 @@ fn bwt_symbol_width(sigma: u32) -> u8 {
 }
 const STREAM_IO_BUF: usize = 1 << 20;
 
+/// Bounded page-sized `pread` cache shared by all S3 rayon workers.  The
+/// shard mutexes are per block-index stripe (no global lock); the cache holds
+/// the whole extent when it is no larger than the declared slot budget and
+/// otherwise evicts by direct-mapped block index.  Every slot is charged once
+/// in `s3_resident_bytes` (`S3_READER_CACHE_BYTES`) against the S3 credit.
+const S3_CACHE_BLOCK_BYTES: usize = 4096;
+const S3_CACHE_SHARDS: usize = 64;
+const S3_Q_CACHE_SLOTS: usize = 32768;
+const S3_WCAP_CACHE_SLOTS: usize = 8192;
+const S3_CACHE_SLOT_OVERHEAD: u64 = 8;
+const S3_READER_CACHE_BYTES: u64 = (S3_CACHE_BLOCK_BYTES as u64 + S3_CACHE_SLOT_OVERHEAD)
+    * (S3_Q_CACHE_SLOTS as u64 + S3_WCAP_CACHE_SLOTS as u64);
+
+struct CacheShard {
+    tags: Vec<u64>,
+    data: Vec<u8>,
+}
+
+struct BoundedColumn {
+    file: File,
+    header: u64,
+    width: usize,
+    elems: u64,
+    elems_per_block: u64,
+    slots_per_shard: usize,
+    shards: Vec<std::sync::Mutex<CacheShard>>,
+}
+
+impl BoundedColumn {
+    fn from_file(
+        file: File,
+        header: u64,
+        width: usize,
+        elems: u64,
+        max_slots: usize,
+    ) -> Result<Self> {
+        ensure!(
+            (1..=8).contains(&width),
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: illegal bounded column width {width}"
+        );
+        let block_bytes = S3_CACHE_BLOCK_BYTES;
+        let elems_per_block = (block_bytes / width) as u64;
+        ensure!(
+            elems_per_block > 0,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: zero bounded column block capacity"
+        );
+        let file_blocks = elems.div_ceil(elems_per_block) as usize;
+        let total_slots = file_blocks.min(max_slots).max(1);
+        let slots_per_shard = total_slots.div_ceil(S3_CACHE_SHARDS).max(1);
+        let shards = (0..S3_CACHE_SHARDS)
+            .map(|_| {
+                std::sync::Mutex::new(CacheShard {
+                    tags: vec![u64::MAX; slots_per_shard],
+                    data: vec![0u8; slots_per_shard * block_bytes],
+                })
+            })
+            .collect();
+        Ok(Self {
+            file,
+            header,
+            width,
+            elems,
+            elems_per_block,
+            slots_per_shard,
+            shards,
+        })
+    }
+
+    fn open(
+        path: &Path,
+        header: u64,
+        width: usize,
+        elems: u64,
+        max_slots: usize,
+    ) -> Result<Self> {
+        let file = File::open(path).with_context(|| format!("open {}", path.display()))?;
+        Self::from_file(file, header, width, elems, max_slots)
+    }
+
+    #[inline]
+    fn slot_of(&self, block: u64) -> (usize, usize) {
+        let shard = (block as usize) & (S3_CACHE_SHARDS - 1);
+        let local = (block as usize) / S3_CACHE_SHARDS;
+        (shard, local % self.slots_per_shard)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn load_block(
+        sh: &mut CacheShard,
+        file: &File,
+        header: u64,
+        width: usize,
+        elems: u64,
+        elems_per_block: u64,
+        block_bytes: usize,
+        slot: usize,
+        block: u64,
+    ) -> Result<()> {
+        if sh.tags[slot] == block {
+            return Ok(());
+        }
+        let start = block * elems_per_block;
+        let nelem = elems.saturating_sub(start).min(elems_per_block) as usize;
+        let bytes = nelem * width;
+        let base = slot * block_bytes;
+        read_at_full(
+            file,
+            header + start * width as u64,
+            &mut sh.data[base..base + bytes],
+        )?;
+        sh.tags[slot] = block;
+        Ok(())
+    }
+
+    fn get(&self, i: u64) -> Result<u64> {
+        ensure!(
+            i < self.elems,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bounded column index {i} outside extent {}",
+            self.elems
+        );
+        let block = i / self.elems_per_block;
+        let within = (i % self.elems_per_block) as usize;
+        let (shard_idx, slot) = self.slot_of(block);
+        let mut guard = self.shards[shard_idx].lock().unwrap();
+        let sh = &mut *guard;
+        Self::load_block(
+            sh,
+            &self.file,
+            self.header,
+            self.width,
+            self.elems,
+            self.elems_per_block,
+            S3_CACHE_BLOCK_BYTES,
+            slot,
+            block,
+        )?;
+        let at = slot * S3_CACHE_BLOCK_BYTES + within * self.width;
+        Ok(read_packed_at(&sh.data, at, self.width))
+    }
+
+    fn fill(&self, start: u64, out: &mut [u32]) -> Result<()> {
+        ensure!(
+            start
+                .checked_add(out.len() as u64)
+                .map(|end| end <= self.elems)
+                .unwrap_or(false),
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bounded column range {start}+{} outside extent {}",
+            out.len(),
+            self.elems
+        );
+        let mut done = 0usize;
+        while done < out.len() {
+            let idx = start + done as u64;
+            let block = idx / self.elems_per_block;
+            let within = (idx % self.elems_per_block) as usize;
+            let take = (out.len() - done).min(self.elems_per_block as usize - within);
+            let (shard_idx, slot) = self.slot_of(block);
+            let mut guard = self.shards[shard_idx].lock().unwrap();
+            let sh = &mut *guard;
+            Self::load_block(
+                sh,
+                &self.file,
+                self.header,
+                self.width,
+                self.elems,
+                self.elems_per_block,
+                S3_CACHE_BLOCK_BYTES,
+                slot,
+                block,
+            )?;
+            let mut at = slot * S3_CACHE_BLOCK_BYTES + within * self.width;
+            for j in 0..take {
+                out[done + j] = read_packed_at(&sh.data, at, self.width) as u32;
+                at += self.width;
+            }
+            done += take;
+        }
+        Ok(())
+    }
+}
+
 /// Read-only symbol source for the global index-order tape `Q`.
 enum QSource {
     Mem(Vec<u32>),
-    Column(memmap2::Mmap, usize),
+    Column(BoundedColumn),
 }
 
 impl QSource {
@@ -1927,9 +2108,13 @@ impl QSource {
                 "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad Q column geometry in {}",
                 path.display()
             );
-            let mmap = unsafe { memmap2::Mmap::map(&f) }
-                .with_context(|| format!("map Q column {}", path.display()))?;
-            Ok(QSource::Column(mmap, w as usize))
+            Ok(QSource::Column(BoundedColumn::from_file(
+                f,
+                COL_HEADER,
+                w as usize,
+                m,
+                S3_Q_CACHE_SLOTS,
+            )?))
         } else {
             Ok(QSource::Mem(tape.index_order_tape()))
         }
@@ -1939,18 +2124,40 @@ impl QSource {
     fn n(&self) -> u64 {
         match self {
             QSource::Mem(v) => v.len() as u64,
-            QSource::Column(m, w) => ((m.len() as u64 - COL_HEADER) / *w as u64),
+            QSource::Column(c) => c.elems,
         }
     }
 
     #[inline]
-    fn get(&self, i: u64) -> u32 {
+    fn get(&self, i: u64) -> Result<u32> {
         match self {
-            QSource::Mem(v) => v[i as usize],
-            QSource::Column(m, w) => {
-                let at = COL_HEADER as usize + i as usize * *w;
-                read_packed_at(m, at, *w) as u32
+            QSource::Mem(v) => {
+                ensure!(
+                    i < v.len() as u64,
+                    "TOKEN_INDEX_GLOBAL_TABLE_INVALID: Q symbol index {i} outside in-memory tape"
+                );
+                Ok(v[i as usize])
             }
+            QSource::Column(c) => Ok(c.get(i)? as u32),
+        }
+    }
+
+    fn fill(&self, start: u64, out: &mut [u32]) -> Result<()> {
+        match self {
+            QSource::Mem(v) => {
+                ensure!(
+                    start
+                        .checked_add(out.len() as u64)
+                        .map(|end| end <= v.len() as u64)
+                        .unwrap_or(false),
+                    "TOKEN_INDEX_GLOBAL_TABLE_INVALID: Q symbol range {start}+{} outside in-memory tape",
+                    out.len()
+                );
+                let lo = start as usize;
+                out.copy_from_slice(&v[lo..lo + out.len()]);
+                Ok(())
+            }
+            QSource::Column(c) => c.fill(start, out),
         }
     }
 }
@@ -2085,7 +2292,7 @@ fn emit_bwt_and_samples(
         );
         seen[word] |= bit;
         let prev = if p == 0 { n - 1 } else { p - 1 };
-        let sym = q.get(prev);
+        let sym = q.get(prev)?;
         ensure!(
             (sym as usize) < sigma,
             "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol outside alphabet"
@@ -3120,12 +3327,19 @@ fn verify_decoded_bwt_streaming(
 // fixed S3 stage credit before allocation.
 
 const S3_OCC_BLOCK: u64 = 4096;
-/// Charged per-worker leaf workspace with 64-bit occurrence ids: positions
-/// (8 B) + occurrence ids (8 B) + partition temporaries (20 B: `tmp_pos` 8,
-/// `tmp_occ` 8, `tmp_key` 4) + retained successor/order scratch (24 B) plus
-/// Vec capacity slack, with the transient SortWs count/group tables charged
-/// separately below.
-const S3_LEAF_BYTES_PER_POS: u64 = 96;
+/// Pre-gathered leaf window length: `PREFIX_CUTOFF + 1` symbols (the cap used
+/// by the whole-file `wcap` extent) plus one captured `sym_prev` per position.
+const S3_WINDOW_SYMS: usize = (PREFIX_CUTOFF + 1) as usize;
+/// Charged per-worker leaf workspace with 64-bit occurrence ids and aligned
+/// pre-gathered windows: original positions (8 B) + occurrence ids (8 B) +
+/// captured `sym_prev` (4 B) + full window length (8 B) + bounded window
+/// symbols (65 x 4 = 260 B) + slot-order index (4 B) + partition key/slot
+/// temporaries (8 B) + sorted output positions/occ/symbols (20 B) = 320 B,
+/// rounded to 384 B with Vec capacity slack; the transient SortWs count/group
+/// tables are charged separately below.  Comparisons read these leaf-local
+/// windows; only the rare both-windows->65 tail falls back to the bounded Q
+/// reader.
+const S3_LEAF_BYTES_PER_POS: u64 = 384;
 /// Per-SortWs key table bytes: u64 counts + u32 touched keys + 24 B
 /// (key, start, count) groups.
 const S3_SORTWS_BYTES_PER_KEY: u64 = 8 + 4 + 24;
@@ -3139,12 +3353,14 @@ const S3_PAR_SORT_MIN: usize = 8;
 
 /// Fixed S3 resident charge before any corpus-proportional allocation.  Each
 /// configured worker owns one leaf workspace (positions, occurrence ids,
-/// partition temporaries, nested group workspace) plus outer/inner SortWs
-/// count/group tables; the occurrence prefix, u64 block index and permutation
-/// bitmap are charged once.  The k-sized census transients were removed
-/// (strides are read from the file-backed TypeView; parse frequencies are
-/// counted in the occurrence-prefix array before it is filled), and the
-/// inverse-validate bitmap is dominated by the occurrence prefix.
+/// captured `sym_prev`, pre-gathered windows/slot order, partition
+/// temporaries, nested group workspace) plus outer/inner SortWs count/group
+/// tables; the occurrence prefix, materialized sequential `succ` array, u64
+/// block index, permutation bitmap, transient inverse-validate bitset and the
+/// shared bounded `Q`/`wcap` pread caches are charged once.  The k-sized
+/// census transients were removed (strides are read from the file-backed
+/// TypeView; parse frequencies are counted in the occurrence-prefix array
+/// before it is filled).
 fn s3_resident_bytes(
     n: u64,
     m: u64,
@@ -3154,8 +3370,11 @@ fn s3_resident_bytes(
 ) -> u64 {
     let w = workers.max(1);
     (m + 1) * 8
+        + m * 8
+        + m.div_ceil(8)
         + n.div_ceil(S3_OCC_BLOCK) * 8
         + n.div_ceil(64) * 8
+        + S3_READER_CACHE_BYTES
         + w * (leaf_max * S3_LEAF_BYTES_PER_POS
             + 2 * sigma as u64 * S3_SORTWS_BYTES_PER_KEY
             + 4096)
@@ -3440,9 +3659,9 @@ impl OccIndex {
     }
 
     #[inline]
-    fn succ(&self, occ: u64, inv: &InvView) -> u64 {
-        if occ + 1 < self.m {
-            inv.rank(occ + 1)
+    fn succ(&self, occ: u64, succ: &[u64]) -> u64 {
+        if occ.checked_add(1).map(|next| next < self.m).unwrap_or(false) {
+            succ[occ as usize]
         } else {
             0
         }
@@ -3450,8 +3669,8 @@ impl OccIndex {
 }
 
 /// Build the 1 B/position capped window-length scratch extent (`wcap`, cap 65)
-/// sequentially from the occurrence prefix.
-fn build_wcap(path: &Path, n: u64, occ: &OccIndex) -> Result<memmap2::Mmap> {
+/// sequentially from the occurrence prefix and return its bounded pread view.
+fn build_wcap(path: &Path, n: u64, occ: &OccIndex) -> Result<BoundedColumn> {
     let f = OpenOptions::new()
         .create(true)
         .truncate(true)
@@ -3485,7 +3704,7 @@ fn build_wcap(path: &Path, n: u64, occ: &OccIndex) -> Result<memmap2::Mmap> {
         "TOKEN_INDEX_GLOBAL_TABLE_INVALID: wcap extent mismatch"
     );
     drop(f);
-    mmap_readonly(path)
+    BoundedColumn::open(path, 32, 1, n, S3_WCAP_CACHE_SLOTS)
 }
 
 /// Delta-varint run reader (bounded blocks; positions ascending).
@@ -3649,8 +3868,8 @@ struct S3Ctx {
     terminal_occ: u64,
     q: QSource,
     occ: OccIndex,
-    inv: InvView,
-    wcap: memmap2::Mmap,
+    succ: Vec<u64>,
+    wcap: BoundedColumn,
     workdir: PathBuf,
     leaf_max: u64,
     next_run_id: std::sync::atomic::AtomicU64,
@@ -3658,16 +3877,17 @@ struct S3Ctx {
 
 impl S3Ctx {
     #[inline]
-    fn wcap_at(&self, p: u64) -> u64 {
-        u64::from(self.wcap[32 + p as usize])
+    fn wcap_at(&self, p: u64) -> Result<u64> {
+        self.wcap.get(p)
     }
     #[inline]
     fn succ(&self, occ: u64) -> u64 {
-        self.occ.succ(occ, &self.inv)
+        self.occ.succ(occ, &self.succ)
     }
-    /// Exact total-order comparator on two owned-window positions.  `start` is
-    /// a prefix depth already known equal for both positions (the MSD run
-    /// depth); `cmp_total` starts at zero for cross-leaf/independent checks.
+    /// Exact total-order comparator on two owned-window positions through the
+    /// bounded Q reader.  `start` is a prefix depth already known equal for
+    /// both positions (the MSD run depth); `cmp_total` starts at zero for
+    /// cross-leaf/independent checks.
     fn cmp_from(
         &self,
         p: u64,
@@ -3675,60 +3895,34 @@ impl S3Ctx {
         q: u64,
         oq: u64,
         start: u64,
-    ) -> std::cmp::Ordering {
+    ) -> Result<std::cmp::Ordering> {
         use std::cmp::Ordering;
         if p == q {
-            return Ordering::Equal;
-        }
-        // `wcap` is min(win_len, 65). Most comparisons resolve on a symbol
-        // mismatch before 65, or on a short-window length, without touching
-        // the occurrence prefix table; only two long windows (>=65) need the
-        // full win_len refinement.
-        let wcp = self.wcap_at(p);
-        let wcq = self.wcap_at(q);
-        let mut k = start;
-        let limit = wcp.min(wcq);
-        while k < limit {
-            let a = self.q.get(p + k);
-            let b = self.q.get(q + k);
-            if a != b {
-                return a.cmp(&b);
-            }
-            k += 1;
-        }
-        if wcp < 65 || wcq < 65 {
-            if wcp != wcq {
-                return wcp.cmp(&wcq);
-            }
-            let sp = self.succ(op);
-            let sq = self.succ(oq);
-            if sp != sq {
-                return sp.cmp(&sq);
-            }
-            return p.cmp(&q);
+            return Ok(Ordering::Equal);
         }
         let wp = self.occ.win_len(p, op);
         let wq = self.occ.win_len(q, oq);
         let mn = wp.min(wq);
+        let mut k = start;
         while k < mn {
-            let a = self.q.get(p + k);
-            let b = self.q.get(q + k);
+            let a = self.q.get(p + k)?;
+            let b = self.q.get(q + k)?;
             if a != b {
-                return a.cmp(&b);
+                return Ok(a.cmp(&b));
             }
             k += 1;
         }
         if wp != wq {
-            return wp.cmp(&wq);
+            return Ok(wp.cmp(&wq));
         }
         let sp = self.succ(op);
         let sq = self.succ(oq);
         if sp != sq {
-            return sp.cmp(&sq);
+            return Ok(sp.cmp(&sq));
         }
-        p.cmp(&q)
+        Ok(p.cmp(&q))
     }
-    fn cmp_total(&self, p: u64, op: u64, q: u64, oq: u64) -> std::cmp::Ordering {
+    fn cmp_total(&self, p: u64, op: u64, q: u64, oq: u64) -> Result<std::cmp::Ordering> {
         self.cmp_from(p, op, q, oq, 0)
     }
 }
@@ -3737,11 +3931,8 @@ struct SortWs {
     counts: Vec<u64>,
     touched: Vec<u32>,
     groups: Vec<(u32, usize, usize)>,
-    tmp_pos: Vec<u64>,
-    tmp_occ: Vec<u64>,
+    tmp_slots: Vec<u32>,
     tmp_key: Vec<u32>,
-    succ_recs: Vec<(u64, u64, u64)>,
-    order_recs: Vec<(u64, u64)>,
 }
 
 impl SortWs {
@@ -3750,77 +3941,173 @@ impl SortWs {
             counts: vec![0u64; sigma + 2],
             touched: Vec::new(),
             groups: Vec::new(),
-            tmp_pos: Vec::new(),
-            tmp_occ: Vec::new(),
+            tmp_slots: Vec::new(),
             tmp_key: Vec::new(),
-            succ_recs: Vec::new(),
-            order_recs: Vec::new(),
         }
     }
 }
 
-fn sort_by_succ_p(pos: &mut [u64], occs: &mut [u64], ctx: &S3Ctx, ws: &mut SortWs) -> Result<()> {
-    ws.succ_recs.clear();
-    for (&p, &o) in pos.iter().zip(occs.iter()) {
-        ws.succ_recs.push((ctx.succ(o), p, o));
+/// Leaf-local pre-gathered view: original leaf-order arrays plus one bounded
+/// window per position.  Sorting permutes only 32-bit slot indices, so the
+/// pre-gathered windows are never copied by MSD partitions or comparator
+/// sorts and stay aligned with their position/occurrence/sym_prev slots.
+struct LeafView<'a> {
+    pos: &'a [u64],
+    occ: &'a [u64],
+    wlen: &'a [u64],
+    win: &'a [u32],
+}
+
+impl<'a> LeafView<'a> {
+    #[inline]
+    fn slot_window(&self, slot: u32, k: usize) -> u32 {
+        self.win[slot as usize * S3_WINDOW_SYMS + k]
     }
-    ws.succ_recs.sort_unstable_by_key(|&(s, p, _)| (s, p));
-    for i in 1..ws.succ_recs.len() {
-        let a = (ws.succ_recs[i - 1].0, ws.succ_recs[i - 1].1);
-        let b = (ws.succ_recs[i].0, ws.succ_recs[i].1);
+
+    fn cmp_slots_err(
+        &self,
+        a: u32,
+        b: u32,
+        start: u64,
+        ctx: &S3Ctx,
+        err: &mut Option<anyhow::Error>,
+    ) -> std::cmp::Ordering {
+        use std::cmp::Ordering;
+        if a == b {
+            return Ordering::Equal;
+        }
+        let si = a as usize;
+        let sj = b as usize;
+        let p = self.pos[si];
+        let q = self.pos[sj];
+        if p == q {
+            return Ordering::Equal;
+        }
+        let wp = self.wlen[si];
+        let wq = self.wlen[sj];
+        let limit = wp.min(wq);
+        let local_limit = limit.min(S3_WINDOW_SYMS as u64);
+        let mut k = start;
+        while k < local_limit {
+            let x = self.slot_window(a, k as usize);
+            let y = self.slot_window(b, k as usize);
+            if x != y {
+                return x.cmp(&y);
+            }
+            k += 1;
+        }
+        if k < limit {
+            // Only windows longer than the 65-symbol pre-gather whose shared
+            // prefix also exceeds it need the bounded Q reader here.
+            while k < limit {
+                let x = match ctx.q.get(p + k) {
+                    Ok(v) => v,
+                    Err(e) => {
+                        if err.is_none() {
+                            *err = Some(e);
+                        }
+                        return Ordering::Equal;
+                    }
+                };
+                let y = match ctx.q.get(q + k) {
+                    Ok(v) => v,
+                    Err(e) => {
+                        if err.is_none() {
+                            *err = Some(e);
+                        }
+                        return Ordering::Equal;
+                    }
+                };
+                if x != y {
+                    return x.cmp(&y);
+                }
+                k += 1;
+            }
+        }
+        if wp != wq {
+            return wp.cmp(&wq);
+        }
+        let sp = ctx.succ(self.occ[si]);
+        let sq = ctx.succ(self.occ[sj]);
+        if sp != sq {
+            return sp.cmp(&sq);
+        }
+        p.cmp(&q)
+    }
+
+    fn cmp_slots(&self, a: u32, b: u32, start: u64, ctx: &S3Ctx) -> Result<std::cmp::Ordering> {
+        let mut err = None;
+        let ord = self.cmp_slots_err(a, b, start, ctx, &mut err);
+        if let Some(e) = err {
+            Err(e)
+        } else {
+            Ok(ord)
+        }
+    }
+}
+
+fn sort_by_succ_p(slots: &mut [u32], ctx: &S3Ctx, view: &LeafView<'_>) -> Result<()> {
+    slots.sort_unstable_by_key(|&s| {
+        let i = s as usize;
+        (ctx.succ(view.occ[i]), view.pos[i])
+    });
+    for i in 1..slots.len() {
+        let ia = slots[i - 1] as usize;
+        let ib = slots[i] as usize;
+        let a = (ctx.succ(view.occ[ia]), view.pos[ia]);
+        let b = (ctx.succ(view.occ[ib]), view.pos[ib]);
         ensure!(
             a < b,
             "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion order not strict within leaf"
         );
     }
-    for (i, &(_, p, o)) in ws.succ_recs.iter().enumerate() {
-        pos[i] = p;
-        occs[i] = o;
-    }
     Ok(())
 }
 
 fn comparator_sort(
-    pos: &mut [u64],
-    occs: &mut [u64],
+    slots: &mut [u32],
     ctx: &S3Ctx,
+    view: &LeafView<'_>,
     start: u64,
-    ws: &mut SortWs,
-) {
-    if pos.len() <= 8 {
+) -> Result<()> {
+    let mut err: Option<anyhow::Error> = None;
+    if slots.len() <= 8 {
         // In-place insertion order for tiny groups: the comparator is a strict
         // total order on distinct positions, so the result equals any other
         // exact sort without an allocation or radix overhead.
-        for i in 1..pos.len() {
-            let p = pos[i];
-            let o = occs[i];
+        for i in 1..slots.len() {
+            let s = slots[i];
             let mut j = i;
-            while j > 0 && ctx.cmp_from(p, o, pos[j - 1], occs[j - 1], start) == std::cmp::Ordering::Less {
-                pos[j] = pos[j - 1];
-                occs[j] = occs[j - 1];
+            while j > 0 {
+                let ord = view.cmp_slots_err(s, slots[j - 1], start, ctx, &mut err);
+                if ord != std::cmp::Ordering::Less {
+                    break;
+                }
+                slots[j] = slots[j - 1];
                 j -= 1;
             }
-            pos[j] = p;
-            occs[j] = o;
+            slots[j] = s;
         }
     } else {
-        ws.order_recs.clear();
-        ws.order_recs.extend(pos.iter().copied().zip(occs.iter().copied()));
-        ws.order_recs.sort_unstable_by(|&(p, op), &(q, oq)| ctx.cmp_from(p, op, q, oq, start));
-        for (i, &(p, o)) in ws.order_recs.iter().enumerate() {
-            pos[i] = p;
-            occs[i] = o;
-        }
+        slots.sort_unstable_by(|&a, &b| view.cmp_slots_err(a, b, start, ctx, &mut err));
     }
+    if let Some(e) = err {
+        return Err(e);
+    }
+    Ok(())
 }
 
-/// Verify adjacent positions are strictly increasing with the exact comparator
+/// Verify adjacent slots are strictly increasing with the exact comparator
 /// starting at the shared prefix depth already established for the slice.
-fn verify_cmp_from(pos: &[u64], occs: &[u64], ctx: &S3Ctx, start: u64) -> Result<()> {
-    for i in 1..pos.len() {
+fn verify_cmp_from(
+    slots: &[u32],
+    ctx: &S3Ctx,
+    view: &LeafView<'_>,
+    start: u64,
+) -> Result<()> {
+    for i in 1..slots.len() {
         ensure!(
-            ctx.cmp_from(pos[i - 1], occs[i - 1], pos[i], occs[i], start)
-                == std::cmp::Ordering::Less,
+            view.cmp_slots(slots[i - 1], slots[i], start, ctx)? == std::cmp::Ordering::Less,
             "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion order not strict within leaf"
         );
     }
@@ -3848,12 +4135,12 @@ fn verify_succ_p(pos: &[u64], occs: &[u64], ctx: &S3Ctx) -> Result<()> {
 /// partition boundaries after each child is ordered, comparator base cases
 /// and identical-window successor groups directly.
 fn sort_slice(
-    pos: &mut [u64],
-    occs: &mut [u64],
+    slots: &mut [u32],
     lo: usize,
     hi: usize,
     depth: u64,
     ctx: &S3Ctx,
+    view: &LeafView<'_>,
     ws: &mut SortWs,
 ) -> Result<()> {
     let len = hi - lo;
@@ -3861,28 +4148,23 @@ fn sort_slice(
         return Ok(());
     }
     if len <= SORT_LEAF || depth >= PREFIX_CUTOFF {
-        comparator_sort(&mut pos[lo..hi], &mut occs[lo..hi], ctx, depth, ws);
-        return verify_cmp_from(&pos[lo..hi], &occs[lo..hi], ctx, depth);
+        comparator_sort(&mut slots[lo..hi], ctx, view, depth)?;
+        return verify_cmp_from(&slots[lo..hi], ctx, view, depth);
     }
     ws.touched.clear();
     ws.tmp_key.resize(len, 0);
     for i in 0..len {
-        let p = pos[lo + i];
-        let o = occs[lo + i];
-        let wl = if depth < 65 {
-            ctx.wcap_at(p)
-        } else {
-            ctx.occ.win_len(p, o)
-        };
+        let s = slots[lo + i];
+        let wl = view.wlen[s as usize];
         let key = if wl <= depth {
             0u32
         } else {
-            let s = ctx.q.get(p + depth);
+            let sym = view.slot_window(s, depth as usize);
             ensure!(
-                s < ctx.sigma,
+                sym < ctx.sigma,
                 "TOKEN_SPACE_EXPANSION_ORDER_INVALID: symbol outside alphabet in expansion"
             );
-            s + 1
+            sym + 1
         };
         ws.tmp_key[i] = key;
         if ws.counts[key as usize] == 0 {
@@ -3897,9 +4179,9 @@ fn sort_slice(
         ws.counts[k as usize] = 0;
         ws.touched.clear();
         if k == 0 {
-            return sort_by_succ_p(&mut pos[lo..hi], &mut occs[lo..hi], ctx, ws);
+            return sort_by_succ_p(&mut slots[lo..hi], ctx, view);
         }
-        return sort_slice(pos, occs, lo, hi, depth + 1, ctx, ws);
+        return sort_slice(slots, lo, hi, depth + 1, ctx, view, ws);
     }
     let mut start = 0usize;
     ws.groups.clear();
@@ -3909,17 +4191,14 @@ fn sort_slice(
         ws.groups.push((k, start, c));
         start += c;
     }
-    ws.tmp_pos.resize(len, 0);
-    ws.tmp_occ.resize(len, 0);
+    ws.tmp_slots.resize(len, 0);
     for i in 0..len {
         let k = ws.tmp_key[i] as usize;
         let at = ws.counts[k] as usize;
-        ws.tmp_pos[at] = pos[lo + i];
-        ws.tmp_occ[at] = occs[lo + i];
+        ws.tmp_slots[at] = slots[lo + i];
         ws.counts[k] += 1;
     }
-    pos[lo..hi].copy_from_slice(&ws.tmp_pos);
-    occs[lo..hi].copy_from_slice(&ws.tmp_occ);
+    slots[lo..hi].copy_from_slice(&ws.tmp_slots);
     for &k in &ws.touched {
         ws.counts[k as usize] = 0;
     }
@@ -3932,37 +4211,30 @@ fn sort_slice(
         // Refine disjoint key groups concurrently on the bounded worker pool;
         // each group is still verified and boundary-checked exactly.  Release
         // the parent partition scratch before spawning inner workspaces.
-        ws.tmp_pos = Vec::new();
-        ws.tmp_occ = Vec::new();
+        ws.tmp_slots = Vec::new();
         ws.tmp_key = Vec::new();
         let sigma = ctx.sigma as usize;
         {
-            let mut p_slices: Vec<&mut [u64]> = Vec::with_capacity(groups.len());
-            let mut o_slices: Vec<&mut [u64]> = Vec::with_capacity(groups.len());
-            let mut p_rest: &mut [u64] = &mut pos[lo..hi];
-            let mut o_rest: &mut [u64] = &mut occs[lo..hi];
+            let mut slices: Vec<&mut [u32]> = Vec::with_capacity(groups.len());
+            let mut rest: &mut [u32] = &mut slots[lo..hi];
             for &(_k, _gs, gc) in &groups {
-                let (a, b) = p_rest.split_at_mut(gc);
-                p_slices.push(a);
-                p_rest = b;
-                let (c, d) = o_rest.split_at_mut(gc);
-                o_slices.push(c);
-                o_rest = d;
+                let (a, b) = rest.split_at_mut(gc);
+                slices.push(a);
+                rest = b;
             }
-            result = p_slices
+            result = slices
                 .into_par_iter()
-                .zip(o_slices.into_par_iter())
                 .zip(groups.par_iter())
                 .map_init(
                     || SortWs::new(sigma),
-                    |lws, ((ps, os), &(k, _gs, gc))| -> Result<()> {
+                    |lws, (ss, &(k, _gs, gc))| -> Result<()> {
                         if gc <= 1 {
                             return Ok(());
                         }
                         if k == 0 {
-                            sort_by_succ_p(ps, os, ctx, lws)
+                            sort_by_succ_p(ss, ctx, view)
                         } else {
-                            sort_slice(ps, os, 0, gc, depth + 1, ctx, lws)
+                            sort_slice(ss, 0, gc, depth + 1, ctx, view, lws)
                         }
                     },
                 )
@@ -3977,9 +4249,9 @@ fn sort_slice(
             let a = lo + gs;
             let b = a + gc;
             let r = if k == 0 {
-                sort_by_succ_p(&mut pos[a..b], &mut occs[a..b], ctx, ws)
+                sort_by_succ_p(&mut slots[a..b], ctx, view)
             } else {
-                sort_slice(pos, occs, a, b, depth + 1, ctx, ws)
+                sort_slice(slots, a, b, depth + 1, ctx, view, ws)
             };
             if let Err(e) = r {
                 result = Err(e);
@@ -3993,38 +4265,38 @@ fn sort_slice(
     }
     // Every group is ordered: verify the adjacent group boundaries at their
     // shared prefix depth.
-    let mut prev: Option<(u64, u64)> = None;
+    let mut prev: Option<u32> = None;
     for &(_k, gs, gc) in &ws.groups {
         let a = lo + gs;
         let b = a + gc;
-        if let Some((pp, po)) = prev {
-            if ctx.cmp_from(pp, po, pos[a], occs[a], depth) != std::cmp::Ordering::Less {
+        if let Some(ps) = prev {
+            if view.cmp_slots(ps, slots[a], depth, ctx)? != std::cmp::Ordering::Less {
                 return Err(anyhow!(
                     "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion order not strict within leaf"
                 ));
             }
         }
-        prev = Some((pos[b - 1], occs[b - 1]));
+        prev = Some(slots[b - 1]);
     }
     Ok(())
 }
 
 fn sort_leaf(
     kind: &RunKind,
-    pos: &mut [u64],
-    occs: &mut [u64],
+    slots: &mut [u32],
     ctx: &S3Ctx,
+    view: &LeafView<'_>,
     ws: &mut SortWs,
 ) -> Result<()> {
     match kind {
         RunKind::Eof { .. } | RunKind::Emit => {
-            if pos.len() <= 1 {
+            if slots.len() <= 1 {
                 return Ok(());
             }
-            sort_by_succ_p(pos, occs, ctx, ws)
+            sort_by_succ_p(slots, ctx, view)
         }
         RunKind::Normal { depth, .. } => {
-            sort_slice(pos, occs, 0, pos.len(), *depth, ctx, ws)
+            sort_slice(slots, 0, slots.len(), *depth, ctx, view, ws)
         }
     }
 }
@@ -4125,7 +4397,7 @@ fn distribute_run(run: &Run, ctx: &S3Ctx) -> Result<Vec<Run>> {
                 RunKind::Normal { depth, stage } => {
                     let depth = *depth;
                     let wl = if depth < 65 {
-                        ctx.wcap_at(p)
+                        ctx.wcap_at(p)?
                     } else {
                         let o = ctx.occ.occ_of(p);
                         ctx.occ.win_len(p, o)
@@ -4133,7 +4405,7 @@ fn distribute_run(run: &Run, ctx: &S3Ctx) -> Result<Vec<Run>> {
                     if wl <= depth {
                         0
                     } else {
-                        let s = ctx.q.get(p + depth);
+                        let s = ctx.q.get(p + depth)?;
                         ensure!(
                             s < ctx.sigma,
                             "TOKEN_SPACE_EXPANSION_ORDER_INVALID: symbol outside alphabet in expansion"
@@ -4233,8 +4505,15 @@ fn distribute_run(run: &Run, ctx: &S3Ctx) -> Result<Vec<Run>> {
 
 struct LeafOut {
     positions: Vec<u64>,
+    syms: Vec<u32>,
     first: (u64, u64),
     last: (u64, u64),
+}
+
+#[inline]
+fn capture_sym_prev(ctx: &S3Ctx, p: u64) -> Result<u32> {
+    let prev = if p == 0 { ctx.n - 1 } else { p - 1 };
+    ctx.q.get(prev)
 }
 
 fn process_run(run: Run, ctx: &S3Ctx, ws: &mut SortWs) -> Result<Vec<Item>> {
@@ -4250,15 +4529,19 @@ fn process_run(run: Run, ctx: &S3Ctx, ws: &mut SortWs) -> Result<Vec<Item>> {
                 Ok(ctx.occ.occ_of(p))
             })
             .collect::<Result<Vec<u64>>>()?;
+        let mut syms: Vec<u32> = Vec::with_capacity(positions.len());
+        for &p in &positions {
+            syms.push(capture_sym_prev(ctx, p)?);
+        }
         if run.kind == RunKind::Emit {
             verify_succ_p(&positions, &occs, ctx)?;
         }
         let first = (positions[0], occs[0]);
         let last = (*positions.last().unwrap(), *occs.last().unwrap());
-        return Ok(vec![Item::Leaf(LeafOut { positions, first, last })]);
+        return Ok(vec![Item::Leaf(LeafOut { positions, syms, first, last })]);
     }
     if run.count <= ctx.leaf_max {
-        let mut positions = read_run_segments(&run.segments, run.count)?;
+        let positions = read_run_segments(&run.segments, run.count)?;
         ensure!(
             positions.len() as u64 == run.count,
             "TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf run count mismatch"
@@ -4269,11 +4552,71 @@ fn process_run(run: Run, ctx: &S3Ctx, ws: &mut SortWs) -> Result<Vec<Item>> {
                 "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion is not a permutation"
             );
         }
-        let mut occs: Vec<u64> = positions.iter().map(|&p| ctx.occ.occ_of(p)).collect();
-        sort_leaf(&run.kind, &mut positions, &mut occs, ctx, ws)?;
-        let first = (positions[0], occs[0]);
-        let last = (*positions.last().unwrap(), *occs.last().unwrap());
-        return Ok(vec![Item::Leaf(LeafOut { positions, first, last })]);
+        let len = positions.len();
+        ensure!(
+            len <= u32::MAX as usize,
+            "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: leaf run count {len} exceeds 32-bit slot index"
+        );
+        let occs: Vec<u64> = positions.iter().map(|&p| ctx.occ.occ_of(p)).collect();
+        let mut sym_prev = vec![0u32; len];
+        // Eof ordering uses only the materialized succ rank + position; its
+        // finite windows are identical, so only Normal leaves need pre-gathered
+        // symbol windows (still capturing sym_prev for the emit).
+        let eof_leaf = matches!(run.kind, RunKind::Eof { .. });
+        let mut wlen: Vec<u64> = Vec::new();
+        let mut windows: Vec<u32> = Vec::new();
+        if eof_leaf {
+            for i in 0..len {
+                sym_prev[i] = capture_sym_prev(ctx, positions[i])?;
+            }
+        } else {
+            wlen = vec![0u64; len];
+            windows = vec![0u32; len * S3_WINDOW_SYMS];
+            let mut gather = [0u32; S3_WINDOW_SYMS + 1];
+            for i in 0..len {
+                let p = positions[i];
+                let o = occs[i];
+                let wl = ctx.occ.win_len(p, o);
+                wlen[i] = wl;
+                let take = wl.min(S3_WINDOW_SYMS as u64) as usize;
+                let base = i * S3_WINDOW_SYMS;
+                if p == 0 {
+                    sym_prev[i] = ctx.q.get(ctx.n - 1)?;
+                    if take > 0 {
+                        ctx.q.fill(0, &mut windows[base..base + take])?;
+                    }
+                } else {
+                    ctx.q.fill(p - 1, &mut gather[..take + 1])?;
+                    sym_prev[i] = gather[0];
+                    windows[base..base + take].copy_from_slice(&gather[1..take + 1]);
+                }
+            }
+        }
+        let view = LeafView {
+            pos: &positions,
+            occ: &occs,
+            wlen: &wlen,
+            win: &windows,
+        };
+        let mut slots: Vec<u32> = (0..len as u32).collect();
+        sort_leaf(&run.kind, &mut slots, ctx, &view, ws)?;
+        let mut out_pos: Vec<u64> = Vec::with_capacity(len);
+        let mut out_occ: Vec<u64> = Vec::with_capacity(len);
+        let mut out_sym: Vec<u32> = Vec::with_capacity(len);
+        for &s in &slots {
+            let i = s as usize;
+            out_pos.push(positions[i]);
+            out_occ.push(occs[i]);
+            out_sym.push(sym_prev[i]);
+        }
+        let first = (out_pos[0], out_occ[0]);
+        let last = (*out_pos.last().unwrap(), *out_occ.last().unwrap());
+        return Ok(vec![Item::Leaf(LeafOut {
+            positions: out_pos,
+            syms: out_sym,
+            first,
+            last,
+        })]);
     }
     let children = distribute_run(&run, ctx)?;
     Ok(children.into_iter().map(Item::Run).collect())
@@ -4321,7 +4664,8 @@ fn expand_streaming_impl(
         "TOKEN_INDEX_GLOBAL_TABLE_INVALID: P1 inverse length mismatch"
     );
     // Charged fixed S3 resident credit before any corpus-proportional
-    // allocation (the inverse-validate bitmap is dominated by the prefix).
+    // allocation (including the materialized `succ` array, transient
+    // inverse-validate bitset, leaf windows and shared bounded caches).
     let w = workers.max(1) as u64;
     let resident = s3_resident_bytes(n, m, sigma, leaf_max, w);
     ensure!(
@@ -4338,6 +4682,10 @@ fn expand_streaming_impl(
         crate::bounded::SCRATCH_LEDGER_CAP_BYTES
     );
     // Inverse is a permutation of 1..=m (END rank 0 is unused for phrases).
+    // Materialize the single sequential u64 `succ` array (succ[occ] =
+    // inv.rank(occ+1), terminal 0) so S3 has no random inverse mapping and
+    // can close the InvView mapping immediately.
+    let mut succ = vec![0u64; m as usize];
     {
         let seen_bits = m.div_ceil(8) as usize;
         let mut seen = vec![0u8; seen_bits];
@@ -4354,35 +4702,30 @@ fn expand_streaming_impl(
                 "TOKEN_INDEX_GLOBAL_TABLE_INVALID: inverse rank not a permutation"
             );
             seen[at] |= bit;
+            if i > 0 {
+                succ[(i - 1) as usize] = r;
+            }
         }
     }
+    drop(inv);
     let s3dir = scratch.join("s3");
     fs::create_dir_all(&s3dir)?;
     let (occ, owned_distinct) = OccIndex::build(n, &ids, &ty)?;
     let terminal_occ = m - 1;
+    drop(ids);
     drop(ty);
     let wcap = build_wcap(&s3dir.join("wcap.bin"), n, &occ)?;
-    // Q symbol source (page-cache-backed mmap for the product column).
+    // Q symbol source over the bounded pread cache (no whole-file mmap and no
+    // sequential whole-file warmup that would fill a capped page cache).
     let q = QSource::open(tape)?;
     ensure!(
         q.n() == n,
         "TOKEN_INDEX_GLOBAL_TABLE_INVALID: Q length mismatch"
     );
     ensure!(
-        q.get(n - 1) == alphabet.term_id,
+        q.get(n - 1)? == alphabet.term_id,
         "TOKEN_INDEX_TERM_POLICY_INVALID: Q must end with one global TERM"
     );
-    // Warm the Q column/page cache sequentially before random-refinement reads.
-    if let Some(qp) = &tape.q_column {
-        let mut f = File::open(qp)?;
-        let mut buf = vec![0u8; STREAM_IO_BUF];
-        loop {
-            let r = f.read(&mut buf)?;
-            if r == 0 {
-                break;
-            }
-        }
-    }
     // Output writers: packed BWT + XGSA2 SA samples member.
     let bwt_path = s3dir.join("bwt0.pak");
     let samples_path = s4_samples_path(scratch);
@@ -4426,7 +4769,7 @@ fn expand_streaming_impl(
         terminal_occ,
         q,
         occ,
-        inv,
+        succ,
         wcap,
         workdir: pdf_dir,
         leaf_max,
@@ -4446,35 +4789,25 @@ fn expand_streaming_impl(
     let mut global_rank = 0u64;
     let mut prev_last: Option<(u64, u64)> = None;
     let mut emitted_dup_check = 0u64;
-    let mut emit_syms: Vec<u32> = Vec::new();
     pool.install(|| -> Result<()> {
     while let Some(front) = items.front() {
         if matches!(front, Item::Leaf(_)) {
             let Item::Leaf(leaf) = items.pop_front().unwrap() else { unreachable!() };
             if let Some((lp, lo)) = prev_last {
                 ensure!(
-                    ctx.cmp_total(lp, lo, leaf.first.0, leaf.first.1)
+                    ctx.cmp_total(lp, lo, leaf.first.0, leaf.first.1)?
                         == std::cmp::Ordering::Less,
                     "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expansion order not strict across leaf boundary at rank {global_rank}"
                 );
             }
             prev_last = Some(leaf.last);
             let len = leaf.positions.len();
-            // Compute BWT symbols in parallel for the finalized rank slice,
-            // reusing one bounded buffer across leaves.
-            if len >= 8192 {
-                leaf.positions
-                    .par_iter()
-                    .map(|&p| ctx.q.get(if p == 0 { n - 1 } else { p - 1 }))
-                    .collect_into_vec(&mut emit_syms);
-            } else {
-                emit_syms.clear();
-                emit_syms.extend(
-                    leaf.positions
-                        .iter()
-                        .map(|&p| ctx.q.get(if p == 0 { n - 1 } else { p - 1 })),
-                );
-            }
+            ensure!(
+                leaf.syms.len() == len,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: captured BWT symbol count {}/{} mismatch",
+                leaf.syms.len(),
+                len
+            );
             // Streamed permutation bitmap: atomic bit set on disjoint words for
             // large leaves, sequential for tiny leaves; either way a duplicate
             // position refuses by name before any BWT/sample byte is emitted.
@@ -4498,7 +4831,7 @@ fn expand_streaming_impl(
                     );
                 }
             }
-            for (idx, (&p, &sym)) in leaf.positions.iter().zip(emit_syms.iter()).enumerate() {
+            for (idx, (&p, &sym)) in leaf.positions.iter().zip(leaf.syms.iter()).enumerate() {
                 ensure!(
                     (sym as usize) < sigma as usize,
                     "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol outside alphabet"
@@ -4960,7 +5293,7 @@ pub fn build_global_index(
         "TOKEN_INDEX_GLOBAL_TABLE_INVALID: Q length mismatch"
     );
     ensure!(
-        q.get(n - 1) == alphabet.term_id,
+        q.get(n - 1)? == alphabet.term_id,
         "TOKEN_INDEX_TERM_POLICY_INVALID: Q must end with one global TERM"
     );
     let (bwt, samples, counts, bwt_sha256) = emit_bwt_and_samples(tape, sa_q, &q, &s4dir)?;
@@ -5386,6 +5719,10 @@ mod tests {
         let one = s3_resident_bytes(0, 0, 0, POSITION_LEAF_MAX, 1);
         let sixteen = s3_resident_bytes(0, 0, 0, POSITION_LEAF_MAX, 16);
         assert_eq!(sixteen - one, 15 * (POSITION_LEAF_MAX * S3_LEAF_BYTES_PER_POS + 4096));
+        // The shared bounded readers are charged exactly once (worker count
+        // does not duplicate the Q/wcap caches).
+        assert_eq!(sixteen - one, s3_resident_bytes(1, 1, 0, POSITION_LEAF_MAX, 16)
+            - s3_resident_bytes(1, 1, 0, POSITION_LEAF_MAX, 1));
     }
 
     #[test]
@@ -5399,20 +5736,150 @@ mod tests {
         let w = 16u64;
         let charge = s3_resident_bytes(n, m, sigma, POSITION_LEAF_MAX, w);
         let expected = (m + 1) * 8
+            + m * 8
+            + m.div_ceil(8)
             + n.div_ceil(S3_OCC_BLOCK) * 8
             + n.div_ceil(64) * 8
+            + S3_READER_CACHE_BYTES
             + w * (POSITION_LEAF_MAX * S3_LEAF_BYTES_PER_POS
                 + 2 * sigma as u64 * S3_SORTWS_BYTES_PER_KEY
                 + 4096);
         assert_eq!(charge, expected);
-        // The u64 block index and leaf workspace are both charged at 1 TB,
-        // and the fixed 32 GiB credit still fails closed by name at the call
-        // site (the u32 caps are gone, the cap is not relaxed).
+        // The u64 block index, materialized succ, leaf windows and bounded
+        // reader caches are all charged at 1 TB, and the fixed 32 GiB credit
+        // still fails closed by name at the call site (the u32 caps are gone,
+        // the cap is not relaxed).
         assert!(charge > crate::bounded::S3_RSS_CREDIT);
         // Boundary just past u32::MAX-1 also charges without truncation.
         let past = s3_resident_bytes(n, u64::from(u32::MAX), sigma, POSITION_LEAF_MAX, w);
         let past_plus = s3_resident_bytes(n, u64::from(u32::MAX) + 1, sigma, POSITION_LEAF_MAX, w);
-        assert_eq!(past_plus - past, 8);
+        let seen_delta = (u64::from(u32::MAX) + 1).div_ceil(8) - u64::from(u32::MAX).div_ceil(8);
+        assert_eq!(past_plus - past, 8 + 8 + seen_delta);
+    }
+
+    #[test]
+    fn s3_1tb_resident_charge_is_bounded_under_512gib() {
+        // Synthetic 1 TB Pile-prefix geometry: the full charged working set
+        // (occurrence prefix + u64 succ + inverse-validate bitset + block
+        // index + permutation bitmap + shared Q/wcap pread caches + 16 leaf
+        // window workspaces) stays well under a 512 GiB cgroup even before a
+        // reviewed 1 TB credit profile exists.
+        let n = 245_114_326_870u64;
+        let m = 7_925_043_000u64;
+        let sigma = TOKEN_ALPHABET.sigma;
+        let w = 16u64;
+        let charge = s3_resident_bytes(n, m, sigma, POSITION_LEAF_MAX, w);
+        let gib512 = 512u64 * 1024 * 1024 * 1024;
+        assert!(charge < gib512, "1 TB S3 resident charge {charge} >= 512 GiB");
+        assert!(charge < 200_000_000_000, "1 TB S3 resident charge {charge} not comfortably bounded");
+        assert!(charge > crate::bounded::S3_RSS_CREDIT, "32 GiB fail-closed credit must still refuse 1 TB");
+        // Leaf windows dominate the per-worker term: the charged window+metadata
+        // workspace is explicitly carried in S3_LEAF_BYTES_PER_POS.
+        let leaf_total = w * POSITION_LEAF_MAX * S3_LEAF_BYTES_PER_POS;
+        assert!(leaf_total >= w * POSITION_LEAF_MAX * (S3_WINDOW_SYMS as u64 * 4));
+        // Caches are fixed-size and independent of n/m/workers.
+        assert!(S3_READER_CACHE_BYTES <= 200 * 1024 * 1024);
+    }
+
+    #[test]
+    fn bounded_column_cache_serves_blocks_windows_and_cross_block_ranges() {
+        // Width-4 column spanning several 4 KiB blocks: fill() must stitch
+        // contiguous windows across block boundaries and get() must agree with
+        // the raw packed bytes for every entry, including when the slot budget
+        // is smaller than the file (direct-mapped eviction path).
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("q.col");
+        let mut payload = Vec::new();
+        let elems = 70_000u64;
+        for i in 0..elems {
+            let v = ((i * 37) % 100_280) as u32;
+            payload.extend_from_slice(&v.to_le_bytes());
+        }
+        write_test_column(&path, IDS_MAGIC, &[(8, elems), (16, 100_280), (24, 4)], &payload);
+        for max_slots in [1usize, 4, 64, 4096] {
+            let col = BoundedColumn::open(&path, COL_HEADER, 4, elems, max_slots).unwrap();
+            for i in [0u64, 1, 1022, 1023, 1024, 1025, 2048, 65_536, elems - 1] {
+                let expect = ((i * 37) % 100_280) as u64;
+                assert_eq!(col.get(i).unwrap(), expect, "max_slots={max_slots} i={i}");
+            }
+            let mut out = [0u32; 66];
+            for start in [0u64, 1019, 1020, 1021, 1022, 1023, elems - 66] {
+                col.fill(start, &mut out).unwrap();
+                for (j, &got) in out.iter().enumerate() {
+                    let i = start + j as u64;
+                    let expect = ((i * 37) % 100_280) as u32;
+                    assert_eq!(got, expect, "max_slots={max_slots} start={start} j={j}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn leaf_view_long_window_tail_falls_back_to_bounded_q_exactly() {
+        // Two 65+ symbol windows whose pre-gathered 65-symbol prefixes are
+        // equal: the comparator must read the tail through the bounded Q
+        // reader and still pick the exact first differing symbol.
+        let dir = tempfile::tempdir().unwrap();
+        let wcap_path = dir.path().join("wcap.bin");
+        fs::write(&wcap_path, vec![0u8; 32 + 100]).unwrap();
+        let mut qv = vec![1u32; 100];
+        qv[95] = 2;
+        let occ = OccIndex {
+            occ_start: vec![0, 97],
+            m: 1,
+            terminal_occ: 0,
+            block_occ: vec![0],
+            nb: 1,
+        };
+        let ctx = S3Ctx {
+            n: 100,
+            m: 1,
+            sigma: 100_280,
+            workers: 1,
+            terminal_occ: 0,
+            q: QSource::Mem(qv),
+            occ,
+            succ: vec![0],
+            wcap: BoundedColumn::open(&wcap_path, 32, 1, 100, 1).unwrap(),
+            workdir: dir.path().to_path_buf(),
+            leaf_max: 4,
+            next_run_id: std::sync::atomic::AtomicU64::new(1),
+        };
+        let pos = [0u64, 30u64];
+        let occs = [0u64, 0u64];
+        let wlen = [97u64, 67u64];
+        let win = vec![1u32; 2 * S3_WINDOW_SYMS];
+        let view = LeafView {
+            pos: &pos,
+            occ: &occs,
+            wlen: &wlen,
+            win: &win,
+        };
+        assert_eq!(view.cmp_slots(0, 1, 0, &ctx).unwrap(), std::cmp::Ordering::Less);
+        assert_eq!(view.cmp_slots(1, 0, 0, &ctx).unwrap(), std::cmp::Ordering::Greater);
+        // Equal windows through the shorter length fall back to length order
+        // (97 > 67) without touching the bounded tail beyond that length.
+        let ctx_eq = S3Ctx {
+            n: 100,
+            m: 1,
+            sigma: 100_280,
+            workers: 1,
+            terminal_occ: 0,
+            q: QSource::Mem(vec![1u32; 100]),
+            occ: OccIndex {
+                occ_start: vec![0, 97],
+                m: 1,
+                terminal_occ: 0,
+                block_occ: vec![0],
+                nb: 1,
+            },
+            succ: vec![0],
+            wcap: BoundedColumn::open(&wcap_path, 32, 1, 100, 1).unwrap(),
+            workdir: dir.path().to_path_buf(),
+            leaf_max: 4,
+            next_run_id: std::sync::atomic::AtomicU64::new(1),
+        };
+        assert_eq!(view.cmp_slots(0, 1, 0, &ctx_eq).unwrap(), std::cmp::Ordering::Greater);
     }
 
     #[test]
@@ -5428,11 +5895,8 @@ mod tests {
         // `occ_of` returns the u64 block position without 32-bit truncation
         // when the block range is empty (l == r).
         assert_eq!(occ.occ_of(1234), 4_294_967_296);
-        // Terminal occurrence ids past u32 return successor rank 0.
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("inverse");
-        write_test_column(&path, INV_MAGIC, &[(8, 1), (16, 1)], &[1]);
-        let inv = InvView::open(&path).unwrap();
+        // Terminal occurrence ids past u32 return successor rank 0 without
+        // indexing the materialized succ array; overflowed ids also return 0.
         let big = OccIndex {
             occ_start: vec![0, 1],
             m: 4_294_967_297,
@@ -5440,7 +5904,10 @@ mod tests {
             block_occ: vec![0],
             nb: 1,
         };
-        assert_eq!(big.succ(4_294_967_296, &inv), 0);
+        let succ = vec![7u64];
+        assert_eq!(big.succ(4_294_967_296, &succ), 0);
+        assert_eq!(big.succ(0, &succ), 7);
+        assert_eq!(big.succ(u64::MAX, &succ), 0);
     }
 
     #[test]
