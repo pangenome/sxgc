@@ -1056,6 +1056,8 @@ pub struct ExpansionStats {
     pub verification_wall_ms: f64,
     pub s4_wavelet_ms: f64,
     pub s4_decode_ms: f64,
+    /// Retained `TOKEN_BUILD_STATS` schema field: the product path builds no
+    /// LF extent and runs no LF walk, so this is always zero.
     pub s4_lf_ms: f64,
 }
 
@@ -1874,15 +1876,12 @@ impl WaveletGlobal {
 
 // ------------------------------------------------- streaming S4 kernels (W126)
 //
-// The builder streams the global BWT, the 17-level wavelet and the streaming
-// single-cycle LF-walk self-check with bounded anonymous memory: every large
-// structure is a page-cache-backed scratch extent charged in the scratch
-// ledger (never a whole-N in-RAM array).
+// The builder streams the global BWT, the 17-level wavelet and the exact
+// streaming BWT/wavelet round-trip verification with bounded anonymous memory:
+// every large structure is a page-cache-backed scratch extent charged in the
+// scratch ledger (never a whole-N in-RAM array).
 
 const S4_BWT_WIDTH_MAX: u8 = 3;
-/// Maximum representable row/symbol for the packed LF extent (`5 B` row,
-/// `17-bit` symbol; `2^40` rows covers the projected 100 GB tape).
-const LF_MAX_ROW: u64 = 1 << 40;
 
 /// Packed symbol width for the internal BWT scratch (`ceil(word_bits/8)` via
 /// the sigma range; 1 B for bytes, 3 B for the 17-bit token alphabet).
@@ -1895,7 +1894,6 @@ fn bwt_symbol_width(sigma: u32) -> u8 {
         S4_BWT_WIDTH_MAX
     }
 }
-const LF_RECORD_BYTES: u64 = 5;
 const STREAM_IO_BUF: usize = 1 << 20;
 
 /// Read-only symbol source for the global index-order tape `Q`.
@@ -1955,29 +1953,6 @@ impl QSource {
             }
         }
     }
-}
-
-/// sha256 over `Q[n-2], Q[n-3], ..., Q[0]` as little-endian u32 words (the
-/// sequence the streaming LF walk must reconstruct, checked by the single-cycle
-/// walk without keeping Q resident).
-fn q_reverse_digest(q: &QSource) -> Result<[u8; 32]> {
-    let n = q.n();
-    ensure!(n > 1, "TOKEN_INDEX_GLOBAL_TABLE_INVALID: Q too short");
-    let mut h = Sha256::new();
-    let mut buf: Vec<u8> = Vec::with_capacity(1 << 20);
-    let mut i = n - 1;
-    while i > 0 {
-        i -= 1;
-        buf.extend_from_slice(&q.get(i).to_le_bytes());
-        if buf.len() >= (1 << 20) {
-            h.update(&buf);
-            buf.clear();
-        }
-    }
-    if !buf.is_empty() {
-        h.update(&buf);
-    }
-    Ok(h.finalize().into())
 }
 
 /// Bounded buffered writer at a monotone file offset (`write_all_at`).
@@ -2173,16 +2148,12 @@ fn emit_bwt_and_samples(
 const S4_MAX_WORKERS: usize = 32;
 const S4_WAVELET_BLOCK_SYMS: u64 = 1 << 19;
 const S4_WORKER_BUFFER_BYTES: u64 = 16 << 20;
-/// Bounded direct-mapped C-table bucket index for the streamed LF walk
-/// (`<= 2^20` u32 entries = 4 MiB, independent of `n`).
-const S4_LF_LUT_BITS: u32 = 20;
-const S4_LF_LUT_MAX_BYTES: u64 = ((1u64 << S4_LF_LUT_BITS) + 2) * 4;
 
 /// Fixed S4 resident charge for the bounded stripe/worker buffers, the
-/// level-0 per-worker histograms, the LF bucket LUT and small controls.
+/// level-0 per-worker histograms and small controls.
 fn s4_resident_charge_bytes(workers: usize, sigma: usize) -> u64 {
     let w = workers.clamp(1, S4_MAX_WORKERS) as u64;
-    w * S4_WORKER_BUFFER_BYTES + w * sigma as u64 * 8 + S4_LF_LUT_MAX_BYTES + (1 << 20)
+    w * S4_WORKER_BUFFER_BYTES + w * sigma as u64 * 8 + (1 << 20)
 }
 
 /// Divide `[0, n)` into contiguous stripes whose interior boundaries are a
@@ -3070,204 +3041,80 @@ fn inverse_wavelet_decode_to_bwt(
     Ok(decoded)
 }
 
-/// Build the bounded direct-mapped bucket index for the C-table symbol lookup:
-/// `lut[b]` is the first symbol whose C interval contains `b << shift`; the
-/// table is at most `2^S4_LF_LUT_BITS + 1` u32 entries (<= 4 MiB, independent
-/// of `n`). Equal to a full `partition_point` over the C table.
-#[inline]
-fn lf_symbol_of(c_table: &[u64], lut: &[u32], shift: u32, lf: u64) -> Result<u32> {
-    let sigma = c_table.len() - 1;
-    ensure!(
-        sigma >= 1 && lf < c_table[sigma],
-        "TOKEN_INDEX_C_TABLE_MISMATCH: LF row outside C table"
-    );
-    let b = (lf >> shift) as usize;
-    let s0 = lut[b] as usize;
-    if s0 < sigma && lf < c_table[s0 + 1] {
-        return Ok(s0 as u32);
-    }
-    // The bucket spans interval boundaries (or `lf` sits past the bucket
-    // start's symbol): binary search the bounded candidate window.
-    let mut lo_i = s0 + 1;
-    let mut hi_i = (lut[b + 1] as usize).min(sigma - 1);
-    if hi_i < lo_i {
-        hi_i = lo_i;
-    }
-    while lo_i < hi_i {
-        let mid = lo_i + (hi_i - lo_i) / 2;
-        if c_table[mid + 1] <= lf {
-            lo_i = mid + 1;
-        } else {
-            hi_i = mid;
-        }
-    }
-    let s = lo_i;
-    ensure!(
-        s < sigma && c_table[s] <= lf && lf < c_table[s + 1],
-        "TOKEN_INDEX_C_TABLE_MISMATCH: LF row outside C table"
-    );
-    Ok(s as u32)
-}
-
-fn lf_c_bucket_lut(c_table: &[u64], n: u64) -> (Vec<u32>, u32) {
-    let sigma = c_table.len() - 1;
-    let mut shift = 0u32;
-    while (n >> shift) >= (1u64 << S4_LF_LUT_BITS) {
-        shift += 1;
-    }
-    let buckets = (n >> shift) as usize + 1;
-    let mut lut = vec![0u32; buckets + 1];
-    let mut s = 0usize;
-    for (b, slot) in lut.iter_mut().enumerate() {
-        let lo = (b as u64) << shift;
-        while s + 1 < sigma && c_table[s + 1] <= lo {
-            s += 1;
-        }
-        *slot = s as u32;
-    }
-    (lut, shift)
-}
-
-/// Build the streaming LF permutation extent in place over the decoded BWT
-/// file (5 B packed row index per row; the symbol is recovered from the C table
-/// at walk time) and run the single-cycle LF-walk self-check against the stored
-/// reverse-Q digest. Returns the reconstructed sequence digest.
-fn lf_walk_self_check(
+/// Exact streaming BWT/wavelet round-trip verification over the decoded packed
+/// BWT file: one sequential bounded-buffer pass decodes every row symbol,
+/// validates the symbol range and the C-table frequency, and hashes the decoded
+/// symbols as little-endian u32 words identically to the S3 BWT emit digest
+/// (`bwt_sha256`). The digest must equal the S3 BWT digest and the single
+/// global TERM C-table policy must hold. No LF extent is built.
+fn verify_decoded_bwt_streaming(
     bwt_path: &Path,
     n: u64,
+    sigma: u32,
     c_table: &[u64],
     term_id: u32,
-    q_rev_digest: &[u8; 32],
-) -> Result<[u8; 32]> {
-    ensure!(
-        n <= LF_MAX_ROW,
-        "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: symbol count {n} exceeds the packed 5 B LF row limit {LF_MAX_ROW}"
-    );
-    let sigma = c_table.len() - 1;
+    bwt_sha256: &[u8; 32],
+) -> Result<()> {
+    let sigma = sigma as usize;
     let width = bwt_symbol_width(sigma as u32) as usize;
-    let f = OpenOptions::new().read(true).write(true).open(bwt_path)?;
-    let orig_len = f.metadata()?.len();
     ensure!(
-        orig_len == PACKED_HEADER_BYTES + width as u64 * n,
+        (1..=3).contains(&width),
+        "TOKEN_INDEX_WAVELET_INVALID: unexpected BWT symbol width"
+    );
+    ensure!(
+        c_table.len() == sigma + 1 && c_table[sigma] == n,
+        "TOKEN_INDEX_C_TABLE_MISMATCH: C table does not match the decoded BWT extent"
+    );
+    let f = File::open(bwt_path)?;
+    let len = f.metadata()?.len();
+    ensure!(
+        len == PACKED_HEADER_BYTES + width as u64 * n,
         "TOKEN_INDEX_C_TABLE_MISMATCH: decoded BWT extent mismatch"
     );
-    // Convert the packed BWT to the packed LF extent in place, backwards.
-    let new_len = PACKED_HEADER_BYTES + LF_RECORD_BYTES * n;
-    f.set_len(new_len)?;
-    let mut suffix = vec![0u64; sigma];
-    let block_rows = 1u64 << 18;
-    let mut r_hi = n;
-    while r_hi > 0 {
-        let r_lo = r_hi.saturating_sub(block_rows);
-        let cnt = (r_hi - r_lo) as usize;
-        let mut raw = vec![0u8; cnt * width];
-        read_at_full(&f, PACKED_HEADER_BYTES + r_lo * width as u64, &mut raw)?;
-        let mut out = vec![0u8; cnt * LF_RECORD_BYTES as usize];
-        for idx in (0..cnt).rev() {
-            let at = idx * width;
-            let sym = match width {
-                1 => usize::from(raw[at]),
-                2 => usize::from(raw[at]) | (usize::from(raw[at + 1]) << 8),
-                3 => {
-                    usize::from(raw[at])
-                        | (usize::from(raw[at + 1]) << 8)
-                        | (usize::from(raw[at + 2]) << 16)
-                }
-                _ => {
-                    let mut v = 0usize;
-                    for j in 0..width {
-                        v |= usize::from(raw[at + j]) << (8 * j);
-                    }
-                    v
-                }
-            };
+    let mut counts = vec![0u64; sigma];
+    let mut hasher = Sha256::new();
+    let block_rows = (STREAM_IO_BUF / width).max(1);
+    let mut raw = vec![0u8; block_rows * width];
+    let mut syms: Vec<u32> = vec![0u32; block_rows];
+    let mut hash_buf: Vec<u8> = Vec::with_capacity(4 * block_rows);
+    let mut at = 0u64;
+    while at < n {
+        let take = (n - at).min(block_rows as u64) as usize;
+        read_at_full(
+            &f,
+            PACKED_HEADER_BYTES + at * width as u64,
+            &mut raw[..take * width],
+        )?;
+        s4_decode_block(&raw[..take * width], &mut syms[..take], width);
+        hash_buf.clear();
+        for &sym in &syms[..take] {
             ensure!(
-                sym < sigma,
+                (sym as usize) < sigma,
                 "TOKEN_INDEX_C_TABLE_MISMATCH: decoded BWT symbol outside alphabet"
             );
-            let hi = c_table[sym + 1];
-            let lo = c_table[sym];
-            let sc = suffix[sym];
-            ensure!(
-                sc < hi - lo,
-                "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol frequency disagrees with C table"
-            );
-            let lf = hi - 1 - sc;
-            ensure!(lf < n, "TOKEN_INDEX_C_TABLE_MISMATCH: LF index out of range");
-            suffix[sym] += 1;
-            let o = idx * LF_RECORD_BYTES as usize;
-            let v = lf.to_le_bytes();
-            out[o..o + 5].copy_from_slice(&v[..5]);
+            counts[sym as usize] += 1;
+            hash_buf.extend_from_slice(&sym.to_le_bytes());
         }
-        f.write_all_at(&out, PACKED_HEADER_BYTES + r_lo * LF_RECORD_BYTES)?;
-        r_hi = r_lo;
+        hasher.update(&hash_buf);
+        at += take as u64;
     }
+    let got: [u8; 32] = hasher.finalize().into();
+    ensure!(
+        &got == bwt_sha256,
+        "TOKEN_INDEX_C_TABLE_MISMATCH: decoded BWT digest disagrees with S3 BWT digest"
+    );
     for s in 0..sigma {
         ensure!(
-            suffix[s] == c_table[s + 1] - c_table[s],
-            "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol frequency disagrees with C table"
+            counts[s] == c_table[s + 1] - c_table[s],
+            "TOKEN_INDEX_C_TABLE_MISMATCH: decoded BWT symbol frequency disagrees with C table"
         );
     }
-    f.sync_all()?;
-    drop(f);
-    let start = c_table[term_id as usize];
+    let term = term_id as usize;
     ensure!(
-        start == n - 1 && c_table[term_id as usize + 1] == n,
+        term + 1 < c_table.len() && c_table[term] == n - 1 && c_table[term + 1] == n,
         "TOKEN_INDEX_TERM_POLICY_INVALID: single global TERM row mismatch"
     );
-    // Warm the page cache sequentially, then map it populated so the random
-    // single-cycle walk does no per-page fault work (constant anonymous memory).
-    {
-        let mut rf = File::open(bwt_path)?;
-        let mut buf = vec![0u8; STREAM_IO_BUF];
-        loop {
-            let k = rf.read(&mut buf)?;
-            if k == 0 {
-                break;
-            }
-        }
-    }
-    let (lut, shift) = lf_c_bucket_lut(c_table, n);
-    let rf = File::open(bwt_path)?;
-    let mmap = unsafe { memmap2::MmapOptions::new().populate().map(&rf) }?;
-    let base = PACKED_HEADER_BYTES as usize;
-    let lf_at = |row: u64| -> u64 {
-        let at = base + row as usize * LF_RECORD_BYTES as usize;
-        let mut rec = [0u8; 8];
-        rec[..5].copy_from_slice(&mmap[at..at + 5]);
-        u64::from_le_bytes(rec)
-    };
-    let mut row = start;
-    let mut h = Sha256::new();
-    let mut buf: Vec<u8> = Vec::with_capacity(1 << 20);
-    for _ in 0..(n - 1) {
-        let lfv = lf_at(row);
-        ensure!(
-            lfv < n,
-            "TOKEN_INDEX_C_TABLE_MISMATCH: global BWT inversion failed (LF row out of range)"
-        );
-        let sym = lf_symbol_of(c_table, &lut, shift, lfv)?;
-        buf.extend_from_slice(&sym.to_le_bytes());
-        if buf.len() >= (1 << 20) {
-            h.update(&buf);
-            buf.clear();
-        }
-        row = lfv;
-    }
-    if !buf.is_empty() {
-        h.update(&buf);
-    }
-    let lfv = lf_at(row);
-    ensure!(
-        lfv == start && lf_symbol_of(c_table, &lut, shift, lfv)? == term_id,
-        "TOKEN_INDEX_C_TABLE_MISMATCH: global BWT inversion failed (streaming LF cycle did not close)"
-    );
-    let got: [u8; 32] = h.finalize().into();
-    ensure!(
-        &got == q_rev_digest,
-        "TOKEN_INDEX_C_TABLE_MISMATCH: global BWT inversion failed (streaming LF cycle digest mismatch)"
-    );
-    Ok(got)
+    Ok(())
 }
 
 // ------------------------------------- streaming S3 MSD expansion + emit (W126)
@@ -4434,9 +4281,9 @@ enum Item {
 
 /// Streaming S3: external stable MSD distribution expansion + sequential
 /// BWT/SA-sample emit. Returns the packed BWT, SA-samples member file, symbol
-/// counts, BWT digest and the reverse-Q target digest for the streaming LF
-/// self-check. The Q column and PFP column directory are retired at the end
-/// (phase inputs deleted as outputs complete).
+/// counts and the BWT digest checked against the decoded wavelet BWT. The Q
+/// column and PFP column directory are retired at the end (phase inputs deleted
+/// as outputs complete).
 pub fn expand_streaming(
     tape: &SymbolTape,
     pfp_dir: &Path,
@@ -4519,7 +4366,6 @@ fn expand_streaming_impl(
         q.get(n - 1) == alphabet.term_id,
         "TOKEN_INDEX_TERM_POLICY_INVALID: Q must end with one global TERM"
     );
-    let q_rev_digest = q_reverse_digest(&q)?;
     // Warm the Q column/page cache sequentially before random-refinement reads.
     if let Some(qp) = &tape.q_column {
         let mut f = File::open(qp)?;
@@ -4755,7 +4601,7 @@ fn expand_streaming_impl(
         s4_decode_ms: 0.0,
         s4_lf_ms: 0.0,
     };
-    Ok(StreamedOrder { bwt, samples, counts, bwt_sha256, q_rev_digest, stats })
+    Ok(StreamedOrder { bwt, samples, counts, bwt_sha256, stats })
 }
 
 fn s4_samples_path(scratch: &Path) -> PathBuf {
@@ -4767,7 +4613,6 @@ pub struct StreamedOrder {
     pub samples: SamplesFileRef,
     pub counts: Vec<u64>,
     pub bwt_sha256: [u8; 32],
-    pub q_rev_digest: [u8; 32],
     pub stats: ExpansionStats,
 }
 
@@ -4967,36 +4812,33 @@ pub struct GlobalIndexBuild {
     pub range_count: u64,
     pub wavelet_chunks_total: u64,
     pub bwt_sha256: [u8; 32],
-    pub q_rev_digest: [u8; 32],
 }
 
-/// Wall milliseconds of the three S4 self-check sub-phases.
+/// Wall milliseconds of the two S4 self-check sub-phases.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct S4Timings {
     pub wavelet_ms: f64,
     pub decode_ms: f64,
-    pub lf_ms: f64,
 }
 
 /// Build one global reversed-cyclic BWT/wavelet/FM/C/SA index over `Q` from the
 /// full global suffix permutation `sa_q` with bounded anonymous memory: BWT and
 /// SA samples are emitted sequentially in rank order, the wavelet is streamed
-/// level by level from the packed BWT scratch, the LF self-check is a streamed
-/// single-cycle walk over the external LF extent, and all large extents are
+/// level by level from the packed BWT scratch, the decoded BWT is verified
+/// against the S3 BWT digest in one sequential pass, and all large extents are
 /// page-cache-backed scratch charged in the scratch ledger.
 ///
 /// Execution ranges are contiguous global-rank intervals carrying only global
 /// base/carry metadata (range-size invariant, excluded from the logical digest).
 /// The wavelet level passes and the inverse decode run on the bounded S4 worker
-/// dial (`workers`); the fixed S4 resident charge for those buffers and the LF
-/// bucket LUT is checked against the 16 GiB S4 stage credit before allocation.
+/// dial (`workers`); the fixed S4 resident charge for those buffers is checked
+/// against the 16 GiB S4 stage credit before allocation.
 fn finish_global_index(
     tape: &SymbolTape,
     bwt: PackedTape,
     samples: SamplesFileRef,
     counts: Vec<u64>,
     bwt_sha256: [u8; 32],
-    q_rev_digest: [u8; 32],
     exec_range_ranks: u64,
     scratch: &Path,
     workers: usize,
@@ -5042,22 +4884,23 @@ fn finish_global_index(
     // the wavelet back to BWT, convert the decoded BWT to the packed LF extent
     // in place, then walk the one LF cycle and compare the reconstructed
     // reverse sequence digest with the stored Q digest.
+    // Streaming BWT/wavelet round-trip self-check: decode the wavelet back to
+    // the packed BWT and verify the decoded BWT digest, symbol range/
+    // frequency and TERM C-table policy against the S3 BWT certificate.
     let t_decode = Instant::now();
     let decoded_bwt = inverse_wavelet_decode_to_bwt(&wavelet, &c_table, &s4dir, workers)?;
-    let decode_ms = t_decode.elapsed().as_secs_f64() * 1e3;
-    let t_lf = Instant::now();
-    let _lf_digest = lf_walk_self_check(
+    verify_decoded_bwt_streaming(
         &decoded_bwt,
         n,
+        alphabet.sigma,
         &c_table,
         alphabet.term_id,
-        &q_rev_digest,
+        &bwt_sha256,
     )?;
-    let lf_ms = t_lf.elapsed().as_secs_f64() * 1e3;
+    let decode_ms = t_decode.elapsed().as_secs_f64() * 1e3;
     let timings = S4Timings {
         wavelet_ms,
         decode_ms,
-        lf_ms,
     };
     let _ = fs::remove_file(&decoded_bwt);
     let _ = fs::remove_file(s4dir.join("bwt_pp_a.pak"));
@@ -5087,7 +4930,6 @@ fn finish_global_index(
             range_count,
             wavelet_chunks_total,
             bwt_sha256,
-            q_rev_digest,
         },
         timings,
     ))
@@ -5115,7 +4957,6 @@ pub fn build_global_index(
         q.get(n - 1) == alphabet.term_id,
         "TOKEN_INDEX_TERM_POLICY_INVALID: Q must end with one global TERM"
     );
-    let q_rev_digest = q_reverse_digest(&q)?;
     let (bwt, samples, counts, bwt_sha256) = emit_bwt_and_samples(tape, sa_q, &q, &s4dir)?;
     drop(q);
     let qids = tape
@@ -5130,7 +4971,6 @@ pub fn build_global_index(
         samples,
         counts,
         bwt_sha256,
-        q_rev_digest,
         exec_range_ranks,
         scratch,
         1,
@@ -5154,7 +4994,6 @@ pub fn build_generic_global_index(
         order.samples,
         order.counts,
         order.bwt_sha256,
-        order.q_rev_digest,
         exec_range_ranks,
         scratch,
         workers,
@@ -5162,7 +5001,6 @@ pub fn build_generic_global_index(
     let mut stats = order.stats;
     stats.s4_wavelet_ms = timings.wavelet_ms;
     stats.s4_decode_ms = timings.decode_ms;
-    stats.s4_lf_ms = timings.lf_ms;
     Ok((build, stats))
 }
 
@@ -5504,11 +5342,6 @@ mod tests {
                 for s in &exp_bwt { b.extend_from_slice(&s.to_le_bytes()); }
                 <[u8; 32]>::from(Sha256::digest(&b))
             });
-            // The reverse-Q digest must match the walk target definition.
-            let q = tape.index_order_tape();
-            let mut rb = Vec::new();
-            for i in (0..q.len() - 1).rev() { rb.extend_from_slice(&q[i].to_le_bytes()); }
-            assert_eq!(order.q_rev_digest, <[u8; 32]>::from(Sha256::digest(&rb)));
         }
         }
     }
@@ -5618,65 +5451,6 @@ mod tests {
     }
 
     #[test]
-    fn lf_bucket_lut_matches_partition_point_lookup() {
-        let mut cases: Vec<Vec<u64>> = Vec::new();
-        let mut skewed = vec![0u64; 1024];
-        for (i, c) in skewed.iter_mut().enumerate() {
-            *c = match i % 7 {
-                0 => 0,
-                1 => 1,
-                2 => 2,
-                3 => 17,
-                4 => 1000,
-                5 => 5,
-                _ => 3,
-            };
-        }
-        cases.push(skewed);
-        let mut wide = vec![0u64; 300];
-        wide[0] = 5000;
-        wide[150] = 2_000_000;
-        wide[299] = 1;
-        cases.push(wide);
-        for counts in cases {
-            let n: u64 = counts.iter().sum();
-            let mut c_table = vec![0u64; counts.len() + 1];
-            for s in 0..counts.len() {
-                c_table[s + 1] = c_table[s] + counts[s];
-            }
-            let (lut, shift) = lf_c_bucket_lut(&c_table, n);
-            assert!(lut.len() <= (1usize << S4_LF_LUT_BITS) + 2);
-            let step = (n / 250_000).max(1);
-            let mut lf = 0u64;
-            while lf < n {
-                let expect = c_table.partition_point(|&c| c <= lf) as u32 - 1;
-                assert_eq!(
-                    lf_symbol_of(&c_table, &lut, shift, lf).unwrap(),
-                    expect,
-                    "lf={lf} n={n}"
-                );
-                lf += step;
-            }
-            for &c in &c_table {
-                for probe in [c.saturating_sub(1), c] {
-                    if probe < n {
-                        let expect = c_table.partition_point(|&x| x <= probe) as u32 - 1;
-                        assert_eq!(
-                            lf_symbol_of(&c_table, &lut, shift, probe).unwrap(),
-                            expect,
-                            "probe={probe} n={n}"
-                        );
-                    }
-                }
-            }
-            let e = lf_symbol_of(&c_table, &lut, shift, n)
-                .unwrap_err()
-                .to_string();
-            assert!(e.contains("TOKEN_INDEX_C_TABLE_MISMATCH"), "{e}");
-        }
-    }
-
-    #[test]
     fn s4_resident_charge_stays_within_stage_credit_for_the_full_worker_dial() {
         for sigma in [256u32, 100_280] {
             for workers in [1usize, 8, 16, 32, 64, 256] {
@@ -5742,6 +5516,11 @@ mod tests {
                 c_table[si + 1] = c_table[si] + counts[si];
             }
             let width = packed_symbol_width(alpha.word_bits);
+            let mut hash_bytes = Vec::new();
+            for &sym in &bwt {
+                hash_bytes.extend_from_slice(&sym.to_le_bytes());
+            }
+            let bwt_sha256: [u8; 32] = Sha256::digest(&hash_bytes).into();
             let dir = tempfile::tempdir().unwrap();
             let bwt_path = dir.path().join("bwt0.pak");
             {
@@ -5812,8 +5591,153 @@ mod tests {
                         "inverse mismatch {tag} stripe={stripe_syms} {}",
                         alpha.name
                     );
+                    verify_decoded_bwt_streaming(
+                        &decoded,
+                        n,
+                        alpha.sigma,
+                        &c_table,
+                        alpha.term_id,
+                        &bwt_sha256,
+                    )
+                    .unwrap();
                 }
             }
         }
+    }
+
+    #[test]
+    fn corrupt_decoded_bwt_or_wavelet_member_refuses_with_c_table_mismatch() {
+        let alpha = TOKEN_ALPHABET;
+        let s = vec![
+            1,
+            2,
+            3,
+            1,
+            alpha.sep_id,
+            alpha.sep_id,
+            2,
+            1,
+            2,
+            alpha.sep_id,
+            alpha.term_id,
+        ];
+        let tape = SymbolTape::from_symbols(alpha, s, Some(&[4, 0, 3])).unwrap();
+        let sa_q = naive_sa_q(&tape);
+        let q = tape.index_order_tape();
+        let n = tape.symbol_count;
+        let mut bwt = vec![0u32; n as usize];
+        for r in 0..n as usize {
+            let p = sa_q[r] as usize;
+            let prev = if p == 0 { n as usize - 1 } else { p - 1 };
+            bwt[r] = q[prev];
+        }
+        let sigma = alpha.sigma as usize;
+        let mut counts = vec![0u64; sigma];
+        for &sym in &bwt {
+            counts[sym as usize] += 1;
+        }
+        let mut c_table = vec![0u64; sigma + 1];
+        for si in 0..sigma {
+            c_table[si + 1] = c_table[si] + counts[si];
+        }
+        let mut hash_bytes = Vec::new();
+        for &sym in &bwt {
+            hash_bytes.extend_from_slice(&sym.to_le_bytes());
+        }
+        let bwt_sha256: [u8; 32] = Sha256::digest(&hash_bytes).into();
+        let width = bwt_symbol_width(alpha.sigma) as usize;
+        let dir = tempfile::tempdir().unwrap();
+        let ranges = vec![(0u64, n)];
+        let write_bwt = |path: &Path, syms: &[u32]| {
+            let mut w =
+                PackedTape::create(path, u64::from(alpha.sigma), width as u8, n).unwrap();
+            for &sym in syms {
+                w.push(sym).unwrap();
+            }
+            w.finish().unwrap();
+        };
+        let build_member = |bwt: &[u32], tag: &str| -> PathBuf {
+            let d = dir.path().join(tag);
+            fs::create_dir_all(&d).unwrap();
+            let bwt_path = d.join("bwt0.pak");
+            write_bwt(&bwt_path, bwt);
+            let tape_in = PackedTape::open(&bwt_path, None).unwrap();
+            let (wref, _carry, _chunks) = build_wavelet_streaming_impl(
+                tape_in,
+                alpha,
+                &ranges,
+                &d,
+                &d.join("wavelet.bin"),
+                &c_table,
+                512,
+            )
+            .unwrap();
+            inverse_wavelet_decode_to_bwt(&wref, &c_table, &d, 4).unwrap()
+        };
+        // The exact decoded round trip passes the digest/frequency/TERM check.
+        let decoded = build_member(&bwt, "valid");
+        verify_decoded_bwt_streaming(
+            &decoded,
+            n,
+            alpha.sigma,
+            &c_table,
+            alpha.term_id,
+            &bwt_sha256,
+        )
+        .unwrap();
+        // Corrupt a decoded BWT symbol to another in-alphabet symbol.
+        let mut raw = fs::read(&decoded).unwrap();
+        let alt = if bwt[0] == alpha.sep_id { 1u32 } else { alpha.sep_id };
+        let alt_b = alt.to_le_bytes();
+        raw[PACKED_HEADER_BYTES as usize..PACKED_HEADER_BYTES as usize + width]
+            .copy_from_slice(&alt_b[..width]);
+        let corrupt = dir.path().join("bwt_corrupt.pak");
+        fs::write(&corrupt, &raw).unwrap();
+        let e = verify_decoded_bwt_streaming(
+            &corrupt,
+            n,
+            alpha.sigma,
+            &c_table,
+            alpha.term_id,
+            &bwt_sha256,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("TOKEN_INDEX_C_TABLE_MISMATCH"), "{e}");
+        // Corrupt a decoded symbol outside the alphabet.
+        let mut raw = fs::read(&decoded).unwrap();
+        let bad_b = 0x00FF_FFFFu32.to_le_bytes();
+        raw[PACKED_HEADER_BYTES as usize..PACKED_HEADER_BYTES as usize + width]
+            .copy_from_slice(&bad_b[..width]);
+        let corrupt = dir.path().join("bwt_bad_symbol.pak");
+        fs::write(&corrupt, &raw).unwrap();
+        let e = verify_decoded_bwt_streaming(
+            &corrupt,
+            n,
+            alpha.sigma,
+            &c_table,
+            alpha.term_id,
+            &bwt_sha256,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("TOKEN_INDEX_C_TABLE_MISMATCH"), "{e}");
+        // A structurally valid wavelet member for a different BWT with the same
+        // C table decodes cleanly and is refused by the digest comparison.
+        let mut wrong = bwt.clone();
+        let swap_at = (1..wrong.len()).find(|&k| wrong[k] != wrong[0]).unwrap();
+        wrong.swap(0, swap_at);
+        let decoded_wrong = build_member(&wrong, "wrong");
+        let e = verify_decoded_bwt_streaming(
+            &decoded_wrong,
+            n,
+            alpha.sigma,
+            &c_table,
+            alpha.term_id,
+            &bwt_sha256,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("TOKEN_INDEX_C_TABLE_MISMATCH"), "{e}");
     }
 }

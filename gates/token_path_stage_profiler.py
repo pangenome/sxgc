@@ -59,8 +59,6 @@ PHASE_ORDER = [
     "S3_expand_main",
     "S4_wavelet",
     "S4_inverse",
-    "S4_lf_build",
-    "S4_lf_walk",
     "S5_pack",
     "S6_validate",
     "S7_publish_out_hash",
@@ -590,12 +588,9 @@ def classify_build_phase(marker: dict, fs: dict, state: dict) -> str:
             return "S6_validate"
         return "S5_pack"
     if fs.get("bwt_decoded_exists"):
-        if (
-            state.get("wchar_delta_total", 0) > 0
-            or state.get("decoded_mtime_changed", False)
-        ):
-            return "S4_lf_build"
-        return "S4_lf_walk"
+        # The decoded BWT is verified by one sequential digest pass; no LF
+        # extent is built or walked, so this stays in S4_inverse.
+        return "S4_inverse"
     if fs.get("bwt_dec_a_exists") or fs.get("bwt_dec_b_exists"):
         return "S4_inverse"
     if fs.get("wavelet_exists"):

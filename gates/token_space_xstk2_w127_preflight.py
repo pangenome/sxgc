@@ -170,7 +170,6 @@ A10 = {
     "scratch_reported_ledger_peak_bytes": 4_446_744_336,
     "tree_rss_peak_kb": 18_707_580,
     "tree_pss_peak_kb": 18_702_809,
-    "lf_extent_bytes": 12_279_899_127,
     "query_max_rss_kb": 8_534_748,
     "workers_build": 16,
     "loadavg_start": [17.51, 21.72, 21.61],
@@ -734,10 +733,8 @@ def charge_stage_ledger(n: int, d: int, m: int, k: int, sigma: int) -> dict:
     runs_or_bwt = 64 + n * 4
     perm_bitmap = 32 + nbytes
     s3 = q_col + l1_columns + wcap + runs_or_bwt + samples + perm_bitmap + docs
-    lf_record = 32 + n * 5
-    lf_phase = lf_record + wavelet_member + samples + docs
     wavelet_phase = 2 * s_tape + wavelet_member + samples + docs
-    s4 = max(lf_phase, wavelet_phase)
+    s4 = wavelet_phase
     c_member = 24 + 100_280 * 8
     s5 = wavelet_member + c_member + docs + docs + samples + partial + 8192
     peak = max(s1, s2, s3, s4, s5)
@@ -765,8 +762,6 @@ def charge_stage_ledger(n: int, d: int, m: int, k: int, sigma: int) -> dict:
             "runs_or_bwt": runs_or_bwt,
             "perm_bitmap": perm_bitmap,
             "parse_scratch": parse_scratch,
-            "lf_record": lf_record,
-            "lf_phase": lf_phase,
             "wavelet_phase": wavelet_phase,
             "c_member": c_member,
         },
@@ -784,8 +779,7 @@ def parse_bounded_constants() -> dict:
         "PROJ_M_PER_N_PPB", "PROJ_K_PER_N_PPB", "WALL_TOKENIZE_US_PER_SYM_X1000",
         "WALL_PFP_US_PER_SYM_X1000", "WALL_EXPANSION_US_PER_SYM_X1000",
         "WALL_EXPANSION_PASS_US_PER_SYM_X1000", "WALL_VERIFY_US_PER_SYM_X1000",
-        "WALL_LF_WALK_US_PER_SYM_X1000", "WALL_WAVELET_US_PER_SYM_X1000",
-        "WALL_PACK_US_PER_SYM_X1000",
+        "WALL_WAVELET_US_PER_SYM_X1000", "WALL_PACK_US_PER_SYM_X1000",
     ]
     exprs = {}
     for name in names:
@@ -816,7 +810,7 @@ def projected_wall_s(n: int, workers: int) -> int:
     w = max(1, workers)
     tokenize = 1536 // w + (1 if 1536 % w else 0)
     per_sym = (
-        tokenize + 554 + 158 + 242 + 289 + 150 + 69 + 10
+        tokenize + 554 + 158 + 242 + 289 + 69 + 10
     )
     return (n * per_sym + 1_000_000_000 - 1) // 1_000_000_000
 
@@ -884,53 +878,19 @@ def compute_memory_wall_ledger(proj: dict, consts: dict, assets: dict) -> dict:
         "note": "measured W126 A10 single direct mode-2 wall 6,382.369 s at 16 threads (tokenize 3,575.5 s sequential); linear 100GB projection assumes the same per-symbol throughput and is the conservative measured basis",
     }
 
-    # LF-walk IO / page-cache risk model.
-    lf_bytes = led_prod["components"]["lf_record"]
-    lf_pages_4k = (lf_bytes + 4095) // 4096
-    lf_warm_s = (n * c["WALL_LF_WALK_US_PER_SYM_X1000"] + 1_000_000_000 - 1) // 1_000_000_000
-    miss_cost_s = 0.0006  # MACHINE_LAW: ~0.6 ms per 4 KiB page random access at scale
-    host_mem = assets.get("meminfo", {})
-    host_total_gib = host_mem.get("MemTotal", {}).get("gib")
-    host_avail_gib = host_mem.get("MemAvailable", {}).get("gib")
-    host_cached_gib = host_mem.get("Cached", {}).get("gib")
-    lf_frac = round(lf_bytes / max(1, host_mem.get("MemTotal", {}).get("kb", 1) * 1024), 4)
-    lf_model = {
-        "lf_extent_formula": "32 + 5*N bytes (packed 5 B/row LF permutation extent, page-cache-backed scratch charged in S4 ledger, not RSS)",
-        "lf_extent_bytes_100gb": lf_bytes,
-        "lf_extent_bytes_a10_measured": A10["lf_extent_bytes"],
-        "lf_extent_pages_4k": lf_pages_4k,
-        "lf_walk_model_constant_ns_per_symbol_x1000": c["WALL_LF_WALK_US_PER_SYM_X1000"],
-        "lf_walk_warm_model_s_100gb": lf_warm_s,
-        "machine_law_random_page_miss_cost_s_per_4k_page": miss_cost_s,
-        "cold_first_touch_all_pages_s": round(lf_pages_4k * miss_cost_s, 1),
-        "worst_case_every_step_miss_s": round(n * miss_cost_s, 1),
-        "one_percent_step_miss_s": round(n * 0.01 * miss_cost_s, 1),
-        "max_miss_fraction_for_wall_cap_model_wall": round(
-            (CAPS["wall_max_s"] - (wall_8 - lf_warm_s)) / (n * miss_cost_s), 6),
-        "max_miss_fraction_for_wall_cap_measured_linear": round(
-            (CAPS["wall_max_s"] - (measured_linear["linear_wall_s"] - lf_warm_s)) / (n * miss_cost_s), 6),
-        "page_cache_context": {
-            "host_memtotal_gib": host_total_gib,
-            "host_memavailable_gib": host_avail_gib,
-            "host_cached_gib": host_cached_gib,
-            "lf_extent_fraction_of_memtotal": lf_frac,
-        },
-        "io_and_page_cache_model": [
-            "The LF extent (122.80 GB projected; 12.28 GB measured at A10) is an external page-cache-backed scratch file (MAP_SHARED/mmap read after an in-place packed conversion and an explicit sequential warm-read pass).",
-            "It is charged in the S4 scratch ledger (lf_phase = 184.84 GB; S4 peak = max(lf_phase, wavelet_phase) = 209.40 GB) and NOT in the 16 GiB S4 RSS credit.",
-            f"The single-cycle LF walk is the only random-access pass at 100GB; it reads 5 B/row from the page-cache-backed extent (N={n:,} steps).",
-            f"If the extent is page-cache resident (this host at preflight: MemTotal {host_total_gib} GiB, MemAvailable {host_avail_gib} GiB, Cached {host_cached_gib} GiB; LF 122.8 GB = {lf_frac:.1%} of MemTotal), the 150 ns/symbol model gives {lf_warm_s:,} s.",
-            "If the extent is evicted / not resident, each 4 KiB page miss costs ~0.6 ms per MACHINE_LAW: cold first-touch of all 29,980,289 pages = 17,988 s; if 1% of the 24.56B steps miss = 147,359 s (above the 86,400 s cap); worst case every step misses = 14,735,911 s (infeasible).",
-            "For the wall cap to hold under the model wall (40,868 s), the LF step miss fraction must stay <= ~0.33%; under the measured linear A10 wall (63,824 s) <= ~0.18%. The gate must keep the extent warm, record MemAvailable and page faults, avoid concurrent memory-heavy shared-host jobs, and abort by explicit PID on wall breach.",
-            "Sequential scratch reads/writes use 64 MiB blocks (STREAM_BLOCK_BYTES); the S3/S4 streaming passes, wavelet build and container pack are sequential; no mlock is used (no uncharged pinned memory).",
-        ],
+    # Build-time LF extent / single-cycle walk retirement record.
+    lf_retired = {
+        "lf_extent_formula": "none (build-time 5 B/row LF extent and single-cycle LF walk removed; decoded BWT verified by one sequential SHA-256 pass against the S3 bwt_sha256)",
+        "lf_extent_bytes_100gb": 0,
+        "lf_walk_model_constant_ns_per_symbol_x1000": 0,
+        "s4_peak_formula": "wavelet_phase = 2*s_tape + wavelet_member + samples + docs",
+        "note": "the S4 ledger peak is the wavelet ping-pong phase; no random-access page-cache-backed LF extent is charged or projected",
         "stage_scratch_ledger_extents": {
             "s1_s_tape_bytes": led_prod["components"]["s_tape"],
             "q_ids_4b_column_bytes": led_prod["components"]["q_col"],
             "s3_wcap_bytes": led_prod["components"]["wcap"],
             "s3_runs_or_bwt_peak_bytes": led_prod["components"]["runs_or_bwt"],
             "s3_perm_bitmap_bytes": led_prod["components"]["perm_bitmap"],
-            "s4_lf_extent_bytes": lf_bytes,
             "s4_wavelet_member_bytes": led_prod["components"]["wavelet_member"],
             "s5_partial_output_bytes": out_bytes,
         },
@@ -1019,7 +979,6 @@ def compute_memory_wall_ledger(proj: dict, consts: dict, assets: dict) -> dict:
                 "expansion_s3": c["WALL_EXPANSION_US_PER_SYM_X1000"],
                 "expansion_passes": c["WALL_EXPANSION_PASS_US_PER_SYM_X1000"],
                 "verify": c["WALL_VERIFY_US_PER_SYM_X1000"],
-                "lf_walk": c["WALL_LF_WALK_US_PER_SYM_X1000"],
                 "wavelet": c["WALL_WAVELET_US_PER_SYM_X1000"],
                 "pack": c["WALL_PACK_US_PER_SYM_X1000"],
             },
@@ -1033,9 +992,9 @@ def compute_memory_wall_ledger(proj: dict, consts: dict, assets: dict) -> dict:
             "measured_linear_headroom_s": round(CAPS["wall_max_s"] - measured_linear["linear_wall_s"], 1),
             "note": "the S0 wall constant divides tokenize by workers (parallel front-end assumption); the current W126 A10 implementation measured tokenize_ms 3,575,503 at 16 threads (sequential tokenize), so the measured linear projection (~63.8 ks) is the conservative basis; both are under the 86,400 s cap. Shared-host load must be recorded; wall must be re-measured on the actual 100GB gate host.",
         },
-        "lf_walk_io_page_cache_risk": lf_model,
+        "lf_extent_retired": lf_retired,
         "independent_order_verifier_risk": verifier_risk,
-        "page_cache_backed_scratch_note": "page-cache-backed MAP_SHARED/read scratch extents are charged in the scratch ledger (S3 240.62 GB peak, S4 209.40 GB), not the RSS dial; RSS credits are <=32 GiB per stage; the LF walk is the only random-access pass over a page-cache-backed extent and its residency must be monitored.",
+        "page_cache_backed_scratch_note": "page-cache-backed MAP_SHARED/read scratch extents are charged in the scratch ledger (S3 240.62 GB peak, S4 209.40 GB), not the RSS dial; RSS credits are <=32 GiB per stage; no random LF walk or LF extent is used by the product build.",
     }
 
 
@@ -1829,8 +1788,8 @@ def build_design_confirmation(proj: dict, ledger: dict, guard: dict, calib: dict
             "required_free_bytes": s0["required_free_bytes"],
             "projected_wall_s_8_workers": ledger["wall_model"]["projected_wall_8_workers_s"],
             "measured_a10_linear_wall_s": ledger["wall_model"]["measured_a10_linear_projection"]["linear_wall_s"],
-            "lf_extent_bytes": ledger["lf_walk_io_page_cache_risk"]["lf_extent_bytes_100gb"],
-            "lf_walk_risk": "random single-cycle walk over page-cache-backed 5 B/row LF extent; 150 ns/sym warm model; >~0.33% step page-miss fraction breaches wall cap; host page cache must retain it; no mlock; charged in S4 ledger not RSS",
+            "lf_extent_bytes": ledger["lf_extent_retired"]["lf_extent_bytes_100gb"],
+            "lf_walk_risk": "retired: no build-time LF extent or single-cycle LF walk; the decoded BWT is verified by one sequential SHA-256 pass against the S3 bwt_sha256",
             "independent_order_verifier_risk": ledger["independent_order_verifier_risk"],
             "stage_credits": ledger["stage_credits"],
             "fail_closed": "charged budget before any O(N) allocation; named refusals with numbers; statvfs free-space governor; wall-budget refusal",
@@ -1866,7 +1825,7 @@ def build_design_confirmation(proj: dict, ledger: dict, guard: dict, calib: dict
 def build_commands_and_abort_rules(proj: dict, ledger: dict, assets: dict, patterns: dict,
                                    calib: dict) -> dict:
     s0 = ledger["s0_charged_ledger_product_projected_mk"]
-    lf = ledger["lf_walk_io_page_cache_risk"]
+    lf = ledger["lf_extent_retired"]
     nvme2 = assets["statvfs"].get("/mnt/nvme2n1", {})
     nvme1 = assets["statvfs"].get("/mnt/nvme1n1", {})
     tmpfs = assets["statvfs"].get("/tmp", {})
@@ -1970,7 +1929,7 @@ def build_commands_and_abort_rules(proj: dict, ledger: dict, assets: dict, patte
                 "s2_parse_scratch": "occ_ends(8(m+1)) + naming(40m) + parse_transient(64+8m) + typemeta(64+k*(colw(m)+colw(n))) + tail_scratch_ceiling(24,000,000,000)",
                 "s3": "q_col + l1_columns + wcap(32+N) + runs_or_bwt(64+4N) + samples(8*ceil(N/64)) + perm_bitmap(32+ceil(N/8)) + docs",
                 "s3_l1_columns": "parse_col(64+m*colw(k-1)) + typemeta(64+k*(colw(m)+colw(n))) + inverse(64+m*colw(m))",
-                "s4": "max(lf_phase, wavelet_phase); lf_phase = lf_record(32+5N) + wavelet_member(168+17*(ceil(N/8)+8*ceil(N/512))) + samples + docs; wavelet_phase = 2*s_tape + wavelet_member + samples + docs",
+                "s4": "wavelet_phase = 2*s_tape + wavelet_member(168+17*(ceil(N/8)+8*ceil(N/512))) + samples + docs (no LF extent)",
                 "s5": "wavelet_member + c_member(24+8*100280) + docs + docs + samples + partial_output(ceil(N*25369/10000)) + 8192",
             },
             "stage_refusal_names": {
@@ -2051,14 +2010,10 @@ def build_commands_and_abort_rules(proj: dict, ledger: dict, assets: dict, patte
             "100gb_oracle_projected_wall_s": calib.get("projected_100gb_wall_s"),
             "not_run_in_w127": True,
         },
-        "lf_walk_io_page_cache_summary": {
+        "lf_extent_retired_summary": {
             "lf_extent_bytes_100gb": lf["lf_extent_bytes_100gb"],
-            "lf_pages_4k": lf["lf_extent_pages_4k"],
-            "warm_model_s": lf["lf_walk_warm_model_s_100gb"],
-            "cold_first_touch_s": lf["cold_first_touch_all_pages_s"],
-            "one_percent_step_miss_s": lf["one_percent_step_miss_s"],
-            "worst_case_s": lf["worst_case_every_step_miss_s"],
-            "max_miss_fraction_for_wall_cap": lf["max_miss_fraction_for_wall_cap_model_wall"],
+            "lf_extent_formula": lf["lf_extent_formula"],
+            "s4_peak_formula": lf["s4_peak_formula"],
         },
     }
 
@@ -2464,7 +2419,7 @@ def main() -> int:
             "placement_ok": placement["ok"],
             "no_tmp_scratch": True,
         },
-        "lf_walk_io_page_cache_risk": ledger["lf_walk_io_page_cache_risk"],
+        "lf_extent_retired": ledger["lf_extent_retired"],
         "independent_order_verifier_risk": ledger["independent_order_verifier_risk"],
         "remaining_failclosed_gaps": [
             "actual 100GB build remains unauthorized; requires acceptance of this preflight/oracle plan + separate operator go-ahead",
@@ -2539,7 +2494,7 @@ def main() -> int:
             "required_free_bytes": s0["required_free_bytes"],
             "placement": placement,
         },
-        "lf_walk_io_page_cache_risk_ok": ledger["lf_walk_io_page_cache_risk"]["lf_extent_bytes_100gb"] > 0,
+        "lf_extent_retired_ok": ledger["lf_extent_retired"]["lf_extent_bytes_100gb"] == 0,
         "independent_order_verifier_risk": ledger["independent_order_verifier_risk"],
         "fail_closed_ok": fail_closed_ok,
         "unit_tests": cargo_test,
@@ -2760,7 +2715,7 @@ def write_readme(out_dir, checks, proj, ledger, calib, assets, placement, patter
                  one_global, w126_ref) -> None:
     s0 = ledger["s0_charged_ledger_product_projected_mk"]
     wm = ledger["wall_model"]
-    lf = ledger["lf_walk_io_page_cache_risk"]
+    lf = ledger["lf_extent_retired"]
     a3 = calib["runs"].get("a3", {}).get("checks", {})
     a10 = calib["runs"].get("a10", {}).get("checks", {})
     d = assets["checks"]
@@ -2825,7 +2780,7 @@ Source-exact `xsa/src/bounded.rs charge_stage_ledger` at the projected N/D/m/k (
 | S1 | s_tape(32+3N)+q_col(64+4N)+docs(32+16D) | {s0['s1']:,} | {s0['s1']/1e9:.2f} | 0.673× |
 | S2 | q_col + parse_scratch + higher_levels + 16m | {s0['s2']:,} | {s0['s2']/1e9:.2f} | 0.805× |
 | **S3** | q_col + l1 + wcap(32+N) + runs(64+4N) + samples + perm_bitmap(32+ceil(N/8)) + docs | **{s0['s3']:,}** | **{s0['s3']/1e9:.2f}** | **{s0['cap_ratio']:.4f}×** |
-| S4 | max(lf_phase 32+5N + wavelet + samples + docs, wavelet_phase 2×3N + wavelet + samples + docs) | {s0['s4']:,} | {s0['s4']/1e9:.2f} | 0.818× |
+| S4 | wavelet_phase 2×3N + wavelet + samples + docs (no LF extent) | {s0['s4']:,} | {s0['s4']/1e9:.2f} | 0.818× |
 | S5 | wavelet + c_member + docs×2 + samples + partial output + 8192 | {s0['s5']:,} | {s0['s5']/1e9:.2f} | 0.487× |
 
 - **Peak stage S3 = {s0['peak']:,} B ({s0['peak']/1e9:.2f} GB), ratio {s0['cap_ratio']}× cap, headroom {s0['headroom_bytes']:,} B** (15.38 GB).
@@ -2846,14 +2801,12 @@ Source-exact `xsa/src/bounded.rs charge_stage_ledger` at the projected N/D/m/k (
 - **Measured A10 linear basis** (W126 single direct mode-2: wall {A10['wall_s']} s at 16 threads, tokenize {A10['tokenize_ms']/1000:.0f} s sequential):
   100GB linear projection **{wm['measured_a10_linear_projection']['linear_wall_s']:,} s** (ratio {wm['measured_linear_cap_ratio']}×, headroom {wm['measured_linear_headroom_s']:,} s).
   Both bases are under the 86,400 s cap; the measured linear basis is the conservative one; shared-host load must be recorded and wall re-measured on the actual 100GB gate host.
-- **LF-walk IO/page-cache risk** (`memory_wall_ledger.json:lf_walk_io_page_cache_risk`):
-  LF extent = 32 + 5N = **{lf['lf_extent_bytes_100gb']:,} B** (122.80 GB; {lf['lf_extent_pages_4k']:,} 4KiB pages; A10 measured 12.28 GB);
-  page-cache-backed scratch charged in S4 ledger (lf_phase {s0['components']['lf_phase']:,} B; S4 peak {s0['s4']:,} B), **not** in the 16 GiB S4 RSS credit.
-  Warm model ({lf['lf_walk_model_constant_ns_per_symbol_x1000']} ns/sym) = **{lf['lf_walk_warm_model_s_100gb']:,} s**.
-  MACHINE_LAW random 4KiB page miss = 0.6 ms: cold first-touch of all pages {lf['cold_first_touch_all_pages_s']:,} s; 1% step misses **{lf['one_percent_step_miss_s']:,} s** (> cap);
-  worst case every step misses {lf['worst_case_every_step_miss_s']:,} s (infeasible).
-  Max step page-miss fraction for the wall cap: **{lf['max_miss_fraction_for_wall_cap_model_wall']:.3%}** (S0 model) / **{lf['max_miss_fraction_for_wall_cap_measured_linear']:.3%}** (measured linear wall);
-  the extent must stay page-cache resident (host {lf['page_cache_context']['host_memtotal_gib']} GiB RAM / {lf['page_cache_context']['host_cached_gib']} GiB cached; LF is {lf['page_cache_context']['lf_extent_fraction_of_memtotal']:.1%} of RAM); no mlock.
+- **Build-time LF extent retired** (`memory_wall_ledger.json:lf_extent_retired`):
+  the 5 B/row LF extent and single-cycle LF walk are removed from the product
+  build; LF extent = **{lf['lf_extent_bytes_100gb']:,} B**. The S4 ledger peak is
+  the wavelet ping-pong phase ({lf['s4_peak_formula']}; S4 peak {s0['s4']:,} B),
+  and the decoded BWT is verified by one sequential SHA-256 pass against the
+  S3 `bwt_sha256`, not by a random LF walk.
 - **Independent order verifier risk:** the W119/W122/W126 independent verifier is linear-RSS (A10 44.75 GB); 100GB linear projection **{ledger['independent_order_verifier_risk']['linear_100gb_projection_bytes']:,} B > 256 GiB cap**;
   the future 100GB gate needs a streaming/bounded verifier or explicit operator-approved allowance (recorded, not silently skipped).
 

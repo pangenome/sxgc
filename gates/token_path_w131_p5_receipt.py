@@ -386,7 +386,7 @@ def build_cross_scale(baseline: dict, records: dict) -> dict:
         attr = rec["product_stage_attribution"]
         phases = rec["sampler"]["phase_wall_sampled"]
         s4_parts = {}
-        for k in ("S4_wavelet", "S4_inverse", "S4_lf_build", "S4_lf_walk"):
+        for k in ("S4_wavelet", "S4_inverse"):
             if k in phases:
                 s4_parts[k] = phases[k]["wall_s"]
         s3_parts = {}
@@ -518,7 +518,6 @@ def main() -> int:
         "s4_single_core_observed": (
             records["build_100m_j16"]["sampler"]["phase_wall_sampled"]["S4_wavelet"]["occupancy_cores"] < 1.1
             and records["build_100m_j16"]["sampler"]["phase_wall_sampled"]["S4_inverse"]["occupancy_cores"] < 1.1
-            and records["build_100m_j16"]["sampler"]["phase_wall_sampled"]["S4_lf_walk"]["occupancy_cores"] < 1.1
         ),
         "s3_rayon_pool_uncapped_by_j_observed": (
             records["build_100m_j1"]["sampler"]["peaks"]["threads_max"] > 8

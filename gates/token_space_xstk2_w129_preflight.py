@@ -1591,8 +1591,8 @@ def design_confirmation_w129(proj: dict, ledger: dict, guard: dict, calib: dict,
             "required_free_bytes": s0["required_free_bytes"],
             "projected_wall_s_8_workers": ledger["wall_model"]["projected_wall_8_workers_s"],
             "measured_a10_linear_wall_s": ledger["wall_model"]["measured_a10_linear_projection"]["linear_wall_s"],
-            "lf_extent_bytes": ledger["lf_walk_io_page_cache_risk"]["lf_extent_bytes_100gb"],
-            "lf_walk_risk": "random single-cycle walk over page-cache-backed 5 B/row LF extent; 150 ns/sym warm model; >~0.33% step page-miss fraction breaches wall cap; host page cache must retain it; no mlock; charged in S4 ledger not RSS",
+            "lf_extent_bytes": ledger["lf_extent_retired"]["lf_extent_bytes_100gb"],
+            "lf_walk_risk": "retired: no build-time LF extent or single-cycle LF walk; the decoded BWT is verified by one sequential SHA-256 pass against the S3 bwt_sha256",
             "verifier_profile_100gb": vp,
             "stage_credits": ledger["stage_credits"],
             "fail_closed": "charged budget before any O(N) allocation; named refusals with numbers; statvfs free-space governor; wall-budget refusal; verifier charged-credit refusal",
@@ -1715,10 +1715,9 @@ per-stage credits <= 32 GiB (projected tree RSS 34 GiB);
 S0 wall model 8 workers {ledger['wall_model']['projected_wall_8_workers_s']:,} s /
 16 workers {ledger['wall_model']['projected_wall_16_workers_s']:,} s, measured
 A10 linear {ledger['wall_model']['measured_a10_linear_projection']['linear_wall_s']:,} s
-(all <= 86,400 s); LF extent
-{ledger['lf_walk_io_page_cache_risk']['lf_extent_bytes_100gb']:,} B with the
-step page-miss risk (>~0.33% model / ~0.18% measured-linear breaches the wall
-cap).
+(all <= 86,400 s); build-time LF extent/walk retired
+({ledger['lf_extent_retired']['lf_extent_bytes_100gb']:,} B; S4 peak is the
+wavelet ping-pong phase).
 
 ## 3. Disk / free-space formulas, placement, cleanup (no `/tmp`)
 
@@ -2007,7 +2006,7 @@ def main() -> int:
             "wall_8_workers_s": ledger["wall_model"]["projected_wall_8_workers_s"],
             "wall_16_workers_s": ledger["wall_model"]["projected_wall_16_workers_s"],
             "measured_a10_linear_wall_s": ledger["wall_model"]["measured_a10_linear_projection"]["linear_wall_s"],
-            "lf_extent_bytes": ledger["lf_walk_io_page_cache_risk"]["lf_extent_bytes_100gb"],
+            "lf_extent_bytes": ledger["lf_extent_retired"]["lf_extent_bytes_100gb"],
         },
         "accepted_w127": {
             "peak": w127_s0["peak"], "peak_stage": w127_s0["peak_stage"],
@@ -2038,7 +2037,7 @@ def main() -> int:
             "output_projection_bytes": s0["output_projection_bytes"] == w127_s0["output_projection_bytes"],
             "required_free_bytes": s0["required_free_bytes"] == w127_s0["required_free_bytes"],
         },
-        "lf_walk_io_page_cache_risk": ledger["lf_walk_io_page_cache_risk"],
+        "lf_extent_retired": ledger["lf_extent_retired"],
         "verifier_blocker_resolved": {
             "w127_blocker": ledger["independent_order_verifier_risk"],
             "w128_bounded_verifier_projection_gib": verifier["projection_100gb_from_accepted_ledger"]["process_rss_gib"],

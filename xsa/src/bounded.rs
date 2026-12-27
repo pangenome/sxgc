@@ -72,10 +72,9 @@ pub const WALL_PFP_US_PER_SYM_X1000: u64 = 554;
 /// (measured A10 streaming throughput priced conservatively at 400 ns/sym).
 pub const WALL_EXPANSION_US_PER_SYM_X1000: u64 = 158;
 pub const WALL_EXPANSION_PASS_US_PER_SYM_X1000: u64 = 242;
-/// W126 streaming S4: streaming single-cycle LF walk over the exteral LF
-/// permutation extent (page-cache-backed scratch) plus the streamed wavelet.
+/// W126 streaming S4: streamed wavelet build and inverse decode verification on
+/// the bounded worker dial (no LF permutation extent).
 pub const WALL_VERIFY_US_PER_SYM_X1000: u64 = 289;
-pub const WALL_LF_WALK_US_PER_SYM_X1000: u64 = 150;
 pub const WALL_WAVELET_US_PER_SYM_X1000: u64 = 69;
 pub const WALL_PACK_US_PER_SYM_X1000: u64 = 10;
 
@@ -197,17 +196,15 @@ pub fn charge_stage_ledger(n: u64, d: u64, m: u64, k: u64, sigma: u64) -> StageL
         add(add(add(add(q_col, l1_columns), wcap), runs_or_bwt), samples),
         add(perm_bitmap, docs),
     );
-    // W126 streaming S4: the LF permutation extent (5 B/symbol packed `lf`;
-    // the symbol is recovered from the C table at walk time) lives alongside
-    // the streamed wavelet member and samples; the wavelet ping-pong BWT files
-    // (2 x 3 B/symbol) dominate the stage (no whole-N in-RAM arrays).
-    let lf_record = add(32, mul(n, 5));
-    let lf_phase = add(add(lf_record, wavelet_member), add(samples, docs));
+    // W126 streaming S4: the streamed wavelet member lives beside the
+    // ping-pong BWT files (2 x 3 B/symbol) and samples; the decoded BWT is
+    // verified by one sequential digest pass, so no LF permutation extent is
+    // charged (no whole-N in-RAM arrays).
     let wavelet_phase = add(
         add(add(mul(2, s_tape), wavelet_member), samples),
         docs,
     );
-    let s4 = lf_phase.max(wavelet_phase);
+    let s4 = wavelet_phase;
     // W126 streaming S5: no whole-container Vec and no whole wavelet member
     // copy; the partial output is written incrementally beside the wavelet
     // member and the small/streamed members.
@@ -243,7 +240,6 @@ pub fn projected_wall_s(n: u64, workers: u64) -> u64 {
         + WALL_EXPANSION_US_PER_SYM_X1000
         + WALL_EXPANSION_PASS_US_PER_SYM_X1000
         + WALL_VERIFY_US_PER_SYM_X1000
-        + WALL_LF_WALK_US_PER_SYM_X1000
         + WALL_WAVELET_US_PER_SYM_X1000
         + WALL_PACK_US_PER_SYM_X1000;
     // n * per_sym_x1000 (ns) / 1e9 seconds
@@ -996,9 +992,9 @@ mod tests {
         let out = projected_output_bytes(GB100_N);
         assert!(out > 62_000_000_000 && out < 63_000_000_000, "out={out}");
         assert!(out <= XSTK2_OUTPUT_CAP_BYTES);
-        // W126 streaming S4 stays within the 256 GB scratch cap: the external
-        // LF permutation extent 7N + streamed wavelet member + samples + docs
-        // is ~233.9 GB at the projected 100 GB tape.
+        // W126 streaming S4 stays within the 256 GB scratch cap: the wavelet
+        // ping-pong phase (2 x 3N + streamed wavelet member + samples + docs)
+        // is ~209.4 GB at the projected 100 GB tape and there is no LF extent.
         let s4 = ledger.s4;
         assert!(s4 < 215_000_000_000, "s4={s4}");
         assert!(s4 >= 205_000_000_000, "s4={s4}");
@@ -1011,6 +1007,22 @@ mod tests {
         let free = check_charged_budgets(GB100_N, GB100_D, GB100_M, GB100_K, 100_280, 8, Some(4_800_000_000_000)).unwrap();
         assert!(free.s0_gate);
         assert!(free.projected_wall_s <= WALL_CAP_S, "wall {}", free.projected_wall_s);
+    }
+
+    #[test]
+    fn s4_ledger_has_no_lf_extent_and_equals_the_wavelet_phase() {
+        let led = charge_stage_ledger(GB100_N, GB100_D, GB100_M, GB100_K, 100_280);
+        let s_tape = 32 + 3 * GB100_N;
+        let nbytes = GB100_N.div_ceil(8);
+        let nblocks = GB100_N.div_ceil(512);
+        let wavelet_member = 168 + 17 * (nbytes + nblocks * 8);
+        let samples = GB100_N.div_ceil(64) * 8;
+        let docs = 32 + 16 * GB100_D;
+        let wavelet_phase = 2 * s_tape + wavelet_member + samples + docs;
+        // The retired 5 B/row LF extent (32 + 5N) is no longer charged; the
+        // S4 peak is exactly the wavelet ping-pong phase.
+        assert_eq!(led.s4, wavelet_phase);
+        assert_eq!(led.s4, 209_400_407_197);
     }
 
     #[test]

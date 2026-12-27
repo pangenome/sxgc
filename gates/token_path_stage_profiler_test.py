@@ -87,11 +87,13 @@ class StageProfilerTest(unittest.TestCase):
         self.assertEqual(
             tpp.classify_build_phase({"plan_seen": True},
                                      {"bwt_decoded_exists": True}, build_state),
-            "S4_lf_build")
+            "S4_inverse")
         self.assertEqual(
             tpp.classify_build_phase({"plan_seen": True},
                                      {"bwt_decoded_exists": True}, empty),
-            "S4_lf_walk")
+            "S4_inverse")
+        self.assertNotIn("S4_lf_build", tpp.PHASE_ORDER)
+        self.assertNotIn("S4_lf_walk", tpp.PHASE_ORDER)
         self.assertEqual(
             tpp.classify_build_phase({"plan_seen": True},
                                      {"partial_exists": True}, empty),
