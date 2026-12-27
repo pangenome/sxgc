@@ -1,0 +1,36 @@
+{
+  "baseline_exception_verification": {
+    "baseline_class_iii": 560,
+    "exact_pre_existing_baseline_matches": 370,
+    "new_token_xstk2_module_class_iii": 0,
+    "raw_class_iii": 370,
+    "raw_report_preserved_unchanged": true,
+    "unmatched_new_or_changed_class_iii": 0
+  },
+  "effective_forbidden": 0,
+  "notes": [
+    "Raw guard report preserved; narrow W104 baseline exception only."
+  ],
+  "operator_approval": {
+    "approved": true,
+    "path": "gates/receipts/architecture-b/token-space-index/w104_guard_baseline_exception_approval.json",
+    "scope": "narrow_w104_a3_baseline_exception_no_blanket_waiver",
+    "sha256": "1ea28727cb0e8d0cea9bb9dd5d299288b8d9bb1318154e0c7cd5d440874138a4"
+  },
+  "raw_guard_report": {
+    "by_class": {
+      "i": 134,
+      "ii": 146,
+      "iii": 370,
+      "unregistered": 0
+    },
+    "hits_total": 650,
+    "path": "gates/receipts/architecture-b/token-space-index/1tb-wave4-integration/guard_report_raw.json",
+    "raw_forbidden": 370,
+    "scanned_files": 193,
+    "sha256": "f70e60d261e4a2db8d3cb176c874b95e4d1b095830e9f10ec5e21e33fc1d24ac",
+    "unregistered": 0
+  },
+  "schema": "sxgc-1tb-wave4-guard-check-v1",
+  "status": "PASS_UNDER_OPERATOR_APPROVED_NARROW_W104_BASELINE_EXCEPTION"
+}

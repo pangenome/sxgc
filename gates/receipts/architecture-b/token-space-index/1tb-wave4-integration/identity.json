@@ -1,0 +1,87 @@
+{
+  "accounting": {
+    "s3_100gb_ledger_bytes": 246970668773,
+    "s3_100gb_resident_bytes": 29539068982,
+    "s3_1tb_reference_ledger_bytes": 2484590573657,
+    "s3_1tb_required_free_bytes": 3417063220444,
+    "s3_1tb_resident_bytes": 176381236055,
+    "s3_1tb_resident_gib": 164.26782687660307,
+    "s3_ledger_formula": "64 + 5*n + 8*m route/sym_prev phase"
+  },
+  "integrated_commits": {
+    "W4_B_plus_C": {
+      "changed_files": [
+        "xsa/src/symbol_expansion.rs",
+        "xsa/src/bounded.rs",
+        "gates/xstk2_1tb_cgroup_runner.py",
+        "docs/1tb-cap-profile.md"
+      ],
+      "main_commit": "bd69ccb077bc9ef16cdc0a9173bc12a20d361dbf",
+      "summary": "sweep-captured sym_prev for succ-resolved Eof/Emit leaves (zero Q in those leaf paths), single-pass route partition/root fast path/bulk emit, route-stats accounting and profile/runner/docs reconciliation",
+      "worker_commit": "6056776d8683a3118b9997ec19c67f6d840911a9"
+    }
+  },
+  "lane": "1TB-wave4-integration",
+  "main_base_commit": "0718f83c27eca0e5c6d7906ba7fff9bbef997c85",
+  "release_binary": {
+    "built_from_clean_head": "bd69ccb077bc9ef16cdc0a9173bc12a20d361dbf",
+    "manifest_compiled_artifact_sha256": "e228fcab41937a2e125488edbb6bac4d66abca8853a2fec0f80f1ec9aff2313d",
+    "manifest_source_git_commit": "bd69ccb077bc9ef16cdc0a9173bc12a20d361dbf",
+    "path": "xsa/target/release/xsa",
+    "sha256": "e228fcab41937a2e125488edbb6bac4d66abca8853a2fec0f80f1ec9aff2313d"
+  },
+  "residual_page_touch_model_1tb": {
+    "deep_sweep_blocker": "2.58M groups at depth3 on 100MB -> ~1e10-1e11 groups at 1TB; per-parent descriptors/heap cannot hold; flat residue needs dense group-id renumbering/external sort over ~1e11 keys and ledger re-derivation",
+    "eof_emit_leaves": "zero random Q for sym_prev; Eof-run sweeps use ascending QCursor",
+    "normal_leaf_window_gather": "~0.95-1.0 x N 4 KiB Q page fetches (~0.9-1.0 PB read volume) remains the dominant random I/O",
+    "normal_singleton_sym_prev": "~4.5% x N x 1 page (~44 TB) via capture_sym_prev"
+  },
+  "schema": "sxgc-1tb-wave4-integration-identity-v1",
+  "scope_notes": [
+    "Approved B+C scope only; full deep-sweep/fused Normal-leaf refinement not implemented.",
+    "No A10/10GB build, 1TB build/verify/query, or cap-profile/verifier acceptance decision.",
+    "Default A10/100GB caps unchanged; 1TB profile ledger/docs/runner reconciled.",
+    "Verifier order-lite decision D1-D6 remains outstanding; no operator/Emender acceptance claimed."
+  ],
+  "timestamp_utc": "2026-12-27T16:36:15Z",
+  "validation": {
+    "a3_gate": {
+      "gate_pass_mechanical": true,
+      "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca"
+    },
+    "cargo_test_release_bin_xsa": {
+      "pre_existing_failures": [
+        "build_pfp::forward::tests::forward_dense_starts_giant_and_end",
+        "chain::tests::finish_as_gb_parses_and_defaults",
+        "chain::tests::skip_fit_check_is_the_flag_and_allow_infeasible_is_a_silent_alias",
+        "chain::tests::wit_ram_over_the_memory_cap_is_refused",
+        "qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2"
+      ],
+      "result": "210 passed; 5 failed (all pre-existing baseline); 2 ignored"
+    },
+    "guard": {
+      "effective_forbidden": 0,
+      "new_token_xstk2_module_class_iii": 0,
+      "raw_forbidden": 370,
+      "unmatched": 0,
+      "unregistered": 0
+    },
+    "python_tests": {
+      "gates/xstk2_1tb_cgroup_runner.py --mode self-test": "PASS",
+      "xsa/tests/consult_token.py": "PASS",
+      "xsa/tests/consult_token_summary.py": "PASS",
+      "xsa/tests/pfp_lift.py": "PASS",
+      "xsa/tests/token_prefix_limit.py": "PASS"
+    },
+    "token_100mb": {
+      "loadavg": "296.38,233.64,204.40",
+      "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+      "note": "load-dominated; route-sweep overhead vs wave-2 not cleanly pinned",
+      "out_bytes": 62395272,
+      "peak_rss_kb": 2756148,
+      "s4_lf_ms": 0.0,
+      "threads": 16,
+      "wall_s": 19.619
+    }
+  }
+}
