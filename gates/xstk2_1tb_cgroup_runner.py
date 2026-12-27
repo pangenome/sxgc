@@ -189,7 +189,8 @@ def charge_stage_ledger(n: int, d: int, m: int, k: int, sigma: int) -> dict:
     )
     s1 = s_tape + q_col + docs
     s2 = q_col + parse_scratch + higher_levels + lift_postings
-    route_phase = 64 + 5 * n
+    # W4 carried sym_prev phase: 8*m bytes (Eof/Emit leaves carry Q[p-1]).
+    route_phase = 64 + 5 * n + 8 * m
     perm_bitmap = 32 + ceil_div(n, 8)
     s3 = q_col + l1_columns + route_phase + samples + perm_bitmap + docs
     s4 = 2 * s_tape + wavelet_member + samples + docs
@@ -844,10 +845,10 @@ def run_self_test() -> dict:
         assert pre["cap_profile"]["name"] == PROFILE_NAME
         assert pre["attempt_cgroup"]["memory_max_bytes"] == 549_755_813_888
         assert proj["output_bytes"] == 621_830_535_837
-        assert proj["scratch_peak_bytes"] == 2_421_190_229_657
+        assert proj["scratch_peak_bytes"] == 2_484_590_573_657
         assert proj["wall_s"] == 347_573
-        assert proj["formula_required_free_bytes"] == 3_347_322_842_044
-        assert proj["required_free_bytes"] == 3_347_322_842_044
+        assert proj["formula_required_free_bytes"] == 3_417_063_220_444
+        assert proj["required_free_bytes"] == 3_417_063_220_444
         assert pre["admission"]["ok"] is True
         probe = run_cgroup_probe()
         assert probe["schema"] == PROBE_SCHEMA and probe["ok"] is True

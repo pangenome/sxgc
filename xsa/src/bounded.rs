@@ -442,7 +442,14 @@ pub fn charge_stage_ledger(n: u64, d: u64, m: u64, k: u64, sigma: u64) -> StageL
     // radix partition buffers and node descriptors are anonymous resident
     // memory charged in S3's `s3_resident_bytes` credit, not in this
     // scratch-extent ledger.
-    let route_phase = 64 + mul(n, 5);
+    // W4 carried `sym_prev` phase: succ-resolved children (`Eof`/`Emit`)
+    // capture `Q[p-1]` once in the p-ordered sweep and carry it as a u32 in
+    // the parent route record and child leaf segment (one position per
+    // occurrence can exit a Normal stage-0 run into an Eof bucket at a given
+    // depth, so the live carry is bounded by `8*m` bytes per layer); `Normal`
+    // leaves keep pre-gathering their window (including `sym_prev`) from the
+    // bounded Q source.  Default caps are unchanged and still fail closed.
+    let route_phase = 64 + mul(n, 5) + mul(m, 8);
     let perm_bitmap = add(32, n.div_ceil(8));
     let s3 = add(
         add(add(add(add(q_col, l1_columns), route_phase), samples), perm_bitmap),
@@ -1339,9 +1346,9 @@ mod tests {
         let out = projected_output_bytes(n);
         let ledger = charge_stage_ledger(n, d, m, k, 100_280);
         assert_eq!(out, 621_830_535_837);
-        assert_eq!(ledger.peak, 2_421_190_229_657);
+        assert_eq!(ledger.peak, 2_484_590_573_657);
         assert_eq!(ledger.peak_stage(), "S3");
-        assert_eq!(required_free_bytes(ledger.peak, out), 3_347_322_842_044);
+        assert_eq!(required_free_bytes(ledger.peak, out), 3_417_063_220_444);
         let wall = projected_wall_s(n, 16);
         assert_eq!(wall, 347_573);
         // Default profile remains fail-closed at 1 TB (output cap first).
@@ -1366,7 +1373,7 @@ mod tests {
         assert_eq!(ok.ledger.peak, ledger.peak);
         assert_eq!(ok.projected_tree_rss_bytes, 256 * 1024 * 1024 * 1024 + PARENT_OVERHEAD_BYTES);
         assert_eq!(ok.projected_wall_s, wall);
-        assert_eq!(ok.free_bytes_required, 3_347_322_842_044);
+        assert_eq!(ok.free_bytes_required, 3_417_063_220_444);
         assert!(ok.s0_gate);
         // One byte below the free-space formula refuses by name.
         let e = check_charged_budgets_for(
@@ -1377,7 +1384,7 @@ mod tests {
             k,
             100_280,
             16,
-            Some(3_347_322_842_043),
+            Some(3_417_063_220_443),
         )
         .unwrap_err()
         .to_string();
@@ -1436,10 +1443,11 @@ mod tests {
         let s4 = ledger.s4;
         assert!(s4 < 215_000_000_000, "s4={s4}");
         assert!(s4 >= 205_000_000_000, "s4={s4}");
-        // S3 (Q column + L1 + 5N position/route/BWT phase + samples + bitmap +
-        // docs) stays under the 256 GB cap at ~240 GB and is the stage peak.
+        // S3 (Q column + L1 + 5N position/route/BWT phase + 8m carried
+        // sym_prev + samples + bitmap + docs) stays under the 256 GB cap at
+        // ~247 GB and is the stage peak.
         let s3 = ledger.s3;
-        assert!(s3 < 246_000_000_000, "s3={s3}");
+        assert!(s3 < 248_000_000_000, "s3={s3}");
         assert!(s3 >= 236_000_000_000, "s3={s3}");
         assert_eq!(ledger.peak_stage(), "S3");
         let free = check_charged_budgets(GB100_N, GB100_D, GB100_M, GB100_K, 100_280, 8, Some(4_800_000_000_000)).unwrap();
@@ -1477,7 +1485,7 @@ mod tests {
         let typemeta = 64 + k * (5 + 5);
         let inverse = 64 + m * 5;
         let l1_columns = parse_col + typemeta + inverse;
-        let route_phase = 64 + n * 5;
+        let route_phase = 64 + n * 5 + m * 8;
         let samples = n.div_ceil(64) * 8;
         let perm_bitmap = 32 + n.div_ceil(8);
         let docs = 32 + d * 16;

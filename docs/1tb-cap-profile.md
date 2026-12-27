@@ -82,7 +82,7 @@ Reference geometry for the unit tests and preflight self-test:
 | Output projection | `ceil(N * 25,369 / 10,000)` | 621,830,535,837 B | <= 700,000,000,000 B |
 | S1 ledger | `32+3N + 64+4N + 32+16D` | 1,718,379,450,938 B | |
 | S2 ledger | Q + parse scratch + higher levels + lift | 1,874,068,831,468 B | |
-| **S3 ledger (peak)** | Q + L1 + 5N route/segment phase + samples + bitmap + docs | **2,421,190,229,657 B** | <= 2,800,000,000,000 B |
+| **S3 ledger (peak)** | Q + L1 + 5N route/segment phase + 8m carried `sym_prev` + samples + bitmap + docs | **2,484,590,573,657 B** | <= 2,800,000,000,000 B |
 | S4 ledger | `2*(32+3N) + wavelet + samples + docs` | 2,089,880,852,791 B | |
 | S5 ledger | wavelet + C + 2 docs + samples + partial + 8192 | 1,243,605,400,552 B | |
 | Projected tree RSS | max stage credit + 2 GiB parent overhead | 277,025,390,592 B (258 GiB) | <= 549,755,813,888 B |
@@ -92,15 +92,20 @@ Reference geometry for the unit tests and preflight self-test:
 
 For the scout projection `N = 245,100,000,000`, `docs = 161,200,000`,
 `m = 7,925,000,000`, `k = 7,205,000,000`, the same formulas give output
-621,794,190,000 B, S3 ledger 2,421,054,200,416 B, and required free
-3,347,133,229,458 B (the profile floor). After the W3 p-ordered sweep moved
-the S3 ledger to the 5 B/symbol route phase (wcap removed), the reference
-formula values are 2,421,190,229,657 B and 3,347,322,842,044 B; admission uses
+621,794,190,000 B, S3 ledger 2,484,454,200,416 B, and required free
+3,416,873,229,458 B. After the W3 p-ordered sweep moved
+the S3 ledger to the 5 B/symbol route phase (wcap removed), and the W4
+succ-resolved `sym_prev` carry adds `8*m` B (one position per occurrence can
+exit a Normal stage-0 run into an Eof bucket at a given depth; the u32 is
+carried in the parent route record and the child leaf segment), the reference
+formula values are 2,484,590,573,657 B and 3,417,063,220,444 B; admission uses
 `max(formula, floor)`, so the formula is binding. The admission always computes the
 formula from the actual supplied geometry; the floor is a minimum only.
 
 `charge_stage_ledger` S3 now includes the W3 5 B/symbol route phase (the former
-`wcap` term is gone), reconciled during parent integration of the S3 lane.
+`wcap` term is gone) plus the W4 `8*m` `sym_prev` carry, reconciled during the
+W4 S3 leaf lane. Default caps (80 GB output / 256 GB ledger / 32 GiB S3 credit)
+are unchanged and still fail closed.
 
 ## 4. Admission and refusal order (fail closed before allocation)
 
