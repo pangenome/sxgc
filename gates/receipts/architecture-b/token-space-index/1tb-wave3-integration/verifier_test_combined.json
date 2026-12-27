@@ -1,0 +1,980 @@
+{
+  "schema": "sxgc-1tb-verifier-order-lite-tests-v1",
+  "ok": true,
+  "checks": {
+    "ok": true,
+    "compile": {
+      "ok": true,
+      "cmd": [
+        "g++",
+        "-O3",
+        "-std=c++20",
+        "-Wno-deprecated-declarations",
+        "/home/erikg/sxgc/gates/xstk2_global_verify_streaming_w128.cpp",
+        "-lcrypto",
+        "-pthread",
+        "-o",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128"
+      ],
+      "rc": 0,
+      "stderr": ""
+    },
+    "binary_present": {
+      "ok": true,
+      "path": "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128"
+    },
+    "orbit_selftest": {
+      "ok": true,
+      "output": {
+        "ok": true,
+        "orbit_cases": 6,
+        "orbit_passed": 6,
+        "orbit_mode_memory_bytes": 0,
+        "bitmap_mode_bytes_small_n17": 1,
+        "tiling_cases": 6,
+        "tiling_passed": 6,
+        "token_stream_digest_matches_reference": true,
+        "token_stream_sha256": "a5b153c15605d8b4a5fc5656bab8ad254204c0fffc0b9796a5095d4cc5cf9ba5"
+      },
+      "wall_s": 0.007
+    },
+    "blockcache_selftest": {
+      "ok": true,
+      "output": {
+        "ok": true,
+        "checks": 1616496,
+        "hits": 95532,
+        "misses": 1524852,
+        "widths_tested": "1..8",
+        "cache_blocks": 7
+      },
+      "wall_s": 1.574
+    },
+    "a3_assets": {
+      "ok": true,
+      "container": "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+      "container_sha256": "8f9c3279fe3e2d858c22933a9b3b835923cc803f0d83c9050f68dbdc4477c4e8",
+      "counts": "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+      "counts_sha256": "96af9eec4f83d3172164e00392888939921813e4eb4008f6a413a5ac149447ff",
+      "tier1_stream": "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin",
+      "tier1_stream_bytes": 1771388,
+      "oracle_meta": "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a3_meta.json",
+      "oracle_token_id_stream_sha256": "90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672",
+      "oracle_token_counts_sha256": "96af9eec4f83d3172164e00392888939921813e4eb4008f6a413a5ac149447ff",
+      "docs": 2209,
+      "tokens": 833594,
+      "counts_sha_matches_oracle": true
+    },
+    "a3_oracle_counts_sha": {
+      "ok": true,
+      "counts_sha": "96af9eec4f83d3172164e00392888939921813e4eb4008f6a413a5ac149447ff",
+      "oracle": "96af9eec4f83d3172164e00392888939921813e4eb4008f6a413a5ac149447ff"
+    },
+    "a3_full_old_fields_equal_accepted": {
+      "ok": true,
+      "diffs": [],
+      "fields_compared": [
+        "bwt_inversion_sequence_sha256",
+        "bwt_mismatches",
+        "bwt_symbols_checked",
+        "c_table",
+        "doc_count",
+        "docs_tables",
+        "input_mode_id",
+        "lf_single_cycle",
+        "lf_steps",
+        "logical_index_sha256",
+        "n",
+        "ok",
+        "order_certificate",
+        "policy_id",
+        "sa_samples",
+        "sample_order_certificate",
+        "token_count",
+        "wavelet"
+      ],
+      "bwt_inversion_exact_equal": true,
+      "lf_exact_equal": true,
+      "accepted_sha256": "1d7f11a26886574b81c610e3cf6d97c7b4b942d8ead7db304dbcecd6d1bc71c0"
+    },
+    "a3_full_tier1_and_oracle_binding": {
+      "ok": true,
+      "tier1_status": "matched",
+      "reconstructed_s_digest": "90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672",
+      "oracle_token_id_stream_sha256": "90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672",
+      "matches_oracle_token_stream": true
+    },
+    "a3_full_lf_orbit_check": {
+      "ok": true,
+      "lf": {
+        "single_cycle": true,
+        "steps": 835804
+      },
+      "lf_cycle_check": {
+        "mode": "orbit",
+        "visited_steps": 835804,
+        "closed_at_step_n": true,
+        "early_return": false,
+        "permutation_bitmap_bytes": 0
+      },
+      "permutation_bitmap_bytes": 0
+    },
+    "a3_full_scope_metadata": {
+      "ok": true,
+      "certificate_version": 2,
+      "certificate_scope": {
+        "scope": "full",
+        "default_scope": "full",
+        "full_w128_equivalent": true,
+        "retained_checks": [
+          "container_open_docs_c_wavelet",
+          "wavelet_inverse_decode_bwt",
+          "lf_build",
+          "lf_single_cycle_orbit",
+          "reconstructed_s_oracle_digest",
+          "sa_samples_all",
+          "sample_order_certificate"
+        ],
+        "skipped_checks": [],
+        "note": "full is the unchanged default; order-lite requires a supplied oracle binding"
+      },
+      "streaming_schema": "sxgc-w128-streaming-verifier-v2"
+    },
+    "skip_tier1_not_hardcoded_true": {
+      "ok": true,
+      "sequence_matches_tier1_stream": null,
+      "tier1_stream_comparison": {
+        "status": "skipped",
+        "symbols_checked": 835803,
+        "mismatches": 0
+      },
+      "matches_oracle_token_stream": true
+    },
+    "a3_order_lite_retained_field_parity": {
+      "ok": true,
+      "diffs": [],
+      "fields_compared": [
+        "bwt_sequence_sha256",
+        "bwt_symbols_checked",
+        "c_table",
+        "doc_count",
+        "docs_tables",
+        "input_mode_id",
+        "lf_single_cycle",
+        "lf_steps",
+        "logical_index_sha256",
+        "n",
+        "ok",
+        "policy_id",
+        "reconstructed_s_digest",
+        "sa_samples",
+        "sample_order_certificate",
+        "token_count",
+        "wavelet"
+      ]
+    },
+    "a3_order_lite_skips_8n_buckets_and_full_order": {
+      "ok": true,
+      "order_certificate": {
+        "mode": "skipped",
+        "scope": "order-lite",
+        "skipped": true,
+        "pairs_checked": 0,
+        "strictly_ordered": null,
+        "total_lcp_symbols": 0,
+        "max_lcp": 0,
+        "wall_s": 0,
+        "skip_reason": "certificate-scope=order-lite omits 8N rank buckets and the all-(N-1) adjacent-rank/LCP certificate"
+      },
+      "full_scratch_peak_bytes": 11701256,
+      "order_lite_scratch_peak_bytes": 5014824,
+      "expected_delta_8n": 6686432,
+      "scratch_delta": 6686432,
+      "rank_buckets": 0,
+      "accounted_peak_bytes": 33720320
+    },
+    "legacy_bitmap_cycle_check_compat": {
+      "ok": true,
+      "old_field_diffs": [],
+      "permutation_bitmap_bytes": 104476,
+      "expected_bitmap_bytes": 104476
+    },
+    "fail_closed_named_refusals": {
+      "ok": true,
+      "cases": {
+        "invalid_scope": {
+          "ok": true,
+          "rc": 1,
+          "expected": "W128_VERIFIER_SCOPE_REFUSED",
+          "stderr_tail": "VERIFY FAILED: W128_VERIFIER_SCOPE_REFUSED reason=invalid_certificate_scope value=bogus"
+        },
+        "order_lite_missing_binding": {
+          "ok": true,
+          "rc": 1,
+          "expected": "W128_VERIFIER_ORACLE_BINDING_REFUSED",
+          "stderr_tail": "VERIFY FAILED: W128_VERIFIER_ORACLE_BINDING_REFUSED reason=missing_binding certificate-scope=order-lite requires --oracle-meta or --oracle-token-stream-sha256 and --oracle-token-counts-sha256"
+        },
+        "order_lite_order_flag_conflict": {
+          "ok": true,
+          "rc": 1,
+          "expected": "W128_VERIFIER_SCOPE_REFUSED",
+          "stderr_tail": "VERIFY FAILED: W128_VERIFIER_SCOPE_REFUSED reason=order_flag_conflicts_with_order_lite order=full"
+        },
+        "order_lite_bitmap_refused": {
+          "ok": true,
+          "rc": 1,
+          "expected": "W128_VERIFIER_SCOPE_REFUSED",
+          "stderr_tail": "VERIFY FAILED: W128_VERIFIER_SCOPE_REFUSED reason=bitmap_cycle_check_not_allowed_in_order_lite"
+        },
+        "order_lite_dump_sa_refused": {
+          "ok": true,
+          "rc": 1,
+          "expected": "W128_VERIFIER_SCOPE_REFUSED",
+          "stderr_tail": "VERIFY FAILED: W128_VERIFIER_SCOPE_REFUSED reason=dump_sa_requires_full_certificate_scope"
+        },
+        "oracle_digest_mismatch": {
+          "ok": true,
+          "rc": 1,
+          "expected": "W128_VERIFIER_ORACLE_DIGEST_MISMATCH",
+          "stderr_tail": "VERIFY FAILED: W128_VERIFIER_ORACLE_DIGEST_MISMATCH expected=0000000000000000000000000000000000000000000000000000000000000000 reconstructed_s_digest=90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672"
+        },
+        "oracle_counts_mismatch": {
+          "ok": true,
+          "rc": 1,
+          "expected": "W128_VERIFIER_ORACLE_BINDING_REFUSED",
+          "stderr_tail": "VERIFY FAILED: W128_VERIFIER_ORACLE_BINDING_REFUSED reason=oracle_token_counts_sha256_mismatch oracle=1111111111111111111111111111111111111111111111111111111111111111 container=96af9eec4f83d3172164e00392888939921813e4eb4008f6a413a5ac149447ff"
+        },
+        "oracle_token_count_mismatch": {
+          "ok": true,
+          "rc": 1,
+          "expected": "W128_VERIFIER_ORACLE_BINDING_REFUSED",
+          "stderr_tail": "VERIFY FAILED: W128_VERIFIER_ORACLE_BINDING_REFUSED reason=token_count_mismatch meta=999 container=833594"
+        },
+        "oracle_meta_missing": {
+          "ok": true,
+          "rc": 1,
+          "expected": "W128_VERIFIER_ORACLE_BINDING_REFUSED",
+          "stderr_tail": "VERIFY FAILED: W128_VERIFIER_ORACLE_BINDING_REFUSED reason=oracle_meta_open path=/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/refusals/nope.json"
+        },
+        "order_lite_stream_only_missing_counts": {
+          "ok": true,
+          "rc": 1,
+          "expected": "W128_VERIFIER_ORACLE_BINDING_REFUSED",
+          "stderr_tail": "VERIFY FAILED: W128_VERIFIER_ORACLE_BINDING_REFUSED reason=missing_token_counts_binding"
+        },
+        "oracle_digest_conflict": {
+          "ok": true,
+          "rc": 1,
+          "expected": "W128_VERIFIER_ORACLE_BINDING_REFUSED",
+          "stderr_tail": "VERIFY FAILED: W128_VERIFIER_ORACLE_BINDING_REFUSED reason=token_stream_digest_conflict meta=90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672 cli=2222222222222222222222222222222222222222222222222222222222222222"
+        },
+        "invalid_cli_digest": {
+          "ok": true,
+          "rc": 1,
+          "expected": "W128_VERIFIER_ORACLE_BINDING_REFUSED",
+          "stderr_tail": "VERIFY FAILED: W128_VERIFIER_ORACLE_BINDING_REFUSED reason=invalid_cli_token_stream_sha256"
+        },
+        "full_scope_digest_mismatch": {
+          "ok": true,
+          "rc": 1,
+          "expected": "W128_VERIFIER_ORACLE_DIGEST_MISMATCH",
+          "stderr_tail": "VERIFY FAILED: W128_VERIFIER_ORACLE_DIGEST_MISMATCH expected=0000000000000000000000000000000000000000000000000000000000000000 reconstructed_s_digest=90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672"
+        }
+      }
+    },
+    "full_mode_fd_limit_refusal": {
+      "ok": true,
+      "rc": 1,
+      "stderr_tail": "VERIFY FAILED: W128_VERIFIER_FD_LIMIT_REFUSED n_buckets=1 soft_limit=64 required=65"
+    },
+    "wall_s": 11.638,
+    "loadavg_start": [
+      "135.93",
+      "131.28",
+      "130.03"
+    ],
+    "loadavg_end": [
+      "138.94",
+      "132.08",
+      "130.31"
+    ],
+    "verifier_src_sha256": "f1919272cec6055652898fa4257b9466e2b85835d6841adb44bc64e3f722718f",
+    "verifier_bin_sha256": "e84884eccb81c8a37da0c74003b013e4631aa22bb82daa06e881c72f81e2b628",
+    "orbit_selftest_output": {
+      "ok": true,
+      "orbit_cases": 6,
+      "orbit_passed": 6,
+      "orbit_mode_memory_bytes": 0,
+      "bitmap_mode_bytes_small_n17": 1,
+      "tiling_cases": 6,
+      "tiling_passed": 6,
+      "token_stream_digest_matches_reference": true,
+      "token_stream_sha256": "a5b153c15605d8b4a5fc5656bab8ad254204c0fffc0b9796a5095d4cc5cf9ba5"
+    }
+  },
+  "commands": [
+    {
+      "cmd": [
+        "g++",
+        "-O3",
+        "-std=c++20",
+        "-Wno-deprecated-declarations",
+        "/home/erikg/sxgc/gates/xstk2_global_verify_streaming_w128.cpp",
+        "-lcrypto",
+        "-pthread",
+        "-o",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128"
+      ],
+      "rc": 0,
+      "wall_s": 6.905,
+      "loadavg_start": [
+        "135.93",
+        "131.28",
+        "130.03"
+      ],
+      "loadavg_end": [
+        "137.45",
+        "131.68",
+        "130.17"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "orbit-selftest"
+      ],
+      "rc": 0,
+      "wall_s": 0.007,
+      "loadavg_start": [
+        "137.45",
+        "131.68",
+        "130.17"
+      ],
+      "loadavg_end": [
+        "137.45",
+        "131.68",
+        "130.17"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "blockcache-selftest",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/selftest"
+      ],
+      "rc": 0,
+      "wall_s": 1.574,
+      "loadavg_start": [
+        "137.45",
+        "131.68",
+        "130.17"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "/mnt/nvme2n1/erikg/emend/natural-lora-v1/wave0/byte_native_dev1/tokenizer_sidecar_a3/tier1_acceptance_vector/A3_tier1_token_ids_17bit.bin",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--json-out",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_full_stream_oracle.json",
+        "--credit-bytes",
+        "25769803776",
+        "--order",
+        "full",
+        "--sample-order",
+        "all",
+        "--oracle-meta",
+        "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a3_meta.json"
+      ],
+      "rc": 0,
+      "wall_s": 0.515,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "-",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--json-out",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_full_skip_oracle.json",
+        "--credit-bytes",
+        "25769803776",
+        "--order",
+        "full",
+        "--sample-order",
+        "all",
+        "--skip-tier1-compare",
+        "--oracle-meta",
+        "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a3_meta.json"
+      ],
+      "rc": 0,
+      "wall_s": 0.658,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "-",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--json-out",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_order_lite_oracle.json",
+        "--credit-bytes",
+        "25769803776",
+        "--certificate-scope",
+        "order-lite",
+        "--sample-order",
+        "all",
+        "--skip-tier1-compare",
+        "--oracle-meta",
+        "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a3_meta.json"
+      ],
+      "rc": 0,
+      "wall_s": 0.332,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "-",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--json-out",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_full_bitmap.json",
+        "--credit-bytes",
+        "25769803776",
+        "--order",
+        "full",
+        "--sample-order",
+        "all",
+        "--skip-tier1-compare",
+        "--cycle-check",
+        "bitmap",
+        "--oracle-meta",
+        "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a3_meta.json"
+      ],
+      "rc": 0,
+      "wall_s": 0.69,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "-",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--skip-tier1-compare",
+        "--certificate-scope",
+        "bogus"
+      ],
+      "rc": 1,
+      "wall_s": 0.004,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "-",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--skip-tier1-compare",
+        "--certificate-scope",
+        "order-lite"
+      ],
+      "rc": 1,
+      "wall_s": 0.007,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "-",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--skip-tier1-compare",
+        "--certificate-scope",
+        "order-lite",
+        "--order",
+        "full",
+        "--oracle-meta",
+        "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a3_meta.json"
+      ],
+      "rc": 1,
+      "wall_s": 0.005,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "-",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--skip-tier1-compare",
+        "--certificate-scope",
+        "order-lite",
+        "--cycle-check",
+        "bitmap",
+        "--oracle-meta",
+        "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a3_meta.json"
+      ],
+      "rc": 1,
+      "wall_s": 0.004,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "-",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--skip-tier1-compare",
+        "--certificate-scope",
+        "order-lite",
+        "--dump-sa",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/refusals/sa.u32",
+        "--oracle-meta",
+        "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a3_meta.json"
+      ],
+      "rc": 1,
+      "wall_s": 0.004,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "-",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--skip-tier1-compare",
+        "--certificate-scope",
+        "order-lite",
+        "--oracle-meta",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/refusals/bad_digest.json"
+      ],
+      "rc": 1,
+      "wall_s": 0.316,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "-",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--skip-tier1-compare",
+        "--certificate-scope",
+        "order-lite",
+        "--oracle-meta",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/refusals/bad_counts.json"
+      ],
+      "rc": 1,
+      "wall_s": 0.006,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "-",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--skip-tier1-compare",
+        "--certificate-scope",
+        "order-lite",
+        "--oracle-meta",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/refusals/bad_tokens.json"
+      ],
+      "rc": 1,
+      "wall_s": 0.006,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "-",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--skip-tier1-compare",
+        "--certificate-scope",
+        "order-lite",
+        "--oracle-meta",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/refusals/nope.json"
+      ],
+      "rc": 1,
+      "wall_s": 0.005,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "-",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--skip-tier1-compare",
+        "--certificate-scope",
+        "order-lite",
+        "--oracle-token-stream-sha256",
+        "90aa05fe59104a73282a5f4f37547d4d31fccc4e08598a40f497eda6e8e47672"
+      ],
+      "rc": 1,
+      "wall_s": 0.005,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "-",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--skip-tier1-compare",
+        "--certificate-scope",
+        "order-lite",
+        "--oracle-meta",
+        "/home/erikg/sxgc/gates/receipts/architecture-b/token-space-index/100gb-preflight-oracle-plan-w127/oracle_calibration_a3_meta.json",
+        "--oracle-token-stream-sha256",
+        "2222222222222222222222222222222222222222222222222222222222222222"
+      ],
+      "rc": 1,
+      "wall_s": 0.005,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "-",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--skip-tier1-compare",
+        "--certificate-scope",
+        "order-lite",
+        "--oracle-token-stream-sha256",
+        "zzz"
+      ],
+      "rc": 1,
+      "wall_s": 0.005,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "-",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--skip-tier1-compare",
+        "--oracle-meta",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/refusals/bad_digest.json"
+      ],
+      "rc": 1,
+      "wall_s": 0.346,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    },
+    {
+      "cmd": [
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/bin/xstk2_global_verify_streaming_w128",
+        "verify",
+        "/mnt/nvme2n1/erikg/w128/run/a3_gate_work/build_k0/a3.xstk2",
+        "-",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/a3_counts.u32",
+        "2209",
+        "833594",
+        "--threads",
+        "8",
+        "--scratch-dir",
+        "/mnt/nvme2n1/erikg/1tb-wave3-verify/verifier_test/scratch",
+        "--skip-tier1-compare",
+        "--order",
+        "full"
+      ],
+      "rc": 1,
+      "wall_s": 0.206,
+      "loadavg_start": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ],
+      "loadavg_end": [
+        "138.94",
+        "132.08",
+        "130.31"
+      ]
+    }
+  ]
+}

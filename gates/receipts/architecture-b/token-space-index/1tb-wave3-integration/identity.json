@@ -1,0 +1,124 @@
+{
+  "integrated_commits": {
+    "W3_A_s3_pordered_sweep": {
+      "changed_files": [
+        "xsa/src/symbol_expansion.rs",
+        "xsa/src/bounded.rs"
+      ],
+      "main_commit": "1af5c73a",
+      "summary": "O1 layer p-ordered MSD sweep, route logs, stable radix partition to packed segments, sequential Q/occ cursors, wcap removed; fused deep leaf refinement remains open",
+      "worker_commit": "940a462497d3c443ccaecd93b1eedc88065bfa83"
+    },
+    "W3_B_cap_profile_cgroup": {
+      "changed_files": [
+        "xsa/src/bounded.rs",
+        "xsa/src/token_build.rs",
+        "xsa/src/symbol_expansion.rs",
+        "xsa/src/main.rs",
+        "gates/xstk2_1tb_cgroup_runner.py",
+        "docs/1tb-cap-profile.md"
+      ],
+      "main_commit": "129307ff",
+      "summary": "explicit --cap-profile xstk2-1tb-v1 (default unchanged), cgroup-v2 preflight/runner (run not executed)",
+      "worker_commit": "febb34b3712ff93b1c9dfbf45b461a9ce1e9c0e1"
+    },
+    "W3_C_verifier_order_lite": {
+      "changed_files": [
+        "gates/xstk2_global_verify_streaming_w128.cpp",
+        "gates/token_space_order_lite_verifier_test.py",
+        "gates/token_space_1tb_verifier_preflight.py",
+        "docs/1tb-verifier-order-lite-preflight.md",
+        "gates/receipts/architecture-b/token-space-index/1tb-verifier-order-lite/"
+      ],
+      "main_commit": "14ded4b4",
+      "summary": "O(1) LF orbit check, reconstructed-S oracle digest binding, --certificate-scope order-lite option; decision request D1-D6, no acceptance claimed",
+      "worker_commit": "bc8f4ecf5832b6f2545bcae932eaf969c0d48472"
+    },
+    "W3_integration_reconciliation": {
+      "main_commit": "d4153e23596b3027ecd17e55f17c6d06d9aa60f1",
+      "summary": "reconciled 1TB profile ledger/runner/docs with wcap removal: S3 ledger 2,421,190,229,657 B; required free 3,347,322,842,044 B"
+    }
+  },
+  "lane": "1TB-wave3-integration",
+  "main_base_commit": "abdd16dfff98b076c563a5fc17a797aec10f213d",
+  "release_binary": {
+    "built_from_clean_head": "d4153e23596b3027ecd17e55f17c6d06d9aa60f1",
+    "manifest_compiled_artifact_sha256": "e40578e87543e932934f7c3fa2ac98d74ec02be96f46dbac0f3c050e2c0fa895",
+    "manifest_source_git_commit": "d4153e23596b3027ecd17e55f17c6d06d9aa60f1",
+    "path": "xsa/target/release/xsa",
+    "sha256": "e40578e87543e932934f7c3fa2ac98d74ec02be96f46dbac0f3c050e2c0fa895"
+  },
+  "schema": "sxgc-1tb-wave3-integration-identity-v1",
+  "scope_notes": [
+    "No 1TB build/verify/query authorized or run; cgroup runner run mode not executed.",
+    "Default A10/100GB caps unchanged; xstk2-1tb-v1 explicit profile only.",
+    "Order-lite certificate scope requires operator/Emender approval; no acceptance claimed.",
+    "100MB wall increased under O1 route-sweep path; measure 1GB/10GB/100GB ladder before throughput claims.",
+    "S3 leaf-gather random page risk remains; next lane needed for fused streaming leaf refinement/emit."
+  ],
+  "timestamp_utc": "2026-12-27T14:59:20Z",
+  "validation": {
+    "a3_gate": {
+      "gate_pass_mechanical": true,
+      "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca"
+    },
+    "cargo_test_release_bin_xsa": {
+      "pre_existing_failures": [
+        "build_pfp::forward::tests::forward_dense_starts_giant_and_end",
+        "chain::tests::finish_as_gb_parses_and_defaults",
+        "chain::tests::skip_fit_check_is_the_flag_and_allow_infeasible_is_a_silent_alias",
+        "chain::tests::wit_ram_over_the_memory_cap_is_refused",
+        "qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2"
+      ],
+      "result": "207 passed; 5 failed (all pre-existing baseline); 2 ignored"
+    },
+    "guard": {
+      "effective_forbidden": 0,
+      "new_token_xstk2_module_class_iii": 0,
+      "raw_forbidden": 370,
+      "unmatched": 0,
+      "unregistered": 0
+    },
+    "python_tests": {
+      "gates/token_space_order_lite_verifier_test.py": "PASS (combined main; see verifier_test_combined.json)",
+      "gates/xstk2_1tb_cgroup_runner.py --mode plan": "PASS/ADMITTED",
+      "gates/xstk2_1tb_cgroup_runner.py --mode self-test": "PASS",
+      "xsa/tests/consult_token.py": "PASS",
+      "xsa/tests/consult_token_summary.py": "PASS",
+      "xsa/tests/pfp_lift.py": "PASS",
+      "xsa/tests/token_prefix_limit.py": "PASS"
+    },
+    "token_100mb": {
+      "loadavg": "331.85,245.33,180.83",
+      "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+      "note": "load-sensitive; earlier combined run 20.857 s at loadavg 131.86; wave-2 baseline 12.894 s at loadavg 121.73; route sweep adds overhead at 100MB",
+      "out_bytes": 62395272,
+      "peak_rss_kb": 2536900,
+      "s4_lf_ms": 0.0,
+      "threads": 16,
+      "wall_s": 22.011
+    }
+  },
+  "wave3_findings": {
+    "cap_profile": {
+      "cgroup_memory_max_bytes": 549755813888,
+      "name": "xstk2-1tb-v1",
+      "output_cap_bytes": 700000000000,
+      "reference_ledger_peak_bytes": 2421190229657,
+      "reference_required_free_bytes": 3347322842044,
+      "run_mode_executed": false,
+      "scratch_ledger_cap_bytes": 2800000000000,
+      "stage_rss_credit_bytes": 274877906944,
+      "tree_rss_cap_bytes": 549755813888,
+      "wall_cap_s": 432000
+    },
+    "s3_o1_status": "O1 sweep/route-log/packed-segment core implemented and byte-exact; fused deeper leaf refinement/streaming emit NOT implemented, so Normal residual leaves still pre-gather 65-symbol windows and the ~N-page random touch risk remains at 1TB. No 1TB feasibility claimed.",
+    "verifier": {
+      "acceptance": "none; decision request D1-D6 in 1tb-verifier-order-lite/decision_request.json",
+      "full_estimated_wall": "~7.36 days",
+      "full_w128_scratch_1tb_bytes": 3921829229920,
+      "order_lite_estimated_wall": "~4.98-5.40 days (NVMe-miss uncalibrated)",
+      "order_lite_scratch_1tb_bytes": 1960914614960
+    }
+  }
+}
