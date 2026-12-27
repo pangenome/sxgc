@@ -1,0 +1,78 @@
+{
+  "integrated_commits": {
+    "L1_validation_lf_replacement": {
+      "main_commit": "98bc193c",
+      "worker_commit": "88ffa590ae9f8c180181e9f408ff0fb3bf0d0696"
+    },
+    "L2_prefix_limit_bytes": {
+      "main_commit": "64d1517b",
+      "worker_commit": "a42762c6638ccde72edc408d15ddedc5e97dfd2d"
+    },
+    "L3_s3_u64_widening": {
+      "main_commit": "abf2ab4b",
+      "note": "conflict in bounded.rs tests resolved by retaining both L1 S4-ledger test and L3 1TB-widening test",
+      "worker_commit": "14f45a4a"
+    },
+    "legacy_manifest_stability_fix": "eb68ea3526ae8d46a84c5f5380800ba02149bec2"
+  },
+  "lane": "1TB-wave1-integration",
+  "main_base_commit": "816f40e539eec3c53f7c1e46d0daf28ba28cea5e",
+  "release_binary": {
+    "built_from_clean_head": "eb68ea3526ae8d46a84c5f5380800ba02149bec2",
+    "manifest_compiled_artifact_sha256": "4035bffab7c7cd02a65c39e8ab01777b2cc34ff1c28dd8888a822628a0a37fa7",
+    "manifest_source_git_commit": "eb68ea3526ae8d46a84c5f5380800ba02149bec2",
+    "path": "xsa/target/release/xsa",
+    "sha256": "4035bffab7c7cd02a65c39e8ab01777b2cc34ff1c28dd8888a822628a0a37fa7"
+  },
+  "schema": "sxgc-1tb-wave1-integration-identity-v1",
+  "scope_notes": [
+    "Wave-1 integration only: LF self-check replacement, --limit-bytes prefix contract, S3 u64 widening and transient-charge cleanup, plus legacy manifest byte-stability follow-up.",
+    "No 1 TB build authorized or run; 512 GiB cgroup enforcement, cap profile, wave-2 S3/S2 externalization and verifier decision remain open.",
+    "No A10/10GB/100GB/Pile/serving/scale claim from this receipt; no hidden flag or alternate algorithm path."
+  ],
+  "timestamp_utc": "2026-12-27T12:08:11Z",
+  "validation": {
+    "a3_gate": {
+      "command": "python3 gates/token_space_xstk2_w104.py xsa/target/release/xsa --work-dir .../a3work --out-dir .../a3out",
+      "gate_pass_mechanical": true,
+      "loadavg": "179.30,261.98,290.03",
+      "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca"
+    },
+    "cargo_test_release_bin_xsa": {
+      "pre_existing_failures": [
+        "build_pfp::forward::tests::forward_dense_starts_giant_and_end",
+        "chain::tests::finish_as_gb_parses_and_defaults",
+        "chain::tests::skip_fit_check_is_the_flag_and_allow_infeasible_is_a_silent_alias",
+        "chain::tests::wit_ram_over_the_memory_cap_is_refused",
+        "qlite::consult_tests::document_exclusion_is_row_bit_5_independent_of_position_bit_2"
+      ],
+      "result": "192 passed; 5 failed (all pre-existing baseline); 2 ignored"
+    },
+    "guard": {
+      "effective_forbidden": 0,
+      "method": "narrow W104 baseline exception; raw report preserved in receipt",
+      "new_token_xstk2_module_class_iii": 0,
+      "raw_forbidden": 370,
+      "unregistered": 0
+    },
+    "python_tests": {
+      "xsa/tests/consult_token.py": "PASS",
+      "xsa/tests/consult_token_summary.py": "PASS",
+      "xsa/tests/token_prefix_limit.py": "PASS"
+    },
+    "token_100mb": {
+      "docs": 16556,
+      "legacy_manifest_note": "without --limit-bytes direct_binding retains original field set; diff vs old W131 container only tokenizer compiled/source hash fields",
+      "loadavg": "179.30,261.98,290.03",
+      "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+      "out_bytes": 62395272,
+      "out_sha256": "88485750008abf6d6c929b224908bc295dd4160424883e4843c51794b68e00dc",
+      "peak_rss_kb": 2333944,
+      "s4_lf_ms": 0.0,
+      "symbol_count": 24270243,
+      "threads": 16,
+      "tokens": 24253686,
+      "wall_s": 12.84
+    }
+  }
+}
