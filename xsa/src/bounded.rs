@@ -1339,9 +1339,9 @@ mod tests {
         let out = projected_output_bytes(n);
         let ledger = charge_stage_ledger(n, d, m, k, 100_280);
         assert_eq!(out, 621_830_535_837);
-        assert_eq!(ledger.peak, 2_421_190_229_689);
+        assert_eq!(ledger.peak, 2_421_190_229_657);
         assert_eq!(ledger.peak_stage(), "S3");
-        assert_eq!(required_free_bytes(ledger.peak, out), 3_347_322_842_079);
+        assert_eq!(required_free_bytes(ledger.peak, out), 3_347_322_842_044);
         let wall = projected_wall_s(n, 16);
         assert_eq!(wall, 347_573);
         // Default profile remains fail-closed at 1 TB (output cap first).
@@ -1366,7 +1366,7 @@ mod tests {
         assert_eq!(ok.ledger.peak, ledger.peak);
         assert_eq!(ok.projected_tree_rss_bytes, 256 * 1024 * 1024 * 1024 + PARENT_OVERHEAD_BYTES);
         assert_eq!(ok.projected_wall_s, wall);
-        assert_eq!(ok.free_bytes_required, 3_347_322_842_079);
+        assert_eq!(ok.free_bytes_required, 3_347_322_842_044);
         assert!(ok.s0_gate);
         // One byte below the free-space formula refuses by name.
         let e = check_charged_budgets_for(
@@ -1377,7 +1377,7 @@ mod tests {
             k,
             100_280,
             16,
-            Some(3_347_322_842_078),
+            Some(3_347_322_842_043),
         )
         .unwrap_err()
         .to_string();
