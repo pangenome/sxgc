@@ -1,0 +1,54 @@
+{
+  "findings": [
+    "W7-B logical st_size scratch peak 71.07GB is a sparse-file accounting artifact; allocated peak at10GB is43,646,132,224 B (du cross-check equal), vs projected S3 ledger43,005,352,451 B (1.5% above; 10% free-space margin covers).",
+    "10GB wall3498.575s is 0.421x W7-B 8315.395s and 0.925x the 100MB x100 projection; 1GB wall377.276s is 0.997x x10 projection.",
+    "Output SHA differs from W7-B only in manifest source-hash fields; payload bytes identical.",
+    "100MB/S3-LAYERFLAT wall37.842s; A3/100MB pins exact on final binary; 1GB/10GB pins exact on final binary."
+  ],
+  "integrated_commit": "4209bf73",
+  "ladder_on_final_w7_binary": {
+    "10gb": {
+      "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+      "out_bytes": 6230545696,
+      "peak_tree_rss_kb": 15253148,
+      "scratch_allocated_peak_bytes": 43646132224,
+      "scratch_logical_peak_bytes": 71070853830,
+      "token_view_open_query": "rc0 25.397s direct_binding=true",
+      "wall_s": 3498.575,
+      "xsa_vmhwm_kb": 9998944
+    },
+    "1gb": {
+      "logical_index_sha256": "bd051d5aa95b6093c7c584fd65d264e2e8aafe234ae9277a3df42d994a736ae5",
+      "out_bytes": 619998856,
+      "peak_tree_rss_kb": 4091812,
+      "scratch_allocated_peak_bytes": 4350160896,
+      "scratch_logical_peak_bytes": 4597148432,
+      "token_view_open_query": "rc0 3.04s direct_binding=true",
+      "wall_s": 377.276,
+      "xsa_vmhwm_kb": 4373296
+    },
+    "reference_receipt": "gates/receipts/architecture-b/token-space-index/ladder-w8-1gb-10gb/results.json"
+  },
+  "lane": "1TB-wave8-ladder-validation",
+  "main_base_commit": "df8b1695429d0076cd53beb93412da0bdd9c3645",
+  "projections_1tb": {
+    "allocated_scratch_scaled_bytes": "~4.356 TB (43.646/43.005 x projected ledger)",
+    "headroom_bytes": 106740294044,
+    "note": "Projected disk fit clears current free by ~107GB; 100GB gate/ladder and verifier remain required before 1TB authorization.",
+    "nvme2_free_at_validation_bytes": 5512044244992,
+    "required_free_with_10pct_margin_bytes": 5405301460948,
+    "s3_scratch_ledger_bytes": 4292079883206,
+    "wall_linear_from_10gb_hours": "~97.2 h (~4.05 days); loadavg97-134; no fixed wall cap"
+  },
+  "release_binary": {
+    "built_from_clean_head": "e3668dce",
+    "code_unchanged_since_w7": true,
+    "path": "xsa/target/release/xsa",
+    "sha256": "8cf7fe57665c40b8db9c3ef9ab25f420e8663fbc1a1c73039f0fdf939e5252a1"
+  },
+  "schema": "sxgc-1tb-wave8-integration-identity-v1",
+  "scope_notes": [
+    "No 100GB/1TB run; no code change; verifier D1-D6 outstanding."
+  ],
+  "timestamp_utc": "2026-12-28T03:09:30Z"
+}
