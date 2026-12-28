@@ -1,0 +1,118 @@
+{
+  "all_exact": true,
+  "build": {
+    "cgroup_final": {
+      "memory.current": "226084433920",
+      "memory.events": "low 0;high 0;max 0;oom 0;oom_kill 0;oom_group_kill 0",
+      "memory.high": "515396075520",
+      "memory.max": "549755813888",
+      "memory.peak": "450293854208",
+      "memory.pressure": "some avg10=0.00 avg60=0.00 avg300=0.00 total=49760529;full avg10=0.00 avg60=0.00 avg300=0.00 total=49760529",
+      "memory.stat_selected": {
+        "anon": "5221224448",
+        "file": "220678602752",
+        "pgfault": "4768971432",
+        "pgmajfault": "1566311",
+        "workingset_refault_anon": "0",
+        "workingset_refault_file": "98241634"
+      },
+      "memory.swap.max": "0",
+      "path": "/user.slice/user-1001.slice/user@1001.service/app.slice/xstk2-100gb-w9-2647915-1798448980.scope"
+    },
+    "loadavg_end": [
+      140.8,
+      89.39,
+      83.19
+    ],
+    "loadavg_start": [
+      77.72,
+      96.26,
+      94.57
+    ],
+    "peaks": {
+      "max_proc_rss_kb": 130789092,
+      "out_bytes_during": 62178216088,
+      "out_partial_bytes": 62178216088,
+      "scratch_allocated_bytes": 443865329664,
+      "scratch_files": 6096,
+      "scratch_logical_bytes": 1559613308799,
+      "tree_rss_kb": 136076380,
+      "xsa_rss_kb": 71489588
+    },
+    "rc": 0,
+    "wall_hms": "12:41:19.416",
+    "wall_s": 45679.41553309001
+  },
+  "checks": {
+    "doc_count_exact": true,
+    "header_file_bytes_exact": true,
+    "identity_logic_present_in_open_stderr": true,
+    "identity_query_rc0": true,
+    "logical_index_exact_vs_w130": true,
+    "manifest_source_path_only_variance_vs_w131": true,
+    "symbol_count_exact": true,
+    "token_count_exact": true,
+    "token_counts_exact_vs_w130": true,
+    "token_id_stream_exact_vs_w130": true
+  },
+  "container_bytes": 62178216088,
+  "container_bytes_diff_vs_w131": -8,
+  "container_sha256": "1f4f8f98c9532b739c35b606c34420c3be846542bb3982408fa6458d36ceaf35",
+  "counts_sha256": "e37036f266e4b460fc8f33931a1c15065955b2354af228e7ffd11cdae1aae55b",
+  "header": {
+    "dir_offset": 62178215512,
+    "doc_count": 16119767,
+    "execution_range_count": 0,
+    "file_bytes": 62178216088,
+    "format_version": 2,
+    "global_terminator_count": 1,
+    "header_bytes": 560,
+    "input_mode_id": 2,
+    "manifest_bytes": 6755,
+    "manifest_offset": 560,
+    "manifest_sha256": "c206e2a82bb88990d68dd0b62125cec13304a72f8de2779827f5645b546adc9f",
+    "member_count": 7,
+    "member_entry_bytes": 72,
+    "policy_id": 2,
+    "separator_count": 16119767,
+    "symbol_count": 24511432687,
+    "token_count": 24495312919,
+    "vocab_size": 100278
+  },
+  "identity": {
+    "container_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "docs_sha256": "affd57149bc4c96902aa6b0bccb769120add32ddaf426110646bb3bea64c0e52",
+    "logical_index_sha256": "12928f050edffa9493339f4c05999333ce1d6993e829f2eb908496b4dac73802",
+    "m15_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "meta_sha256": "ae89d3d8d231040a61594488157dbb29e033950a0e88db7fd788f862b71de135",
+    "raw_sha256": "de79fe96057b604a71513770111f246ab0e936d3cf56415bcc5a43bba60bbbfd",
+    "seps_sha256": "daab7cf7ab5772b3ef56ca32fe6428a8df5759ec962069aefb8325cda283f4d4",
+    "tier1_manifest_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "token_counts_sha256": "e37036f266e4b460fc8f33931a1c15065955b2354af228e7ffd11cdae1aae55b",
+    "token_id_stream_sha256": "41f9c78da019df5db27cf9d1944f14c19b66db0abb07fda9dba01074237f54d6",
+    "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300"
+  },
+  "identity_query": {
+    "open_line": "TOKEN_VIEW_OPEN source=token_index token_index=/mnt/nvme2n1/erikg/xstk2-100gb-w9-layerflat/out/pile-head100.xstk2 format=xstk2 header_version=2 header_bytes=560 logical_index_sha256=12928f050edffa9493339f4c05999333ce1d6993e829f2eb908496b4dac73802 docs=16119767 tokens=24495312919 symbols=24511432687 separator_count=16119767 global_terminator_count=1 execution_range_count=0 tier1_manifest_sha256=none tokenizer_sha256=unknown vocab_size=100278 sidecar_validation_ms=0.0 index_open_validation_ms=154013.6 startup_ms=280290.1 direct_binding=true span_source=direct_tokenizer",
+    "rc": 0,
+    "stats_line": "TOKEN_VIEW_STATS source=token_index patterns=1 repeat=1 query_total_ms=622.32 global_index_queries_sum=1 global_interval_rows_sum=516 wavelet_rank_steps_sum=1803425 token_lf_steps_sum=35179 histogram_symbols_sum=19 rows_located_sum=516 sidecar_rank_calls_sum=0 sidecar_token_reads_sum=0 index_open_validation_ms=154013.6 rss_start_kb=6004 max_rss_kb=66835380 rss_end_kb=61255512 open_fds=5 span_source=direct_tokenizer direct_docs_tokenized=390 direct_tokens_read=621938",
+    "wall_s": 285.96196984499693
+  },
+  "manifest_bytes_diff_vs_w131": -12,
+  "manifest_diff_vs_w131": {
+    "logical_index_identical": true,
+    "note": "container bytes differ only through manifest path/source-hash string lengths and 8-byte member alignment; logical index, token stream, counts, header identities exact",
+    "raw_corpus.path": [
+      "/mnt/nvme1n1/erikg/w97/raw100g/pile-head100.txt",
+      "/mnt/nvme2n1/erikg/pile-head100.txt"
+    ],
+    "tokenizer_fields": [
+      "compiled_artifact_bytes",
+      "compiled_artifact_sha256",
+      "implementation_sha256",
+      "source_file_sha256",
+      "source_git_commit"
+    ]
+  },
+  "schema": "sxgc-w9-100gb-layerflat-postbuild-corrected-v1"
+}

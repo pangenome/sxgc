@@ -350,7 +350,7 @@ def main() -> int:
             "token_count_exact": cinfo["header"]["token_count"] == EXPECTED_TOKENS,
             "symbol_count_exact": cinfo["header"]["symbol_count"] == EXPECTED_SYMBOLS,
             "doc_count_exact": cinfo["header"]["doc_count"] == EXPECTED_DOCS,
-            "out_bytes_exact_vs_w131": cinfo["container_bytes"] == W131_OUT_BYTES,
+            "header_file_bytes_exact": cinfo["header"]["file_bytes"] == out.stat().st_size,
         }
         # identity query (single pattern, direct span)
         pat = root / "smoke_one.ids"
@@ -366,7 +366,7 @@ def main() -> int:
             "stdout": q.stdout[-4000:], "stderr": q.stderr[-4000:],
         }
         checks["identity_query_rc0"] = q.returncode == 0
-        checks["identity_logic_present"] = W130_LOGICAL in q.stdout
+        checks["identity_logic_present"] = W130_LOGICAL in (q.stdout + q.stderr)
         post = {
             "header": cinfo["header"], "identity": identity,
             "container_bytes": cinfo["container_bytes"], "container_sha256": cinfo["container_sha256"],

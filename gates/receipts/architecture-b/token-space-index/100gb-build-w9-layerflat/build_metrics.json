@@ -1,0 +1,45 @@
+{
+  "cgroup_final": {
+    "memory.current": "226084433920",
+    "memory.events": "low 0;high 0;max 0;oom 0;oom_kill 0;oom_group_kill 0",
+    "memory.high": "515396075520",
+    "memory.max": "549755813888",
+    "memory.peak": "450293854208",
+    "memory.pressure": "some avg10=0.00 avg60=0.00 avg300=0.00 total=49760529;full avg10=0.00 avg60=0.00 avg300=0.00 total=49760529",
+    "memory.stat_selected": {
+      "anon": "5221224448",
+      "file": "220678602752",
+      "pgfault": "4768971432",
+      "pgmajfault": "1566311",
+      "workingset_refault_anon": "0",
+      "workingset_refault_file": "98241634"
+    },
+    "memory.swap.max": "0",
+    "path": "/user.slice/user-1001.slice/user@1001.service/app.slice/xstk2-100gb-w9-2647915-1798448980.scope"
+  },
+  "loadavg_end": [
+    140.8,
+    89.39,
+    83.19
+  ],
+  "loadavg_start": [
+    77.72,
+    96.26,
+    94.57
+  ],
+  "peaks": {
+    "max_proc_rss_kb": 130789092,
+    "out_bytes_during": 62178216088,
+    "out_partial_bytes": 62178216088,
+    "scratch_allocated_bytes": 443865329664,
+    "scratch_files": 6096,
+    "scratch_logical_bytes": 1559613308799,
+    "tree_rss_kb": 136076380,
+    "xsa_rss_kb": 71489588
+  },
+  "rc": 0,
+  "stderr_log": "/mnt/nvme2n1/erikg/xstk2-100gb-w9-layerflat/logs/build.stderr.log",
+  "stdout_log": "/mnt/nvme2n1/erikg/xstk2-100gb-w9-layerflat/logs/build.stdout.log",
+  "time_v": "/mnt/nvme2n1/erikg/xstk2-100gb-w9-layerflat/logs/time_v.txt",
+  "wall_s": 45679.41553309001
+}

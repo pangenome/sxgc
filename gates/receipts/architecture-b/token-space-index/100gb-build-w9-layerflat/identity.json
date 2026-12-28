@@ -1,0 +1,84 @@
+{
+  "checks": {
+    "doc_count_exact": true,
+    "header_file_bytes_exact": true,
+    "identity_logic_present_in_open_stderr": true,
+    "identity_query_rc0": true,
+    "logical_index_exact_vs_w130": true,
+    "manifest_source_path_only_variance_vs_w131": true,
+    "symbol_count_exact": true,
+    "token_count_exact": true,
+    "token_counts_exact_vs_w130": true,
+    "token_id_stream_exact_vs_w130": true
+  },
+  "gate_script": "gates/token_space_xstk2_100gb_w9_layerflat.py",
+  "git_head_at_build": "6fa16c4b3ce90dbd6c49d0ffc8db3e353961b337",
+  "inputs": {
+    "docs_map": "/mnt/nvme2n1/erikg/pilemap100",
+    "raw": "/mnt/nvme2n1/erikg/pile-head100.txt",
+    "raw_bytes": 100000000000,
+    "raw_sha256": "de79fe96057b604a71513770111f246ab0e936d3cf56415bcc5a43bba60bbbfd",
+    "tokenizer_config_sha256": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a",
+    "tokenizer_sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508d7526bf6300"
+  },
+  "lane": "W9-100GB-S3-LAYERFLAT",
+  "operator_direction": "We should do the hundred gigabyte build, I think, to try to understand if this is working.",
+  "output": {
+    "bytes": 62178216088,
+    "bytes_diff_vs_w131": -8,
+    "counts_path": "/mnt/nvme2n1/erikg/xstk2-100gb-w9-layerflat/out/container_token_counts.u32",
+    "counts_sha256": "e37036f266e4b460fc8f33931a1c15065955b2354af228e7ffd11cdae1aae55b",
+    "diff_note": "Manifest-only difference: raw path shorter on nvme2 and tokenizer compiled/source hashes changed; logical/payload digests exact; manifest 6755 vs 6767 bytes; 8-byte alignment yields -8 container bytes.",
+    "docs": 16119767,
+    "logical_index_sha256": "12928f050edffa9493339f4c05999333ce1d6993e829f2eb908496b4dac73802",
+    "path": "/mnt/nvme2n1/erikg/xstk2-100gb-w9-layerflat/out/pile-head100.xstk2",
+    "sha256": "1f4f8f98c9532b739c35b606c34420c3be846542bb3982408fa6458d36ceaf35",
+    "symbols": 24511432687,
+    "token_counts_sha256": "e37036f266e4b460fc8f33931a1c15065955b2354af228e7ffd11cdae1aae55b",
+    "token_id_stream_sha256": "41f9c78da019df5db27cf9d1944f14c19b66db0abb07fda9dba01074237f54d6",
+    "tokens": 24495312919,
+    "w131_container_bytes": 62178216096
+  },
+  "release_binary": {
+    "path": "/home/erikg/sxgc/xsa/target/release/xsa",
+    "sha256": "8cf7fe57665c40b8db9c3ef9ab25f420e8663fbc1a1c73039f0fdf939e5252a1"
+  },
+  "resources": {
+    "build_peak_max_proc_rss_kb": 130789092,
+    "build_peak_tree_rss_kb": 136076380,
+    "build_peak_xsa_rss_kb": 71489588,
+    "cgroup_memory_events": "low 0;high 0;max 0;oom 0;oom_kill 0;oom_group_kill 0",
+    "cgroup_memory_max_bytes": 549755813888,
+    "cgroup_memory_peak_bytes": 450293854208,
+    "cgroup_memory_pressure": null,
+    "cgroup_memory_stat_selected": null,
+    "identity_query_max_rss_kb": 66835380,
+    "identity_query_open_validation_ms": 154013.6,
+    "identity_query_support": 516,
+    "identity_query_wall_s": 285.96196984499693,
+    "loadavg_end": [
+      140.8,
+      89.39,
+      83.19
+    ],
+    "loadavg_start": [
+      77.72,
+      96.26,
+      94.57
+    ],
+    "scratch_allocated_peak_bytes": 443865329664,
+    "scratch_logical_peak_bytes": 1559613308799,
+    "scratch_peak_files": 6096,
+    "wall_hms": "12:41:19.416",
+    "wall_s": 45679.41553309001
+  },
+  "schema": "sxgc-w9-100gb-layerflat-identity-v1",
+  "scope_notes": [
+    "100GB build authorized and completed under 512GiB cgroup memory.max/no-swap and RLIMIT backstops; no 1TB run.",
+    "Scratch allocated peak 443.9GB vs 430.1GB projection (+3.2%); disk 4.8TB free at end; no fixed caps.",
+    "Wall 45,679s (12h41m) vs W131 15,743s; LAYERFLAT trades wall/scratch for bounded resident/memory safety; cgroup peak 450.3GB <512GiB with no max/oom events.",
+    "Verifier/order-lite/1TB decisions remain separate."
+  ],
+  "timestamp_utc": "2026-12-28T22:00:16Z",
+  "tooling_note": "Initial script marked postbuild_failed because it required exact container bytes equal W131 (ignoring manifest path/source-length variance) and searched logical pin in query stdout only (it is in TOKEN_VIEW_OPEN stderr). Build rc=0 and all real pins exact; original false-failure preserved in tooling_false_failure_original.json. Script check fixed in follow-up commit."
+}

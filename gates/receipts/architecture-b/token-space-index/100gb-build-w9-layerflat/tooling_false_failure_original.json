@@ -1,0 +1,39 @@
+{
+  "all_exact": false,
+  "checks": {
+    "doc_count_exact": true,
+    "identity_logic_present": false,
+    "identity_query_rc0": true,
+    "logical_index_exact_vs_w130": true,
+    "out_bytes_exact_vs_w131": false,
+    "symbol_count_exact": true,
+    "token_count_exact": true,
+    "token_counts_exact_vs_w130": true,
+    "token_id_stream_exact_vs_w130": true
+  },
+  "note": "Two script checks were overly strict: out_bytes equality vs W131 ignores manifest path/source hash length variance; identity_logic_present searched stdout only although TOKEN_VIEW_OPEN on stderr contains logical pin.",
+  "state": {
+    "build_wall_s": 45679.41553309001,
+    "checks": {
+      "doc_count_exact": true,
+      "identity_logic_present": false,
+      "identity_query_rc0": true,
+      "logical_index_exact_vs_w130": true,
+      "out_bytes_exact_vs_w131": false,
+      "symbol_count_exact": true,
+      "token_count_exact": true,
+      "token_counts_exact_vs_w130": true,
+      "token_id_stream_exact_vs_w130": true
+    },
+    "error": "postbuild exactness failed: {'logical_index_exact_vs_w130': True, 'token_id_stream_exact_vs_w130': True, 'token_counts_exact_vs_w130': True, 'token_count_exact': True, 'symbol_count_exact': True, 'doc_count_exact': True, 'out_bytes_exact_vs_w131': False, 'identity_query_rc0': True, 'identity_logic_present': False}",
+    "gate_root": "/mnt/nvme2n1/erikg/xstk2-100gb-w9-layerflat",
+    "launcher_pid": 2714421,
+    "out_bytes": 62178216088,
+    "phase": "postbuild_failed_error",
+    "policy": "operator-resource-policy-v1 (no fixed caps; 512GiB cgroup attempt control)",
+    "schema": "sxgc-w9-100gb-layerflat-state-v1",
+    "started_utc": "2026-12-28T09:08:17Z",
+    "status": "failed",
+    "unit": "xstk2-100gb-w9-2647915-1798448980"
+  }
+}
