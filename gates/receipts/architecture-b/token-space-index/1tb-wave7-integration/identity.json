@@ -1,0 +1,90 @@
+{
+  "integrated_commits": {
+    "W7_A_parallel_route_sweep": {
+      "changed_files": [
+        "xsa/src/symbol_expansion.rs",
+        "docs/resource-policy.md"
+      ],
+      "main_commit": "1b5f27fd",
+      "summary": "exact-order parallel dense-id route-sweep blocks with partitioned route streams preserving serial route record order/delta continuity; 100MB wall 37.842 s (W6 68.635 s)",
+      "worker_commit": "07d062a2d26016437f034a08219f3d71542fe9c7"
+    },
+    "W7_B_ladder_receipt": {
+      "changed_files": [
+        "gates/receipts/architecture-b/token-space-index/ladder-w7-1gb-10gb/README.md",
+        "gates/receipts/architecture-b/token-space-index/ladder-w7-1gb-10gb/results.json",
+        "gates/receipts/architecture-b/token-space-index/ladder-w7-1gb-10gb/MANIFEST.sha256"
+      ],
+      "main_commit": "e3668dce",
+      "summary": "1GB and 10GB exact-build ladder on W6 binary 10a31f35: 1GB logical exact bd051d5a wall719.363s; 10GB logical exact 9b8e8748 out6,230,545,696 wall8315.395s",
+      "worker_commit": "5b4cfff5"
+    }
+  },
+  "ladder_w7_1gb_10gb": {
+    "10gb": {
+      "loadavg": "153.22->154.39",
+      "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+      "out_bytes": 6230545696,
+      "peak_tree_rss_kb": 15446804,
+      "scratch_logical_peak_bytes": 71070853830,
+      "wall_s": 8315.395,
+      "xsa_vmhwm_kb": 9731600
+    },
+    "1gb": {
+      "loadavg": "174.83->154.30",
+      "logical_index_sha256": "bd051d5aa95b6093c7c584fd65d264e2e8aafe234ae9277a3df42d994a736ae5",
+      "out_bytes": 619998856,
+      "peak_tree_rss_kb": 4519276,
+      "scratch_logical_peak_bytes": 4689422924,
+      "wall_s": 719.363
+    },
+    "binary_used": "10a31f3596f1b5c9584baedf690c41687d54091f5b398d81a39a6724b49c971c (W6 400d63c8)",
+    "caveat": "W7-B scratch_dir_walk peak sums st_size over sparse/hole-punched route files; live `du` observations during the build were ~20-36 GB, below projected S3 ledger 43.0 GB at 10GB. Monitor needs allocated-block accounting before using as a projection; exactness pins all passed.",
+    "reference": "gates/receipts/architecture-b/token-space-index/ladder-w7-1gb-10gb/results.json",
+    "w7a_followup_note": "Ladder ran on W6 binary before W7-A route-sweep parallelization; 100MB/A3 exact on W7-A, 1GB/10GB exactness on final W7-A binary is being revalidated separately."
+  },
+  "lane": "1TB-wave7-integration",
+  "main_base_commit": "695c09e6bb2cd68ad61ab39c067f944e0b7c6373",
+  "release_binary": {
+    "built_from_clean_head": "e3668dce",
+    "manifest_source_git_commit": "e3668dce",
+    "path": "xsa/target/release/xsa",
+    "sha256": "8cf7fe57665c40b8db9c3ef9ab25f420e8663fbc1a1c73039f0fdf939e5252a1"
+  },
+  "risk_notes": [
+    "100MB wall now 37.842 s; 1TB latency still requires ladder calibration against final W7-A binary.",
+    "No 100GB/1TB run authorized; no fixed caps; verifier D1-D6 outstanding."
+  ],
+  "schema": "sxgc-1tb-wave7-integration-identity-v1",
+  "timestamp_utc": "2026-12-28T01:45:57Z",
+  "validation": {
+    "a3_gate": {
+      "gate_pass_mechanical": true,
+      "logical_index_sha256": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca"
+    },
+    "cargo_test_release_bin_xsa": {
+      "result": "216 passed; 5 failed (pre-existing); 2 ignored"
+    },
+    "guard": {
+      "effective_forbidden": 0,
+      "new_token_xstk2_module_class_iii": 0,
+      "raw_forbidden": 370,
+      "unmatched": 0,
+      "unregistered": 0
+    },
+    "python_tests": {
+      "gates/xstk2_1tb_cgroup_runner.py --mode plan": "PASS/ADMITTED",
+      "gates/xstk2_1tb_cgroup_runner.py --mode self-test": "PASS",
+      "xsa/tests/token_prefix_limit.py": "PASS"
+    },
+    "token_100mb": {
+      "loadavg": "137.94,130.27,138.43",
+      "logical_index_sha256": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+      "note": "improved from 68.635 s W6 and 116.079 s W5",
+      "out_bytes": 62395272,
+      "peak_rss_kb": 2349732,
+      "threads": 16,
+      "wall_s": 37.842
+    }
+  }
+}
