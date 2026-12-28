@@ -1,0 +1,541 @@
+{
+ "binary": {
+  "built_from": "400d63c8",
+  "expected_sha256": "10a31f3596f1b5c9584baedf690c41687d54091f5b398d81a39a6724b49c971c",
+  "matches_expected": true,
+  "path": "/home/erikg/sxgc/xsa/target/release/xsa",
+  "sha256": "10a31f3596f1b5c9584baedf690c41687d54091f5b398d81a39a6724b49c971c"
+ },
+ "canonical_inputs": {
+  "10gb": {
+   "docs_map": {
+    "meta_sha256": "ce640f17d91226c8df3638a5771bd0a6234f8f5397ec1bf768e03b5835a252ed",
+    "path": "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+    "seps_sha256": "c3401ef96a89c134e53acc723bdd91aaac20c8b5394670592e2566ebbf8e2e58"
+   },
+   "raw": {
+    "bytes": 10000000000,
+    "path": "/mnt/nvme2n1/erikg/pf-10gb.txt",
+    "sha256": "178f411b196e6741c473b4bbf442086bc64e8c4ae102359fc3c0e3f17a12085d"
+   }
+  },
+  "1gb": {
+   "docs_map": {
+    "path": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map",
+    "seps_sha256": "98b15b62d092a44044a0ce3b9895d648a1681f392cfff22cbfe348fa6f874f04"
+   },
+   "raw": {
+    "bytes": 1000000665,
+    "path": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw",
+    "sha256": "c382daa53d0e66fdc921c32d356961b7e8189ceee0a435bb3b66e06b203ebb61"
+   }
+  },
+  "tokenizer": {
+   "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+   "sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300"
+  },
+  "tokenizer_config": {
+   "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+   "sha256": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a"
+  }
+ },
+ "comparison_prior_receipts": {
+  "100mb": {
+   "prior_loadavg": "155.36,151.98,141.95",
+   "prior_out_bytes": 62395272,
+   "prior_peak_rss_kb": 2347652,
+   "prior_wall_s": 68.635,
+   "rerun": false,
+   "validated_pin": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f"
+  },
+  "10gb": {
+   "logical_exact": true,
+   "new_out_bytes": 6230545696,
+   "new_out_sha256": "d8b8f3133487eb4d607c783600555fc3486e6b6d380b74c9c9ec0a2d605048ea",
+   "note": "New bytes match W122 k0 exactly; SHA differs only via manifest/source binding; tree RSS far lower (new S3-LAYERFLAT bounded resident), wall higher under loadavg ~155 (vs 25 at W122) with expanded scratch peak.",
+   "out_bytes_exact": true,
+   "out_sha_differs_expected_manifest_source_hash": true,
+   "prior": "W122 k0_direct_mode2 (A10)",
+   "prior_logical": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+   "prior_out_bytes": 6230545696,
+   "prior_out_sha256": "526d6ca5dd8f7775a71c4c200b8143234305a1cbb8c472521ddbb72b3a8307db",
+   "prior_scratch_peak_bytes": 12691004613,
+   "prior_tree_rss_kb": 79867192,
+   "prior_wall_s": 6336.399
+  },
+  "1gb": {
+   "logical_exact": true,
+   "new_out_bytes": 619998856,
+   "new_out_sha256": "8d57ab853ee4a58b68de16b5ab53bf8aa88409297c81f796c278984847f9ff0e",
+   "out_bytes_exact": true,
+   "out_sha_differs_expected_manifest_source_hash": true,
+   "prior": "W131 1gb-refresh-w131",
+   "prior_logical": "bd051d5aa95b6093c7c584fd65d264e2e8aafe234ae9277a3df42d994a736ae5",
+   "prior_out_bytes": 619998856,
+   "prior_out_sha256": "9636ce9afaf2ceb3497a0db7ab9aa32b44ee7c9ce1f96e07e201cd918ea445fb",
+   "prior_scratch_peak_bytes": 2475466718,
+   "prior_tree_rss_bytes": 3696394240,
+   "prior_wall_s": 107.005
+  }
+ },
+ "isolation": {
+  "created_w7_ladder_worktree": false,
+  "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-0dc00b8c-cca3-4580-8641-2a64a428c7c5-s0-0",
+  "cwd_is_not_home_erikg_sxgc": true,
+  "note": "cwd was already an isolated worktree at committed main base 695c09e6 (clean), so per task no new worktree was needed.",
+  "worktree_base_commit": "695c09e6",
+  "worktree_head_before": "695c09e6"
+ },
+ "policy": {
+  "caps": "operator-resource-policy-v1 (no fixed output/scratch/RSS/wall caps); monitor caps non-binding; no kill on wall",
+  "max_build_wall_s_product": null,
+  "reported_refusals": {
+   "10gb": [],
+   "1gb": []
+  }
+ },
+ "rss_caveat": "10GB peak tree RSS 15,446,804 kB (monitor, t=469.8s, 3 procs: xsa 2.33 GB + pfp helper 13.11 GB + time 1.5 MB); xsa VmHWM in TOKEN_BUILD_STATS=9,731,600 kB; /usr/bin/time -v max RSS=12,994,488 kB (includes reaped child max). External 30s sampler peak tree RSS=8,082,916 kB (undersampled short helper peak).",
+ "schema": "sxgc-w7-ladder-1gb-10gb-results-v1",
+ "scope": {
+  "not_run": [
+   "100GB",
+   "1TB"
+  ],
+  "note": "100MB already validated (pin 39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f); not rerun.",
+  "product_source_modified": false,
+  "push_or_merge": false,
+  "runs": [
+   "1GB",
+   "10GB"
+  ],
+  "tmp_scratch_used": false
+ },
+ "scratch_caveat": "10GB measured scratch union peak 71,070,853,830 B exceeds product projected scratch_peak 43,005,352,451 B (TOKEN_BUILD_BUDGET) and ledger_s3 43,005,352,451 B; peak was dir-walk live files during S3-LAYERFLAT (S2/parse peak also visible). No cap/refusal exists; free space was 5.51 TB at start and requirement 54.16 GB. 1GB measured peak 4,689,422,924 B vs ledger_s3 4,273,175,959 B / projected ledger_peak 25,792,074,452 B (declared S2 upper bound).",
+ "sizes": {
+  "10gb": {
+   "checks": {
+    "caps_ok_nonbinding": true,
+    "docs_exact": true,
+    "identity_direct_span": true,
+    "identity_logical_in_open": true,
+    "identity_rc0": true,
+    "logical_exact": true,
+    "no_refusal_line": true,
+    "out_exists": true,
+    "rc0": true,
+    "symbols_exact": true,
+    "tokens_exact": true
+   },
+   "df_end": "Filesystem          1B-blocks           Used     Available Use% Mounted on\n/dev/nvme0n1p2 15239634198528 13376984780800 1094539554816  93% /\n/dev/nvme2n1   15360854417408  9866481885184 5494372532224  65% /mnt/nvme2n1\n",
+   "df_start": "Filesystem          1B-blocks           Used     Available Use% Mounted on\n/dev/nvme0n1p2 15239634198528 13369315844096 1102208491520  93% /\n/dev/nvme2n1   15360854417408  9852948348928 5507906068480  65% /mnt/nvme2n1\n",
+   "docs": "1606585",
+   "exact_build_command": [
+    "/home/erikg/sxgc/xsa/target/release/xsa",
+    "token-build",
+    "--input-mode",
+    "builtin-tokenizer",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/pf-10gb.txt",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+    "-o",
+    "/mnt/nvme2n1/erikg/w7-ladder/10gb/out/10gb.xstk2",
+    "-T",
+    "/mnt/nvme2n1/erikg/w7-ladder/10gb/scratch-build",
+    "-j",
+    "16",
+    "--exec-range-ranks",
+    "0"
+   ],
+   "expected_logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+   "finished_utc": "2026-12-28T01:26:17Z",
+   "full_command": [
+    "/usr/bin/time",
+    "-v",
+    "/home/erikg/sxgc/xsa/target/release/xsa",
+    "token-build",
+    "--input-mode",
+    "builtin-tokenizer",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/pf-10gb.txt",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+    "-o",
+    "/mnt/nvme2n1/erikg/w7-ladder/10gb/out/10gb.xstk2",
+    "-T",
+    "/mnt/nvme2n1/erikg/w7-ladder/10gb/scratch-build",
+    "-j",
+    "16",
+    "--exec-range-ranks",
+    "0"
+   ],
+   "identity_check": {
+    "command": [
+     "/home/erikg/sxgc/xsa/target/release/xsa",
+     "token-view",
+     "--token-index",
+     "/mnt/nvme2n1/erikg/w7-ladder/10gb/out/10gb.xstk2",
+     "--patterns",
+     "/mnt/nvme2n1/erikg/w7-ladder/10gb/smoke_one.ids",
+     "--op",
+     "query",
+     "--exact-budget",
+     "20000",
+     "-j",
+     "8",
+     "--limit",
+     "20000"
+    ],
+    "direct_span": true,
+    "loadavg_end": [
+     152.23,
+     152.26,
+     153.92
+    ],
+    "loadavg_start": [
+     154.39,
+     152.61,
+     154.09
+    ],
+    "logical_in_open": true,
+    "open_line": "TOKEN_VIEW_OPEN source=token_index token_index=/mnt/nvme2n1/erikg/w7-ladder/10gb/out/10gb.xstk2 format=xstk2 header_version=2 header_bytes=560 logical_index_sha256=9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f docs=1606585 tokens=2454373233 symbols=2455979819 separator_count=1606585 global_terminator_count=1 execution_range_count=0 tier1_manifest_sha256=none tokenizer_sha256=unknown vocab_size=100278 sidecar_validation_ms=0.0 index_open_validation_ms=12365.3 startup_ms=25458.1 direct_binding=true span_source=direct_tokenizer",
+    "query_line": "TOKEN_VIEW_INDEX_QUERY pattern_id=0 op=query global_index_queries=1 global_interval_rows=51 global_interval=2141096469:2141096520 distinct_symbols=7 wavelet_rank_steps=208998 sa_samples_used=51 token_lf_steps=4075 max_token_lf_steps=439 rows_located=51 support=51 sidecar_rank_calls=0 sidecar_token_reads=0 query_us_cold=52402 query_us_warm=52402 range_dir_consulted=false span_source=direct_tokenizer",
+    "rc": 0,
+    "records": 1,
+    "stats_line": "TOKEN_VIEW_STATS source=token_index patterns=1 repeat=1 query_total_ms=52.40 global_index_queries_sum=1 global_interval_rows_sum=51 wavelet_rank_steps_sum=208998 token_lf_steps_sum=4075 histogram_symbols_sum=7 rows_located_sum=51 sidecar_rank_calls_sum=0 sidecar_token_reads_sum=0 index_open_validation_ms=12365.3 rss_start_kb=6068 max_rss_kb=6738944 rss_end_kb=6281232 open_fds=5 span_source=direct_tokenizer direct_docs_tokenized=45 direct_tokens_read=64898",
+    "time_v": {
+     "cpu_pct": 100.0,
+     "max_rss_kb": 6738944,
+     "sys_s": 10.06,
+     "user_s": 16.23,
+     "wall_s": 26.17
+    },
+    "wall_s": 26.174
+   },
+   "loadavg_end": [
+    154.39,
+    152.61,
+    154.09
+   ],
+   "loadavg_start": [
+    153.22,
+    155.06,
+    152.35
+   ],
+   "loadavg_stats": "154.16,152.53,154.07",
+   "logical_exact": true,
+   "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+   "nproc": 256,
+   "out_bytes": 6230545696,
+   "out_partial_peak_bytes": 6230545696,
+   "out_path": "/mnt/nvme2n1/erikg/w7-ladder/10gb/out/10gb.xstk2",
+   "out_sha256": "d8b8f3133487eb4d607c783600555fc3486e6b6d380b74c9c9ec0a2d605048ea",
+   "paths": {
+    "build_record": "/mnt/nvme2n1/erikg/w7-ladder/10gb/build_record.json",
+    "external_monitor": "/mnt/nvme2n1/erikg/w7-ladder/10gb/monitor_external.jsonl",
+    "scratch_dir": "/mnt/nvme2n1/erikg/w7-ladder/10gb/scratch-build",
+    "state": "/mnt/nvme2n1/erikg/w7-ladder/10gb/state.json",
+    "stderr_log": "/mnt/nvme2n1/erikg/w7-ladder/10gb/logs/w7_10gb_build.stderr.log",
+    "stdout_log": "/mnt/nvme2n1/erikg/w7-ladder/10gb/logs/w7_10gb_build.stdout.log",
+    "summary": "/mnt/nvme2n1/erikg/w7-ladder/10gb/summary.json"
+   },
+   "peak_single_proc_rss_kb_monitor": 13112532,
+   "peak_tree_pss_kb_monitor": 15438126,
+   "peak_tree_rss_bytes_monitor": 15817527296,
+   "peak_tree_rss_kb_monitor": 15446804,
+   "pfp_levels": "7",
+   "policy": "xpm1_pile_seps_meta_v1",
+   "refusal_lines": [],
+   "resource_telemetry_lines": [
+    "TOKEN_BUILD_BUDGET phase=pre_tokenize_direct_projection resource_policy=operator-resource-policy-v1 s0_fit=true n=2455979819 docs=1606585 proj_m=79407164 proj_k=75878984 output_projection_bytes=6230575203 scratch_peak_bytes=43005352451 peak_stage=S3 declared_max_stage_credit_bytes=34359738368 projected_tree_rss_bytes=36507222016 projected_wall_s=3483 scratch_free_required_bytes=54159520420 output_free_required_bytes=54159520420 scratch_free_bytes=5507906244608 output_free_bytes=5507906244608 free_safety_margin_pct=10 free_required_bytes=54159520420 free_bytes=5507906244608 fixed_output_cap_bytes=none fixed_scratch_cap_bytes=none fixed_stage_rss_cap_bytes=none fixed_tree_rss_cap_bytes=none fixed_wall_cap_s=none no_fixed_caps=true",
+    "TOKEN_BUILD_BUDGET phase=post_tokenize_actual resource_policy=operator-resource-policy-v1 s0_fit=true n=2455979819 docs=1606585 proj_m=79407164 proj_k=75878984 output_projection_bytes=6230575203 scratch_peak_bytes=43005352451 peak_stage=S3 declared_max_stage_credit_bytes=34359738368 projected_tree_rss_bytes=36507222016 projected_wall_s=3483 scratch_free_required_bytes=54159520420 output_free_required_bytes=54159520420 scratch_free_bytes=5497935839232 output_free_bytes=5497935839232 free_safety_margin_pct=10 free_required_bytes=54159520420 free_bytes=5497935839232 fixed_output_cap_bytes=none fixed_scratch_cap_bytes=none fixed_stage_rss_cap_bytes=none fixed_tree_rss_cap_bytes=none fixed_wall_cap_s=none no_fixed_caps=true",
+    "TOKEN_SPACE_EXPANSION_RESIDENT stage=S3 charge_bytes=19496914769 ledger_s3_bytes=43005352451 ledger_peak_bytes=43005352451 ledger_peak_stage=S3 n=2455979819 m=79406147 k=75878820 workers=16 policy=operator-resource-policy-v1",
+    "TOKEN_SPACE_EXPANSION_RESIDENT stage=S4 charge_bytes=282319872 workers=16 policy=operator-resource-policy-v1"
+   ],
+   "scratch_dir_walk_peak_bytes": 71070853830,
+   "scratch_external_30s_peak": {
+    "bytes": 70928313253,
+    "dir_walk_bytes": 70928313253,
+    "utc": "2026-12-27T23:36:25Z"
+   },
+   "scratch_final_bytes": 6204030505,
+   "scratch_peak_bytes_monitor_union": 71070853830,
+   "scratch_reported_pfp_ledger_peak_bytes": 4446744336,
+   "scratch_unlinked_or_mapped_extra_peak_bytes": 20779175315,
+   "sha256_verified_independently": "d8b8f3133487eb4d607c783600555fc3486e6b6d380b74c9c9ec0a2d605048ea",
+   "started_utc": "2026-12-27T23:07:10Z",
+   "stats": {
+    "direct_suffix_oracle_in_builder": "false",
+    "docs": "1606585",
+    "exec_range_ranks": "0",
+    "execution_range_count": "0",
+    "expansion_ms": "7681059.40",
+    "expansion_total_ms": "7815073.54",
+    "global_terminator_count": "1",
+    "index_validation_ms": "12396.43",
+    "input_mode": "builtin_tokenizer_local_direct_sidecar_free",
+    "loadavg": "154.16,152.53,154.07",
+    "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+    "out": "/mnt/nvme2n1/erikg/w7-ladder/10gb/out/10gb.xstk2",
+    "out_bytes": "6230545696",
+    "out_sha256": "d8b8f3133487eb4d607c783600555fc3486e6b6d380b74c9c9ec0a2d605048ea",
+    "pack_ms": "17844.54",
+    "peak_rss_kb": "9731600",
+    "pfp_levels": "7",
+    "policy": "xpm1_pile_seps_meta_v1",
+    "rss_end_kb": "2359984",
+    "rss_start_kb": "6032",
+    "s4_decode_ms": "57047.74",
+    "s4_lf_ms": "0.00",
+    "s4_wavelet_ms": "50677.18",
+    "separator_count": "1606585",
+    "symbol_count": "2455979819",
+    "threads": "16",
+    "tier1_open_ms": "0.0",
+    "tokenize_ms": "370818.87",
+    "tokens": "2454373233",
+    "verification_ms": "0.00",
+    "wall_s": "8315.057"
+   },
+   "stats_peak_rss_kb_xsa_vmhwm": 9731600,
+   "stats_rss_end_kb": 2359984,
+   "stats_wall_s": "8315.057",
+   "symbol_count": "2455979819",
+   "time_v_max_rss_kb": 12994488,
+   "time_v_wall_s": 8315.0,
+   "timings_ms": {
+    "expansion_ms": "7681059.40",
+    "expansion_total_ms": "7815073.54",
+    "index_validation_ms": "12396.43",
+    "pack_ms": "17844.54",
+    "s4_decode_ms": "57047.74",
+    "s4_lf_ms": "0.00",
+    "s4_wavelet_ms": "50677.18",
+    "tier1_open_ms": "0.0",
+    "tokenize_ms": "370818.87",
+    "verification_ms": "0.00"
+   },
+   "tokens": "2454373233",
+   "wall_s": 8315.395
+  },
+  "1gb": {
+   "checks": {
+    "caps_ok_nonbinding": true,
+    "docs_exact": true,
+    "identity_direct_span": true,
+    "identity_logical_in_open": true,
+    "identity_rc0": true,
+    "logical_exact": true,
+    "no_refusal_line": true,
+    "out_exists": true,
+    "rc0": true,
+    "symbols_exact": true,
+    "tokens_exact": true
+   },
+   "df_end": "Filesystem          1B-blocks           Used     Available Use% Mounted on\n/dev/nvme0n1p2 15239634198528 13369312067584 1102212268032  93% /\n/dev/nvme2n1   15360854417408  9852947951616 5507906465792  65% /mnt/nvme2n1\n",
+   "df_start": "Filesystem          1B-blocks           Used     Available Use% Mounted on\n/dev/nvme0n1p2 15239634198528 13368701964288 1102822371328  93% /\n/dev/nvme2n1   15360854417408  9851705155584 5509149261824  65% /mnt/nvme2n1\n",
+   "docs": "165626",
+   "exact_build_command": [
+    "/home/erikg/sxgc/xsa/target/release/xsa",
+    "token-build",
+    "--input-mode",
+    "builtin-tokenizer",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map",
+    "-o",
+    "/mnt/nvme2n1/erikg/w7-ladder/1gb/out/1gb.xstk2",
+    "-T",
+    "/mnt/nvme2n1/erikg/w7-ladder/1gb/scratch-build",
+    "-j",
+    "16",
+    "--exec-range-ranks",
+    "0"
+   ],
+   "expected_logical_index_sha256": "bd051d5aa95b6093c7c584fd65d264e2e8aafe234ae9277a3df42d994a736ae5",
+   "finished_utc": "2026-12-27T23:06:57Z",
+   "full_command": [
+    "/usr/bin/time",
+    "-v",
+    "/home/erikg/sxgc/xsa/target/release/xsa",
+    "token-build",
+    "--input-mode",
+    "builtin-tokenizer",
+    "--tokenizer",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+    "--tokenizer-config",
+    "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+    "--corpus",
+    "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw",
+    "--docs-map",
+    "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map",
+    "-o",
+    "/mnt/nvme2n1/erikg/w7-ladder/1gb/out/1gb.xstk2",
+    "-T",
+    "/mnt/nvme2n1/erikg/w7-ladder/1gb/scratch-build",
+    "-j",
+    "16",
+    "--exec-range-ranks",
+    "0"
+   ],
+   "identity_check": {
+    "command": [
+     "/home/erikg/sxgc/xsa/target/release/xsa",
+     "token-view",
+     "--token-index",
+     "/mnt/nvme2n1/erikg/w7-ladder/1gb/out/1gb.xstk2",
+     "--patterns",
+     "/mnt/nvme2n1/erikg/w7-ladder/1gb/smoke_one.ids",
+     "--op",
+     "query",
+     "--exact-budget",
+     "20000",
+     "-j",
+     "8",
+     "--limit",
+     "20000"
+    ],
+    "direct_span": true,
+    "loadavg_end": [
+     154.04,
+     155.32,
+     152.39
+    ],
+    "loadavg_start": [
+     154.3,
+     155.39,
+     152.39
+    ],
+    "logical_in_open": true,
+    "open_line": "TOKEN_VIEW_OPEN source=token_index token_index=/mnt/nvme2n1/erikg/w7-ladder/1gb/out/1gb.xstk2 format=xstk2 header_version=2 header_bytes=560 logical_index_sha256=bd051d5aa95b6093c7c584fd65d264e2e8aafe234ae9277a3df42d994a736ae5 docs=165626 tokens=243864412 symbols=244030039 separator_count=165626 global_terminator_count=1 execution_range_count=0 tier1_manifest_sha256=none tokenizer_sha256=unknown vocab_size=100278 sidecar_validation_ms=0.0 index_open_validation_ms=1213.0 startup_ms=2881.7 direct_binding=true span_source=direct_tokenizer",
+    "query_line": "TOKEN_VIEW_INDEX_QUERY pattern_id=0 op=query global_index_queries=1 global_interval_rows=9 global_interval=213116269:213116278 distinct_symbols=3 wavelet_rank_steps=45471 sa_samples_used=9 token_lf_steps=884 max_token_lf_steps=181 rows_located=9 support=9 sidecar_rank_calls=0 sidecar_token_reads=0 query_us_cold=14997 query_us_warm=14997 range_dir_consulted=false span_source=direct_tokenizer",
+    "rc": 0,
+    "records": 1,
+    "stats_line": "TOKEN_VIEW_STATS source=token_index patterns=1 repeat=1 query_total_ms=15.00 global_index_queries_sum=1 global_interval_rows_sum=9 wavelet_rank_steps_sum=45471 token_lf_steps_sum=884 histogram_symbols_sum=3 rows_located_sum=9 sidecar_rank_calls_sum=0 sidecar_token_reads_sum=0 index_open_validation_ms=1213.0 rss_start_kb=5936 max_rss_kb=756576 rss_end_kb=756576 open_fds=5 span_source=direct_tokenizer direct_docs_tokenized=8 direct_tokens_read=19127",
+    "time_v": {
+     "cpu_pct": 101.0,
+     "max_rss_kb": 746652,
+     "sys_s": 1.07,
+     "user_s": 1.96,
+     "wall_s": 2.99
+    },
+    "wall_s": 2.998
+   },
+   "loadavg_end": [
+    154.3,
+    155.39,
+    152.39
+   ],
+   "loadavg_start": [
+    174.83,
+    167.53,
+    150.51
+   ],
+   "loadavg_stats": "154.30,155.39,152.39",
+   "logical_exact": true,
+   "logical_index_sha256": "bd051d5aa95b6093c7c584fd65d264e2e8aafe234ae9277a3df42d994a736ae5",
+   "nproc": 256,
+   "out_bytes": 619998856,
+   "out_partial_peak_bytes": 619998856,
+   "out_path": "/mnt/nvme2n1/erikg/w7-ladder/1gb/out/1gb.xstk2",
+   "out_sha256": "8d57ab853ee4a58b68de16b5ab53bf8aa88409297c81f796c278984847f9ff0e",
+   "paths": {
+    "build_record": "/mnt/nvme2n1/erikg/w7-ladder/1gb/build_record.json",
+    "external_monitor": null,
+    "scratch_dir": "/mnt/nvme2n1/erikg/w7-ladder/1gb/scratch-build",
+    "state": "/mnt/nvme2n1/erikg/w7-ladder/1gb/state.json",
+    "stderr_log": "/mnt/nvme2n1/erikg/w7-ladder/1gb/logs/w7_1gb_build.stderr.log",
+    "stdout_log": "/mnt/nvme2n1/erikg/w7-ladder/1gb/logs/w7_1gb_build.stdout.log",
+    "summary": "/mnt/nvme2n1/erikg/w7-ladder/1gb/summary.json"
+   },
+   "peak_single_proc_rss_kb_monitor": 4517780,
+   "peak_tree_pss_kb_monitor": 4516422,
+   "peak_tree_rss_bytes_monitor": 4627738624,
+   "peak_tree_rss_kb_monitor": 4519276,
+   "pfp_levels": "7",
+   "policy": "xsep_v1_flags1_last_partial_tail",
+   "refusal_lines": [],
+   "resource_telemetry_lines": [
+    "TOKEN_BUILD_BUDGET phase=pre_tokenize_direct_projection resource_policy=operator-resource-policy-v1 s0_fit=true n=245603113 docs=165626 proj_m=7940882 proj_k=7588057 output_projection_bytes=623070538 scratch_peak_bytes=25801208168 peak_stage=S2 declared_max_stage_credit_bytes=34359738368 projected_tree_rss_bytes=36507222016 projected_wall_s=349 scratch_free_required_bytes=29066706577 output_free_required_bytes=29066706577 scratch_free_bytes=5509149261824 output_free_bytes=5509149261824 free_safety_margin_pct=10 free_required_bytes=29066706577 free_bytes=5509149261824 fixed_output_cap_bytes=none fixed_scratch_cap_bytes=none fixed_stage_rss_cap_bytes=none fixed_tree_rss_cap_bytes=none fixed_wall_cap_s=none no_fixed_caps=true",
+    "TOKEN_BUILD_BUDGET phase=post_tokenize_actual resource_policy=operator-resource-policy-v1 s0_fit=true n=244030039 docs=165626 proj_m=7890021 proj_k=7539455 output_projection_bytes=619079806 scratch_peak_bytes=25789671508 peak_stage=S2 declared_max_stage_credit_bytes=34359738368 projected_tree_rss_bytes=36507222016 projected_wall_s=347 scratch_free_required_bytes=29049626446 output_free_required_bytes=29049626446 scratch_free_bytes=5508166578176 output_free_bytes=5508166578176 free_safety_margin_pct=10 free_required_bytes=29049626446 free_bytes=5508166578176 fixed_output_cap_bytes=none fixed_scratch_cap_bytes=none fixed_stage_rss_cap_bytes=none fixed_tree_rss_cap_bytes=none fixed_wall_cap_s=none no_fixed_caps=true",
+    "TOKEN_SPACE_EXPANSION_RESIDENT stage=S3 charge_bytes=18062965560 ledger_s3_bytes=4273175959 ledger_peak_bytes=25792074452 ledger_peak_stage=S2 n=244030039 m=7893882 k=7643386 workers=16 policy=operator-resource-policy-v1",
+    "TOKEN_SPACE_EXPANSION_RESIDENT stage=S4 charge_bytes=282319872 workers=16 policy=operator-resource-policy-v1"
+   ],
+   "scratch_dir_walk_peak_bytes": 4684180049,
+   "scratch_external_30s_peak": null,
+   "scratch_final_bytes": 616539047,
+   "scratch_peak_bytes_monitor_union": 4689422924,
+   "scratch_reported_pfp_ledger_peak_bytes": 442057496,
+   "scratch_unlinked_or_mapped_extra_peak_bytes": 732090149,
+   "sha256_verified_independently": "8d57ab853ee4a58b68de16b5ab53bf8aa88409297c81f796c278984847f9ff0e",
+   "started_utc": "2026-12-27T22:54:55Z",
+   "stats": {
+    "direct_suffix_oracle_in_builder": "false",
+    "docs": "165626",
+    "exec_range_ranks": "0",
+    "execution_range_count": "0",
+    "expansion_ms": "654381.85",
+    "expansion_total_ms": "666938.60",
+    "global_terminator_count": "1",
+    "index_validation_ms": "1187.58",
+    "input_mode": "builtin_tokenizer_local_direct_sidecar_free",
+    "loadavg": "154.30,155.39,152.39",
+    "logical_index_sha256": "bd051d5aa95b6093c7c584fd65d264e2e8aafe234ae9277a3df42d994a736ae5",
+    "out": "/mnt/nvme2n1/erikg/w7-ladder/1gb/out/1gb.xstk2",
+    "out_bytes": "619998856",
+    "out_sha256": "8d57ab853ee4a58b68de16b5ab53bf8aa88409297c81f796c278984847f9ff0e",
+    "pack_ms": "1818.84",
+    "peak_rss_kb": "4632216",
+    "pfp_levels": "7",
+    "policy": "xsep_v1_flags1_last_partial_tail",
+    "rss_end_kb": "2122456",
+    "rss_start_kb": "6000",
+    "s4_decode_ms": "5090.49",
+    "s4_lf_ms": "0.00",
+    "s4_wavelet_ms": "5412.63",
+    "separator_count": "165626",
+    "symbol_count": "244030039",
+    "threads": "16",
+    "tier1_open_ms": "0.0",
+    "tokenize_ms": "39319.53",
+    "tokens": "243864412",
+    "verification_ms": "0.00",
+    "wall_s": "719.052"
+   },
+   "stats_peak_rss_kb_xsa_vmhwm": 4632216,
+   "stats_rss_end_kb": 2122456,
+   "stats_wall_s": "719.052",
+   "symbol_count": "244030039",
+   "time_v_max_rss_kb": 4632216,
+   "time_v_wall_s": 719.31,
+   "timings_ms": {
+    "expansion_ms": "654381.85",
+    "expansion_total_ms": "666938.60",
+    "index_validation_ms": "1187.58",
+    "pack_ms": "1818.84",
+    "s4_decode_ms": "5090.49",
+    "s4_lf_ms": "0.00",
+    "s4_wavelet_ms": "5412.63",
+    "tier1_open_ms": "0.0",
+    "tokenize_ms": "39319.53",
+    "verification_ms": "0.00"
+   },
+   "tokens": "243864412",
+   "wall_s": 719.363
+  }
+ },
+ "task": "Operator-approved smaller-size ladder validation (1GB and 10GB) of S3-LAYERFLAT/resource-policy product"
+}
