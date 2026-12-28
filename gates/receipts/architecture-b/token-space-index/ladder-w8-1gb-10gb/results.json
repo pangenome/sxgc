@@ -1,0 +1,649 @@
+{
+ "binary": {
+  "built_from": "e3668dce (receipt commit df8b1695)",
+  "compiled_artifact_bytes": 85265112,
+  "expected_sha256": "8cf7fe57665c40b8db9c3ef9ab25f420e8663fbc1a1c73039f0fdf939e5252a1",
+  "matches_expected": true,
+  "path": "/home/erikg/sxgc/xsa/target/release/xsa",
+  "sha256": "8cf7fe57665c40b8db9c3ef9ab25f420e8663fbc1a1c73039f0fdf939e5252a1"
+ },
+ "canonical_inputs": {
+  "10gb": {
+   "docs_map": "/mnt/nvme2n1/erikg/emend/real/qa/pilemap10",
+   "meta_sha256": "ce640f17d91226c8df3638a5771bd0a6234f8f5397ec1bf768e03b5835a252ed",
+   "raw": "/mnt/nvme2n1/erikg/pf-10gb.txt",
+   "raw_bytes": 10000000000,
+   "raw_sha256": "178f411b196e6741c473b4bbf442086bc64e8c4ae102359fc3c0e3f17a12085d",
+   "seps_sha256": "c3401ef96a89c134e53acc723bdd91aaac20c8b5394670592e2566ebbf8e2e58"
+  },
+  "1gb": {
+   "docs_map": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/map",
+   "raw": "/mnt/nvme2n1/erikg/TAPEREADER/sandbox/rolling-build-1g-U4MRhu/in/raw",
+   "raw_bytes": 1000000665,
+   "raw_sha256": "c382daa53d0e66fdc921c32d356961b7e8189ceee0a435bb3b66e06b203ebb61",
+   "seps_sha256": "98b15b62d092a44044a0ce3b9895d648a1681f392cfff22cbfe348fa6f874f04"
+  },
+  "all_verified_before_run": true,
+  "tokenizer": {
+   "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer.json",
+   "sha256": "18e309ad7f9c60037eaf26aca401a96128187cad2bdfa01a508dca7526bf6300"
+  },
+  "tokenizer_config": {
+   "path": "/mnt/nvme2n1/erikg/emend/olmicro/models/275m/tokenizer_config.json",
+   "sha256": "61ee5d6512841da94f3a8efbea2865d9436d414efaabe900a389741ab2b2537a"
+  },
+  "verification_log": "/mnt/nvme2n1/erikg/w8-ladder/sha256_verify.log"
+ },
+ "comparison_prior_w7": {
+  "10gb": {
+   "diff_explanation": "only manifest fields differ: compiled_artifact_bytes (85231728 -> 85265112), compiled_artifact_sha256 (10a31f35\u2026 -> 8cf7fe57\u2026), tokenizer.implementation_sha256 (295887d5\u2026 -> e0251666\u2026) and source_git_commit (695c09e6 -> df8b1695); all index payload bytes identical",
+   "new_expansion_total_ms": "3027672.34",
+   "new_out_bytes": 6230545696,
+   "new_out_sha256": "e6ad79926928e057f9c3cd37bd2dc225ba6613b59561ba7cf951901c68d2d01c",
+   "new_peak_tree_rss_kb": 15253148,
+   "new_wall_s": 3498.575,
+   "out_bytes_exact": true,
+   "output_diff_vs_w7": {
+    "differing_byte_ranges": [
+     [
+      516,
+      6653,
+      6137
+     ],
+     [
+      6230545160,
+      6230545688,
+      528
+     ]
+    ],
+    "range_count": 2,
+    "total_differing_bytes": 322
+   },
+   "payload_identical": true,
+   "prior_expansion_total_ms": "7815073.54",
+   "prior_out_bytes": 6230545696,
+   "prior_out_sha256": "d8b8f3133487eb4d607c783600555fc3486e6b6d380b74c9c9ec0a2d605048ea",
+   "prior_peak_tree_rss_kb": 15446804,
+   "prior_scratch_logical_peak_bytes": 71070853830,
+   "prior_scratch_reported_ledger_peak_bytes": 4446744336,
+   "prior_wall_s": 8315.395
+  },
+  "1gb": {
+   "diff_explanation": "only manifest fields differ: compiled_artifact_bytes (85231728 -> 85265112), compiled_artifact_sha256 (10a31f35\u2026 -> 8cf7fe57\u2026), tokenizer.implementation_sha256 (295887d5\u2026 -> e0251666\u2026) and source_git_commit (695c09e6 -> df8b1695); all index payload bytes identical",
+   "new_expansion_total_ms": "330403.91",
+   "new_out_bytes": 619998856,
+   "new_out_sha256": "96f4861248570e1d7039169d269ea7b4cec3e3f33beb3c30b4b13bd3e35fe8f3",
+   "new_peak_tree_rss_kb": 4091812,
+   "new_wall_s": 377.276,
+   "out_bytes_exact": true,
+   "output_diff_vs_w7": {
+    "differing_byte_ranges": [
+     [
+      516,
+      6607,
+      6091
+     ],
+     [
+      619998320,
+      619998848,
+      528
+     ]
+    ],
+    "range_count": 2,
+    "total_differing_bytes": 321
+   },
+   "payload_identical": true,
+   "prior_expansion_total_ms": "666938.60",
+   "prior_out_bytes": 619998856,
+   "prior_out_sha256": "8d57ab853ee4a58b68de16b5ab53bf8aa88409297c81f796c278984847f9ff0e",
+   "prior_peak_tree_rss_kb": 4519276,
+   "prior_scratch_logical_peak_bytes": 4689422924,
+   "prior_scratch_reported_ledger_peak_bytes": 442057496,
+   "prior_wall_s": 719.363
+  }
+ },
+ "findings": {
+  "rss": "10GB peak tree RSS 15,253,148 kB (~14.55 GiB) at one 2 s sample: xsa (VmHWM 9,998,944 kB, monitor peak 9,539,112 kB) plus pfp_parse helper (12,914,960 kB) plus pfp_lift helper (1,437,656 kB); max single proc 12,914,960 kB; /usr/bin/time -v max RSS 13,066,220 kB; rss_end 2,338,004 kB. 1GB peak tree RSS 4,091,812 kB (xsa VmHWM 4,373,296 kB, monitor peak 4,090,320 kB; pfp_parse helper 1,308,264 kB); /usr/bin/time -v max RSS 4,373,296 kB; rss_end 2,194,580 kB.",
+  "scratch_sparse_artifact_confirmed": "W7-B reported 10GB scratch peak 71,070,853,830 B (sum of st_size). W8 reproduces the same logical number but measures allocated peak 43,646,132,224 B (38.6% lower) and an independent du --block-size=1 cross-check equals it exactly. At the logical peak (t=1226.7 s) the top extent had logical 18,194,467,070 B but only 4,428,021,760 B allocated; several more 1.2-2.6 GB logical extents were 106-163 MB allocated. The product's projected ledger_s3/scratch_peak (43,005,352,451 B) matches allocated reality to within 1.5%.",
+  "scratch_vs_product_projection": {
+   "10gb": {
+    "allocated_peak_bytes": 43646132224,
+    "logical_peak_bytes": 71070853830,
+    "product_reported_ledger_peak_bytes": 4446744336,
+    "w7_receipt_projected_scratch_peak_bytes": 43005352451
+   },
+   "1gb": {
+    "allocated_peak_bytes": 4350160896,
+    "logical_peak_bytes": 4597148432,
+    "product_reported_ledger_peak_bytes": 442057496,
+    "w7_receipt_ledger_s3_bytes": 4273175959
+   }
+  },
+  "wall": "10GB 3,498.575 s (58m19s), 1GB 377.276 s (6m17s) on the W7-A binary; 0.42x (10GB) and 0.52x (1GB) of the W7-B W6-binary walls, while host loadavg was lower here (~97-134 vs ~150-175). The expansion stage (W7-A parallel route sweep) dropped 666,939 -> 330,404 ms at 1GB and 7,815,074 -> 3,027,672 ms at 10GB, which load alone cannot explain (W7-A measured 2.6x expansion speedup at 10GB with only 16 threads)."
+ },
+ "isolation": {
+  "created_w8_ladder_worktree": false,
+  "cwd": "/home/erikg/worktrees/sxgc/pi-worktree-4b563cc3-a672-4fe4-976d-4c41aa46f6ff-s0-0",
+  "cwd_is_not_home_erikg_sxgc": true,
+  "note": "cwd was already an isolated worktree at committed main base df8b1695 (clean), so per the task condition no new worktree was created; all scratch/output/logs live under /mnt/nvme2n1/erikg/w8-ladder/ (no /tmp).",
+  "worktree_clean_before_and_after": true,
+  "worktree_head": "df8b1695429d0076cd53beb93412da0bdd9c3645"
+ },
+ "monitoring": {
+  "du_cross_check": "du --block-size=1 -s of scratch tree and output dir every 60 s",
+  "du_interval_s": 60.0,
+  "poll_s": 2.0,
+  "runner": "/mnt/nvme2n1/erikg/w8-ladder/run_w8_ladder.py",
+  "scratch_accounting": "union over (st_dev, st_ino) of dir walk + open fds (incl. deleted) + file-backed mappings; each extent charged both logical st_size and allocated st_blocks*512; allocated falls back to logical only when no stat view exists (allocated_unknown_extents=0 in both runs)",
+  "selftest": "synthetic dense 8 MiB + sparse 1 GiB (4 KiB allocated) + deleted-open 4 MiB: logical 1,086,324,736 B vs allocated 12,587,008 B; du 8,392,704 B matched the allocated dir-walk exactly (script /mnt/nvme2n1/erikg/w8-ladder/selftest/selftest_scratch.py)"
+ },
+ "policy": {
+  "caps": "operator-resource-policy-v1 (no fixed output/scratch/RSS/wall caps); monitor caps non-binding (1<<60 B, 1e9 s); no wall kill",
+  "hundred_gb_or_1tb_run": false,
+  "product_source_modified": false,
+  "push_or_merge": false,
+  "reported_refusals": {
+   "10gb": [],
+   "1gb": []
+  },
+  "tmp_scratch_used": false
+ },
+ "schema": "sxgc-w8-ladder-1gb-10gb-results-v1",
+ "scope": {
+  "not_run": [
+   "100MB",
+   "100GB",
+   "1TB"
+  ],
+  "note": "100MB not rerun (W7-A already validated 37.842 s / logical 39bf09c4\u2026); no 100GB or 1TB run started or authorized.",
+  "runs": [
+   "1GB",
+   "10GB"
+  ]
+ },
+ "sizes": {
+  "10gb": {
+   "build_wall_s": 3498.575,
+   "checks": {
+    "caps_ok_nonbinding": true,
+    "docs_exact": true,
+    "identity_direct_span": true,
+    "identity_logical_in_open": true,
+    "identity_rc0": true,
+    "logical_exact": true,
+    "no_refusal_line": true,
+    "out_bytes_exact": true,
+    "out_exists": true,
+    "rc0": true,
+    "symbols_exact": true,
+    "tokens_exact": true
+   },
+   "df_end": "Filesystem          1B-blocks          Used     Available Use% Mounted on\n/dev/nvme2n1   15360854417408 9880181092352 5480673325056  65% /mnt/nvme2n1\n",
+   "df_start": "Filesystem          1B-blocks          Used     Available Use% Mounted on\n/dev/nvme2n1   15360854417408 9867745923072 5493108494336  65% /mnt/nvme2n1\n",
+   "expected_logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+   "finished_utc": "2026-12-28T02:56:07Z",
+   "identity_check": {
+    "direct_span": true,
+    "loadavg_end": [
+     97.09,
+     99.03,
+     103.87
+    ],
+    "loadavg_start": [
+     97.57,
+     99.29,
+     104.08
+    ],
+    "logical_in_open": true,
+    "open_line": "TOKEN_VIEW_OPEN source=token_index token_index=/mnt/nvme2n1/erikg/w8-ladder/10gb/out/10gb.xstk2 format=xstk2 header_version=2 header_bytes=560 logical_index_sha256=9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f docs=1606585 tokens=2454373233 symbols=2455979819 separator_count=1606585 global_terminator_count=1 execution_range_count=0 tier1_manifest_sha256=none tokenizer_sha256=unknown vocab_size=100278 sidecar_validation_ms=0.0 index_open_validation_ms=11878.3 startup_ms=24649.3 direct_binding=true span_source=direct_tokenizer",
+    "query_line": "TOKEN_VIEW_INDEX_QUERY pattern_id=0 op=query global_index_queries=1 global_interval_rows=51 global_interval=2141096469:2141096520 distinct_symbols=7 wavelet_rank_steps=208998 sa_samples_used=51 token_lf_steps=4075 max_token_lf_steps=439 rows_located=51 support=51 sidecar_rank_calls=0 sidecar_token_reads=0 query_us_cold=48651 query_us_warm=48651 range_dir_consulted=false span_source=direct_tokenizer",
+    "rc": 0,
+    "records": 1,
+    "stats_line": "TOKEN_VIEW_STATS source=token_index patterns=1 repeat=1 query_total_ms=48.65 global_index_queries_sum=1 global_interval_rows_sum=51 wavelet_rank_steps_sum=208998 token_lf_steps_sum=4075 histogram_symbols_sum=7 rows_located_sum=51 sidecar_rank_calls_sum=0 sidecar_token_reads_sum=0 index_open_validation_ms=11878.3 rss_start_kb=6160 max_rss_kb=6738948 rss_end_kb=6282176 open_fds=5 span_source=direct_tokenizer direct_docs_tokenized=45 direct_tokens_read=64898",
+    "time_v": {
+     "cpu_pct": 100.0,
+     "max_rss_kb": 6738948,
+     "sys_s": 10.22,
+     "user_s": 15.3,
+     "wall_s": 25.39
+    },
+    "wall_s": 25.397
+   },
+   "identity_command": [
+    "/home/erikg/sxgc/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w8-ladder/10gb/out/10gb.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w8-ladder/10gb/smoke_one.ids",
+    "--op",
+    "query",
+    "--exact-budget",
+    "20000",
+    "-j",
+    "8",
+    "--limit",
+    "20000"
+   ],
+   "loadavg_end": [
+    97.57,
+    99.29,
+    104.08
+   ],
+   "loadavg_start": [
+    104.01,
+    116.44,
+    125.88
+   ],
+   "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+   "monitor_samples_count": 1534,
+   "nproc": 256,
+   "out_allocated_bytes": 6230548480,
+   "out_bytes": 6230545696,
+   "out_partial": {
+    "allocated_peak_bytes": 8589672448,
+    "logical_peak_bytes": 6230545696
+   },
+   "out_path": "/mnt/nvme2n1/erikg/w8-ladder/10gb/out/10gb.xstk2",
+   "out_sha256": "e6ad79926928e057f9c3cd37bd2dc225ba6613b59561ba7cf951901c68d2d01c",
+   "paths": {
+    "build_record": "/mnt/nvme2n1/erikg/w8-ladder/10gb/build_record.json",
+    "du_log": "/mnt/nvme2n1/erikg/w8-ladder/10gb/logs/w8_10gb_build.du.jsonl",
+    "identity_stderr_log": "/mnt/nvme2n1/erikg/w8-ladder/10gb/logs/identity_query.stderr.log",
+    "stderr_log": "/mnt/nvme2n1/erikg/w8-ladder/10gb/logs/w8_10gb_build.stderr.log",
+    "stdout_log": "/mnt/nvme2n1/erikg/w8-ladder/10gb/logs/w8_10gb_build.stdout.log",
+    "summary": "/mnt/nvme2n1/erikg/w8-ladder/10gb/summary.json"
+   },
+   "peak_max_proc_rss_kb": 12914960,
+   "peak_tree_pss_kb": 15244547,
+   "peak_tree_rss_kb": 15253148,
+   "refusal_lines": [],
+   "rss_by_comm_peak_kb": {
+    "pfp_lift": 1437656,
+    "pfp_parse": 12914960,
+    "time": 1496,
+    "xsa": 9539112
+   },
+   "scratch": {
+    "allocated_dir_walk_peak_bytes": 43646132224,
+    "allocated_peak_bytes": 43646132224,
+    "allocated_unlinked_or_mapped_peak_bytes": 4428021760,
+    "du_block_size_1_peak_bytes": 43646132224,
+    "final_allocated_bytes": 6204039168,
+    "final_logical_bytes": 6204030505,
+    "logical_dir_walk_peak_bytes": 71070853830,
+    "logical_peak_bytes": 71070853830,
+    "logical_unlinked_or_mapped_peak_bytes": 18194467070,
+    "peak_snapshots": {
+     "allocated_peak": {
+      "allocated_total_bytes": 43646132224,
+      "allocated_unknown_extents": 0,
+      "extent_count": 33,
+      "logical_total_bytes": 35246823565,
+      "t_s": 942.5,
+      "top_extents": [
+       {
+        "allocated_bytes": 21474308096,
+        "logical_bytes": 13075104935,
+        "walk_logical_bytes": 13066846291
+       },
+       {
+        "allocated_bytes": 12279902208,
+        "logical_bytes": 12279899095,
+        "walk_logical_bytes": 12279899095
+       },
+       {
+        "allocated_bytes": 9823920128,
+        "logical_bytes": 9823919340,
+        "walk_logical_bytes": 9823919340
+       },
+       {
+        "allocated_bytes": 25706496,
+        "logical_bytes": 25705392,
+        "walk_logical_bytes": 25705392
+       },
+       {
+        "allocated_bytes": 20365312,
+        "logical_bytes": 20361712,
+        "walk_logical_bytes": 20361712
+       },
+       {
+        "allocated_bytes": 10244096,
+        "logical_bytes": 10242664,
+        "walk_logical_bytes": 10242664
+       },
+       {
+        "allocated_bytes": 10244096,
+        "logical_bytes": 10242664,
+        "walk_logical_bytes": 10242664
+       },
+       {
+        "allocated_bytes": 659456,
+        "logical_bytes": 658080,
+        "walk_logical_bytes": 658080
+       }
+      ]
+     },
+     "logical_peak": {
+      "allocated_total_bytes": 30486872064,
+      "allocated_unknown_extents": 0,
+      "extent_count": 179,
+      "logical_total_bytes": 71070853830,
+      "t_s": 1226.74,
+      "top_extents": [
+       {
+        "allocated_bytes": 4428021760,
+        "logical_bytes": 18194467070,
+        "walk_logical_bytes": 18194467070
+       },
+       {
+        "allocated_bytes": 9823920128,
+        "logical_bytes": 9823919340,
+        "walk_logical_bytes": 9823919340
+       },
+       {
+        "allocated_bytes": 162541568,
+        "logical_bytes": 2587707050,
+        "walk_logical_bytes": 2587707050
+       },
+       {
+        "allocated_bytes": 117190656,
+        "logical_bytes": 1865071429,
+        "walk_logical_bytes": 1865071429
+       },
+       {
+        "allocated_bytes": 107220992,
+        "logical_bytes": 1708692963,
+        "walk_logical_bytes": 1708692963
+       },
+       {
+        "allocated_bytes": 106373120,
+        "logical_bytes": 1694235978,
+        "walk_logical_bytes": 1694235978
+       },
+       {
+        "allocated_bytes": 1416617984,
+        "logical_bytes": 1416617695,
+        "walk_logical_bytes": 1416617695
+       },
+       {
+        "allocated_bytes": 2016411648,
+        "logical_bytes": 1213200018,
+        "walk_logical_bytes": 1213200018
+       }
+      ]
+     }
+    },
+    "product_reported_ledger_peak_bytes": 4446744336
+   },
+   "started_utc": "2026-12-28T01:57:19Z",
+   "stats": {
+    "direct_suffix_oracle_in_builder": "false",
+    "docs": "1606585",
+    "exec_range_ranks": "0",
+    "execution_range_count": "0",
+    "expansion_ms": "2921079.07",
+    "expansion_total_ms": "3027672.34",
+    "global_terminator_count": "1",
+    "index_validation_ms": "11646.90",
+    "input_mode": "builtin_tokenizer_local_direct_sidecar_free",
+    "loadavg": "97.53,99.31,104.12",
+    "logical_index_sha256": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+    "out": "/mnt/nvme2n1/erikg/w8-ladder/10gb/out/10gb.xstk2",
+    "out_bytes": "6230545696",
+    "out_sha256": "e6ad79926928e057f9c3cd37bd2dc225ba6613b59561ba7cf951901c68d2d01c",
+    "pack_ms": "16911.58",
+    "peak_rss_kb": "9998944",
+    "pfp_levels": "7",
+    "policy": "xpm1_pile_seps_meta_v1",
+    "rss_end_kb": "2338004",
+    "rss_start_kb": "6100",
+    "s4_decode_ms": "42557.60",
+    "s4_lf_ms": "0.00",
+    "s4_wavelet_ms": "46600.96",
+    "separator_count": "1606585",
+    "symbol_count": "2455979819",
+    "threads": "16",
+    "tier1_open_ms": "0.0",
+    "tokenize_ms": "355315.33",
+    "tokens": "2454373233",
+    "verification_ms": "0.00",
+    "wall_s": "3498.221"
+   },
+   "time_v": {
+    "cpu_pct": 881.0,
+    "max_rss_kb": 13066220,
+    "sys_s": 8635.47,
+    "user_s": 22208.98,
+    "wall_s": 3498.54
+   },
+   "xsa_stats_vmhwm_kb": 9998944
+  },
+  "1gb": {
+   "build_wall_s": 377.276,
+   "checks": {
+    "caps_ok_nonbinding": true,
+    "docs_exact": true,
+    "identity_direct_span": true,
+    "identity_logical_in_open": true,
+    "identity_rc0": true,
+    "logical_exact": true,
+    "no_refusal_line": true,
+    "out_bytes_exact": true,
+    "out_exists": true,
+    "rc0": true,
+    "symbols_exact": true,
+    "tokens_exact": true
+   },
+   "df_end": "Filesystem          1B-blocks          Used     Available Use% Mounted on\n/dev/nvme2n1   15360854417408 9867745828864 5493108588544  65% /mnt/nvme2n1\n",
+   "df_start": "Filesystem          1B-blocks          Used     Available Use% Mounted on\n/dev/nvme2n1   15360854417408 9866506039296 5494348378112  65% /mnt/nvme2n1\n",
+   "expected_logical_index_sha256": "bd051d5aa95b6093c7c584fd65d264e2e8aafe234ae9277a3df42d994a736ae5",
+   "finished_utc": "2026-12-28T01:55:20Z",
+   "identity_check": {
+    "direct_span": true,
+    "loadavg_end": [
+     134.14,
+     123.32,
+     129.02
+    ],
+    "loadavg_start": [
+     134.14,
+     123.32,
+     129.02
+    ],
+    "logical_in_open": true,
+    "open_line": "TOKEN_VIEW_OPEN source=token_index token_index=/mnt/nvme2n1/erikg/w8-ladder/1gb/out/1gb.xstk2 format=xstk2 header_version=2 header_bytes=560 logical_index_sha256=bd051d5aa95b6093c7c584fd65d264e2e8aafe234ae9277a3df42d994a736ae5 docs=165626 tokens=243864412 symbols=244030039 separator_count=165626 global_terminator_count=1 execution_range_count=0 tier1_manifest_sha256=none tokenizer_sha256=unknown vocab_size=100278 sidecar_validation_ms=0.0 index_open_validation_ms=1249.3 startup_ms=2923.5 direct_binding=true span_source=direct_tokenizer",
+    "query_line": "TOKEN_VIEW_INDEX_QUERY pattern_id=0 op=query global_index_queries=1 global_interval_rows=9 global_interval=213116269:213116278 distinct_symbols=3 wavelet_rank_steps=45471 sa_samples_used=9 token_lf_steps=884 max_token_lf_steps=181 rows_located=9 support=9 sidecar_rank_calls=0 sidecar_token_reads=0 query_us_cold=14633 query_us_warm=14633 range_dir_consulted=false span_source=direct_tokenizer",
+    "rc": 0,
+    "records": 1,
+    "stats_line": "TOKEN_VIEW_STATS source=token_index patterns=1 repeat=1 query_total_ms=14.63 global_index_queries_sum=1 global_interval_rows_sum=9 wavelet_rank_steps_sum=45471 token_lf_steps_sum=884 histogram_symbols_sum=3 rows_located_sum=9 sidecar_rank_calls_sum=0 sidecar_token_reads_sum=0 index_open_validation_ms=1249.3 rss_start_kb=5988 max_rss_kb=756780 rss_end_kb=756780 open_fds=5 span_source=direct_tokenizer direct_docs_tokenized=8 direct_tokens_read=19127",
+    "time_v": {
+     "cpu_pct": 101.0,
+     "max_rss_kb": 744900,
+     "sys_s": 0.98,
+     "user_s": 2.09,
+     "wall_s": 3.03
+    },
+    "wall_s": 3.04
+   },
+   "identity_command": [
+    "/home/erikg/sxgc/xsa/target/release/xsa",
+    "token-view",
+    "--token-index",
+    "/mnt/nvme2n1/erikg/w8-ladder/1gb/out/1gb.xstk2",
+    "--patterns",
+    "/mnt/nvme2n1/erikg/w8-ladder/1gb/smoke_one.ids",
+    "--op",
+    "query",
+    "--exact-budget",
+    "20000",
+    "-j",
+    "8",
+    "--limit",
+    "20000"
+   ],
+   "loadavg_end": [
+    134.14,
+    123.32,
+    129.02
+   ],
+   "loadavg_start": [
+    103.07,
+    118.63,
+    132.19
+   ],
+   "logical_index_sha256": "bd051d5aa95b6093c7c584fd65d264e2e8aafe234ae9277a3df42d994a736ae5",
+   "monitor_samples_count": 167,
+   "nproc": 256,
+   "out_allocated_bytes": 619999232,
+   "out_bytes": 619998856,
+   "out_partial": {
+    "allocated_peak_bytes": 807272448,
+    "logical_peak_bytes": 619998856
+   },
+   "out_path": "/mnt/nvme2n1/erikg/w8-ladder/1gb/out/1gb.xstk2",
+   "out_sha256": "96f4861248570e1d7039169d269ea7b4cec3e3f33beb3c30b4b13bd3e35fe8f3",
+   "paths": {
+    "build_record": "/mnt/nvme2n1/erikg/w8-ladder/1gb/build_record.json",
+    "du_log": "/mnt/nvme2n1/erikg/w8-ladder/1gb/logs/w8_1gb_build.du.jsonl",
+    "identity_stderr_log": "/mnt/nvme2n1/erikg/w8-ladder/1gb/logs/identity_query.stderr.log",
+    "stderr_log": "/mnt/nvme2n1/erikg/w8-ladder/1gb/logs/w8_1gb_build.stderr.log",
+    "stdout_log": "/mnt/nvme2n1/erikg/w8-ladder/1gb/logs/w8_1gb_build.stdout.log",
+    "summary": "/mnt/nvme2n1/erikg/w8-ladder/1gb/summary.json"
+   },
+   "peak_max_proc_rss_kb": 4090320,
+   "peak_tree_pss_kb": 4136818,
+   "peak_tree_rss_kb": 4091812,
+   "refusal_lines": [],
+   "rss_by_comm_peak_kb": {
+    "pfp_parse": 1308264,
+    "time": 1492,
+    "xsa": 4090320
+   },
+   "scratch": {
+    "allocated_dir_walk_peak_bytes": 4350160896,
+    "allocated_peak_bytes": 4350160896,
+    "allocated_unlinked_or_mapped_peak_bytes": 536870912,
+    "du_block_size_1_peak_bytes": 3080990720,
+    "final_allocated_bytes": 619593728,
+    "final_logical_bytes": 616539047,
+    "logical_dir_walk_peak_bytes": 4592954132,
+    "logical_peak_bytes": 4597148432,
+    "logical_unlinked_or_mapped_peak_bytes": 315757552,
+    "peak_snapshots": {},
+    "product_reported_ledger_peak_bytes": 442057496
+   },
+   "started_utc": "2026-12-28T01:49:00Z",
+   "stats": {
+    "direct_suffix_oracle_in_builder": "false",
+    "docs": "165626",
+    "exec_range_ranks": "0",
+    "execution_range_count": "0",
+    "expansion_ms": "317787.65",
+    "expansion_total_ms": "330403.91",
+    "global_terminator_count": "1",
+    "index_validation_ms": "1218.55",
+    "input_mode": "builtin_tokenizer_local_direct_sidecar_free",
+    "loadavg": "134.15,123.14,128.99",
+    "logical_index_sha256": "bd051d5aa95b6093c7c584fd65d264e2e8aafe234ae9277a3df42d994a736ae5",
+    "out": "/mnt/nvme2n1/erikg/w8-ladder/1gb/out/1gb.xstk2",
+    "out_bytes": "619998856",
+    "out_sha256": "96f4861248570e1d7039169d269ea7b4cec3e3f33beb3c30b4b13bd3e35fe8f3",
+    "pack_ms": "1785.03",
+    "peak_rss_kb": "4373296",
+    "pfp_levels": "7",
+    "policy": "xsep_v1_flags1_last_partial_tail",
+    "rss_end_kb": "2194580",
+    "rss_start_kb": "6064",
+    "s4_decode_ms": "5031.83",
+    "s4_lf_ms": "0.00",
+    "s4_wavelet_ms": "5346.83",
+    "separator_count": "165626",
+    "symbol_count": "244030039",
+    "threads": "16",
+    "tier1_open_ms": "0.0",
+    "tokenize_ms": "34599.78",
+    "tokens": "243864412",
+    "verification_ms": "0.00",
+    "wall_s": "376.879"
+   },
+   "time_v": {
+    "cpu_pct": 773.0,
+    "max_rss_kb": 4373296,
+    "sys_s": 904.99,
+    "user_s": 2011.79,
+    "wall_s": 377.23
+   },
+   "xsa_stats_vmhwm_kb": 4373296
+  }
+ },
+ "task": "Re-run the operator-approved 1GB + 10GB exact-build ladder on the final W7-A release binary sha256 8cf7fe57\u2026 (built at main e3668dce / receipt df8b1695) to scale-validate the W7-A parallel route-sweep changes, with sparse-aware scratch accounting (logical st_size AND allocated st_blocks*512).",
+ "wall_projections": {
+  "10gb": {
+   "loadavg_w7": [
+    [
+     153.22,
+     155.06,
+     152.35
+    ],
+    [
+     154.39,
+     152.61,
+     154.09
+    ]
+   ],
+   "loadavg_w8": [
+    [
+     104.01,
+     116.44,
+     125.88
+    ],
+    [
+     97.57,
+     99.29,
+     104.08
+    ]
+   ],
+   "w6_100mb_linear_projection_s": 6863.5,
+   "w7_measured_wall_s": 8315.395,
+   "w7a_100mb_linear_projection_s": 3784.2,
+   "w8_over_w6_linear": 0.51,
+   "w8_over_w7_measured": 0.421,
+   "w8_over_w7a_linear": 0.925,
+   "w8_wall_s": 3498.575
+  },
+  "1gb": {
+   "loadavg_w7": [
+    [
+     174.83,
+     167.53,
+     150.51
+    ],
+    [
+     154.3,
+     155.39,
+     152.39
+    ]
+   ],
+   "loadavg_w8": [
+    [
+     103.07,
+     118.63,
+     132.19
+    ],
+    [
+     134.14,
+     123.32,
+     129.02
+    ]
+   ],
+   "w6_100mb_linear_projection_s": 686.4,
+   "w7_measured_wall_s": 719.363,
+   "w7a_100mb_linear_projection_s": 378.4,
+   "w8_over_w6_linear": 0.55,
+   "w8_over_w7_measured": 0.524,
+   "w8_over_w7a_linear": 0.997,
+   "w8_wall_s": 377.276
+  }
+ }
+}
