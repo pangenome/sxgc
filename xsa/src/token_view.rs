@@ -17,7 +17,10 @@ use crate::docstarts::{DocStarts, M15};
 use crate::qlite::{Index, Reader};
 use crate::tier1::{Tier1, Tier1Status};
 use crate::token_build::{ensure_local_path, load_manifest_json, manifest_bound_path, sha256_file_prefix};
-use crate::xstk2::{bytes32_to_hex, Xstk2DocRow, Xstk2Index, Xstk2Occurrence};
+use crate::xstk3::{
+    bytes32_to_hex, Xstk3DocRow, Xstk3Index, Xstk3Occurrence, BOUNDARY_POLICY, INTERNAL_CONTENT_MAX,
+    INTERNAL_END_CODE, INTERNAL_SIGMA, INTERNAL_SYMBOL_BIAS, WORD_BITS,
+};
 use crate::token_tokenizer::{validate_content_token_ids, BuiltinTokenizer, DirectDocsMap, TokenizedDocument};
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use rayon::prelude::*;
@@ -45,7 +48,7 @@ const PARALLEL_LOCATE_MIN: u64 = 4096;
 /// LRU. Cache state never changes query answers or span validation.
 const SPAN_CACHE_MAX_TOKENS: u64 = 32 * 1024 * 1024;
 
-const USAGE: &str = "xsa token-view (--container C --tokenizer-sidecar MANIFEST | --token-index OUT.xstk2 [--tokenizer-sidecar MANIFEST]) --patterns FILE \
+const USAGE: &str = "xsa token-view (--container C --tokenizer-sidecar MANIFEST | --token-index OUT.xstk3 [--tokenizer-sidecar MANIFEST]) --patterns FILE \
 [--op next-token|count|query|branch] [--patterns-format lines|jsonl] [--jsonl] \
 [--limit N] [-k N] [--exact-budget N] [--repeat N] [-j N] [--docs-map DIR] [--corpus FILE]";
 
@@ -455,6 +458,7 @@ struct IndexQueryInfo {
     sa_samples_used: u64,
     token_lf_steps: u64,
     max_token_lf_steps: u64,
+    document_table_touches: u64,
 }
 
 struct TokenStats {
@@ -988,7 +992,7 @@ enum DocGroupOutcome {
 
 impl DirectSpanMapper {
     fn open(
-        index: &Xstk2Index,
+        index: &Xstk3Index,
         corpus_assert: Option<&str>,
         docs_map_assert: Option<&str>,
     ) -> Result<Self> {
@@ -1253,7 +1257,7 @@ impl DirectSpanMapper {
     fn tokenize_doc(
         &self,
         doc_id: u64,
-        doc_row: &Xstk2DocRow,
+        doc_row: &Xstk3DocRow,
         doc_start: u64,
         doc_end: u64,
     ) -> Result<TokenizedDocument> {
@@ -1272,9 +1276,9 @@ impl DirectSpanMapper {
 
     fn map_occurrence_in_doc(
         pattern: &[u32],
-        occ: &Xstk2Occurrence,
+        occ: &Xstk3Occurrence,
         tok: &TokenizedDocument,
-        doc_row: &Xstk2DocRow,
+        doc_row: &Xstk3DocRow,
         doc_start: u64,
         doc_end: u64,
     ) -> Result<(u64, u64)> {
@@ -1334,10 +1338,10 @@ impl DirectSpanMapper {
 
     fn map_doc_occurrences(
         pattern: &[u32],
-        occurrences: &[Xstk2Occurrence],
+        occurrences: &[Xstk3Occurrence],
         idxs: &[usize],
         tok: &TokenizedDocument,
-        doc_row: &Xstk2DocRow,
+        doc_row: &Xstk3DocRow,
         doc_start: u64,
         doc_end: u64,
     ) -> (Vec<(usize, (u64, u64))>, Option<(usize, anyhow::Error)>) {
@@ -1353,9 +1357,9 @@ impl DirectSpanMapper {
 
     fn resolve_miss(
         &self,
-        index: &Xstk2Index,
+        index: &Xstk3Index,
         pattern: &[u32],
-        occurrences: &[Xstk2Occurrence],
+        occurrences: &[Xstk3Occurrence],
         doc_id: u64,
         idxs: &[usize],
     ) -> DocGroupOutcome {
@@ -1399,9 +1403,9 @@ impl DirectSpanMapper {
     /// failing occurrence as the serial row order.
     fn resolve_occurrences(
         &mut self,
-        index: &Xstk2Index,
+        index: &Xstk3Index,
         pattern: &[u32],
-        occurrences: &[Xstk2Occurrence],
+        occurrences: &[Xstk3Occurrence],
         threads: usize,
     ) -> Result<Vec<(u64, u64)>> {
         if occurrences.is_empty() {
@@ -1508,7 +1512,7 @@ impl SpanSource {
 }
 
 fn query_token_pattern_index(
-    index: &Xstk2Index,
+    index: &Xstk3Index,
     span_source: Option<&mut SpanSource>,
     pattern: &[u32],
     op: &str,
@@ -1518,33 +1522,37 @@ fn query_token_pattern_index(
 ) -> Result<TokenStats> {
     let t_query = Instant::now();
     let depth = pattern.len() as u64;
-    let iq = index.search(pattern)?;
-    if op == "query" && exact_budget > 0 && iq.raw_support > exact_budget {
+    let (cand_lo, cand_hi, fm_steps) = index.search_interval(pattern)?;
+    let candidate_rows = cand_hi.saturating_sub(cand_lo);
+    if op == "query" && exact_budget > 0 && candidate_rows > exact_budget {
         bail!(
-            "token-view: EXACT_BUDGET_EXCEEDED support={} exact_budget={exact_budget} \
-             (raise --exact-budget; exact token-index query never silently samples)",
-            iq.raw_support
+            "token-view: EXACT_BUDGET_EXCEEDED candidate_rows={candidate_rows} \
+             exact_budget={exact_budget} (raise --exact-budget; exact token-index query checks \
+             candidate interval rows before validation and never silently samples)"
         );
     }
+    let iq = index.query_interval(cand_lo, cand_hi, depth)?;
     let mut occurrences: Vec<Occurrence> = Vec::new();
     let mut rows_located = 0u64;
     let mut truncated = false;
     let mut sidecar_rank_calls = 0u64;
     let mut sidecar_token_reads = 0u64;
-    let mut token_lf_steps = 0u64;
-    let mut max_token_lf_steps = 0u64;
-    let mut sa_samples_used = 0u64;
-    let mut wavelet_rank_steps = iq.wavelet_rank_steps;
+    let mut token_lf_steps = iq.token_lf_steps;
+    let mut max_token_lf_steps = iq.max_token_lf_steps;
+    let mut sa_samples_used = iq.sa_samples_used;
+    let mut document_table_touches = iq.document_table_touches;
+    let mut wavelet_rank_steps = iq.wavelet_rank_steps + fm_steps;
     if op == "query" {
         let mut span_source = span_source
             .ok_or_else(|| anyhow!("TOKEN_INDEX_SPAN_SOURCE_REQUIRED: --op query needs byte-span mapping"))?;
         let lim = collect_limit.unwrap_or(u64::MAX);
         let loc = index.locate_occurrences(pattern, &iq, lim)?;
         rows_located = loc.rows_located;
-        truncated = loc.rows_located < iq.raw_support;
-        token_lf_steps = loc.token_lf_steps;
-        max_token_lf_steps = loc.max_token_lf_steps;
-        sa_samples_used = loc.sa_samples_used;
+        truncated = loc.truncated;
+        token_lf_steps += loc.token_lf_steps;
+        max_token_lf_steps = max_token_lf_steps.max(loc.max_token_lf_steps);
+        sa_samples_used += loc.sa_samples_used;
+        document_table_touches += loc.document_table_touches;
         wavelet_rank_steps += loc.wavelet_rank_steps;
         match &mut *span_source {
             SpanSource::Tier1(tier1) => {
@@ -1640,7 +1648,7 @@ fn query_token_pattern_index(
         }
     }
     let index_info = IndexQueryInfo {
-        global_interval_rows: iq.raw_support,
+        global_interval_rows: iq.candidate_rows,
         global_lo: iq.lo,
         global_hi: iq.hi,
         distinct_symbols: iq.distinct_symbols,
@@ -1648,6 +1656,7 @@ fn query_token_pattern_index(
         sa_samples_used,
         token_lf_steps,
         max_token_lf_steps,
+        document_table_touches,
     };
     let query_us = t_query.elapsed().as_micros() as u64;
     Ok(TokenStats {
@@ -1691,7 +1700,7 @@ fn command_token_index(
         ensure_local_path(d, "--docs-map")?;
     }
     let t_idx = Instant::now();
-    let index = Xstk2Index::open(token_index_path)?;
+    let index = Xstk3Index::open(token_index_path)?;
     let index_open_validation_ms = t_idx.elapsed().as_secs_f64() * 1e3;
     let vocab_size = index.vocab_size();
     for (pid, pattern) in patterns.iter().enumerate() {
@@ -1799,7 +1808,7 @@ fn command_token_index(
                 a.docs_map.as_deref(),
             )?))
         } else {
-            bail!("TOKEN_INDEX_SPAN_SOURCE_REQUIRED: --op query needs --tokenizer-sidecar MANIFEST or a direct-bound XSTK2 index");
+            bail!("TOKEN_INDEX_SPAN_SOURCE_REQUIRED: --op query needs --tokenizer-sidecar MANIFEST or a direct-bound XSTK3 index");
         }
     } else {
         drop(tier1_opt.take());
@@ -1817,9 +1826,11 @@ fn command_token_index(
     }
     let startup_ms = t0.elapsed().as_secs_f64() * 1e3;
     eprintln!(
-        "TOKEN_VIEW_OPEN source=token_index token_index={} format=xstk2 header_version={} \
+        "TOKEN_VIEW_OPEN source=token_index token_index={} format=xstk3 header_version={} \
          header_bytes={} logical_index_sha256={} docs={} tokens={} symbols={} \
-         separator_count={} global_terminator_count={} execution_range_count={} \
+         virtual_end_count={} stored_separator_count=0 stored_terminator_count=0 \
+         boundary_policy={} internal_end_code={} internal_symbol_bias={} internal_sigma={} \
+         internal_content_max={} word_bits={} execution_range_count={} \
          tier1_manifest_sha256={} tokenizer_sha256={} \
          vocab_size={} sidecar_validation_ms={sidecar_validation_ms:.1} \
          index_open_validation_ms={index_open_validation_ms:.1} startup_ms={startup_ms:.1} \
@@ -1827,12 +1838,17 @@ fn command_token_index(
         token_index_path,
         index.header().format_version,
         index.header().header_bytes,
-        crate::xstk2::bytes32_to_hex(&index.header().identity.logical_index_sha256),
+        crate::xstk3::bytes32_to_hex(&index.header().identity.logical_index_sha256),
         index.header().doc_count,
         index.header().token_count,
         index.header().symbol_count,
-        index.header().separator_count,
-        index.header().global_terminator_count,
+        index.header().virtual_end_count,
+        BOUNDARY_POLICY,
+        INTERNAL_END_CODE,
+        INTERNAL_SYMBOL_BIAS,
+        INTERNAL_SIGMA,
+        INTERNAL_CONTENT_MAX,
+        WORD_BITS,
         index.header().execution_range_count,
         tier1_manifest_str,
         tokenizer_str,
@@ -1903,8 +1919,8 @@ fn command_token_index(
                 "TOKEN_VIEW_INDEX_QUERY pattern_id={pid} op={} global_index_queries=1 \
                  global_interval_rows={} global_interval={}:{} distinct_symbols={} \
                  wavelet_rank_steps={} sa_samples_used={} token_lf_steps={} \
-                 max_token_lf_steps={} rows_located={} support={} sidecar_rank_calls={} \
-                 sidecar_token_reads={} query_us_cold={} query_us_warm={warm} \
+                 max_token_lf_steps={} document_table_touches={} rows_located={} support={} \
+                 sidecar_rank_calls={} sidecar_token_reads={} query_us_cold={} query_us_warm={warm} \
                  range_dir_consulted=false span_source={span_source_label}",
                 a.op,
                 info.global_interval_rows,
@@ -1915,6 +1931,7 @@ fn command_token_index(
                 info.sa_samples_used,
                 info.token_lf_steps,
                 info.max_token_lf_steps,
+                info.document_table_touches,
                 stats.rows_located,
                 stats.raw_support,
                 stats.sidecar_rank_calls,
@@ -2249,7 +2266,7 @@ mod tests {
                 crate::token_tokenizer::TokenByteSpan { start: 5, end: 6 },
             ],
         };
-        let row = Xstk2DocRow {
+        let row = Xstk3DocRow {
             token_first_global: 100,
             token_count: 3,
             empty: false,
@@ -2257,7 +2274,7 @@ mod tests {
             content_end: 0,
             sep_pos: 0,
         };
-        let occ = Xstk2Occurrence {
+        let occ = Xstk3Occurrence {
             row: 0,
             doc_id: 0,
             token_index_local: 1,
@@ -2270,7 +2287,7 @@ mod tests {
         assert_eq!(span, (1002, 1005));
 
         let pattern_doc_end = [9u32];
-        let occ_doc_end = Xstk2Occurrence {
+        let occ_doc_end = Xstk3Occurrence {
             token_index_local: 2,
             token_global_index: 102,
             next_symbol: SEP_TOKEN,
@@ -2282,7 +2299,7 @@ mod tests {
                 .unwrap();
         assert_eq!(span_end, (1005, 1006));
 
-        let bad_next = Xstk2Occurrence {
+        let bad_next = Xstk3Occurrence {
             next_symbol: 7,
             ..occ.clone()
         };
@@ -2308,7 +2325,7 @@ mod tests {
                 crate::token_tokenizer::TokenByteSpan { start: 5, end: 6 },
             ],
         };
-        let row = Xstk2DocRow {
+        let row = Xstk3DocRow {
             token_first_global: 100,
             token_count: 3,
             empty: false,
@@ -2316,7 +2333,7 @@ mod tests {
             content_end: 0,
             sep_pos: 0,
         };
-        let base = Xstk2Occurrence {
+        let base = Xstk3Occurrence {
             row: 0,
             doc_id: 0,
             token_index_local: 0,
@@ -2330,7 +2347,7 @@ mod tests {
         let ok = DirectSpanMapper::map_occurrence_in_doc(&[7u32], &base, &tok, &row, 1000, 1003)
             .unwrap();
         assert_eq!(ok, (1000, 1002));
-        let occ8 = Xstk2Occurrence {
+        let occ8 = Xstk3Occurrence {
             token_index_local: 1,
             token_global_index: 101,
             next_symbol: 9,
@@ -2342,7 +2359,7 @@ mod tests {
         assert!(e.contains("outside doc content_end 1003"), "{e}");
         // A doc-end occurrence on the prefix-truncated final document is
         // refused because its byte span crosses N=1003.
-        let occ_end = Xstk2Occurrence {
+        let occ_end = Xstk3Occurrence {
             token_index_local: 2,
             token_global_index: 102,
             next_symbol: SEP_TOKEN,

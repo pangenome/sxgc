@@ -1,9 +1,9 @@
 // ============================================================================
-// `xsa consult` — XSTK2 token-alphabet path (same command as byte SXI2).
+// `xsa consult` — XSTK3 token-alphabet path (same command as byte SXI2).
 //
-// The container self-describes the alphabet/policy: SXI2 is byte256; XSTK2 is
-// token100280 with SEP after every document and one global TERM.  `qlite::
-// consult_command` dispatches here only when the container header is XSTK2;
+// The container self-describes the alphabet/policy: SXI2 is byte256; XSTK3 is
+// token100280 over a virtual-END tape with a DocumentTable and virtual SEP branch.  `qlite::
+// consult_command` dispatches here only when the container header is XSTK3;
 // the byte consult v3/v4 path is unchanged.
 //
 // Token rows are version 5 (`XSACONS1`, version=5, reserved=100280): the same
@@ -12,16 +12,18 @@
 // boundaries: context = last <=left content tokens (cut at doc/SEP) and the
 // answer is the exact next-symbol histogram from the one global symbol engine.
 //
-// Persistent online mode: `xsa consult --container INDEX.xstk2 --serve` opens
+// Persistent online mode: `xsa consult --container INDEX.xstk3 --serve` opens
 // the index once and speaks a little-endian framed protocol (`XTQC1`) with
 // stateless context pointers (interval+depth+index tag).  Handshakes, queries,
 // O(1) right-extension of a context pointer, and bounded locate are documented
 // in CONSULT.md.
 // ============================================================================
 
-use crate::xstk2::{
-    bytes32_to_hex, Xstk2Index, Xstk2Summary, ALPHABET, CONTENT_MAX, SEP_ID, SUMMARY_CORE_BYTES,
-    SUMMARY_TOPK_MAX, TERM_ID, VOCAB_SIZE,
+use crate::xstk3::{
+    bytes32_to_hex, Xstk3Index, Xstk3Summary, ALPHABET, BOUNDARY_POLICY, CONTENT_MAX,
+    INTERNAL_CONTENT_MAX, INTERNAL_END_CODE, INTERNAL_SIGMA, INTERNAL_SYMBOL_BIAS, MAGIC_XSTK3,
+    REFUSED_XSTK2_MAGIC, SEP_ID, SUMMARY_CORE_BYTES, SUMMARY_TOPK_MAX, TERM_ID, VOCAB_SIZE,
+    WORD_BITS,
 };
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -57,8 +59,9 @@ fn hex_digest(g: &sha2::digest::Output<Sha256>) -> String {
     bytes32_to_hex(&b)
 }
 
-/// True when the container header magic is XSTK2.  SXI2 and every other file
-/// fall through to the unchanged byte path.
+/// True when the container header magic is XSTK3.  Superseded XSTK2 and
+/// legacy XSTK1 magics also enter the token reader so they are refused by name;
+/// SXI2 and every other file fall through to the unchanged byte path.
 pub(crate) fn maybe_dispatch(args: &[String]) -> bool {
     let mut path: Option<&str> = None;
     let mut i = 0usize;
@@ -82,7 +85,10 @@ pub(crate) fn maybe_dispatch(args: &[String]) -> bool {
     if f.read_exact(&mut magic).is_err() {
         return false;
     }
-    if &magic != crate::xstk2::MAGIC_XSTK2 {
+    if &magic != MAGIC_XSTK3
+        && &magic != REFUSED_XSTK2_MAGIC
+        && magic != crate::xstk3::refused_legacy_xstk1_magic()
+    {
         return false;
     }
     token_consult_entry(args);
@@ -181,7 +187,7 @@ fn parse_token_args(args: &[String]) -> TokenOpts {
                 top_k = v.parse().unwrap_or_else(|_| die_tok(&format!("--top-k '{v}' is not a count")));
             }
             "--cross-doc" => die_tok(
-                "CONSULT_TOKEN_CROSS_DOC_REFUSED: XSTK2 token policy is exact no-cross: SEP closes every document and TERM is never a branch",
+                "CONSULT_TOKEN_CROSS_DOC_REFUSED: XSTK3 token policy is exact no-cross: SEP closes every document and TERM is never a branch",
             ),
             "--rows-v4" => die_tok(
                 "CONSULT_TOKEN_ROWS_V4_UNSUPPORTED: token consult rows are version 5 with u32 symbols; --rows-v4 is byte-v3/v4 only",
@@ -201,7 +207,7 @@ fn parse_token_args(args: &[String]) -> TokenOpts {
             }
             "--cache-gb" => {
                 let _ = val!("--cache-gb");
-                die_tok("CONSULT_TOKEN_CACHE_GB_UNSUPPORTED: token controls use the XSTK2 mapped engine; --cache-gb is a byte-consult SXI2 control");
+                die_tok("CONSULT_TOKEN_CACHE_GB_UNSUPPORTED: token controls use the XSTK3 mapped engine; --cache-gb is a byte-consult SXI2 control");
             }
             "--stateless" => die_tok("CONSULT_TOKEN_STATELESS_UNSUPPORTED: consult --serve is the token online mode"),
             other if other.starts_with('-') => die_tok(&format!("unknown option '{other}'")),
@@ -269,7 +275,7 @@ fn parse_token_args(args: &[String]) -> TokenOpts {
 
 pub(crate) fn token_consult_entry(args: &[String]) {
     let opts = parse_token_args(args);
-    let index = Xstk2Index::open(&opts.container)
+    let index = Xstk3Index::open(&opts.container)
         .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_OPEN_REFUSED: {e}")));
     if opts.serve {
         token_serve(&index, &opts);
@@ -308,7 +314,7 @@ fn branch_vec(h: &BTreeMap<u32, u64>) -> Vec<(u32, u64)> {
     v
 }
 
-fn answer_from_query(q: &crate::xstk2::Xstk2Query) -> TokenAnswer {
+fn answer_from_query(q: &crate::xstk3::Xstk3Query) -> TokenAnswer {
     TokenAnswer {
         status: q.status,
         raw_support: q.raw_support,
@@ -318,17 +324,18 @@ fn answer_from_query(q: &crate::xstk2::Xstk2Query) -> TokenAnswer {
     }
 }
 
-fn answer_from_ptr(index: &Xstk2Index, depth: u32, lo: u64, hi: u64) -> Result<TokenAnswer, String> {
+fn answer_from_ptr(index: &Xstk3Index, depth: u32, lo: u64, hi: u64) -> Result<TokenAnswer, String> {
     if depth == 0 || lo >= hi {
         return Ok(empty_answer());
     }
-    let q = index.query_interval(lo, hi).map_err(|e| e.to_string())?;
+    let q = index
+        .query_interval(lo, hi, u64::from(depth))
+        .map_err(|e| e.to_string())?;
     Ok(answer_from_query(&q))
 }
 
 fn filtered_answer(
-    index: &Xstk2Index,
-    ans: &TokenAnswer,
+    index: &Xstk3Index,
     depth: u32,
     lo: u64,
     hi: u64,
@@ -338,7 +345,8 @@ fn filtered_answer(
     cap: u64,
 ) -> Result<TokenAnswer, String> {
     if !doc_restrict && !doc_excl {
-        return Ok(ans.clone());
+        return answer_from_ptr(index, depth, lo, hi)
+            .map_err(|e| format!("CONSULT_TOKEN_QUERY_REFUSED: {e}"));
     }
     if depth == 0 || lo >= hi {
         return Ok(empty_answer());
@@ -355,13 +363,15 @@ fn filtered_answer(
     if doc_restrict && doc_excl {
         return Ok(empty_answer());
     }
-    if ans.raw_support > cap {
+    let candidate_rows = hi - lo;
+    if candidate_rows > cap {
         return Err(format!(
-            "CONSULT_TOKEN_DOC_SCOPE_REFUSED: context interval {} rows exceeds cap {cap}; raise --doc-restrict-cap/--boundary-cap or drop the document scope",
-            ans.raw_support
+            "CONSULT_TOKEN_DOC_SCOPE_REFUSED: candidate context interval {candidate_rows} rows exceeds cap {cap}; raise --doc-restrict-cap/--boundary-cap or drop the document scope"
         ));
     }
-    let loc = index.locate_interval(lo, hi, u64::from(depth), ans.raw_support).map_err(|e| e.to_string())?;
+    let loc = index
+        .locate_interval(lo, hi, u64::from(depth), candidate_rows)
+        .map_err(|e| e.to_string())?;
     let mut histogram: BTreeMap<u32, u64> = BTreeMap::new();
     for occ in &loc.occurrences {
         let keep = if doc_restrict { occ.doc_id == doc } else { occ.doc_id != doc };
@@ -412,8 +422,8 @@ fn apply_exclude_source(ans: &mut TokenAnswer, own: Option<u32>) {
     }
 }
 
-fn summarize_answer(ans: &TokenAnswer, top_k: u32) -> Xstk2Summary {
-    Xstk2Summary::from_histogram(
+fn summarize_answer(ans: &TokenAnswer, top_k: u32) -> Xstk3Summary {
+    Xstk3Summary::from_histogram(
         &ans.histogram,
         ans.raw_support,
         ans.content_support,
@@ -554,7 +564,7 @@ fn encode_token_summary_row(
     flags: u16,
     doc: u64,
     off: u64,
-    sum: &Xstk2Summary,
+    sum: &Xstk3Summary,
     docid: u64,
     base: u64,
     depth: u64,
@@ -603,7 +613,7 @@ struct BatchWriter {
 }
 
 impl BatchWriter {
-    fn open(opts: &TokenOpts, index: &Xstk2Index) -> Self {
+    fn open(opts: &TokenOpts, index: &Xstk3Index) -> Self {
         let output = opts.output.as_ref().unwrap();
         let row_version: u32 = if opts.summary { 6 } else { TOKEN_CONSULT_VERSION };
         let row_format = if opts.summary { "token_summary_rows" } else { "token_rows" };
@@ -638,7 +648,7 @@ impl BatchWriter {
             (true, true) => "position+document",
         };
         let open_line = format!(
-            "CONSULT_OPEN container={} container_bytes={} logical_index_sha256={} format={row_format} version={row_version} alphabet={} vocab_size={} separator_id={} terminator_id={} docs={} tokens={} symbols={} population=in_index output={} windows={} windows_format=jsonl jobs={} chunk_rows={} left_default={} rss_gb_recorded={} exclude_source={} exclude_doc_source={} support_exclusion={} doc_restrict={} doc_restrict_cap={} boundary_mode=exact_no_cross policy=global_sep_after_each_doc_one_global_term terminator_in_histogram=0 sep_in_histogram=1 tokenizer_required_for_next_symbol=0 summary_rows={} top_k={}",
+            "CONSULT_OPEN container={} container_bytes={} logical_index_sha256={} format={row_format} version={row_version} alphabet={} vocab_size={} separator_id={} terminator_id={} docs={} tokens={} symbols={} population=in_index output={} windows={} windows_format=jsonl jobs={} chunk_rows={} left_default={} rss_gb_recorded={} exclude_source={} exclude_doc_source={} support_exclusion={} doc_restrict={} doc_restrict_cap={} boundary_mode=exact_no_cross policy={} virtual_end_count=1 stored_separator_count=0 stored_terminator_count=0 internal_end_code={} internal_symbol_bias={} internal_sigma={} internal_content_max={} word_bits={} terminator_in_histogram=0 sep_in_histogram=1 tokenizer_required_for_next_symbol=0 summary_rows={} top_k={}",
             opts.container,
             std::fs::metadata(&opts.container).map(|m| m.len()).unwrap_or(0),
             logical,
@@ -648,6 +658,8 @@ impl BatchWriter {
             opts.windows.as_ref().unwrap(), opts.jobs, opts.chunk_rows, opts.left,
             opts.rss_gb, u8::from(opts.exclude_source), u8::from(opts.exclude_doc_source),
             excl, u8::from(opts.doc_restrict), opts.doc_restrict_cap,
+            BOUNDARY_POLICY, INTERNAL_END_CODE, INTERNAL_SYMBOL_BIAS, INTERNAL_SIGMA,
+            INTERNAL_CONTENT_MAX, WORD_BITS,
             u8::from(opts.summary), opts.top_k,
         );
         let mut me = BatchWriter {
@@ -739,7 +751,7 @@ fn proc_hwm_kb() -> u64 {
     0
 }
 
-fn token_batch(index: &Xstk2Index, opts: &TokenOpts) {
+fn token_batch(index: &Xstk3Index, opts: &TokenOpts) {
     let started = Instant::now();
     let windows_path = opts.windows.as_ref().unwrap();
     let f = File::open(windows_path)
@@ -851,11 +863,11 @@ fn token_batch(index: &Xstk2Index, opts: &TokenOpts) {
             if plain_summary {
                 let sum = if depth == 0 || lo >= hi {
                     let empty = BTreeMap::new();
-                    Xstk2Summary::from_histogram(&empty, 0, 0, 0, opts.top_k)
+                    Xstk3Summary::from_histogram(&empty, 0, 0, 0, opts.top_k)
                         .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_INCONSISTENT: {e}")))
                 } else {
                     index
-                        .summarize_interval(lo, hi, opts.top_k)
+                        .summarize_interval(lo, hi, u64::from(depth), opts.top_k)
                         .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_REFUSED: {e}")))
                 };
                 let mut flags = 0u16;
@@ -874,11 +886,9 @@ fn token_batch(index: &Xstk2Index, opts: &TokenOpts) {
                 );
                 writer.write_row(&rows_buf);
             } else {
-                let base_ans = answer_from_ptr(index, depth, lo, hi)
-                    .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_QUERY_REFUSED: {e}")));
                 let doc_scope = if docid != DOCID_ABSENT { Some(docid) } else { None };
                 let mut ans = filtered_answer(
-                    index, &base_ans, depth, lo, hi, doc_scope,
+                    index, depth, lo, hi, doc_scope,
                     opts.doc_restrict, opts.exclude_doc_source,
                     if opts.doc_restrict { opts.doc_restrict_cap } else { opts.boundary_cap },
                 ).unwrap_or_else(|e| die_tok(&e));
@@ -992,12 +1002,12 @@ struct TokenPtr {
     hi: u64,
 }
 
-fn index_tag(index: &Xstk2Index) -> u64 {
+fn index_tag(index: &Xstk3Index) -> u64 {
     let b = &index.header().identity.logical_index_sha256;
     u64::from_le_bytes(b[0..8].try_into().unwrap())
 }
 
-fn encode_ptr(index: &Xstk2Index, p: TokenPtr) -> [u8; 32] {
+fn encode_ptr(index: &Xstk3Index, p: TokenPtr) -> [u8; 32] {
     let mut out = [0u8; 32];
     out[0..4].copy_from_slice(TOKEN_PTR_MAGIC);
     out[4..8].copy_from_slice(&p.depth.to_le_bytes());
@@ -1007,7 +1017,7 @@ fn encode_ptr(index: &Xstk2Index, p: TokenPtr) -> [u8; 32] {
     out
 }
 
-fn decode_ptr(index: &Xstk2Index, b: &[u8]) -> Result<TokenPtr, String> {
+fn decode_ptr(index: &Xstk3Index, b: &[u8]) -> Result<TokenPtr, String> {
     if b.len() != 32 || &b[0..4] != TOKEN_PTR_MAGIC {
         return Err("CONSULT_TOKEN_PROTOCOL_BAD_POINTER: expected 32-byte XTP1 pointer".into());
     }
@@ -1058,7 +1068,7 @@ fn write_frame(out: &mut impl Write, payload: &[u8]) {
     out.flush().unwrap_or_else(|e| die_tok(&format!("flush reply: {e}")));
 }
 
-fn encode_answer_reply(index: &Xstk2Index, ptr: TokenPtr, ans: &TokenAnswer, ns: u64) -> Vec<u8> {
+fn encode_answer_reply(index: &Xstk3Index, ptr: TokenPtr, ans: &TokenAnswer, ns: u64) -> Vec<u8> {
     let branches = branch_vec(&ans.histogram);
     let mut out = Vec::with_capacity(76 + 12 * branches.len());
     out.push(0x81);
@@ -1088,22 +1098,22 @@ fn parse_top_k_byte(b: u8) -> u32 {
     k
 }
 
-fn summary_for_ptr(index: &Xstk2Index, ptr: TokenPtr, top_k: u32) -> Xstk2Summary {
+fn summary_for_ptr(index: &Xstk3Index, ptr: TokenPtr, top_k: u32) -> Xstk3Summary {
     if ptr.depth == 0 || ptr.lo >= ptr.hi {
         let empty = BTreeMap::new();
-        Xstk2Summary::from_histogram(&empty, 0, 0, 0, top_k)
+        Xstk3Summary::from_histogram(&empty, 0, 0, 0, top_k)
             .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_INCONSISTENT: {e}")))
     } else {
         index
-            .summarize_interval(ptr.lo, ptr.hi, top_k)
+            .summarize_interval(ptr.lo, ptr.hi, u64::from(ptr.depth), top_k)
             .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_REFUSED: {e}")))
     }
 }
 
 fn encode_summary_reply(
-    index: &Xstk2Index,
+    index: &Xstk3Index,
     ptr: TokenPtr,
-    sum: &Xstk2Summary,
+    sum: &Xstk3Summary,
     top_k: u32,
     query_ns: u64,
 ) -> Vec<u8> {
@@ -1121,8 +1131,8 @@ fn encode_summary_reply(
 }
 
 fn encode_ladder_reply(
-    index: &Xstk2Index,
-    entries: &[(u32, TokenPtr, Xstk2Summary, u64)],
+    index: &Xstk3Index,
+    entries: &[(u32, TokenPtr, Xstk3Summary, u64)],
     top_k: u32,
 ) -> Vec<u8> {
     let mut total = 8usize;
@@ -1161,23 +1171,23 @@ fn subtract_own_symbol(hist: &mut BTreeMap<u32, u64>, own: u32) {
 fn summary_from_filtered_hist(
     hist: &BTreeMap<u32, u64>,
     top_k: u32,
-) -> Xstk2Summary {
+) -> Xstk3Summary {
     let raw: u64 = hist.values().sum();
     let sep = hist.get(&SEP_ID).copied().unwrap_or(0);
     let content = raw.saturating_sub(sep);
-    Xstk2Summary::from_histogram(hist, raw, content, sep, top_k)
+    Xstk3Summary::from_histogram(hist, raw, content, sep, top_k)
         .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_INCONSISTENT: {e}")))
 }
 
 fn summarize_scoped(
-    index: &Xstk2Index,
+    index: &Xstk3Index,
     opts: &TokenOpts,
     ptr: TokenPtr,
     top_k: u32,
     doc_id: u64,
     own_symbol: u32,
     flags: u8,
-) -> (Xstk2Summary, u64) {
+) -> (Xstk3Summary, u64) {
     if flags & !7 != 0 {
         die_tok(&format!(
             "CONSULT_TOKEN_SCOPE_FLAGS_REFUSED: flags 0x{flags:02x} use only bits 0(own),1(doc_restrict),2(exclude_doc)"
@@ -1200,29 +1210,23 @@ fn summarize_scoped(
     let t0 = Instant::now();
     let sum = if ptr.depth == 0 || ptr.lo >= ptr.hi {
         let empty = BTreeMap::new();
-        Xstk2Summary::from_histogram(&empty, 0, 0, 0, top_k)
+        Xstk3Summary::from_histogram(&empty, 0, 0, 0, top_k)
             .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_INCONSISTENT: {e}")))
     } else if doc_restrict && doc_excl {
         let empty = BTreeMap::new();
-        Xstk2Summary::from_histogram(&empty, 0, 0, 0, top_k)
+        Xstk3Summary::from_histogram(&empty, 0, 0, 0, top_k)
             .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_INCONSISTENT: {e}")))
     } else if doc_restrict || doc_excl {
-        let raw = ptr.hi - ptr.lo;
+        let candidate_rows = ptr.hi - ptr.lo;
         let cap = if doc_restrict { opts.doc_restrict_cap } else { opts.boundary_cap };
-        if raw > cap {
+        if candidate_rows > cap {
             die_tok(&format!(
-                "CONSULT_TOKEN_DOC_SCOPE_REFUSED: context interval {raw} rows exceeds cap {cap}; raise --doc-restrict-cap/--boundary-cap or drop the document scope"
+                "CONSULT_TOKEN_DOC_SCOPE_REFUSED: candidate context interval {candidate_rows} rows exceeds cap {cap}; raise --doc-restrict-cap/--boundary-cap or drop the document scope"
             ));
         }
         let loc = index
-            .locate_interval(ptr.lo, ptr.hi, u64::from(ptr.depth), raw)
+            .locate_interval(ptr.lo, ptr.hi, u64::from(ptr.depth), candidate_rows)
             .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_QUERY_REFUSED: {e}")));
-        if loc.rows_located != raw {
-            die_tok(&format!(
-                "CONSULT_TOKEN_QUERY_INCONSISTENT: locate returned {} rows for interval {}",
-                loc.rows_located, raw
-            ));
-        }
         let mut hist: BTreeMap<u32, u64> = BTreeMap::new();
         for occ in &loc.occurrences {
             let keep = if doc_restrict { occ.doc_id == doc_id } else { occ.doc_id != doc_id };
@@ -1239,21 +1243,21 @@ fn summarize_scoped(
         summary_from_filtered_hist(&hist, top_k)
     } else if excl_own {
         let q = index
-            .query_interval(ptr.lo, ptr.hi)
+            .query_interval(ptr.lo, ptr.hi, u64::from(ptr.depth))
             .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_QUERY_REFUSED: {e}")));
         let mut hist = q.histogram;
         subtract_own_symbol(&mut hist, own_symbol);
         summary_from_filtered_hist(&hist, top_k)
     } else {
         index
-            .summarize_interval(ptr.lo, ptr.hi, top_k)
+            .summarize_interval(ptr.lo, ptr.hi, u64::from(ptr.depth), top_k)
             .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_SUMMARY_REFUSED: {e}")))
     };
     (sum, t0.elapsed().as_nanos() as u64)
 }
 
 fn encode_count_reply(
-    index: &Xstk2Index,
+    index: &Xstk3Index,
     ptr: TokenPtr,
     symbol: u32,
     count: u64,
@@ -1274,7 +1278,7 @@ fn encode_count_reply(
     out
 }
 
-fn token_serve(index: &Xstk2Index, opts: &TokenOpts) {
+fn token_serve(index: &Xstk3Index, opts: &TokenOpts) {
     let mut input = std::io::stdin().lock();
     let stdout = std::io::stdout();
     let mut output = BufWriter::new(stdout.lock());
@@ -1302,8 +1306,9 @@ fn token_serve(index: &Xstk2Index, opts: &TokenOpts) {
     reply.extend_from_slice(&h.doc_count.to_le_bytes());
     reply.extend_from_slice(&h.token_count.to_le_bytes());
     reply.extend_from_slice(&h.symbol_count.to_le_bytes());
-    reply.extend_from_slice(&h.separator_count.to_le_bytes());
-    reply.extend_from_slice(&h.global_terminator_count.to_le_bytes());
+    // XSTK3 has no stored SEP/TERM symbols: both stored counts derive zero.
+    reply.extend_from_slice(&0u64.to_le_bytes());
+    reply.extend_from_slice(&0u64.to_le_bytes());
     reply.extend_from_slice(&h.identity.logical_index_sha256);
     reply.extend_from_slice(&(ONLINE_MAX_DEPTH as u32).to_le_bytes());
     reply.extend_from_slice(&ONLINE_MAX_LOCATE.to_le_bytes());
@@ -1412,9 +1417,9 @@ fn token_serve(index: &Xstk2Index, opts: &TokenOpts) {
                 out.push(0);
                 out.extend_from_slice(&0u16.to_le_bytes());
                 out.extend_from_slice(&encode_ptr(index, ptr));
-                if ptr.depth == 0 || ptr.lo >= ptr.hi || limit == 0 {
+                if ptr.depth == 0 || ptr.lo >= ptr.hi {
                     out.extend_from_slice(&0u64.to_le_bytes());
-                    out.extend_from_slice(&(ptr.hi.saturating_sub(ptr.lo)).to_le_bytes());
+                    out.extend_from_slice(&0u64.to_le_bytes());
                     out.extend_from_slice(&0u64.to_le_bytes());
                     out.extend_from_slice(&0u64.to_le_bytes());
                     out.extend_from_slice(&0u32.to_le_bytes());
@@ -1423,7 +1428,7 @@ fn token_serve(index: &Xstk2Index, opts: &TokenOpts) {
                     let loc = index.locate_interval(ptr.lo, ptr.hi, u64::from(ptr.depth), u64::from(limit))
                         .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_LOCATE_REFUSED: {e}")));
                     out.extend_from_slice(&loc.rows_located.to_le_bytes());
-                    out.extend_from_slice(&(ptr.hi - ptr.lo).to_le_bytes());
+                    out.extend_from_slice(&loc.valid_support.to_le_bytes());
                     out.extend_from_slice(&loc.token_lf_steps.to_le_bytes());
                     out.extend_from_slice(&loc.max_token_lf_steps.to_le_bytes());
                     out.extend_from_slice(&(loc.occurrences.len() as u32).to_le_bytes());
@@ -1582,7 +1587,7 @@ fn token_serve(index: &Xstk2Index, opts: &TokenOpts) {
                     }
                     depths.push(d);
                 }
-                let mut entries: Vec<(u32, TokenPtr, Xstk2Summary, u64)> = Vec::with_capacity(ndepths);
+                let mut entries: Vec<(u32, TokenPtr, Xstk3Summary, u64)> = Vec::with_capacity(ndepths);
                 for &d in &depths {
                     let t0 = Instant::now();
                     let mut lo = 0u64;
@@ -1617,9 +1622,8 @@ fn token_serve(index: &Xstk2Index, opts: &TokenOpts) {
                 let (count, raw_support) = if ptr.depth == 0 || ptr.lo >= ptr.hi {
                     (0u64, 0u64)
                 } else {
-                    let raw = ptr.hi - ptr.lo;
-                    let c = index
-                        .count_interval_symbol(ptr.lo, ptr.hi, symbol)
+                    let (c, raw) = index
+                        .count_interval_symbol(ptr.lo, ptr.hi, u64::from(ptr.depth), symbol)
                         .unwrap_or_else(|e| die_tok(&format!("CONSULT_TOKEN_COUNT_REFUSED: {e}")));
                     if c > raw {
                         die_tok(&format!(

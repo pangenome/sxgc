@@ -1995,9 +1995,9 @@ impl DirectDocsMap {
 
     pub fn policy_id(&self) -> u32 {
         if self.policy == A10_POLICY {
-            crate::xstk2::POLICY_ID_A10
+            crate::xstk3::POLICY_ID_A10
         } else {
-            crate::xstk2::POLICY_ID_A3
+            crate::xstk3::POLICY_ID_A3
         }
     }
 }

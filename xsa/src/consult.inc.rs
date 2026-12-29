@@ -1315,7 +1315,7 @@ pub fn consult_command(raw: &[std::ffi::OsString]) {
         .iter()
         .map(|s| s.to_string_lossy().into_owned())
         .collect();
-    // Self-describing alphabet dispatch: XSTK2 (token100280) takes the same
+    // Self-describing alphabet dispatch: XSTK3 (token100280) takes the same
     // `xsa consult` command; SXI2 (byte256) stays on the unchanged v3/v4 path.
     if crate::consult_token::maybe_dispatch(&args) {
         return;

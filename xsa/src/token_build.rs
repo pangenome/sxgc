@@ -1,11 +1,11 @@
-//! `xsa token-build`: local same-machine global XSTK2 token-space index builder.
+//! `xsa token-build`: local same-machine global XSTK3 token-space index builder.
 //!
 //! The build consumes one global SymbolTape (content token IDs + SEP after
 //! every document including empty documents + one global TERM at the
 //! complete-corpus end), runs the generic PFP parse recursion/lift and shared
 //! owned-offset prefix-radix expansion (`symbol_expansion`), builds one global
 //! reversed-cyclic BWT/wavelet/FM/C/SA index, and atomically publishes one
-//! XSTK2 v2 container (W101 contract, 248 B span_binding).  There is no sharded
+//! XSTK3 v3 container (XSTK3 v3 contract, 248 B span_binding).  There is no sharded
 //! direct-SA path, no per-shard terminator, no codec chooser and no fallback.
 //! Historical sharded XSTK1 files are refused by the reader by name.
 
@@ -13,18 +13,22 @@ use crate::bounded::{DocsSpoolWriter, PackedTape, PackedTapeWriter, S1ParallelPl
 use crate::docstarts::{DocStarts, M15};
 use crate::qlite::Reader;
 use crate::symbol_expansion::{
-    build_generic_global_index, packed_tape_sequence_sha256, write_q_ids_from_packed, SymbolTape,
-    TOKEN_ALPHABET,
+    build_generic_global_index, packed_tape_sequence_sha256, write_q_ids_from_packed_with_term,
+    SymbolTape, TOKEN_VIRTUAL_END_ALPHABET,
+};
+use crate::symbol_boundary::{
+    encode_token_virtual_end_content, token_virtual_end_tape_from_spool, TOKEN_VIRTUAL_END_CODE,
 };
 use crate::tier1::Tier1;
 use crate::token_tokenizer::{
     validate_content_token_ids, validate_manifest_tokenizer_binding, BuiltinTokenizer,
     BuiltinTokenizerLane, DirectDocsMap, ModeAValidationEvidence, Packed17BitHasher,
 };
-use crate::xstk2::{
-    bytes32_to_hex, hex_to_bytes32, policy_id_from_name, write_xstk2_file, SpanBindingInput,
-    Xstk2Identity, Xstk2Index, Xstk2WriteRequest, INPUT_MODE_BUILTIN_DIRECT,
-    INPUT_MODE_BUILTIN_VALIDATED, INPUT_MODE_TIER1_SIDECAR,
+use crate::xstk3::{
+    bytes32_to_hex, hex_to_bytes32, policy_id_from_name, write_xstk3_file, SpanBindingInput,
+    Xstk3Identity, Xstk3Index, Xstk3WriteRequest, BOUNDARY_POLICY, INPUT_MODE_BUILTIN_DIRECT,
+    INPUT_MODE_BUILTIN_VALIDATED, INPUT_MODE_TIER1_SIDECAR, INTERNAL_CONTENT_MAX,
+    INTERNAL_END_CODE, INTERNAL_SIGMA, INTERNAL_SYMBOL_BIAS, WORD_BITS,
 };
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use serde_json::{json, Map, Value};
@@ -40,7 +44,7 @@ use std::time::Instant;
 const USAGE: &str = "xsa token-build (--input-mode tier1-sidecar --tokenizer-sidecar MANIFEST | \
 --input-mode builtin-tokenizer --tokenizer TOKENIZER_JSON --tokenizer-config CONFIG_JSON \
 --corpus RAW --docs-map DIR [--limit-bytes N] [--validate-against-tier1 MANIFEST]) \
--o OUT.xstk2 [--container C] [-T SCRATCH] [-j N] [--exec-range-ranks N]";
+-o OUT.xstk3 [--container C] [-T SCRATCH] [-j N] [--exec-range-ranks N]";
 
 const LANE: &str = "W104";
 
@@ -183,7 +187,7 @@ fn parse_args(args: &[String]) -> Result<Option<Args>> {
     }
     if a.emit_tier1.is_some() || a.refresh_tier1.is_some() {
         bail!(
-            "TOKEN_INDEX_TIER1_EMIT_UNSUPPORTED: --emit-tier1/--refresh-tier1 are not part of XSTK2"
+            "TOKEN_INDEX_TIER1_EMIT_UNSUPPORTED: --emit-tier1/--refresh-tier1 are not part of XSTK3"
         );
     }
     if a.input_mode_count != 1 {
@@ -794,8 +798,8 @@ impl ProductTapeSink {
         Ok(Self {
             s_writer: PackedTape::create(
                 &s_path,
-                u64::from(TOKEN_ALPHABET.sigma),
-                crate::bounded::packed_symbol_width(TOKEN_ALPHABET.word_bits),
+                u64::from(TOKEN_VIRTUAL_END_ALPHABET.sigma),
+                crate::bounded::packed_symbol_width(TOKEN_VIRTUAL_END_ALPHABET.word_bits),
                 0,
             )?,
             docs_writer: DocsSpoolWriter::create(&d_path)?,
@@ -819,9 +823,9 @@ impl ProductTapeSink {
         }
         for &id in ids {
             self.ids_hasher.push(id)?;
+            // XSTK3 virtual-END internal mapping: public content token t -> code t+1.
+            self.s_writer.push(encode_token_virtual_end_content(id)?)?;
         }
-        self.s_writer.push_all(ids)?;
-        self.s_writer.push(TOKEN_ALPHABET.sep_id)?;
         self.docs_writer
             .push(self.running_tokens, tok_count, tok_count == 0)?;
         self.running_tokens += u64::from(tok_count);
@@ -830,17 +834,24 @@ impl ProductTapeSink {
     }
 
     fn finish(mut self, scratch_dir: &Path) -> Result<ProductTapeParts> {
-        self.s_writer.push(TOKEN_ALPHABET.term_id)?;
+        // XSTK3 stores one virtual END sentinel (code 0) at S[N-1]; no SEP/TERM
+        // symbol is inserted anywhere in the content tape.
+        self.s_writer.push(TOKEN_VIRTUAL_END_CODE)?;
         let s_path = self.s_writer.path.clone();
         let s_tape = self.s_writer.finish()?;
         let sequence_sha256 = packed_tape_sequence_sha256(&s_tape)?;
         let (spool, counts_sha) = self.docs_writer.finish()?;
         let token_id_stream_sha256 = self.ids_hasher.finish();
         let q_column = scratch_dir.join("Q.ids");
-        write_q_ids_from_packed(&q_column, &s_tape, u64::from(TOKEN_ALPHABET.sigma))?;
+        write_q_ids_from_packed_with_term(
+            &q_column,
+            &s_tape,
+            u64::from(TOKEN_VIRTUAL_END_ALPHABET.sigma),
+            TOKEN_VIRTUAL_END_CODE,
+        )?;
         drop(s_tape);
         let _ = std::fs::remove_file(&s_path);
-        let tape = SymbolTape::from_bounded(TOKEN_ALPHABET, q_column, spool)?;
+        let (tape, _docs) = token_virtual_end_tape_from_spool(q_column, spool)?;
         Ok(ProductTapeParts {
             token_count: tape.token_count,
             doc_count: tape.doc_count,
@@ -872,7 +883,7 @@ fn s0_budget_check(
         docs,
         m,
         k,
-        u64::from(TOKEN_ALPHABET.sigma),
+        u64::from(TOKEN_VIRTUAL_END_ALPHABET.sigma),
         workers as u64,
         scratch_dir,
         out_path,
@@ -1119,7 +1130,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         },
         None => {
             let td = tempfile::Builder::new()
-                .prefix(".xstk2-scratch-")
+                .prefix(".xstk3-scratch-")
                 .tempdir_in(out_parent)
                 .with_context(|| {
                     format!("token-build: create local scratch in {}", out_parent.display())
@@ -1164,7 +1175,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         // S0: project resource use from the exact sidecar counts and check
         // physical free space before any corpus-proportional allocation.
         s0_budget_check(
-            token_count.saturating_add(n_docs).saturating_add(1),
+            token_count.saturating_add(1),
             n_docs,
             a.threads,
             &scratch.dir,
@@ -1205,7 +1216,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         policy_name = tier1.policy_name().to_string();
         identity_before_tier1 = Some(identity_before);
         eprintln!(
-            "TOKEN_BUILD_OPEN source=tier1_sidecar_local format=xstk2_v2 manifest={} container={} \
+            "TOKEN_BUILD_OPEN source=tier1_sidecar_local format=xstk3_v3 manifest={} container={} \
              policy={} tier1_manifest_sha256={} tokenizer_sha256={} docs={} tokens={} \
              tier1_open_ms={tier1_open_ms:.1}",
             manifest_path,
@@ -1299,7 +1310,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         // density; the actual symbol count is re-charged after tokenization.
         {
             let proj_tokens = ((docs_map.text_len as u128) * 2_454_373_233u128 / 10_000_000_000u128) as u64;
-            let n_proj = proj_tokens.saturating_add(n_docs).saturating_add(1);
+            let n_proj = proj_tokens.saturating_add(1);
             s0_budget_check(
                 n_proj,
                 n_docs,
@@ -1359,13 +1370,11 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             );
             let parts = sink.finish(&scratch.dir)?;
             ensure!(
-                crate::bounded::hex32(&parts.sequence_sha256) == ev.sequence_sha256,
-                "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: direct virtual sequence disagrees with validation evidence"
-            );
-            ensure!(
-                parts.token_id_stream_sha256 == ev.token_id_stream_sha256_recomputed
+                parts.doc_count == ev.doc_count
+                    && parts.token_count == ev.token_count
+                    && parts.token_id_stream_sha256 == ev.token_id_stream_sha256_recomputed
                     && parts.token_counts_sha256 == ev.token_counts_sha256_recomputed,
-                "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: streamed S1 digests disagree with validation evidence"
+                "TOKEN_INDEX_DIRECT_BINDING_MISMATCH: streamed XSTK3 S1 tape digests disagree with validation evidence"
             );
             direct_stream_sha = Some(ev.token_id_stream_sha256_recomputed.clone());
             direct_counts_sha = Some(ev.token_counts_sha256_recomputed.clone());
@@ -1453,7 +1462,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                 "builtin_tokenizer_local_direct:streaming_builtin_tokenizer".to_string();
             policy_name = docs_map.policy.clone();
             eprintln!(
-                "TOKEN_BUILD_OPEN source=builtin_tokenizer_local_direct format=xstk2_v2 raw={} \
+                "TOKEN_BUILD_OPEN source=builtin_tokenizer_local_direct format=xstk3_v3 raw={} \
                  raw_sha256={} docs_map={} seps_sha256={} meta_sha256={} policy={} tokenizer_sha256={} \
                  config_sha256={} vocab_sha256={} docs={} tokens={} tokenize_ms={tokenize_ms:.2}",
                 raw_canon.display(),
@@ -1477,6 +1486,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         .take()
         .ok_or_else(|| anyhow!("token-build: tokenization produced no bounded tape"))?;
     let _ = (parts.token_count, parts.doc_count);
+    let xstk3_sequence_sha256 = parts.sequence_sha256;
     let tape = parts.tape;
     let n_docs = tape.doc_count;
     let token_count = tape.token_count;
@@ -1508,7 +1518,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         let counts_hex = direct_counts_sha
             .clone()
             .unwrap_or_else(|| tier1.token_counts_sha256().to_string());
-        let id = Xstk2Identity {
+        let id = Xstk3Identity {
             tier1_manifest_sha256: hex_to_bytes32(&tier1_manifest_hex, "tier1_manifest_sha256")?,
             tokenizer_sha256: hex_to_bytes32(&tokenizer_hex, "tokenizer_sha256")?,
             container_sha256: hex_to_bytes32(&container_hex, "container_sha256")?,
@@ -1548,7 +1558,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             "0".repeat(64)
         };
         let meta_hex_opt = docs_map.meta_sha256.clone();
-        let id = Xstk2Identity {
+        let id = Xstk3Identity {
             tier1_manifest_sha256: [0u8; 32],
             tokenizer_sha256: hex_to_bytes32(&tokenizer_hex, "tokenizer_sha256")?,
             container_sha256: hex_to_bytes32(&container_hex, "container_sha256")?,
@@ -1580,11 +1590,19 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         &journal_path,
         &json!({
             "phase": "planned",
-            "format": "xstk2_v2",
+            "format": "xstk3_v3",
             "doc_count": n_docs,
             "token_count": token_count,
             "symbol_count": symbol_count,
-            "global_terminator_count": 1,
+            "virtual_end_count": 1,
+            "stored_separators": 0,
+            "stored_terminators": 0,
+            "boundary_policy": BOUNDARY_POLICY,
+            "internal_end_code": INTERNAL_END_CODE,
+            "internal_symbol_bias": INTERNAL_SYMBOL_BIAS,
+            "internal_sigma": INTERNAL_SIGMA,
+            "internal_content_max": INTERNAL_CONTENT_MAX,
+            "word_bits": WORD_BITS,
             "exec_range_ranks": a.exec_range_ranks,
             "input_mode_id": input_mode_id,
             "policy": policy_name,
@@ -1592,9 +1610,11 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         }),
     )?;
     eprintln!(
-        "TOKEN_BUILD_PLAN format=xstk2_v2 docs={} tokens={} symbol_count={} \
-         global_terminator_count=1 exec_range_ranks={} expansion=generic_pfp_prefix_radix",
-        n_docs, token_count, symbol_count, a.exec_range_ranks
+        "TOKEN_BUILD_PLAN format=xstk3_v3 docs={} tokens={} symbol_count={} \
+         virtual_end_count=1 boundary_policy={} internal_end_code={} internal_symbol_bias={} \
+         internal_sigma={} word_bits={} exec_range_ranks={} expansion=generic_pfp_prefix_radix",
+        n_docs, token_count, symbol_count, BOUNDARY_POLICY, INTERNAL_END_CODE,
+        INTERNAL_SYMBOL_BIAS, INTERNAL_SIGMA, WORD_BITS, a.exec_range_ranks
     );
     let t_exp = Instant::now();
     let (global_index, exp_stats) = build_generic_global_index(
@@ -1655,7 +1675,37 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     };
     let mode_a_validation = match &mode_a_evidence {
         None => Value::Null,
-        Some(ev) => ev.to_json(),
+        Some(ev) => {
+            let mut obj = ev
+                .to_json()
+                .as_object()
+                .cloned()
+                .unwrap_or_default();
+            for k in [
+                "sequence",
+                "n_symbols_total",
+                "separator_count",
+                "global_terminator_count",
+                "sequence_sha256",
+            ] {
+                obj.remove(k);
+            }
+            obj.insert(
+                "xstk3_sequence_sha256".into(),
+                json!(crate::bounded::hex32(&xstk3_sequence_sha256)),
+            );
+            obj.insert("symbol_count".into(), json!(symbol_count));
+            obj.insert("virtual_end_count".into(), json!(1));
+            obj.insert("stored_separators".into(), json!(0));
+            obj.insert("stored_terminators".into(), json!(0));
+            obj.insert("boundary_policy".into(), json!(BOUNDARY_POLICY));
+            obj.insert("internal_end_code".into(), json!(INTERNAL_END_CODE));
+            obj.insert("internal_symbol_bias".into(), json!(INTERNAL_SYMBOL_BIAS));
+            obj.insert("internal_sigma".into(), json!(INTERNAL_SIGMA));
+            obj.insert("internal_content_max".into(), json!(INTERNAL_CONTENT_MAX));
+            obj.insert("word_bits".into(), json!(WORD_BITS));
+            Value::Object(obj)
+        }
     };
     let direct_binding = if let Some(builtin) = &builtin_opt {
         let tid = builtin.identity();
@@ -1711,8 +1761,15 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                 "policy": docs_map.policy,
                 "policy_id": policy_id,
                 "last_partial_tail": docs_map.last_partial_tail,
-                "separator_count": docs_map.doc_count,
-                "global_terminator_count": 1,
+                "boundary_policy": BOUNDARY_POLICY,
+                "virtual_end_count": 1,
+                "stored_separators": 0,
+                "stored_terminators": 0,
+                "internal_end_code": INTERNAL_END_CODE,
+                "internal_symbol_bias": INTERNAL_SYMBOL_BIAS,
+                "internal_sigma": INTERNAL_SIGMA,
+                "internal_content_max": INTERNAL_CONTENT_MAX,
+                "word_bits": WORD_BITS,
                 "symbol_count": symbol_count,
             },
             "tokenizer": {
@@ -1741,8 +1798,15 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
                 "policy_id": policy_id,
                 "doc_count": docs_map.doc_count,
                 "token_count": token_count,
-                "separator_count": docs_map.doc_count,
-                "global_terminator_count": 1,
+                "boundary_policy": BOUNDARY_POLICY,
+                "virtual_end_count": 1,
+                "stored_separators": 0,
+                "stored_terminators": 0,
+                "internal_end_code": INTERNAL_END_CODE,
+                "internal_symbol_bias": INTERNAL_SYMBOL_BIAS,
+                "internal_sigma": INTERNAL_SIGMA,
+                "internal_content_max": INTERNAL_CONTENT_MAX,
+                "word_bits": WORD_BITS,
                 "separator_byte": 30,
                 "last_partial_tail": docs_map.last_partial_tail,
             },
@@ -1814,16 +1878,26 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
             "owned_offsets": exp_stats.owned_offsets,
             "radix_symbol_buckets": exp_stats.radix_symbol_buckets,
             "wavelet_chunks_total": global_index.wavelet_chunks_total,
+            "xstk3_sequence_sha256": crate::bounded::hex32(&xstk3_sequence_sha256),
+            "boundary_policy": BOUNDARY_POLICY,
+            "virtual_end_count": 1,
+            "stored_separators": 0,
+            "stored_terminators": 0,
+            "internal_end_code": INTERNAL_END_CODE,
+            "internal_symbol_bias": INTERNAL_SYMBOL_BIAS,
+            "internal_sigma": INTERNAL_SIGMA,
+            "internal_content_max": INTERNAL_CONTENT_MAX,
+            "word_bits": WORD_BITS,
             "direct_suffix_oracle_in_builder": false,
         });
         provenance
     });
 
-    // --------------------------------------------------------- pack XSTK2 file
+    // --------------------------------------------------------- pack XSTK3 file
     let t_pack = Instant::now();
     let partial_path = PathBuf::from(format!("{out_path_str}.partial"));
-    let summary = write_xstk2_file(
-        &Xstk2WriteRequest {
+    let summary = write_xstk3_file(
+        &Xstk3WriteRequest {
             tape: &tape,
             global_index: &global_index,
             identity,
@@ -1854,7 +1928,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     // Fail-closed open validation of the packed .partial container before publish.
     let t_val = Instant::now();
     let partial_str = partial_path.to_string_lossy().to_string();
-    let idx = Xstk2Index::open(&partial_str)?;
+    let idx = Xstk3Index::open(&partial_str)?;
     if let Some(tier1) = &tier1_opt {
         if input_mode_id == INPUT_MODE_TIER1_SIDECAR {
             idx.validate_identity(tier1)?;
@@ -1934,7 +2008,9 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
     eprintln!(
         "TOKEN_BUILD_STATS out={} out_bytes={} out_sha256={} logical_index_sha256={} wall_s={wall_s:.3} \
          peak_rss_kb={} rss_start_kb={rss_start_kb} rss_end_kb={} threads={} docs={} tokens={} \
-         symbol_count={} global_terminator_count=1 separator_count={} execution_range_count={} \
+         symbol_count={} virtual_end_count=1 stored_separators=0 stored_terminators=0 \
+         boundary_policy={} internal_end_code={} internal_symbol_bias={} internal_sigma={} word_bits={} \
+         execution_range_count={} \
          exec_range_ranks={} pfp_levels={} expansion_total_ms={expansion_total_ms:.2} \
          expansion_ms={:.2} verification_ms={:.2} pack_ms={pack_ms:.2} \
          index_validation_ms={index_validation_ms:.2} tokenize_ms={tokenize_ms:.2} \
@@ -1951,7 +2027,11 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         n_docs,
         token_count,
         symbol_count,
-        n_docs,
+        BOUNDARY_POLICY,
+        INTERNAL_END_CODE,
+        INTERNAL_SYMBOL_BIAS,
+        INTERNAL_SIGMA,
+        WORD_BITS,
         range_count,
         a.exec_range_ranks,
         exp_stats.pfp_levels,
@@ -1965,7 +2045,7 @@ pub(crate) fn command(args: &[String]) -> Result<()> {
         policy_name,
     );
     println!(
-        "xsa token-build: wrote {out_path_str} ({} B, XSTK2 v2, {n_docs} docs, \
+        "xsa token-build: wrote {out_path_str} ({} B, XSTK3 v3, {n_docs} docs, \
          {token_count} tokens, {symbol_count} symbols, logical_index_sha256 {})",
         summary.file_bytes,
         bytes32_to_hex(&summary.logical_index_sha256)
@@ -2258,17 +2338,17 @@ mod tests {
         sink.push_doc(&[], Some(0)).unwrap();
         sink.push_doc(&[4, 5], Some(2)).unwrap();
         let parts = sink.finish(dir.path()).unwrap();
-        let sep = TOKEN_ALPHABET.sep_id;
-        let term = TOKEN_ALPHABET.term_id;
         let tape = parts.tape;
         assert_eq!(tape.doc_count, 3);
         assert_eq!(tape.token_count, 5);
-        assert_eq!(tape.symbol_count, 9);
-        assert_eq!(tape.separator_count, 3);
+        assert_eq!(tape.alphabet, TOKEN_VIRTUAL_END_ALPHABET);
+        assert_eq!(tape.symbol_count, 6);
+        assert_eq!(tape.separator_count, 0);
         assert_eq!(tape.global_terminator_count, 1);
-        // S = [1,2,3,SEP, SEP, 4,5,SEP, TERM]; Q = rotate_left(reverse(S),1).
+        // XSTK3 virtual-END mapping: public t -> internal t+1, no SEP/TERM
+        // stored; S = [2,3,4,5,6,END=0], Q = rotate_left(reverse(S),1).
         let q = tape.load_q_symbols().unwrap();
-        assert_eq!(q, vec![sep, 5, 4, sep, sep, 3, 2, 1, term]);
+        assert_eq!(q, vec![6, 5, 4, 3, 2, 0]);
         let mut rows = Vec::new();
         tape.for_each_row(|d, tf, c, e| {
             rows.push((d, tf, c, e));
@@ -2282,8 +2362,8 @@ mod tests {
         // S tape was retired after the streamed Q pass.
         assert!(!dir.path().join("S.pak").exists());
         assert!(dir.path().join("Q.ids").exists());
-        // Sequence digest is sha256(S as u32 LE incl TERM).
-        let s_full = [1u32, 2, 3, sep, sep, 4, 5, sep, term];
+        // Sequence digest is sha256 of the internal virtual-END tape S.
+        let s_full = [2u32, 3, 4, 5, 6, 0];
         let mut bytes = Vec::new();
         for v in s_full {
             bytes.extend_from_slice(&v.to_le_bytes());
@@ -2321,11 +2401,11 @@ mod tests {
             "--tokenizer-sidecar".to_string(),
             "/tmp/m.json".to_string(),
             "-o".to_string(),
-            "/tmp/o.xstk2".to_string(),
+            "/tmp/o.xstk3".to_string(),
         ];
         assert!(parse_args(&base).unwrap().is_some());
         assert!(!USAGE.contains("--cap-profile"));
-        let missing = vec!["-o".to_string(), "/tmp/o.xstk2".to_string()];
+        let missing = vec!["-o".to_string(), "/tmp/o.xstk3".to_string()];
         let e = parse_args(&missing).err().unwrap().to_string();
         assert!(e.contains("TOKEN_INDEX_INPUT_MODE_REQUIRED"), "{e}");
         let builtin_ok = vec![
@@ -2338,7 +2418,7 @@ mod tests {
             "--validate-against-tier1".to_string(),
             "/tmp/m.json".to_string(),
             "-o".to_string(),
-            "/tmp/o.xstk2".to_string(),
+            "/tmp/o.xstk3".to_string(),
         ];
         let parsed = parse_args(&builtin_ok).unwrap().unwrap();
         assert_eq!(parsed.mode, InputKind::BuiltinTokenizer);
@@ -2346,7 +2426,7 @@ mod tests {
             "--input-mode".to_string(),
             "builtin-tokenizer".to_string(),
             "-o".to_string(),
-            "/tmp/o.xstk2".to_string(),
+            "/tmp/o.xstk3".to_string(),
         ];
         let e = parse_args(&builtin_missing).err().unwrap().to_string();
         assert!(e.contains("TOKEN_INDEX_TIER1_REFERENCE_REQUIRED"), "{e}");
@@ -2358,7 +2438,7 @@ mod tests {
             "--tokenizer-sidecar".to_string(),
             "/tmp/m.json".to_string(),
             "-o".to_string(),
-            "/tmp/o.xstk2".to_string(),
+            "/tmp/o.xstk3".to_string(),
         ];
         let e = parse_args(&both).err().unwrap().to_string();
         assert!(e.contains("TOKEN_INDEX_INPUT_MODE_REQUIRED"), "{e}");
@@ -2370,7 +2450,7 @@ mod tests {
             "--tokenizer".to_string(),
             "/tmp/t.json".to_string(),
             "-o".to_string(),
-            "/tmp/o.xstk2".to_string(),
+            "/tmp/o.xstk3".to_string(),
         ];
         let e = parse_args(&cross).err().unwrap().to_string();
         assert!(e.contains("TOKEN_INDEX_INPUT_MODE_REQUIRED"), "{e}");
@@ -2388,7 +2468,7 @@ mod tests {
             "--limit-bytes".to_string(),
             "123".to_string(),
             "-o".to_string(),
-            "/tmp/o.xstk2".to_string(),
+            "/tmp/o.xstk3".to_string(),
         ];
         let parsed = parse_args(&builtin_limit).unwrap().unwrap();
         assert_eq!(parsed.limit_bytes, Some(123));
@@ -2412,7 +2492,7 @@ mod tests {
             "--validate-against-tier1".to_string(),
             "/tmp/m.json".to_string(),
             "-o".to_string(),
-            "/tmp/o.xstk2".to_string(),
+            "/tmp/o.xstk3".to_string(),
         ];
         let e = parse_args(&cross_a).err().unwrap().to_string();
         assert!(e.contains("TOKEN_INDEX_INPUT_MODE_REQUIRED"), "{e}");

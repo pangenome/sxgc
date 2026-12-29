@@ -1784,7 +1784,7 @@ impl WaveletGlobal {
         let mut carry_digests = vec![[0u8; 32]; ranges.len()];
         for c in 0..ranges.len() {
             let mut buf: Vec<u8> = Vec::new();
-            buf.extend_from_slice(b"XSTK2-RANGE-CARRY-V2");
+            buf.extend_from_slice(b"XSTK3-RANGE-CARRY-V3");
             for lv in 0..levels {
                 buf.extend_from_slice(&zbase_all[lv][c].to_le_bytes());
                 buf.extend_from_slice(&obase_all[lv][c].to_le_bytes());
@@ -1822,7 +1822,7 @@ impl WaveletGlobal {
             "TOKEN_INDEX_WAVELET_INVALID: wavelet member too short"
         );
         ensure!(
-            &b[0..8] == b"XGWV2\0\0\0",
+            &b[0..8] == b"XGWV3\0\0\0",
             "TOKEN_INDEX_WAVELET_INVALID: bad wavelet magic"
         );
         let ver = u32::from_le_bytes(b[8..12].try_into().unwrap());
@@ -1830,7 +1830,7 @@ impl WaveletGlobal {
         let sig = u32::from_le_bytes(b[16..20].try_into().unwrap());
         let rbb = u32::from_le_bytes(b[20..24].try_into().unwrap());
         ensure!(
-            ver == 2,
+            ver == 3,
             "TOKEN_INDEX_VERSION_UNSUPPORTED: wavelet member version"
         );
         ensure!(
@@ -1906,7 +1906,7 @@ impl WaveletGlobal {
         let mut hdr = [0u8; 168];
         read_at_full(f, off, &mut hdr)?;
         ensure!(
-            &hdr[0..8] == b"XGWV2\0\0\0",
+            &hdr[0..8] == b"XGWV3\0\0\0",
             "TOKEN_INDEX_WAVELET_INVALID: bad wavelet magic"
         );
         let ver = u32::from_le_bytes(hdr[8..12].try_into().unwrap());
@@ -1914,7 +1914,7 @@ impl WaveletGlobal {
         let sig = u32::from_le_bytes(hdr[16..20].try_into().unwrap());
         let rbb = u32::from_le_bytes(hdr[20..24].try_into().unwrap());
         ensure!(
-            ver == 2,
+            ver == 3,
             "TOKEN_INDEX_VERSION_UNSUPPORTED: wavelet member version"
         );
         ensure!(
@@ -1992,8 +1992,8 @@ impl WaveletGlobal {
         let mut out = Vec::with_capacity(
             168 + self.levels as usize * (self.nbytes as usize + self.nblocks as usize * 8),
         );
-        out.extend_from_slice(b"XGWV2\0\0\0");
-        out.extend_from_slice(&2u32.to_le_bytes());
+        out.extend_from_slice(b"XGWV3\0\0\0");
+        out.extend_from_slice(&3u32.to_le_bytes());
         out.extend_from_slice(&self.levels.to_le_bytes());
         out.extend_from_slice(&self.sigma.to_le_bytes());
         out.extend_from_slice(&(RANK_BLOCK as u32).to_le_bytes());
@@ -2629,7 +2629,7 @@ pub struct WaveletFileRef {
     pub bytes: u64,
 }
 
-/// One streaming S3 SA-samples member file (XGSA2 layout).
+/// One streaming S3 SA-samples member file (XGSA3 layout).
 #[derive(Clone, Debug)]
 pub struct SamplesFileRef {
     pub path: PathBuf,
@@ -2750,7 +2750,7 @@ fn emit_bwt_and_samples(
     let bwt_path = s4dir.join("bwt0.pak");
     let samples_path = s4dir.join("samples.bin");
     let sample_count = (n + SA_STRIDE - 1) / SA_STRIDE;
-    // Samples member: XGSA2 header + u64 LE rows.
+    // Samples member: XGSA3 header + u64 LE rows.
     let mut sf = OpenOptions::new()
         .create(true)
         .truncate(true)
@@ -2759,8 +2759,8 @@ fn emit_bwt_and_samples(
         .open(&samples_path)?;
     {
         let mut h = [0u8; 32];
-        h[0..8].copy_from_slice(b"XGSA2\0\0\0");
-        h[8..12].copy_from_slice(&2u32.to_le_bytes());
+        h[0..8].copy_from_slice(b"XGSA3\0\0\0");
+        h[8..12].copy_from_slice(&3u32.to_le_bytes());
         h[12..16].copy_from_slice(&(SA_STRIDE as u32).to_le_bytes());
         h[16..24].copy_from_slice(&n.to_le_bytes());
         h[24..32].copy_from_slice(&sample_count.to_le_bytes());
@@ -3368,8 +3368,8 @@ fn build_wavelet_streaming_impl(
     // Backfill the member header (magic, schema, n, zeros).
     {
         let mut h = vec![0u8; header_bytes as usize];
-        h[0..8].copy_from_slice(b"XGWV2\0\0\0");
-        h[8..12].copy_from_slice(&2u32.to_le_bytes());
+        h[0..8].copy_from_slice(b"XGWV3\0\0\0");
+        h[8..12].copy_from_slice(&3u32.to_le_bytes());
         h[12..16].copy_from_slice(&(levels as u32).to_le_bytes());
         h[16..20].copy_from_slice(&alphabet.sigma.to_le_bytes());
         h[20..24].copy_from_slice(&(RANK_BLOCK as u32).to_le_bytes());
@@ -3400,7 +3400,7 @@ fn build_wavelet_streaming_impl(
     let mut carry_digests = vec![[0u8; 32]; n_ranges];
     for c in 0..n_ranges {
         let mut buf: Vec<u8> = Vec::new();
-        buf.extend_from_slice(b"XSTK2-RANGE-CARRY-V2");
+        buf.extend_from_slice(b"XSTK3-RANGE-CARRY-V3");
         for lv in 0..levels {
             buf.extend_from_slice(&zbase_all[lv][c].to_le_bytes());
             buf.extend_from_slice(&obase_all[lv][c].to_le_bytes());
@@ -3435,8 +3435,8 @@ fn validate_wavelet_member_file(path: &Path, n: u64, sigma: u32, levels: u32) ->
     ensure!(len >= header, "TOKEN_INDEX_WAVELET_INVALID: wavelet member too short");
     let mut h = [0u8; 32];
     read_at_full(&f, 0, &mut h)?;
-    ensure!(&h[0..8] == b"XGWV2\0\0\0", "TOKEN_INDEX_WAVELET_INVALID: bad wavelet magic");
-    ensure!(u32::from_le_bytes(h[8..12].try_into().unwrap()) == 2, "TOKEN_INDEX_VERSION_UNSUPPORTED: wavelet member version");
+    ensure!(&h[0..8] == b"XGWV3\0\0\0", "TOKEN_INDEX_WAVELET_INVALID: bad wavelet magic");
+    ensure!(u32::from_le_bytes(h[8..12].try_into().unwrap()) == 3, "TOKEN_INDEX_VERSION_UNSUPPORTED: wavelet member version");
     ensure!(u32::from_le_bytes(h[12..16].try_into().unwrap()) == levels, "TOKEN_INDEX_WAVELET_INVALID: wavelet levels");
     ensure!(u32::from_le_bytes(h[16..20].try_into().unwrap()) == sigma, "TOKEN_INDEX_WAVELET_INVALID: wavelet sigma");
     ensure!(u32::from_le_bytes(h[20..24].try_into().unwrap()) == RANK_BLOCK as u32, "TOKEN_INDEX_WAVELET_INVALID: wavelet rank block");
@@ -8886,7 +8886,7 @@ fn expand_streaming_impl_with_opts(
         "TOKEN_INDEX_GLOBAL_TABLE_INVALID: Q length mismatch"
     );
     ensure_q_terminal(tape, q.get(n - 1)?)?;
-    // Output writers: packed BWT + XGSA2 SA samples member.
+    // Output writers: packed BWT + XGSA3 SA samples member.
     let bwt_path = s3dir.join("bwt0.pak");
     let samples_path = s4_samples_path(scratch);
     fs::create_dir_all(samples_path.parent().unwrap())?;
@@ -8899,8 +8899,8 @@ fn expand_streaming_impl_with_opts(
             .write(true)
             .open(&samples_path)?;
         let mut h = [0u8; 32];
-        h[0..8].copy_from_slice(b"XGSA2\0\0\0");
-        h[8..12].copy_from_slice(&2u32.to_le_bytes());
+        h[0..8].copy_from_slice(b"XGSA3\0\0\0");
+        h[8..12].copy_from_slice(&3u32.to_le_bytes());
         h[12..16].copy_from_slice(&(SA_STRIDE as u32).to_le_bytes());
         h[16..24].copy_from_slice(&n.to_le_bytes());
         h[24..32].copy_from_slice(&sample_count.to_le_bytes());
@@ -9753,7 +9753,7 @@ mod tests {
             }).unwrap();
             assert_eq!(got_bwt, exp_bwt, "bwt mismatch leaf_max={leaf_max}");
             let sb = fs::read(&order.samples.path).unwrap();
-            assert_eq!(&sb[0..8], b"XGSA2\0\0\0");
+            assert_eq!(&sb[0..8], b"XGSA3\0\0\0");
             assert_eq!(u64::from_le_bytes(sb[16..24].try_into().unwrap()), tape.symbol_count);
             let got_samples: Vec<u64> = sb[32..]
                 .chunks_exact(8)
