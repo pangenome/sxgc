@@ -20,6 +20,7 @@ use crate::bounded::{
     TAIL_RESIDENT_CREDIT_BYTES, TAIL_SCRATCH_CEILING_BYTES,
 };
 use crate::build_pfp::columns::{IDS_MAGIC, INV_MAGIC, TYPE_MAGIC, HEADER as COL_HEADER, width_for as col_width_for};
+use crate::symbol_boundary::BoundaryPolicy;
 use crate::symbol_pfp::{run_pfp_chain_level, ChildParse, PfpChainHost};
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use rayon::prelude::*;
@@ -58,6 +59,7 @@ const LIFT_FREE_BYTES: u64 = PFP_LIFT_SORT_GRANT_BYTES;
 pub struct Alphabet {
     pub name: &'static str,
     pub sigma: u32,
+    pub content_min: u32,
     pub content_max: u32,
     pub sep_id: u32,
     pub term_id: u32,
@@ -68,6 +70,7 @@ pub struct Alphabet {
 pub const TOKEN_ALPHABET: Alphabet = Alphabet {
     name: "token100280",
     sigma: 100_280,
+    content_min: 0,
     content_max: 100_277,
     sep_id: 100_278,
     term_id: 100_279,
@@ -75,9 +78,25 @@ pub const TOKEN_ALPHABET: Alphabet = Alphabet {
     word_bits: 17,
 };
 
+/// Token virtual-END alphabet: public token ID `t` in `0..=100277` is encoded
+/// as tape code `t + 1` (`1..=100278`), symbol `0` is the single virtual END,
+/// and there is no `SEP` symbol in the ordered tape. `sep_id` is deliberately
+/// outside the alphabet because the policy inserts no separator.
+pub const TOKEN_VIRTUAL_END_ALPHABET: Alphabet = Alphabet {
+    name: "token_virtual_end100279",
+    sigma: 100_279,
+    content_min: 1,
+    content_max: 100_278,
+    sep_id: u32::MAX,
+    term_id: 0,
+    levels: 17,
+    word_bits: 17,
+};
+
 pub const BYTE_ALPHABET: Alphabet = Alphabet {
     name: "byte256",
     sigma: 256,
+    content_min: 0,
     content_max: 253,
     sep_id: 254,
     term_id: 255,
@@ -98,6 +117,8 @@ pub struct DocRow {
 #[derive(Clone, Debug)]
 pub struct SymbolTape {
     pub alphabet: Alphabet,
+    /// Declared boundary policy of this tape.
+    pub policy: BoundaryPolicy,
     /// In-memory symbol tape (`S` order); empty for the disk-backed product tape.
     pub symbols: Vec<u32>,
     /// In-memory document rows; empty when `spool` is used (product path).
@@ -114,100 +135,231 @@ pub struct SymbolTape {
 }
 
 impl SymbolTape {
-    /// Validate the one uniform boundary policy over a complete global tape.
-    /// Document counts, when supplied, must agree with the tape's SEP rows.
+    /// The unique terminal symbol of this tape under its policy.
+    pub fn terminal_symbol(&self) -> u32 {
+        match self.policy {
+            BoundaryPolicy::TokenVirtualEnd { end_id, .. } => end_id,
+            BoundaryPolicy::TokenStructural { .. } | BoundaryPolicy::ByteVirtualEnd { .. } => {
+                self.alphabet.term_id
+            }
+        }
+    }
+
+    /// Validate the structural token boundary policy over a complete global
+    /// tape: content symbols, one `SEP` after every document including empty
+    /// documents, and one global `TERM` at the complete-corpus end.
     pub fn from_symbols(
         alphabet: Alphabet,
         symbols: Vec<u32>,
         doc_counts: Option<&[u32]>,
     ) -> Result<Self> {
-        ensure!(
-            symbols.len() > 1,
-            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: symbol tape too short"
-        );
-        let n = symbols.len() as u64;
-        ensure!(
-            symbols[n as usize - 1] == alphabet.term_id,
-            "TOKEN_INDEX_TERM_POLICY_INVALID: tape must end with one global TERM"
-        );
-        let mut rows = Vec::new();
-        let mut ds = 0u64;
-        let mut token_first = 0u64;
-        let mut seps = 0u64;
-        let mut terms = 0u64;
-        for (p, &v) in symbols.iter().enumerate() {
-            let p = p as u64;
-            if v == alphabet.sep_id {
-                let token_count = p - ds;
-                rows.push(DocRow {
-                    content_start: ds,
-                    content_end: p,
-                    sep_pos: p,
-                    token_first,
+        let policy = BoundaryPolicy::TokenStructural {
+            sep_id: alphabet.sep_id,
+            term_id: alphabet.term_id,
+        };
+        Self::from_symbols_with_policy(alphabet, policy, symbols, doc_counts)
+    }
+
+    /// Validate an in-memory tape under an explicit boundary policy.
+    pub fn from_symbols_with_policy(
+        alphabet: Alphabet,
+        policy: BoundaryPolicy,
+        symbols: Vec<u32>,
+        doc_counts: Option<&[u32]>,
+    ) -> Result<Self> {
+        match policy {
+            BoundaryPolicy::TokenStructural { sep_id, term_id } => {
+                ensure!(
+                    alphabet.sep_id == sep_id && alphabet.term_id == term_id,
+                    "TOKEN_INDEX_SEP_POLICY_INVALID: structural alphabet disagrees with policy"
+                );
+                ensure!(
+                    symbols.len() > 1,
+                    "TOKEN_INDEX_GLOBAL_TABLE_INVALID: symbol tape too short"
+                );
+                let n = symbols.len() as u64;
+                ensure!(
+                    symbols[n as usize - 1] == alphabet.term_id,
+                    "TOKEN_INDEX_TERM_POLICY_INVALID: tape must end with one global TERM"
+                );
+                let mut rows = Vec::new();
+                let mut ds = 0u64;
+                let mut token_first = 0u64;
+                let mut seps = 0u64;
+                let mut terms = 0u64;
+                for (p, &v) in symbols.iter().enumerate() {
+                    let p = p as u64;
+                    if v == alphabet.sep_id {
+                        let token_count = p - ds;
+                        rows.push(DocRow {
+                            content_start: ds,
+                            content_end: p,
+                            sep_pos: p,
+                            token_first,
+                            token_count,
+                            empty: token_count == 0,
+                        });
+                        token_first += token_count;
+                        seps += 1;
+                        ds = p + 1;
+                    } else if v == alphabet.term_id {
+                        ensure!(
+                            p + 1 == n,
+                            "TOKEN_INDEX_TERM_POLICY_INVALID: TERM must be the single final symbol"
+                        );
+                        ensure!(
+                            p > 0 && symbols[p as usize - 1] == alphabet.sep_id,
+                            "TOKEN_INDEX_TERM_POLICY_INVALID: TERM must follow the final document SEP"
+                        );
+                        ensure!(
+                            ds == p,
+                            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: dangling tokens after final SEP before TERM"
+                        );
+                        terms += 1;
+                    } else {
+                        ensure!(
+                            v >= alphabet.content_min && v <= alphabet.content_max,
+                            "TOKEN_INDEX_SEP_POLICY_INVALID: invalid content symbol {v} at {p}"
+                        );
+                    }
+                }
+                ensure!(
+                    terms == 1,
+                    "TOKEN_INDEX_TERM_POLICY_INVALID: expected exactly one global TERM"
+                );
+                let doc_count = rows.len() as u64;
+                ensure!(
+                    seps == doc_count,
+                    "TOKEN_INDEX_SEP_POLICY_INVALID: separator count must equal document count"
+                );
+                ensure!(
+                    n == token_first + doc_count + 1,
+                    "TOKEN_INDEX_GLOBAL_TABLE_INVALID: symbol count != token_count + doc_count + 1"
+                );
+                if let Some(counts) = doc_counts {
+                    ensure!(
+                        counts.len() as u64 == doc_count,
+                        "TOKEN_INDEX_GLOBAL_TABLE_INVALID: document counts length mismatch"
+                    );
+                    for (i, (&want, row)) in counts.iter().zip(rows.iter()).enumerate() {
+                        ensure!(
+                            u64::from(want) == row.token_count,
+                            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: document count mismatch at {i}"
+                        );
+                    }
+                }
+                Ok(Self {
+                    alphabet,
+                    policy,
+                    symbols,
+                    rows,
+                    q_column: None,
+                    spool: None,
+                    doc_count,
+                    token_count: token_first,
+                    symbol_count: n,
+                    separator_count: seps,
+                    global_terminator_count: terms,
+                })
+            }
+            BoundaryPolicy::TokenVirtualEnd {
+                end_id,
+                content_min,
+                content_max,
+            } => {
+                ensure!(
+                    alphabet.term_id == end_id
+                        && alphabet.content_min == content_min
+                        && alphabet.content_max == content_max
+                        && u64::from(content_max) + 1 == u64::from(alphabet.sigma),
+                    "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: alphabet disagrees with virtual-END policy"
+                );
+                ensure!(
+                    !symbols.is_empty(),
+                    "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: symbol tape is empty"
+                );
+                let n = symbols.len() as u64;
+                ensure!(
+                    symbols[n as usize - 1] == end_id,
+                    "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: tape must end with one virtual END"
+                );
+                let mut token_count = 0u64;
+                let mut ends = 0u64;
+                for (p, &v) in symbols.iter().enumerate() {
+                    let p = p as u64;
+                    if v == end_id {
+                        ensure!(
+                            p + 1 == n,
+                            "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: virtual END must be the single final symbol"
+                        );
+                        ends += 1;
+                    } else {
+                        ensure!(
+                            v >= content_min && v <= content_max,
+                            "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: non-content symbol {v} at {p}"
+                        );
+                        token_count += 1;
+                    }
+                }
+                ensure!(
+                    ends == 1,
+                    "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: expected exactly one virtual END"
+                );
+                ensure!(
+                    n == token_count + 1,
+                    "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: symbol count != token_count + 1"
+                );
+                let mut rows = Vec::new();
+                let doc_count = match doc_counts {
+                    Some(counts) => {
+                        let mut at = 0u64;
+                        for (d, &cnt) in counts.iter().enumerate() {
+                            let end = at
+                                .checked_add(u64::from(cnt))
+                                .ok_or_else(|| anyhow!("TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: document extent overflow at {d}"))?;
+                            rows.push(DocRow {
+                                content_start: at,
+                                content_end: end,
+                                // Virtual document end coordinate: no SEP symbol exists in the tape.
+                                sep_pos: end,
+                                token_first: at,
+                                token_count: u64::from(cnt),
+                                empty: cnt == 0,
+                            });
+                            at = end;
+                        }
+                        ensure!(
+                            at == token_count,
+                            "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: document token sum {at} != token_count {token_count}"
+                        );
+                        counts.len() as u64
+                    }
+                    None => {
+                        ensure!(
+                            token_count == 0,
+                            "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: virtual-END tape with content tokens needs document counts"
+                        );
+                        0
+                    }
+                };
+                Ok(Self {
+                    alphabet,
+                    policy,
+                    symbols,
+                    rows,
+                    q_column: None,
+                    spool: None,
+                    doc_count,
                     token_count,
-                    empty: token_count == 0,
-                });
-                token_first += token_count;
-                seps += 1;
-                ds = p + 1;
-            } else if v == alphabet.term_id {
-                ensure!(
-                    p + 1 == n,
-                    "TOKEN_INDEX_TERM_POLICY_INVALID: TERM must be the single final symbol"
-                );
-                ensure!(
-                    p > 0 && symbols[p as usize - 1] == alphabet.sep_id,
-                    "TOKEN_INDEX_TERM_POLICY_INVALID: TERM must follow the final document SEP"
-                );
-                ensure!(
-                    ds == p,
-                    "TOKEN_INDEX_GLOBAL_TABLE_INVALID: dangling tokens after final SEP before TERM"
-                );
-                terms += 1;
-            } else {
-                ensure!(
-                    v <= alphabet.content_max,
-                    "TOKEN_INDEX_SEP_POLICY_INVALID: invalid content symbol {v} at {p}"
-                );
+                    symbol_count: n,
+                    separator_count: 0,
+                    global_terminator_count: 1,
+                })
+            }
+            BoundaryPolicy::ByteVirtualEnd { .. } => {
+                bail!("TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: byte virtual-END tapes are built by byte_virtual_end_tape")
             }
         }
-        ensure!(
-            terms == 1,
-            "TOKEN_INDEX_TERM_POLICY_INVALID: expected exactly one global TERM"
-        );
-        let doc_count = rows.len() as u64;
-        ensure!(
-            seps == doc_count,
-            "TOKEN_INDEX_SEP_POLICY_INVALID: separator count must equal document count"
-        );
-        ensure!(
-            n == token_first + doc_count + 1,
-            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: symbol count != token_count + doc_count + 1"
-        );
-        if let Some(counts) = doc_counts {
-            ensure!(
-                counts.len() as u64 == doc_count,
-                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: document counts length mismatch"
-            );
-            for (i, (&want, row)) in counts.iter().zip(rows.iter()).enumerate() {
-                ensure!(
-                    u64::from(want) == row.token_count,
-                    "TOKEN_INDEX_GLOBAL_TABLE_INVALID: document count mismatch at {i}"
-                );
-            }
-        }
-        Ok(Self {
-            alphabet,
-            symbols,
-            rows,
-            q_column: None,
-            spool: None,
-            doc_count,
-            token_count: token_first,
-            symbol_count: n,
-            separator_count: seps,
-            global_terminator_count: terms,
-        })
     }
 
     /// Adopt a disk-backed product tape: `Q.ids` column plus document spool.
@@ -218,93 +370,237 @@ impl SymbolTape {
         q_column: PathBuf,
         spool: crate::bounded::DocsSpool,
     ) -> Result<Self> {
-        ensure!(
-            spool.doc_count > 0,
-            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: document spool is empty"
-        );
-        let n = spool
-            .token_count
-            .checked_add(spool.doc_count)
-            .and_then(|v| v.checked_add(1))
-            .ok_or_else(|| anyhow!("TOKEN_INDEX_GLOBAL_TABLE_INVALID: symbol count overflow"))?;
-        let (mut seps, mut terms) = (0u64, 0u64);
-        {
-            // Sequential bounded-block validation of the Q column boundary policy.
-            let f = File::open(&q_column).with_context(|| format!("open Q column {}", q_column.display()))?;
-            let mut head = [0u8; COL_HEADER as usize];
-            read_at_full(&f, 0, &mut head)?;
-            ensure!(
-                &head[0..8] == IDS_MAGIC,
-                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad Q column header in {}",
-                q_column.display()
-            );
-            let m = u64::from_le_bytes(head[8..16].try_into().unwrap());
-            let k = u64::from_le_bytes(head[16..24].try_into().unwrap());
-            let w = u64::from_le_bytes(head[24..32].try_into().unwrap());
-            let file_len = f.metadata()?.len();
-            ensure!(
-                (1..=8).contains(&w)
-                    && w as u8 == col_width_for(k.saturating_sub(1))
-                    && m == n
-                    && k == u64::from(alphabet.sigma)
-                    && file_len == COL_HEADER + n * w,
-                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad Q column geometry in {}",
-                q_column.display()
-            );
-            let w = w as usize;
-            let block_syms: u64 = 1 << 20;
-            let mut raw = vec![0u8; block_syms as usize * w];
-            let mut at = 0u64;
-            let mut last = 0u64;
-            while at < n {
-                let take = (n - at).min(block_syms);
-                read_at_full(&f, COL_HEADER + at * w as u64, &mut raw[..take as usize * w])?;
-                for chunk in raw[..take as usize * w].chunks_exact(w) {
-                    let mut v = 0u64;
-                    for (j, &b) in chunk.iter().enumerate() {
-                        v |= u64::from(b) << (8 * j);
+        let policy = BoundaryPolicy::TokenStructural {
+            sep_id: alphabet.sep_id,
+            term_id: alphabet.term_id,
+        };
+        Self::from_bounded_with_policy(alphabet, policy, q_column, spool)
+    }
+
+    /// Adopt a disk-backed tape under an explicit boundary policy.
+    pub fn from_bounded_with_policy(
+        alphabet: Alphabet,
+        policy: BoundaryPolicy,
+        q_column: PathBuf,
+        spool: crate::bounded::DocsSpool,
+    ) -> Result<Self> {
+        match policy {
+            BoundaryPolicy::TokenStructural { sep_id, term_id } => {
+                ensure!(
+                    alphabet.sep_id == sep_id && alphabet.term_id == term_id,
+                    "TOKEN_INDEX_SEP_POLICY_INVALID: structural alphabet disagrees with policy"
+                );
+                ensure!(
+                    spool.doc_count > 0,
+                    "TOKEN_INDEX_GLOBAL_TABLE_INVALID: document spool is empty"
+                );
+                let n = spool
+                    .token_count
+                    .checked_add(spool.doc_count)
+                    .and_then(|v| v.checked_add(1))
+                    .ok_or_else(|| anyhow!("TOKEN_INDEX_GLOBAL_TABLE_INVALID: symbol count overflow"))?;
+                let (mut seps, mut terms) = (0u64, 0u64);
+                {
+                    // Sequential bounded-block validation of the Q column boundary policy.
+                    let f = File::open(&q_column).with_context(|| format!("open Q column {}", q_column.display()))?;
+                    let mut head = [0u8; COL_HEADER as usize];
+                    read_at_full(&f, 0, &mut head)?;
+                    ensure!(
+                        &head[0..8] == IDS_MAGIC,
+                        "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad Q column header in {}",
+                        q_column.display()
+                    );
+                    let m = u64::from_le_bytes(head[8..16].try_into().unwrap());
+                    let k = u64::from_le_bytes(head[16..24].try_into().unwrap());
+                    let w = u64::from_le_bytes(head[24..32].try_into().unwrap());
+                    let file_len = f.metadata()?.len();
+                    ensure!(
+                        (1..=8).contains(&w)
+                            && w as u8 == col_width_for(k.saturating_sub(1))
+                            && m == n
+                            && k == u64::from(alphabet.sigma)
+                            && file_len == COL_HEADER + n * w,
+                        "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad Q column geometry in {}",
+                        q_column.display()
+                    );
+                    let w = w as usize;
+                    let block_syms: u64 = 1 << 20;
+                    let mut raw = vec![0u8; block_syms as usize * w];
+                    let mut at = 0u64;
+                    let mut last = 0u64;
+                    while at < n {
+                        let take = (n - at).min(block_syms);
+                        read_at_full(&f, COL_HEADER + at * w as u64, &mut raw[..take as usize * w])?;
+                        for chunk in raw[..take as usize * w].chunks_exact(w) {
+                            let mut v = 0u64;
+                            for (j, &b) in chunk.iter().enumerate() {
+                                v |= u64::from(b) << (8 * j);
+                            }
+                            last = v;
+                            if v == u64::from(alphabet.sep_id) {
+                                seps += 1;
+                            } else if v == u64::from(alphabet.term_id) {
+                                terms += 1;
+                            } else {
+                                ensure!(
+                                    v >= u64::from(alphabet.content_min)
+                                        && v <= u64::from(alphabet.content_max),
+                                    "TOKEN_INDEX_SEP_POLICY_INVALID: invalid content symbol {v} in Q"
+                                );
+                            }
+                        }
+                        at += take;
                     }
-                    last = v;
-                    if v == u64::from(alphabet.sep_id) {
-                        seps += 1;
-                    } else if v == u64::from(alphabet.term_id) {
-                        terms += 1;
-                    } else {
-                        ensure!(
-                            v <= u64::from(alphabet.content_max),
-                            "TOKEN_INDEX_SEP_POLICY_INVALID: invalid content symbol {v} in Q"
-                        );
-                    }
+                    ensure!(
+                        last == u64::from(alphabet.term_id),
+                        "TOKEN_INDEX_TERM_POLICY_INVALID: Q must end with exactly one global TERM"
+                    );
                 }
-                at += take;
+                ensure!(
+                    terms == 1,
+                    "TOKEN_INDEX_TERM_POLICY_INVALID: expected exactly one global TERM"
+                );
+                ensure!(
+                    seps == spool.doc_count,
+                    "TOKEN_INDEX_SEP_POLICY_INVALID: separator count must equal document count"
+                );
+                let doc_count = spool.doc_count;
+                let token_count = spool.token_count;
+                Ok(Self {
+                    alphabet,
+                    policy,
+                    symbols: Vec::new(),
+                    rows: Vec::new(),
+                    q_column: Some(q_column),
+                    spool: Some(spool),
+                    doc_count,
+                    token_count,
+                    symbol_count: n,
+                    separator_count: seps,
+                    global_terminator_count: terms,
+                })
             }
-            ensure!(
-                last == u64::from(alphabet.term_id),
-                "TOKEN_INDEX_TERM_POLICY_INVALID: Q must end with exactly one global TERM"
-            );
+            BoundaryPolicy::TokenVirtualEnd {
+                end_id,
+                content_min,
+                content_max,
+            } => {
+                ensure!(
+                    alphabet.term_id == end_id
+                        && alphabet.content_min == content_min
+                        && alphabet.content_max == content_max
+                        && u64::from(content_max) + 1 == u64::from(alphabet.sigma),
+                    "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: alphabet disagrees with virtual-END policy"
+                );
+                let doc_count = spool.doc_count;
+                let token_count = spool.token_count;
+                let n = token_count
+                    .checked_add(1)
+                    .ok_or_else(|| anyhow!("TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: symbol count overflow"))?;
+                // Validate contiguous content-token document ordinals in the spool.
+                let mut expect_first = 0u64;
+                let mut seen_docs = 0u64;
+                spool.for_each_row(|tf, cnt, empty, d| {
+                    ensure!(
+                        tf == expect_first,
+                        "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: document spool row {d} token_first {tf} != {expect_first}"
+                    );
+                    ensure!(
+                        empty == (cnt == 0),
+                        "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: document spool row {d} empty flag mismatch"
+                    );
+                    expect_first = expect_first
+                        .checked_add(u64::from(cnt))
+                        .ok_or_else(|| anyhow!("TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: document token sum overflow"))?;
+                    seen_docs += 1;
+                    Ok(())
+                })?;
+                ensure!(
+                    seen_docs == doc_count && expect_first == token_count,
+                    "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: document spool counts disagree with header"
+                );
+                let mut ends = 0u64;
+                let mut content = 0u64;
+                {
+                    let f = File::open(&q_column).with_context(|| format!("open Q column {}", q_column.display()))?;
+                    let mut head = [0u8; COL_HEADER as usize];
+                    read_at_full(&f, 0, &mut head)?;
+                    ensure!(
+                        &head[0..8] == IDS_MAGIC,
+                        "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad Q column header in {}",
+                        q_column.display()
+                    );
+                    let m = u64::from_le_bytes(head[8..16].try_into().unwrap());
+                    let k = u64::from_le_bytes(head[16..24].try_into().unwrap());
+                    let w = u64::from_le_bytes(head[24..32].try_into().unwrap());
+                    let file_len = f.metadata()?.len();
+                    ensure!(
+                        (1..=8).contains(&w)
+                            && w as u8 == col_width_for(k.saturating_sub(1))
+                            && m == n
+                            && k == u64::from(alphabet.sigma)
+                            && file_len == COL_HEADER + n * w,
+                        "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad Q column geometry in {}",
+                        q_column.display()
+                    );
+                    let w = w as usize;
+                    let block_syms: u64 = 1 << 20;
+                    let mut raw = vec![0u8; block_syms as usize * w];
+                    let mut at = 0u64;
+                    let mut last = 0u64;
+                    while at < n {
+                        let take = (n - at).min(block_syms);
+                        read_at_full(&f, COL_HEADER + at * w as u64, &mut raw[..take as usize * w])?;
+                        for (i, chunk) in raw[..take as usize * w].chunks_exact(w).enumerate() {
+                            let mut v = 0u64;
+                            for (j, &b) in chunk.iter().enumerate() {
+                                v |= u64::from(b) << (8 * j);
+                            }
+                            let idx = at + i as u64;
+                            last = v;
+                            if v == u64::from(end_id) {
+                                ensure!(
+                                    idx + 1 == n,
+                                    "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: virtual END must be the single final Q symbol"
+                                );
+                                ends += 1;
+                            } else {
+                                ensure!(
+                                    v >= u64::from(content_min) && v <= u64::from(content_max),
+                                    "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: non-content symbol {v} in Q at {idx}"
+                                );
+                                content += 1;
+                            }
+                        }
+                        at += take;
+                    }
+                    ensure!(
+                        last == u64::from(end_id),
+                        "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: Q must end with one virtual END"
+                    );
+                }
+                ensure!(
+                    ends == 1 && content == token_count,
+                    "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: virtual END frequency {ends} or content frequency {content} mismatch"
+                );
+                Ok(Self {
+                    alphabet,
+                    policy,
+                    symbols: Vec::new(),
+                    rows: Vec::new(),
+                    q_column: Some(q_column),
+                    spool: Some(spool),
+                    doc_count,
+                    token_count,
+                    symbol_count: n,
+                    separator_count: 0,
+                    global_terminator_count: 1,
+                })
+            }
+            BoundaryPolicy::ByteVirtualEnd { .. } => {
+                bail!("TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: byte virtual-END tapes are built by byte_virtual_end_tape")
+            }
         }
-        ensure!(
-            terms == 1,
-            "TOKEN_INDEX_TERM_POLICY_INVALID: expected exactly one global TERM"
-        );
-        ensure!(
-            seps == spool.doc_count,
-            "TOKEN_INDEX_SEP_POLICY_INVALID: separator count must equal document count"
-        );
-        let doc_count = spool.doc_count;
-        let token_count = spool.token_count;
-        Ok(Self {
-            alphabet,
-            symbols: Vec::new(),
-            rows: Vec::new(),
-            q_column: Some(q_column),
-            spool: Some(spool),
-            doc_count,
-            token_count,
-            symbol_count: n,
-            separator_count: seps,
-            global_terminator_count: terms,
-        })
     }
 
     /// Number of documents in the tape (memory rows or spool).
@@ -355,10 +651,7 @@ impl SymbolTape {
             for i in 0..m {
                 out.push(get_packed(&bytes, i, w as u8) as u32);
             }
-            ensure!(
-                out.last().copied() == Some(self.alphabet.term_id),
-                "TOKEN_INDEX_TERM_POLICY_INVALID: Q must end with one global TERM"
-            );
+            ensure_q_terminal(self, out.last().copied().unwrap_or(u32::MAX))?;
             Ok(out)
         } else {
             Ok(self.index_order_tape())
@@ -374,7 +667,7 @@ impl SymbolTape {
         for i in (0..n - 1).rev() {
             q.push(self.symbols[i]);
         }
-        q.push(self.alphabet.term_id);
+        q.push(self.terminal_symbol());
         q
     }
 
@@ -387,6 +680,22 @@ impl SymbolTape {
         );
         Ok(self.symbols[i as usize])
     }
+}
+
+/// Require the index-order tape `Q` to end at the policy's declared terminal
+/// symbol: the structural global TERM or the token virtual END.
+fn ensure_q_terminal(tape: &SymbolTape, last: u32) -> Result<()> {
+    match tape.policy {
+        BoundaryPolicy::TokenVirtualEnd { end_id, .. } => ensure!(
+            last == end_id,
+            "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: Q must end with one virtual END"
+        ),
+        BoundaryPolicy::TokenStructural { .. } | BoundaryPolicy::ByteVirtualEnd { .. } => ensure!(
+            last == tape.alphabet.term_id,
+            "TOKEN_INDEX_TERM_POLICY_INVALID: Q must end with one global TERM"
+        ),
+    }
+    Ok(())
 }
 
 // ------------------------------------------------------------------ columns
@@ -463,9 +772,26 @@ pub fn packed_tape_sequence_sha256(
 /// Stream `Q.ids` directly from the packed `S` tape (`Q = rotate_left(reverse(S), 1)`)
 /// into the `XSCIDS01` column format, with a bounded block buffer.
 pub fn write_q_ids_from_packed(path: &Path, tape: &crate::bounded::PackedTape, k: u64) -> Result<()> {
+    ensure!(
+        tape.n > 1,
+        "TOKEN_INDEX_GLOBAL_TABLE_INVALID: tape too short for Q.ids"
+    );
+    let terminal = tape.sigma.saturating_sub(1) as u32;
+    write_q_ids_from_packed_with_term(path, tape, k, terminal)
+}
+
+/// Stream `Q.ids` from a packed `S` tape whose final `S` symbol is `terminal`
+/// (the structural `TERM` or a virtual END code), reversing `S[0..n-1]` and
+/// appending `terminal` exactly as `Q = rotate_left(reverse(S), 1)`.
+pub fn write_q_ids_from_packed_with_term(
+    path: &Path,
+    tape: &crate::bounded::PackedTape,
+    k: u64,
+    terminal: u32,
+) -> Result<()> {
     let width = col_width_for(k.saturating_sub(1));
     let n = tape.n;
-    ensure!(n > 1, "TOKEN_INDEX_GLOBAL_TABLE_INVALID: tape too short for Q.ids");
+    ensure!(n >= 1, "TOKEN_INDEX_GLOBAL_TABLE_INVALID: tape too short for Q.ids");
     let mut head = vec![0u8; COL_HEADER as usize];
     head[0..8].copy_from_slice(IDS_MAGIC);
     head[8..16].copy_from_slice(&n.to_le_bytes());
@@ -475,7 +801,7 @@ pub fn write_q_ids_from_packed(path: &Path, tape: &crate::bounded::PackedTape, k
     f.write_all(&head)?;
     let mut buf: Vec<u8> = Vec::with_capacity(1 << 20);
     let mut block: Vec<u32> = Vec::new();
-    // S positions [0, n-1); Q emits them in reverse, then the global TERM.
+    // S positions [0, n-1); Q emits them in reverse, then the declared terminal.
     let mut hi = n - 1;
     while hi > 0 {
         let take = hi.min(1 << 20);
@@ -490,8 +816,7 @@ pub fn write_q_ids_from_packed(path: &Path, tape: &crate::bounded::PackedTape, k
         }
         hi = lo;
     }
-    write_packed(&mut buf, u64::from(tape.sigma.saturating_sub(1) as u32), width);
-    // The last symbol of S is always the unique global TERM (sigma-1).
+    write_packed(&mut buf, u64::from(terminal), width);
     f.write_all(&buf)?;
     f.flush()?;
     Ok(())
@@ -503,7 +828,7 @@ pub fn write_q_ids_from_packed(path: &Path, tape: &crate::bounded::PackedTape, k
 fn write_q_ids_column(path: &Path, tape: &SymbolTape, k: u64) -> Result<()> {
     let width = col_width_for(k.saturating_sub(1));
     let n = tape.symbol_count;
-    ensure!(n > 1, "TOKEN_INDEX_GLOBAL_TABLE_INVALID: tape too short for Q.ids");
+    ensure!(n >= 1, "TOKEN_INDEX_GLOBAL_TABLE_INVALID: tape too short for Q.ids");
     let mut head = vec![0u8; COL_HEADER as usize];
     head[0..8].copy_from_slice(IDS_MAGIC);
     head[8..16].copy_from_slice(&n.to_le_bytes());
@@ -520,7 +845,7 @@ fn write_q_ids_column(path: &Path, tape: &SymbolTape, k: u64) -> Result<()> {
             buf.clear();
         }
     }
-    write_packed(&mut buf, u64::from(tape.alphabet.term_id), width);
+    write_packed(&mut buf, u64::from(tape.terminal_symbol()), width);
     f.write_all(&buf)?;
     f.flush()?;
     Ok(())
@@ -867,7 +1192,7 @@ pub fn run_pfp_chain_with_profile(
     let alphabet = tape.alphabet;
     let n = tape.symbol_count;
     ensure!(
-        n > 1,
+        n >= 1,
         "TOKEN_INDEX_GLOBAL_TABLE_INVALID: tape too short for suffix order"
     );
     ensure!(
@@ -2313,6 +2638,101 @@ pub struct SamplesFileRef {
     pub bytes: u64,
 }
 
+/// Validate BWT symbol frequencies under the tape's declared boundary policy.
+/// Structural token tapes carry one global TERM and one SEP per document.
+/// Virtual-END tapes carry exactly one virtual END and every other symbol is a
+/// content code inside the policy range; no SEP/TERM structural symbol exists in
+/// the ordered tape.
+fn ensure_bwt_policy_frequencies(
+    policy: BoundaryPolicy,
+    sigma: u32,
+    counts: &[u64],
+    doc_count: u64,
+    n: u64,
+) -> Result<()> {
+    ensure!(
+        counts.len() == sigma as usize,
+        "TOKEN_INDEX_C_TABLE_MISMATCH: BWT counts extent mismatch"
+    );
+    match policy {
+        BoundaryPolicy::TokenStructural { sep_id, term_id } => {
+            ensure!(
+                term_id < sigma && counts[term_id as usize] == 1,
+                "TOKEN_INDEX_TERM_POLICY_INVALID: BWT must carry exactly one global TERM"
+            );
+            ensure!(
+                sep_id < sigma && counts[sep_id as usize] == doc_count,
+                "TOKEN_INDEX_SEP_POLICY_INVALID: BWT SEP frequency must equal doc_count"
+            );
+        }
+        BoundaryPolicy::TokenVirtualEnd {
+            end_id,
+            content_min,
+            content_max,
+        } => {
+            ensure!(
+                content_min <= content_max && sigma == content_max.saturating_add(1),
+                "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: virtual-END symbol range mismatch"
+            );
+            ensure!(
+                end_id < sigma && counts[end_id as usize] == 1,
+                "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: BWT must carry exactly one virtual END"
+            );
+            let mut content = 0u64;
+            for (s, &c) in counts.iter().enumerate() {
+                let s = s as u32;
+                if s == end_id {
+                    continue;
+                }
+                ensure!(
+                    s >= content_min && s <= content_max,
+                    "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: BWT symbol {s} is neither content nor virtual END"
+                );
+                content = content.checked_add(c).ok_or_else(|| {
+                    anyhow!("TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: BWT content frequency overflow")
+                })?;
+            }
+            ensure!(
+                content == n.saturating_sub(1),
+                "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: BWT content frequency {content} != n-1 ({n})"
+            );
+        }
+        BoundaryPolicy::ByteVirtualEnd { .. } => {
+            let end_id = 0u32;
+            ensure!(
+                end_id < sigma && counts[end_id as usize] == 1,
+                "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: BWT must carry exactly one virtual END"
+            );
+            let mut content = 0u64;
+            for (s, &c) in counts.iter().enumerate() {
+                let s = s as u32;
+                if s == end_id {
+                    continue;
+                }
+                ensure!(
+                    s >= 1 && s < sigma,
+                    "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: BWT symbol {s} is neither content nor virtual END"
+                );
+                content = content.checked_add(c).ok_or_else(|| {
+                    anyhow!("TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: BWT content frequency overflow")
+                })?;
+            }
+            ensure!(
+                content == n.saturating_sub(1),
+                "TOKEN_INDEX_VIRTUAL_END_POLICY_INVALID: BWT content frequency {content} != n-1 ({n})"
+            );
+        }
+    }
+    let total = counts.iter().try_fold(0u64, |acc, &c| acc.checked_add(c)).ok_or_else(|| {
+        anyhow!("TOKEN_INDEX_C_TABLE_MISMATCH: BWT frequency total overflow")
+    })?;
+    ensure!(
+        total == n,
+        "TOKEN_INDEX_C_TABLE_MISMATCH: BWT frequency total {total} != {n}"
+    );
+    Ok(())
+}
+
 /// Streaming BWT/SA-sample emit (rank order; exact `BWT[r]=Q[p-1]`,
 /// `SA[r%64]= (p+1) mod N`) plus the global C-table counts and BWT digest.
 fn emit_bwt_and_samples(
@@ -2398,14 +2818,13 @@ fn emit_bwt_and_samples(
     drop(s_writer);
     sf.sync_all()?;
     let bwt = bwt_writer.finish()?;
-    ensure!(
-        counts[tape.alphabet.term_id as usize] == 1,
-        "TOKEN_INDEX_TERM_POLICY_INVALID: BWT must carry exactly one global TERM"
-    );
-    ensure!(
-        counts[tape.alphabet.sep_id as usize] == tape.doc_count,
-        "TOKEN_INDEX_SEP_POLICY_INVALID: BWT SEP frequency must equal doc_count"
-    );
+    ensure_bwt_policy_frequencies(
+        tape.policy,
+        tape.alphabet.sigma,
+        &counts,
+        tape.doc_count,
+        n,
+    )?;
     let bwt_sha256: [u8; 32] = bwt_hasher.finalize().into();
     let samples = SamplesFileRef {
         path: samples_path,
@@ -3327,7 +3746,8 @@ fn verify_decoded_bwt_streaming(
     n: u64,
     sigma: u32,
     c_table: &[u64],
-    term_id: u32,
+    policy: BoundaryPolicy,
+    doc_count: u64,
     bwt_sha256: &[u8; 32],
 ) -> Result<()> {
     let sigma = sigma as usize;
@@ -3384,11 +3804,7 @@ fn verify_decoded_bwt_streaming(
             "TOKEN_INDEX_C_TABLE_MISMATCH: decoded BWT symbol frequency disagrees with C table"
         );
     }
-    let term = term_id as usize;
-    ensure!(
-        term + 1 < c_table.len() && c_table[term] == n - 1 && c_table[term + 1] == n,
-        "TOKEN_INDEX_TERM_POLICY_INVALID: single global TERM row mismatch"
-    );
+    ensure_bwt_policy_frequencies(policy, sigma as u32, &counts, doc_count, n)?;
     Ok(())
 }
 
@@ -8469,10 +8885,7 @@ fn expand_streaming_impl_with_opts(
         q.n() == n,
         "TOKEN_INDEX_GLOBAL_TABLE_INVALID: Q length mismatch"
     );
-    ensure!(
-        q.get(n - 1)? == alphabet.term_id,
-        "TOKEN_INDEX_TERM_POLICY_INVALID: Q must end with one global TERM"
-    );
+    ensure_q_terminal(tape, q.get(n - 1)?)?;
     // Output writers: packed BWT + XGSA2 SA samples member.
     let bwt_path = s3dir.join("bwt0.pak");
     let samples_path = s4_samples_path(scratch);
@@ -8533,14 +8946,7 @@ fn expand_streaming_impl_with_opts(
     samples_writer.flush()?;
     let bwt = bwt_writer.finish()?;
     let bwt_sha256: [u8; 32] = bwt_hasher.finalize().into();
-    ensure!(
-        counts[alphabet.term_id as usize] == 1,
-        "TOKEN_INDEX_TERM_POLICY_INVALID: BWT must carry exactly one global TERM"
-    );
-    ensure!(
-        counts[alphabet.sep_id as usize] == tape.doc_count,
-        "TOKEN_INDEX_SEP_POLICY_INVALID: BWT SEP frequency must equal doc_count"
-    );
+    ensure_bwt_policy_frequencies(tape.policy, alphabet.sigma, &counts, tape.doc_count, n)?;
     let expansion_wall_ms = t0.elapsed().as_secs_f64() * 1e3;
     let radix_symbol_buckets = counts.iter().filter(|&&c| c > 0).count() as u64;
     // Retire the S3 intermediate extents and the Q input.
@@ -8668,14 +9074,7 @@ pub fn build_global_index_reference(
         );
         counts[sym as usize] += 1;
     }
-    ensure!(
-        counts[alphabet.term_id as usize] == 1,
-        "TOKEN_INDEX_TERM_POLICY_INVALID: BWT must carry exactly one global TERM"
-    );
-    ensure!(
-        counts[alphabet.sep_id as usize] == tape.doc_count,
-        "TOKEN_INDEX_SEP_POLICY_INVALID: BWT SEP frequency must equal doc_count"
-    );
+    ensure_bwt_policy_frequencies(tape.policy, alphabet.sigma, &counts, tape.doc_count, n)?;
     let mut c_table = vec![0u64; sigma + 1];
     for i in 0..sigma {
         c_table[i + 1] = c_table[i]
@@ -8890,7 +9289,8 @@ fn finish_global_index_with_profile(
         n,
         alphabet.sigma,
         &c_table,
-        alphabet.term_id,
+        tape.policy,
+        tape.doc_count,
         &bwt_sha256,
     )?;
     let decode_ms = t_decode.elapsed().as_secs_f64() * 1e3;
@@ -8949,10 +9349,7 @@ pub fn build_global_index(
         q.n() == n,
         "TOKEN_INDEX_GLOBAL_TABLE_INVALID: Q length mismatch"
     );
-    ensure!(
-        q.get(n - 1)? == alphabet.term_id,
-        "TOKEN_INDEX_TERM_POLICY_INVALID: Q must end with one global TERM"
-    );
+    ensure_q_terminal(tape, q.get(n - 1)?)?;
     let (bwt, samples, counts, bwt_sha256) = emit_bwt_and_samples(tape, sa_q, &q, &s4dir)?;
     drop(q);
     let qids = tape
@@ -11192,7 +11589,8 @@ mod tests {
                         n,
                         alpha.sigma,
                         &c_table,
-                        alpha.term_id,
+                        tape.policy,
+                        tape.doc_count,
                         &bwt_sha256,
                     )
                     .unwrap();
@@ -11277,7 +11675,8 @@ mod tests {
             n,
             alpha.sigma,
             &c_table,
-            alpha.term_id,
+            tape.policy,
+            tape.doc_count,
             &bwt_sha256,
         )
         .unwrap();
@@ -11294,7 +11693,8 @@ mod tests {
             n,
             alpha.sigma,
             &c_table,
-            alpha.term_id,
+            tape.policy,
+            tape.doc_count,
             &bwt_sha256,
         )
         .unwrap_err()
@@ -11312,7 +11712,8 @@ mod tests {
             n,
             alpha.sigma,
             &c_table,
-            alpha.term_id,
+            tape.policy,
+            tape.doc_count,
             &bwt_sha256,
         )
         .unwrap_err()
@@ -11329,7 +11730,8 @@ mod tests {
             n,
             alpha.sigma,
             &c_table,
-            alpha.term_id,
+            tape.policy,
+            tape.doc_count,
             &bwt_sha256,
         )
         .unwrap_err()
