@@ -163,11 +163,13 @@ These values are algorithm/projection declarations, not admission caps:
   streaming workspace budget.
 - S3/S4 resident projections: declared `32 GiB`/`16 GiB` telemetry values used
   for worker-dial accounting and logs; the actual S3-LAYERFLAT charge is
-  ~164.67 GiB at the 1 TB reference geometry (reported in
+  ~165.10 GiB (177,277,891,911 B) at the 1 TB reference geometry (reported in
   TOKEN_SPACE_EXPANSION_RESIDENT), including the per-worker loaded partition
-  record workspace, per-worker final spool-merge reader buffers of the
-  parallel partition blocks, and the parallel route-sweep per-worker Q cursor
-  rings and overlap shard-reader/root chunk buffers.
+  record plus linear grouping-order workspace (32 B/record), per-worker final
+  spool-merge reader buffers of the parallel partition blocks, and the
+  parallel route-sweep per-worker Q cursor rings and overlap shard-reader/root
+  chunk buffers.  The sequential route-sweep Q cursors share the charged
+  bounded Q reader cache so route blocks do not issue duplicate block preads.
 - Ambiguous-tail scratch projection term: `24 GB` conservative projection term
   inside `charge_s2_parse_scratch` (not a runtime refusal).
 - `POSITION_LEAF_MAX = 2,097,152` leaf-window bound and the 32-bit leaf-run
@@ -209,7 +211,7 @@ Current 1 TB reference geometry (`N = 245,114,326,870`, `docs = 161,197,670`,
 | S3 scratch ledger peak | 4,292,079,883,206 B |
 | Required free (110% margin) | 5,405,301,460,948 B |
 | Wall projection (telemetry) | 347,573 s stale model; 100 MB linear scaling ~394,720 s (~109.6 h) — see wall warning |
-| S3 resident projection (telemetry) | 176,815,404,359 B (~164.67 GiB) |
+| S3 resident projection (telemetry) | 177,277,891,911 B (~165.10 GiB) |
 | Legacy declared stage-credit projection (telemetry; S3-LAYERFLAT resident above is authoritative) | 36,507,222,016 B |
 
 Default A3 and 100 MB builds keep exact output bytes and logical digests:

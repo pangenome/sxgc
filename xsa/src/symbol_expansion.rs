@@ -2023,6 +2023,43 @@ impl BoundedColumn {
         Ok(read_packed_at(&sh.data, at, self.width))
     }
 
+    /// Copy one full bounded-column block (loaded through the shared cache)
+    /// into a caller-owned `S3_CACHE_BLOCK_BYTES` buffer.  Used by the
+    /// sequential per-worker Q cursor so all route blocks share Q page loads
+    /// instead of issuing duplicate `pread`s of the same block.
+    fn copy_block(&self, block: u64, out: &mut [u8]) -> Result<()> {
+        ensure!(
+            out.len() >= S3_CACHE_BLOCK_BYTES,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bounded column block buffer too small"
+        );
+        let start = block * self.elems_per_block;
+        ensure!(
+            start < self.elems,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bounded column block {block} outside extent {}",
+            self.elems
+        );
+        let (shard_idx, slot) = self.slot_of(block);
+        let mut guard = self.shards[shard_idx].lock().unwrap();
+        let sh = &mut *guard;
+        Self::load_block(
+            sh,
+            &self.file,
+            self.header,
+            self.width,
+            self.elems,
+            self.elems_per_block,
+            S3_CACHE_BLOCK_BYTES,
+            slot,
+            block,
+        )?;
+        let nelem = self.elems.saturating_sub(start).min(self.elems_per_block) as usize;
+        let bytes = nelem * self.width;
+        out[..bytes].copy_from_slice(
+            &sh.data[slot * S3_CACHE_BLOCK_BYTES..slot * S3_CACHE_BLOCK_BYTES + bytes],
+        );
+        Ok(())
+    }
+
     fn fill(&self, start: u64, out: &mut [u32]) -> Result<()> {
         ensure!(
             start
@@ -3342,23 +3379,31 @@ const S3_PAR_SORT_MIN: usize = 8;
 /// grain (a workspace grain, not a refusal cap), charged in-memory record
 /// bytes and the chunk-file header magic.
 const S3_FLAT_PART_BITS: u32 = 12;
-const S3_FLAT_CHUNK_PAYLOAD: usize = 64 * 1024;
+const S3_FLAT_CHUNK_PAYLOAD: usize = 128 * 1024;
 const S3_FLAT_CHUNK_HDR: usize = 12;
 const S3_FLAT_FILE_HDR: u64 = 16;
-const S3_FLAT_SHARD_BUF: usize = 4096;
+const S3_FLAT_SHARD_BUF: usize = 8 * 1024;
+/// Consumed active-shard prefixes are punched in batches of at least this many
+/// bytes; each punching reader holds at most this much unpunctured scratch.
+const S3_FLAT_SHARD_PUNCH_BATCH: u64 = 4 << 20;
 const S3_FLAT_PART_MAX_REC: usize = 32_000_000;
 /// A single dense parent group larger than this grain is processed by the
-/// streaming bucket split (one bounded chunk stream per bucket) instead of a
-/// 32 B/record in-memory group sort; both paths are the same exact grouping.
+/// streaming bucket split (one bounded chunk stream per bucket) instead of an
+/// in-memory group walk; both paths are the same exact grouping.
 const S3_FLAT_SINGLE_PARENT_REC: u64 = 262_144;
-const S3_FLAT_REC_BYTES: u64 = 32;
+/// `FlatRouteRec` itself (p, dense gid, prev_sym, bucket, child slot).
+const S3_FLAT_REC_BYTES: u64 = 24;
+/// Transient linear grouping order for one loaded record (u32 index arrays).
+const S3_FLAT_GROUP_ORDER_BYTES: u64 = 8;
+/// Charged per loaded in-partition record: record plus grouping order.
+const S3_FLAT_LOADED_BYTES: u64 = S3_FLAT_REC_BYTES + S3_FLAT_GROUP_ORDER_BYTES;
 const S3_FLAT_FILE_MAGIC: [u8; 8] = *b"XSFLAT01";
 /// Spool merge reader buffer and the bounded maximum number of active layers
 /// (64 Normal depth/stage pairs plus up to 7 Eof successor-byte stages per
 /// Normal stage-0 depth); the final k-way merge opens one spool per worker
 /// block per layer, so its reader buffers are charged per worker against the
 /// resident projection.
-const S3_FLAT_SPOOL_MERGE_BUF: usize = 4096;
+const S3_FLAT_SPOOL_MERGE_BUF: usize = 8 * 1024;
 const S3_FLAT_MAX_LAYERS: u64 = 640;
 const S3_FLAT_SPOOL_MERGE_READER_BYTES: u64 = (S3_FLAT_SPOOL_MERGE_BUF as u64) + 128;
 const S3_FLAT_SPOOL_MERGE_PER_WORKER_BYTES: u64 =
@@ -3390,7 +3435,7 @@ fn s3_resident_bytes(
     let parts = 1u64 << S3_FLAT_PART_BITS.min(20);
     let partition_ws = n
         .min(S3_FLAT_PART_MAX_REC as u64)
-        .saturating_mul(S3_FLAT_REC_BYTES);
+        .saturating_mul(S3_FLAT_LOADED_BYTES);
     let residual_leaf = leaf_max.max(1).saturating_mul(S3_LEAF_BYTES_PER_POS);
     let route_buf = parts
         .saturating_mul(S3_FLAT_CHUNK_PAYLOAD as u64)
@@ -3785,14 +3830,8 @@ impl<'a> QCursor<'a> {
                 let within = (i % c.elems_per_block) as usize;
                 let slot = (block as usize) % S3_QCUR_RING;
                 if self.tags[slot] != block {
-                    let start = block * c.elems_per_block;
-                    let nelem = c.elems.saturating_sub(start).min(c.elems_per_block) as usize;
                     let base = slot * S3_CACHE_BLOCK_BYTES;
-                    read_at_full(
-                        &c.file,
-                        c.header + start * c.width as u64,
-                        &mut self.data[base..base + nelem * c.width],
-                    )?;
+                    c.copy_block(block, &mut self.data[base..base + S3_CACHE_BLOCK_BYTES])?;
                     self.tags[slot] = block;
                 }
                 Ok(read_packed_at(
@@ -4582,6 +4621,55 @@ fn open_chunk_file(path: &Path) -> Result<File> {
     Ok(f)
 }
 
+/// Read one flat chunk frame with a single `pread` of the bounded frame size.
+/// A regular-file `pread` stops at EOF for the final frame and otherwise fills
+/// `S3_FLAT_CHUNK_HDR + S3_FLAT_CHUNK_PAYLOAD`; any over-read bytes belong to
+/// following frames and are ignored by the caller's header `plen`.  Returns
+/// `(next_off, payload_len)` and leaves the payload at `buf[HDR..HDR+plen]`.
+fn load_chunk_frame(file: &File, off: u64, buf: &mut Vec<u8>, label: &str) -> Result<(u64, usize)> {
+    let want = S3_FLAT_CHUNK_HDR + S3_FLAT_CHUNK_PAYLOAD;
+    if buf.len() < want {
+        buf.resize(want, 0);
+    }
+    let mut got = 0usize;
+    loop {
+        let target = if got >= S3_FLAT_CHUNK_HDR {
+            let plen = u32::from_le_bytes(buf[8..12].try_into().unwrap()) as usize;
+            if plen == 0 || plen > S3_FLAT_CHUNK_PAYLOAD {
+                bail!(
+                    "TOKEN_SPACE_EXPANSION_ORDER_INVALID: bad flat {label} chunk length {plen}"
+                );
+            }
+            S3_FLAT_CHUNK_HDR + plen
+        } else {
+            want
+        };
+        if got >= target {
+            break;
+        }
+        let n = file.read_at(&mut buf[got..target], off + got as u64)?;
+        if n == 0 {
+            break;
+        }
+        got += n;
+    }
+    ensure!(
+        got >= S3_FLAT_CHUNK_HDR,
+        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: truncated flat {label} chunk chain"
+    );
+    let next = u64::from_le_bytes(buf[0..8].try_into().unwrap());
+    let plen = u32::from_le_bytes(buf[8..12].try_into().unwrap()) as usize;
+    ensure!(
+        plen > 0 && plen <= S3_FLAT_CHUNK_PAYLOAD,
+        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: bad flat {label} chunk length {plen}"
+    );
+    ensure!(
+        got >= S3_FLAT_CHUNK_HDR + plen,
+        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: truncated flat {label} chunk frame"
+    );
+    Ok((next, plen))
+}
+
 /// Packed bounded-fanout chunk file: one physical file holds `streams` logical
 /// p-ordered streams.  Each stream is a chain of variable-length frames
 /// `[next_off u64][len u32][payload]`; per-stream aggregation uses one bounded
@@ -4652,10 +4740,10 @@ impl FlatChunkWriter {
         })
     }
     fn flush_stream(&mut self, s: usize) -> Result<()> {
-        if self.bufs[s].is_empty() {
+        if self.bufs[s].len() <= S3_FLAT_CHUNK_HDR {
             return Ok(());
         }
-        let payload_len = self.bufs[s].len();
+        let payload_len = self.bufs[s].len() - S3_FLAT_CHUNK_HDR;
         let frame_len = S3_FLAT_CHUNK_HDR as u64 + payload_len as u64;
         let off = match &self.alloc {
             Some(alloc) => alloc.fetch_add(frame_len, Ordering::Relaxed),
@@ -4665,11 +4753,10 @@ impl FlatChunkWriter {
                 off
             }
         };
-        let mut hdr = [0u8; S3_FLAT_CHUNK_HDR];
-        hdr[0..8].copy_from_slice(&0u64.to_le_bytes());
-        hdr[8..12].copy_from_slice(&(payload_len as u32).to_le_bytes());
-        self.file.write_all_at(&hdr, off)?;
-        self.file.write_all_at(&self.bufs[s], off + S3_FLAT_CHUNK_HDR as u64)?;
+        let buf = &mut self.bufs[s];
+        buf[0..8].copy_from_slice(&0u64.to_le_bytes());
+        buf[8..12].copy_from_slice(&(payload_len as u32).to_le_bytes());
+        self.file.write_all_at(&buf[..], off)?;
         if self.tails[s] != 0 {
             let next = off.to_le_bytes();
             self.file.write_all_at(&next, self.tails[s])?;
@@ -4677,7 +4764,7 @@ impl FlatChunkWriter {
             self.heads[s] = off;
         }
         self.tails[s] = off;
-        self.bufs[s].clear();
+        self.bufs[s].truncate(S3_FLAT_CHUNK_HDR);
         Ok(())
     }
     fn push(&mut self, s: usize, rec: &[u8]) -> Result<()> {
@@ -4692,9 +4779,11 @@ impl FlatChunkWriter {
             "TOKEN_SPACE_EXPANSION_ORDER_INVALID: flat partition stream overflow"
         );
         if self.bufs[s].is_empty() {
-            self.bufs[s] = Vec::with_capacity(self.payload_cap);
+            let mut buf = Vec::with_capacity(S3_FLAT_CHUNK_HDR + self.payload_cap);
+            buf.resize(S3_FLAT_CHUNK_HDR, 0);
+            self.bufs[s] = buf;
         }
-        if self.bufs[s].len() + rec.len() > self.payload_cap {
+        if self.bufs[s].len() - S3_FLAT_CHUNK_HDR + rec.len() > self.payload_cap {
             self.flush_stream(s)?;
         }
         self.bufs[s].extend_from_slice(rec);
@@ -4717,8 +4806,9 @@ impl FlatChunkWriter {
 #[derive(Clone, Copy, Debug)]
 struct FlatRouteRec {
     p: u64,
+    /// Dense parent gid while grouping; active groups overwrite this with the
+    /// assigned dense child gid before the p-ordered payload write.
     gid: u64,
-    child_gid: u64,
     prev_sym: u32,
     bucket: u16,
     child_slot: u16,
@@ -4774,7 +4864,6 @@ fn decode_route_slice(
     let rec = FlatRouteRec {
         p,
         gid: gid_base | gf,
-        child_gid: u64::MAX,
         prev_sym: ps as u32,
         bucket,
         child_slot: FLAT_ROUTE_LEAF,
@@ -4831,21 +4920,12 @@ impl FlatRouteReader {
             "TOKEN_SPACE_EXPANSION_ORDER_INVALID: truncated flat route chunk chain"
         );
         let off = self.cur_off;
-        let mut hdr = [0u8; S3_FLAT_CHUNK_HDR];
-        read_at_full(&self.file, off, &mut hdr)?;
-        let next = u64::from_le_bytes(hdr[0..8].try_into().unwrap());
-        let plen = u32::from_le_bytes(hdr[8..12].try_into().unwrap()) as usize;
-        ensure!(
-            plen > 0 && plen <= S3_FLAT_CHUNK_PAYLOAD,
-            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: bad flat route chunk length {plen}"
-        );
-        self.buf.resize(plen, 0);
-        read_at_full(&self.file, off + S3_FLAT_CHUNK_HDR as u64, &mut self.buf[..plen])?;
+        let (next, plen) = load_chunk_frame(&self.file, off, &mut self.buf, "route")?;
         if self.punch {
             punch_file_range(&self.file, off, off + S3_FLAT_CHUNK_HDR as u64 + plen as u64);
         }
-        self.pos = 0;
-        self.len = plen;
+        self.pos = S3_FLAT_CHUNK_HDR;
+        self.len = S3_FLAT_CHUNK_HDR + plen;
         self.cur_off = next;
         Ok(())
     }
@@ -4925,19 +5005,10 @@ impl FlatBucketReader {
             "TOKEN_SPACE_EXPANSION_ORDER_INVALID: truncated flat bucket chunk chain"
         );
         let off = self.cur_off;
-        let mut hdr = [0u8; S3_FLAT_CHUNK_HDR];
-        read_at_full(&self.file, off, &mut hdr)?;
-        let next = u64::from_le_bytes(hdr[0..8].try_into().unwrap());
-        let plen = u32::from_le_bytes(hdr[8..12].try_into().unwrap()) as usize;
-        ensure!(
-            plen > 0 && plen <= S3_FLAT_CHUNK_PAYLOAD,
-            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: bad flat bucket chunk length {plen}"
-        );
-        self.buf.resize(plen, 0);
-        read_at_full(&self.file, off + S3_FLAT_CHUNK_HDR as u64, &mut self.buf[..plen])?;
+        let (next, plen) = load_chunk_frame(&self.file, off, &mut self.buf, "bucket")?;
         punch_file_range(&self.file, off, off + S3_FLAT_CHUNK_HDR as u64 + plen as u64);
-        self.pos = 0;
-        self.len = plen;
+        self.pos = S3_FLAT_CHUNK_HDR;
+        self.len = S3_FLAT_CHUNK_HDR + plen;
         self.cur_off = next;
         Ok(())
     }
@@ -5290,7 +5361,7 @@ impl FlatShardReader {
                 self.blen += want;
                 if self.punch {
                     let punch_end = loaded_end & !4095u64;
-                    if punch_end >= self.punch_from + (1 << 20) {
+                    if punch_end >= self.punch_from + S3_FLAT_SHARD_PUNCH_BATCH {
                         punch_file_range(&self.file, self.punch_from, punch_end);
                         self.punch_from = punch_end;
                     }
@@ -6110,29 +6181,32 @@ fn flat_leaf_multi(
     Ok(())
 }
 
-fn flat_emit_leaf_from_recs(
+fn flat_emit_leaf_from_order(
     ctx: &S3Ctx,
     perm: &[AtomicU64],
     leaf_total: &mut u64,
     kind: &RunKind,
     base: u64,
     recs: &[FlatRouteRec],
+    group_order: &[u32],
     spool: &mut FlatLayerSpool,
 ) -> Result<()> {
-    if recs.len() == 1 {
+    if group_order.len() == 1 {
+        let r = &recs[group_order[0] as usize];
         return flat_leaf_singleton(
             ctx,
             perm,
             leaf_total,
             base,
-            recs[0].p,
-            recs[0].prev_sym,
+            r.p,
+            r.prev_sym,
             spool,
         );
     }
-    let mut pos = Vec::with_capacity(recs.len());
-    let mut prev = Vec::with_capacity(recs.len());
-    for r in recs {
+    let mut pos = Vec::with_capacity(group_order.len());
+    let mut prev = Vec::with_capacity(group_order.len());
+    for &idx in group_order {
+        let r = &recs[idx as usize];
         pos.push(r.p);
         prev.push(r.prev_sym);
     }
@@ -6314,6 +6388,151 @@ fn flat_child_kind_candidates(
     Ok(kinds)
 }
 
+/// Linear grouping order for one loaded in-partition route stream.  `recs` is
+/// in strictly ascending `p` order (the route-stream invariant), so stable
+/// counting by `gid` followed by stable counting by `bucket` per gid yields the
+/// exact `(gid, bucket, p)` order of the retired comparison sort.  The input
+/// slice is not reordered: phase B still writes active child payloads in its
+/// original p order.  The transient index workspace is charged by
+/// `S3_FLAT_GROUP_ORDER_BYTES` per record.
+fn flat_group_order(
+    recs: &[FlatRouteRec],
+    lo: u64,
+    hi: u64,
+    nbuckets: usize,
+) -> Result<Vec<u32>> {
+    let len = recs.len();
+    ensure!(
+        len <= u32::MAX as usize,
+        "TOKEN_SPACE_EXPANSION_CREDIT_REFUSED: loaded partition record count {len} exceeds 32-bit grouping index"
+    );
+    ensure!(
+        lo < hi,
+        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty dense parent range"
+    );
+    let ng_u64 = hi - lo;
+    ensure!(
+        ng_u64 <= len as u64,
+        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: missing dense parent group {lo} in route range"
+    );
+    let ng = ng_u64 as usize;
+    let mut gid_offsets = vec![0u32; ng];
+    for i in 0..len {
+        if i > 0 {
+            ensure!(
+                recs[i].p > recs[i - 1].p,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: route stream positions are not ascending"
+            );
+        }
+        let r = &recs[i];
+        ensure!(
+            r.gid >= lo && r.gid < hi,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense parent id {} outside range {}..{}",
+            r.gid,
+            lo,
+            hi
+        );
+        gid_offsets[(r.gid - lo) as usize] += 1;
+    }
+    let mut acc = 0u32;
+    for (gi, c) in gid_offsets.iter_mut().enumerate() {
+        ensure!(
+            *c > 0,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: missing dense parent group {} in route range",
+            lo + gi as u64
+        );
+        acc = acc.checked_add(*c).ok_or_else(|| {
+            anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense parent count overflow")
+        })?;
+        *c = acc;
+    }
+    ensure!(
+        acc as usize == len,
+        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense parent count mismatch"
+    );
+    let mut order = vec![0u32; len];
+    if len == 0 {
+        return Ok(order);
+    }
+    // Stable scatter by gid from the reverse p-order identity; afterwards
+    // `gid_offsets[gi]` is the start offset of gid `lo + gi`.
+    for i in (0..len).rev() {
+        let gi = (recs[i].gid - lo) as usize;
+        let c = gid_offsets[gi];
+        ensure!(
+            c > 0,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense parent group order overflow"
+        );
+        gid_offsets[gi] = c - 1;
+        order[(c - 1) as usize] = i as u32;
+    }
+    let mut max_slice = 0usize;
+    for gi in 0..ng {
+        let s = gid_offsets[gi] as usize;
+        let e = if gi + 1 < ng {
+            gid_offsets[gi + 1] as usize
+        } else {
+            len
+        };
+        ensure!(
+            e > s,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: missing dense parent group {} in route range",
+            lo + gi as u64
+        );
+        max_slice = max_slice.max(e - s);
+    }
+    let mut tmp = vec![0u32; max_slice];
+    let mut bucket_offsets = vec![0u32; nbuckets];
+    let mut touched: Vec<u32> = Vec::new();
+    for gi in 0..ng {
+        let s = gid_offsets[gi] as usize;
+        let e = if gi + 1 < ng {
+            gid_offsets[gi + 1] as usize
+        } else {
+            len
+        };
+        let n = e - s;
+        if n <= 1 {
+            continue;
+        }
+        touched.clear();
+        for k in s..e {
+            let b = recs[order[k] as usize].bucket as usize;
+            ensure!(
+                b < nbuckets,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: distribution bucket overflow"
+            );
+            if bucket_offsets[b] == 0 {
+                touched.push(b as u32);
+            }
+            bucket_offsets[b] += 1;
+        }
+        touched.sort_unstable();
+        let mut end = 0u32;
+        for &b in &touched {
+            let c = bucket_offsets[b as usize];
+            end = end.checked_add(c).ok_or_else(|| {
+                anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: flat group order overflow")
+            })?;
+            bucket_offsets[b as usize] = end;
+        }
+        for k in (s..e).rev() {
+            let b = recs[order[k] as usize].bucket as usize;
+            let c = bucket_offsets[b];
+            let c = c.checked_sub(1).ok_or_else(|| {
+                anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: flat group bucket order underflow")
+            })?;
+            bucket_offsets[b] = c;
+            tmp[c as usize] = order[k];
+        }
+        order[s..e].copy_from_slice(&tmp[..n]);
+        for &b in &touched {
+            bucket_offsets[b as usize] = 0;
+        }
+    }
+    Ok(order)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn flat_walk_loaded_groups<F>(
     ctx: &S3Ctx,
@@ -6326,33 +6545,40 @@ fn flat_walk_loaded_groups<F>(
     mut on_group: F,
 ) -> Result<()>
 where
-    F: FnMut(&RunKind, u64, u64, bool, &mut [FlatRouteRec]) -> Result<()>,
+    F: FnMut(&RunKind, u64, u64, bool, &mut [FlatRouteRec], &[u32]) -> Result<()>,
 {
-    recs.sort_unstable_by_key(|r| (r.gid, r.bucket, r.p));
     let nbuckets = layer_nbuckets(parent_kind, ctx.sigma)?;
+    let order = flat_group_order(recs, lo, hi, nbuckets)?;
     let mut current_gid = lo;
     let mut i = 0usize;
-    while i < recs.len() {
-        let gid = recs[i].gid;
+    while i < order.len() {
+        let gid = recs[order[i] as usize].gid;
         ensure!(
             gid == current_gid,
             "TOKEN_SPACE_EXPANSION_ORDER_INVALID: missing dense parent group {current_gid} in route range"
         );
         let (pbase, pcount) = desc.next_for_gid(gid)?;
         current_gid += 1;
+        let mut gid_end = i + 1;
+        while gid_end < order.len() && recs[order[gid_end] as usize].gid == gid {
+            gid_end += 1;
+        }
         let mut j = i;
         let mut sibling_off = 0u64;
-        while j < recs.len() && recs[j].gid == gid {
-            let bucket = recs[j].bucket as usize;
+        while j < gid_end {
+            let bucket = recs[order[j] as usize].bucket as usize;
             ensure!(
                 bucket < nbuckets,
                 "TOKEN_SPACE_EXPANSION_ORDER_INVALID: distribution bucket overflow"
             );
             let b_start = j;
-            while j < recs.len() && recs[j].gid == gid && recs[j].bucket as usize == bucket {
-                j += 1;
+            let mut b_end = j + 1;
+            while b_end < gid_end
+                && recs[order[b_end] as usize].bucket as usize == bucket
+            {
+                b_end += 1;
             }
-            let cnt = (j - b_start) as u64;
+            let cnt = (b_end - b_start) as u64;
             let ck = child_kind_of(parent_kind, bucket, succ_bytes)?;
             let cbase = pbase.checked_add(sibling_off).ok_or_else(|| {
                 anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: child base overflow")
@@ -6368,14 +6594,15 @@ where
                 "TOKEN_SPACE_EXPANSION_ORDER_INVALID: child interval exceeds parent"
             );
             let is_leaf = flat_is_leaf(&ck, cnt, ctx.leaf_max);
-            on_group(&ck, cbase, cnt, is_leaf, &mut recs[b_start..j])?;
+            on_group(&ck, cbase, cnt, is_leaf, recs, &order[b_start..b_end])?;
             sibling_off += cnt;
+            j = b_end;
         }
         ensure!(
             sibling_off == pcount,
             "TOKEN_SPACE_EXPANSION_ORDER_INVALID: route record count {sibling_off} != parent count {pcount} for group {gid}"
         );
-        i = j;
+        i = gid_end;
     }
     ensure!(
         current_gid == hi,
@@ -6436,7 +6663,7 @@ fn flat_count_loaded(
         hi,
         &mut recs,
         succ_bytes,
-        |ck, cbase, cnt, is_leaf, _group| {
+        |ck, cbase, cnt, is_leaf, _recs, _group_order| {
             if !is_leaf {
                 flat_summary_active(summary, ck, cbase, cnt)?;
             }
@@ -6773,9 +7000,18 @@ fn flat_process_loaded_task(
         task.hi,
         &mut recs,
         succ_bytes,
-        |ck, cbase, cnt, is_leaf, group| {
+        |ck, cbase, cnt, is_leaf, recs, group_order| {
             if is_leaf {
-                flat_emit_leaf_from_recs(ctx, perm, leaf_total, ck, cbase, group, spool)?;
+                flat_emit_leaf_from_order(
+                    ctx,
+                    perm,
+                    leaf_total,
+                    ck,
+                    cbase,
+                    recs,
+                    group_order,
+                    spool,
+                )?;
             } else {
                 let ci = flat_child_index(children, ck)?;
                 ensure!(
@@ -6783,15 +7019,17 @@ fn flat_process_loaded_task(
                     "TOKEN_SPACE_EXPANSION_ORDER_INVALID: child kind table overflow"
                 );
                 let cgid = children[ci].alloc_group(cbase, cnt)?;
-                for r in group.iter_mut() {
-                    r.child_gid = cgid;
+                for &idx in group_order {
+                    let r = &mut recs[idx as usize];
+                    r.gid = cgid;
                     r.child_slot = ci as u16;
                 }
             }
             Ok(())
         },
     )?;
-    recs.sort_unstable_by_key(|r| r.p);
+    // `recs` stays in route-stream p order; active groups overwrote `gid`
+    // with their assigned dense child gid, so no p-order restore is needed.
     let mut starts: Vec<Option<(u64, u64)>> = (0..children.len()).map(|_| None).collect();
     let mut prev_p = vec![0u64; children.len()];
     for r in recs.iter() {
@@ -6814,7 +7052,7 @@ fn flat_process_loaded_task(
         let delta = r.p - prev_p[ci];
         prev_p[ci] = r.p;
         st.1 += 1;
-        children[ci].write_record(delta, r.child_gid, gid_w)?;
+        children[ci].write_record(delta, r.gid, gid_w)?;
     }
     for (ci, st) in starts.into_iter().enumerate() {
         if let Some((start, count)) = st {
@@ -9449,6 +9687,158 @@ mod tests {
     }
 
     #[test]
+    fn flat_group_order_matches_exact_gid_bucket_p_comparison() {
+        // p-ordered route records are grouped linearly by gid then bucket; the
+        // result must be byte-for-byte the (gid, bucket, p) comparison order.
+        let lo = 100u64;
+        let ng = 37u64;
+        let hi = lo + ng;
+        let nbuckets = 17usize;
+        let mut recs = Vec::new();
+        let mut p = 0u64;
+        for i in 0..512u64 {
+            p += 1 + (i % 5);
+            let gid = lo + ((i * 11 + i / 7) % ng);
+            let bucket = ((i * 7 + i / 3) % nbuckets as u64) as u16;
+            recs.push(FlatRouteRec {
+                p,
+                gid,
+                prev_sym: (i % 100_280) as u32,
+                bucket,
+                child_slot: FLAT_ROUTE_LEAF,
+            });
+        }
+        // Make every dense gid present while keeping strict p order.
+        for gi in 0..ng {
+            if !recs.iter().any(|r| r.gid == lo + gi) {
+                recs.push(FlatRouteRec {
+                    p,
+                    gid: lo + gi,
+                    prev_sym: 1,
+                    bucket: (gi % nbuckets as u64) as u16,
+                    child_slot: FLAT_ROUTE_LEAF,
+                });
+                p += 1;
+            }
+        }
+        let order = flat_group_order(&recs, lo, hi, nbuckets).unwrap();
+        let mut expect: Vec<u32> = (0..recs.len() as u32).collect();
+        expect.sort_unstable_by_key(|&i| {
+            let r = recs[i as usize];
+            (r.gid, r.bucket, r.p)
+        });
+        assert_eq!(order, expect);
+        for w in order.windows(2) {
+            let a = recs[w[0] as usize];
+            let b = recs[w[1] as usize];
+            let ka = (a.gid, a.bucket, a.p);
+            let kb = (b.gid, b.bucket, b.p);
+            assert!(ka < kb, "group order not exact: {ka:?} !< {kb:?}");
+        }
+        // Non-ascending p input is refused by name.
+        let mut bad = recs.clone();
+        bad.swap(0, 1);
+        let e = flat_group_order(&bad, lo, hi, nbuckets).unwrap_err().to_string();
+        assert!(e.contains("positions are not ascending"), "{e}");
+        // A missing dense gid in the loaded range is refused by name.
+        let mut missing = recs.clone();
+        for r in missing.iter_mut() {
+            if r.gid == lo + 5 {
+                r.gid = lo + 6;
+            }
+        }
+        let e = flat_group_order(&missing, lo, hi, nbuckets)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("missing dense parent group"), "{e}");
+    }
+
+    #[test]
+    fn flat_group_order_single_gid_and_one_record_per_gid() {
+        let nbuckets = 9usize;
+        // One gid with many records and unordered buckets.
+        let mut recs = Vec::new();
+        let mut p = 0u64;
+        for i in 0..64u64 {
+            p += 1 + (i % 3);
+            recs.push(FlatRouteRec {
+                p,
+                gid: 7,
+                prev_sym: 2,
+                bucket: ((i * 5 + 1) % nbuckets as u64) as u16,
+                child_slot: FLAT_ROUTE_LEAF,
+            });
+        }
+        let order = flat_group_order(&recs, 7, 8, nbuckets).unwrap();
+        let mut expect: Vec<u32> = (0..recs.len() as u32).collect();
+        expect.sort_unstable_by_key(|&i| {
+            let r = recs[i as usize];
+            (r.gid, r.bucket, r.p)
+        });
+        assert_eq!(order, expect);
+        // One record per gid in scrambled gid order; p stays ascending.
+        let ng = 32u64;
+        let lo = 10u64;
+        let mut recs = Vec::new();
+        for i in 0..ng {
+            recs.push(FlatRouteRec {
+                p: i,
+                gid: lo + ((i * 13) % ng),
+                prev_sym: 3,
+                bucket: (i % nbuckets as u64) as u16,
+                child_slot: FLAT_ROUTE_LEAF,
+            });
+        }
+        let order = flat_group_order(&recs, lo, lo + ng, nbuckets).unwrap();
+        let mut expect: Vec<u32> = (0..recs.len() as u32).collect();
+        expect.sort_unstable_by_key(|&i| {
+            let r = recs[i as usize];
+            (r.gid, r.bucket, r.p)
+        });
+        assert_eq!(order, expect);
+    }
+
+    #[test]
+    fn flat_chunk_frame_refuses_truncated_and_bad_length() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bad.bin");
+        let mut raw = vec![0u8; S3_FLAT_FILE_HDR as usize];
+        raw[0..8].copy_from_slice(&S3_FLAT_FILE_MAGIC);
+        let mut frame = Vec::new();
+        frame.extend_from_slice(&0u64.to_le_bytes());
+        frame.extend_from_slice(&100u32.to_le_bytes());
+        frame.extend_from_slice(&[0u8; 4]);
+        fs::write(&path, [&raw[..], &frame[..]].concat()).unwrap();
+        let f = Arc::new(open_chunk_file(&path).unwrap());
+        let mut rd = FlatRouteReader::new(
+            f.clone(),
+            S3_FLAT_FILE_HDR,
+            1,
+            0,
+            2,
+            3,
+            false,
+        );
+        let e = rd.next().unwrap_err().to_string();
+        assert!(e.contains("truncated flat route chunk frame"), "{e}");
+        // A zero/invalid frame length is refused by name.
+        frame[8..12].copy_from_slice(&0u32.to_le_bytes());
+        fs::write(&path, [&raw[..], &frame[..]].concat()).unwrap();
+        let f = Arc::new(open_chunk_file(&path).unwrap());
+        let mut rd = FlatRouteReader::new(
+            f,
+            S3_FLAT_FILE_HDR,
+            1,
+            0,
+            2,
+            3,
+            false,
+        );
+        let e = rd.next().unwrap_err().to_string();
+        assert!(e.contains("bad flat route chunk length"), "{e}");
+    }
+
+    #[test]
     fn flat_partition_p_stability_and_chunk_chain_roundtrip() {
         // Records appended in p order to each logical stream must decode back
         // in the same per-stream order across multiple chunk frames.
@@ -10019,7 +10409,7 @@ mod tests {
             + S3_FLAT_SHARD_BUF as u64
             + (S3_QCUR_RING * S3_CACHE_BLOCK_BYTES) as u64;
         assert_eq!(sixteen - one, 15 * per_worker);
-        let per_worker_n1 = per_worker + S3_FLAT_REC_BYTES;
+        let per_worker_n1 = per_worker + S3_FLAT_LOADED_BYTES;
         assert_eq!(
             s3_resident_bytes(1, 1, TOKEN_ALPHABET.sigma, POSITION_LEAF_MAX, 16)
                 - s3_resident_bytes(1, 1, TOKEN_ALPHABET.sigma, POSITION_LEAF_MAX, 1),
@@ -10045,7 +10435,7 @@ mod tests {
             + n.div_ceil(64) * 8
             + S3_READER_CACHE_BYTES
             + w * (S3_QCUR_RING * S3_CACHE_BLOCK_BYTES) as u64
-            + w * (S3_FLAT_PART_MAX_REC as u64) * S3_FLAT_REC_BYTES
+            + w * (S3_FLAT_PART_MAX_REC as u64) * S3_FLAT_LOADED_BYTES
             + POSITION_LEAF_MAX * S3_LEAF_BYTES_PER_POS
             + parts * S3_FLAT_CHUNK_PAYLOAD as u64
             + w * S3_FLAT_CHUNK_PAYLOAD as u64
@@ -10094,6 +10484,7 @@ mod tests {
         // The in-partition loaded record workspace is bounded by the grain and
         // the flat record layout constant matches the charged size.
         assert_eq!(std::mem::size_of::<FlatRouteRec>(), S3_FLAT_REC_BYTES as usize);
+        assert!(S3_FLAT_LOADED_BYTES >= S3_FLAT_REC_BYTES + S3_FLAT_GROUP_ORDER_BYTES);
         // Caches are fixed-size and independent of n/m/workers.
         assert!(S3_READER_CACHE_BYTES <= 200 * 1024 * 1024);
     }
