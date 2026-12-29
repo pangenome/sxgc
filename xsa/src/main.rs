@@ -37,6 +37,8 @@ mod corpusv2;
 mod docstarts;
 mod tier1;
 mod symbol_expansion;
+mod symbol_pfp;
+mod symbol_boundary;
 mod bounded;
 mod xstk2;
 mod token_build;

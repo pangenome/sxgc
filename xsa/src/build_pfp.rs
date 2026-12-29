@@ -8,6 +8,7 @@ mod forward;
 mod m20;
 mod typed;
 use crate::{ctx, die, docstarts};
+use crate::symbol_pfp::{run_pfp_chain_level, ChildParse, PfpChainHost};
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -1548,81 +1549,211 @@ fn rank_tape(
     free: u64,
     level: u32,
 ) -> Result<Option<(String, u64)>, Fail> {
-    // A fresh level receipt already proved the composite output digest for
-    // this exact file; the caller reuses it instead of hashing it again.
-    let tape_h = columns::read_ids(tape).map_err(|e| format!("{}: {e}", tape.display()))?;
-    let size = file_len(tape)?;
-    let n = tape_h.m;
-    if alphabet == 0 || alphabet != tape_h.k || alphabet > n || size != columns::ids_size(&tape_h) {
-        return Err(Fail::Run("invalid lexical ID tape".into()));
-    }
-    let out_size = columns::inv_size(n);
-    if out_size > free {
-        return Err(Fail::Run(format!("P{level} inverse needs {out_size} bytes, {free} free")));
-    }
-    let params = vec![
-        ("id_phrase_order".into(), "whole_u64".into()),
-        ("tape_format".into(), "XSCIDS01".into()),
-        ("inverse_format".into(), "XSCINV01".into()),
-    ];
-    let ins = [(tape.to_owned(), tape_sha.to_owned())];
-    let out = [inverse.to_owned()];
-    let leaf = format!("leaf.{level}");
-    if journal.last(&leaf).is_some() && journal.adopt(&leaf, &ins, &out, &params)? { return Ok(None); }
-    let ranker = tools.join("stream_rank");
-    let plan = Process::new(&ranker)
-        .arg("plan")
-        .arg(n.to_string())
-        .arg(workers)
-        .output()
-        .map_err(|e| Fail::Run(format!("{} plan: {e}", ranker.display())))?;
-    let required = match parse_plan(&plan.stdout) {
-        Some(bound) if plan.status.success() => bound,
-        _ => {
-            let tail = &plan.stderr[plan.stderr.len().saturating_sub(512)..];
-            return Err(Fail::Run(format!("invalid P{level} kernel plan: {:?}", String::from_utf8_lossy(tail))));
-        }
+    let mut host = BytePfpChain {
+        phases,
+        journal,
+        tools,
+        workers: workers.to_owned(),
+        memory,
+        top_tape_sha: tape_sha.to_owned(),
+        top_alphabet: alphabet,
+        top_free: free,
+        prepared: None,
+        stack: Vec::new(),
     };
-    let kernel_fits = required <= memory;
+    let outcome = run_pfp_chain_level(&mut host, level, tape, inverse)?;
+    debug_assert!(host.stack.is_empty());
+    debug_assert!(host.prepared.is_none());
+    Ok(outcome)
+}
 
-    // Measure the ACTUAL next dictionary for every tape: a shorter Q alone is
-    // not a work saving, so owned offsets are counted as well.
-    let parse_name = format!("id-parse.{level}");
-    // Forced census for every tape: no alphabet-size or tape-size branch. The
-    // recursive parse/lift decision below is purely data/census driven.
-    {
-        let dir = inverse.parent().unwrap().join(format!("level-{level}"));
+struct BytePrepared {
+    level: u32,
+    tape: PathBuf,
+    inverse: PathBuf,
+    alphabet: u64,
+    n: u64,
+    size: u64,
+    free: u64,
+    params: Vec<(String, String)>,
+    ins: Vec<(PathBuf, String)>,
+    leaf: String,
+}
+
+struct ByteLevelState {
+    pre: BytePrepared,
+    ranker: PathBuf,
+    required: u64,
+    kernel_fits: bool,
+    dir: PathBuf,
+    q: PathBuf,
+    qi: PathBuf,
+    qmeta: PathBuf,
+    census_path: PathBuf,
+    q_sha: String,
+    qmeta_sha: String,
+    census_sha: String,
+    census: crate::symbol_pfp::PfpCensus,
+    child_bytes: u64,
+    child_inv_size: u64,
+    lift_bytes: u64,
+    child_rank: String,
+    lift: String,
+    should_descend: bool,
+}
+
+/// Byte front-end host for the shared recursive PFP chain. The L1 byte-mode
+/// parse (and its unused END byte) happens before `rank_tape`; the declared
+/// byte seam is the direct `stream_rank inverse` leaf and its memory/free
+/// constrained descend decision. All receipts, phase notes and limits are the
+/// unchanged `build --pfp` ones.
+struct BytePfpChain<'a> {
+    phases: &'a mut Phases,
+    journal: &'a mut Journal,
+    tools: &'a Path,
+    workers: String,
+    memory: u64,
+    top_tape_sha: String,
+    top_alphabet: u64,
+    top_free: u64,
+    prepared: Option<BytePrepared>,
+    stack: Vec<ByteLevelState>,
+}
+
+impl<'a> PfpChainHost for BytePfpChain<'a> {
+    type Error = Fail;
+    type Outcome = Option<(String, u64)>;
+    type ChildState = ();
+
+    fn adopt_level(
+        &mut self,
+        level: u32,
+        tape: &Path,
+        inverse: &Path,
+    ) -> Result<Option<Self::Outcome>, Fail> {
+        // A fresh level receipt already proved the composite output digest for
+        // this exact file; the caller reuses it instead of hashing it again.
+        let (tape_sha, alphabet, free) = if level == 1 {
+            (self.top_tape_sha.clone(), self.top_alphabet, self.top_free)
+        } else {
+            let parent = self
+                .stack
+                .last()
+                .ok_or_else(|| Fail::Run("PFP internal: missing parent level".into()))?;
+            if parent.pre.level + 1 != level {
+                return Err(Fail::Run("PFP internal: non-contiguous PFP level".into()));
+            }
+            (parent.q_sha.clone(), parent.census.words, parent.pre.free - parent.child_bytes)
+        };
+        let tape_h = columns::read_ids(tape).map_err(|e| format!("{}: {e}", tape.display()))?;
+        let size = file_len(tape)?;
+        let n = tape_h.m;
+        if alphabet == 0 || alphabet != tape_h.k || alphabet > n || size != columns::ids_size(&tape_h) {
+            return Err(Fail::Run("invalid lexical ID tape".into()));
+        }
+        let out_size = columns::inv_size(n);
+        if out_size > free {
+            return Err(Fail::Run(format!("P{level} inverse needs {out_size} bytes, {free} free")));
+        }
+        let params = vec![
+            ("id_phrase_order".into(), "whole_u64".into()),
+            ("tape_format".into(), "XSCIDS01".into()),
+            ("inverse_format".into(), "XSCINV01".into()),
+        ];
+        let ins = vec![(tape.to_owned(), tape_sha.clone())];
+        let leaf = format!("leaf.{level}");
+        if self.journal.last(&leaf).is_some()
+            && self.journal.adopt(&leaf, &ins, &[inverse.to_owned()], &params)?
+        {
+            return Ok(Some(None));
+        }
+        self.prepared = Some(BytePrepared {
+            level,
+            tape: tape.to_owned(),
+            inverse: inverse.to_owned(),
+            alphabet,
+            n,
+            size,
+            free,
+            params,
+            ins,
+            leaf,
+        });
+        Ok(None)
+    }
+
+    fn parse_child(
+        &mut self,
+        _level: u32,
+        _tape: &Path,
+        _inverse: &Path,
+    ) -> Result<ChildParse, Fail> {
+        let pre = self
+            .prepared
+            .take()
+            .ok_or_else(|| Fail::Run("PFP internal: missing prepared level".into()))?;
+        let ranker = self.tools.join("stream_rank");
+        let plan = Process::new(&ranker)
+            .arg("plan")
+            .arg(pre.n.to_string())
+            .arg(&self.workers)
+            .output()
+            .map_err(|e| Fail::Run(format!("{} plan: {e}", ranker.display())))?;
+        let required = match parse_plan(&plan.stdout) {
+            Some(bound) if plan.status.success() => bound,
+            _ => {
+                let tail = &plan.stderr[plan.stderr.len().saturating_sub(512)..];
+                return Err(Fail::Run(format!("invalid P{} kernel plan: {:?}", pre.level, String::from_utf8_lossy(tail))));
+            }
+        };
+        let kernel_fits = required <= self.memory;
+
+        // Measure the ACTUAL next dictionary for every tape: a shorter Q alone is
+        // not a work saving, so owned offsets are counted as well.
+        let parse_name = format!("id-parse.{}", pre.level);
+        // Forced census for every tape: no alphabet-size or tape-size branch. The
+        // recursive parse/lift decision below is purely data/census driven.
+        let dir = pre.inverse.parent().unwrap().join(format!("level-{}", pre.level));
         let q = dir.join("parse.u64");
         let qi = dir.join("inverse");
         let qmeta = dir.join("typemeta");
-        let columns = [q.clone(), qmeta.clone(), dir.join("census")];
-        if !journal.adopt(&parse_name, &ins, &columns, &params)? {
-            fs::create_dir(&dir).map_err(|e| format!("{}: {e}",dir.display()))?;
-            phases.run(&format!("parse P{level}"), &[vec![tool(tools,"pfp_parse"), "ids".into(), path_arg(tape),
-                path_arg(&dir), workers.into(), memory.to_string().into(), free.to_string().into()]])?;
-            journal.append(Receipt::build(&parse_name, &columns, &ins, params.clone())?)?;
+        let census_path = dir.join("census");
+        let columns = [q.clone(), qmeta.clone(), census_path.clone()];
+        if !self.journal.adopt(&parse_name, &pre.ins, &columns, &pre.params)? {
+            fs::create_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            self.phases.run(
+                &format!("parse P{}", pre.level),
+                &[vec![
+                    tool(self.tools, "pfp_parse"),
+                    "ids".into(),
+                    path_arg(&pre.tape),
+                    path_arg(&dir),
+                    self.workers.clone().into(),
+                    self.memory.to_string().into(),
+                    pre.free.to_string().into(),
+                ]],
+            )?;
+            self.journal.append(Receipt::build(&parse_name, &columns, &pre.ins, pre.params.clone())?)?;
         }
-        let q_sha = receipt_output_sha(journal, &parse_name, &q)?;
-        let qmeta_sha = receipt_output_sha(journal, &parse_name, &qmeta)?;
-        let census_sha = receipt_output_sha(journal, &parse_name, &columns[2])?;
-        let census = fs::read(dir.join("census")).map_err(|e| format!("census: {e}"))?;
-        if census.len() != 40 {
-            return Err(Fail::Run("bad recursive parse census".into()));
-        }
-        let word = |i: usize| u64::from_le_bytes(census[8 * i..8 * i + 8].try_into().unwrap());
-        let (lower, m, k, owned) = (word(0), word(1), word(2), word(3));
+        let q_sha = receipt_output_sha(self.journal, &parse_name, &q)?;
+        let qmeta_sha = receipt_output_sha(self.journal, &parse_name, &qmeta)?;
+        let census_sha = receipt_output_sha(self.journal, &parse_name, &census_path)?;
+        let census_bytes = fs::read(&census_path).map_err(|e| format!("census: {e}"))?;
+        let census = crate::symbol_pfp::PfpCensus::from_bytes(&census_bytes)
+            .map_err(|_| Fail::Run("bad recursive parse census".into()))?;
+        let (lower, m, k, owned) = (census.lower, census.upper, census.words, census.owned);
         let qh = columns::read_ids(&q).map_err(|e| format!("{}: {e}", q.display()))?;
         let mh = columns::read_type(&qmeta).map_err(|e| format!("{}: {e}", qmeta.display()))?;
         let q_size = file_len(&q)?;
         let meta_size = file_len(&qmeta)?;
         let child_bytes = q_size + meta_size + 40;
         let child_inv_size = columns::inv_size(m);
-        if !(lower == n
+        if !(lower == pre.n
             && 0 < k
             && k <= m
-            && m <= n
+            && m <= pre.n
             && k <= owned
-            && owned <= n
+            && owned <= pre.n
             && qh.m == m
             && qh.k == k
             && q_size == columns::ids_size(&qh)
@@ -1634,83 +1765,246 @@ fn rank_tape(
         {
             return Err(Fail::Run("bad recursive parse census".into()));
         }
-        let lift_bytes = child_bytes + child_inv_size + size + 16 * owned;
-        let use_lift = m >= 2 && 2 * m <= n && (!kernel_fits || owned + m < n) && lift_bytes <= free;
-        phases.note(&format!(
-            "PFP_CENSUS level={level} lower={n} upper={m} words={k} owned={owned} \
-             direct_bytes={required} lift_scratch={lift_bytes} free={free} descend={}",
-            u8::from(use_lift)
+        let lift_bytes = child_bytes + child_inv_size + pre.size + 16 * owned;
+        let use_lift = m >= 2 && 2 * m <= pre.n && (!kernel_fits || owned + m < pre.n) && lift_bytes <= pre.free;
+        self.phases.note(&format!(
+            "PFP_CENSUS level={} lower={} upper={} words={} owned={} \
+             direct_bytes={} lift_scratch={} free={} descend={}",
+            pre.level, pre.n, m, k, owned, required, lift_bytes, pre.free, u8::from(use_lift)
         ));
-        let child_rank = format!("rank.{}", level+1);
-        let lift = format!("lift.{level}");
-        let descended = journal.last(&lift).is_some() || journal.last(&child_rank).is_some()
-            || journal.last(&format!("leaf.{}",level+1)).is_some() || journal.last(&format!("id-parse.{}",level+1)).is_some();
-        if use_lift || descended {
-            let child_inputs = [(q.clone(), q_sha.clone())];
-            if journal.last(&child_rank).is_none() || !journal.adopt(&child_rank,&child_inputs,std::slice::from_ref(&qi),&params)? {
-                let fresh=rank_tape(phases, journal, tools, &q, &q_sha, k, &qi, workers, memory, free - child_bytes, level + 1)?;
-                let receipt=match fresh {
-                    Some((sha,bytes))=>Receipt::build_verified_single_output(&child_rank,std::slice::from_ref(&qi),&child_inputs,params.clone(),&sha,bytes)?,
-                    None=>Receipt::build(&child_rank,std::slice::from_ref(&qi),&child_inputs,params.clone())?,
-                };
-                journal.append(receipt)?;
-            }
-            let qi_sha = receipt_output_sha(journal, &child_rank, &qi)?;
-            let subtree = dir.join(format!("level-{}",level+1));
-            if subtree.exists() { fs::remove_dir_all(subtree).map_err(|e| e.to_string())?; }
-            let mut lift_inputs = ins.to_vec();
-            lift_inputs.push((q.clone(), q_sha.clone()));
-            lift_inputs.push((qmeta.clone(), qmeta_sha.clone()));
-            lift_inputs.push((columns[2].clone(), census_sha.clone()));
-            lift_inputs.push((qi.clone(), qi_sha));
-            if journal.adopt(&lift,&lift_inputs,&out,&params)? { return Ok(None); }
-            phases.run(
-                &format!("lift P{}->P{level}", level + 1),
-                &[vec![
-                    tool(tools, "pfp_lift"),
-                    path_arg(tape),
-                    path_arg(&dir),
-                    path_arg(inverse),
-                    workers.into(),
-                    memory.to_string().into(),
-                    (free - child_bytes - child_inv_size).to_string().into(),
-                ]],
-            )?;
-            let receipt=Receipt::build(&lift,&out,&lift_inputs,params.clone())?;
-            let fresh=receipt.outputs.first().map(|(_,sha,bytes)|(sha.clone(),*bytes));
-            journal.append(receipt)?;
-            return Ok(fresh);
+        let child_rank = format!("rank.{}", pre.level + 1);
+        let lift = format!("lift.{}", pre.level);
+        let descended = self.journal.last(&lift).is_some() || self.journal.last(&child_rank).is_some()
+            || self.journal.last(&format!("leaf.{}", pre.level + 1)).is_some()
+            || self.journal.last(&format!("id-parse.{}", pre.level + 1)).is_some();
+        let should_descend = use_lift || descended;
+        self.stack.push(ByteLevelState {
+            pre,
+            ranker,
+            required,
+            kernel_fits,
+            dir: dir.clone(),
+            q,
+            qi,
+            qmeta,
+            census_path,
+            q_sha,
+            qmeta_sha,
+            census_sha,
+            census,
+            child_bytes,
+            child_inv_size,
+            lift_bytes,
+            child_rank,
+            lift,
+            should_descend,
+        });
+        Ok(ChildParse { census, dir })
+    }
+
+    fn descend(&mut self, _level: u32, _tape: &Path, _child: &ChildParse) -> Result<bool, Fail> {
+        Ok(self
+            .stack
+            .last()
+            .ok_or_else(|| Fail::Run("PFP internal: missing level state".into()))?
+            .should_descend)
+    }
+
+    fn adopt_child(
+        &mut self,
+        _level: u32,
+        _tape: &Path,
+        _child: &ChildParse,
+    ) -> Result<Option<Self::ChildState>, Fail> {
+        let (child_inputs, child_rank, qi, params) = {
+            let state = self
+                .stack
+                .last()
+                .ok_or_else(|| Fail::Run("PFP internal: missing level state".into()))?;
+            (
+                [(state.q.clone(), state.q_sha.clone())],
+                state.child_rank.clone(),
+                state.qi.clone(),
+                state.pre.params.clone(),
+            )
+        };
+        if self.journal.last(&child_rank).is_some()
+            && self.journal.adopt(&child_rank, &child_inputs, std::slice::from_ref(&qi), &params)?
+        {
+            Ok(Some(()))
+        } else {
+            Ok(None)
         }
-        if !kernel_fits {
+    }
+
+    fn child_done(
+        &mut self,
+        _level: u32,
+        _tape: &Path,
+        _child: &ChildParse,
+        outcome: Self::Outcome,
+    ) -> Result<(), Fail> {
+        let (child_inputs, child_rank, qi, params) = {
+            let state = self
+                .stack
+                .last()
+                .ok_or_else(|| Fail::Run("PFP internal: missing level state".into()))?;
+            (
+                [(state.q.clone(), state.q_sha.clone())],
+                state.child_rank.clone(),
+                state.qi.clone(),
+                state.pre.params.clone(),
+            )
+        };
+        let receipt = match outcome {
+            Some((sha, bytes)) => Receipt::build_verified_single_output(
+                &child_rank,
+                std::slice::from_ref(&qi),
+                &child_inputs,
+                params,
+                &sha,
+                bytes,
+            )?,
+            None => Receipt::build(&child_rank, std::slice::from_ref(&qi), &child_inputs, params)?,
+        };
+        self.journal.append(receipt)?;
+        Ok(())
+    }
+
+    fn lift(
+        &mut self,
+        level: u32,
+        _tape: &Path,
+        inverse: &Path,
+        _child: &ChildParse,
+        _state: Self::ChildState,
+    ) -> Result<Self::Outcome, Fail> {
+        let (
+            child_rank,
+            qi,
+            subtree,
+            ins,
+            q,
+            q_sha,
+            qmeta,
+            qmeta_sha,
+            census_path,
+            census_sha,
+            lift_name,
+            tape,
+            dir,
+            params,
+            free_arg,
+        ) = {
+            let state = self
+                .stack
+                .last()
+                .ok_or_else(|| Fail::Run("PFP internal: missing level state".into()))?;
+            (
+                state.child_rank.clone(),
+                state.qi.clone(),
+                state.dir.join(format!("level-{}", level + 1)),
+                state.pre.ins.clone(),
+                state.q.clone(),
+                state.q_sha.clone(),
+                state.qmeta.clone(),
+                state.qmeta_sha.clone(),
+                state.census_path.clone(),
+                state.census_sha.clone(),
+                state.lift.clone(),
+                state.pre.tape.clone(),
+                state.dir.clone(),
+                state.pre.params.clone(),
+                state.pre.free - state.child_bytes - state.child_inv_size,
+            )
+        };
+        let qi_sha = receipt_output_sha(self.journal, &child_rank, &qi)?;
+        if subtree.exists() {
+            fs::remove_dir_all(&subtree).map_err(|e| e.to_string())?;
+        }
+        let mut lift_inputs = ins;
+        lift_inputs.push((q, q_sha));
+        lift_inputs.push((qmeta, qmeta_sha));
+        lift_inputs.push((census_path, census_sha));
+        lift_inputs.push((qi, qi_sha));
+        let out = [inverse.to_owned()];
+        if self.journal.adopt(&lift_name, &lift_inputs, &out, &params)? {
+            self.stack.pop();
+            return Ok(None);
+        }
+        self.phases.run(
+            &format!("lift P{}->P{level}", level + 1),
+            &[vec![
+                tool(self.tools, "pfp_lift"),
+                path_arg(&tape),
+                path_arg(&dir),
+                path_arg(inverse),
+                self.workers.clone().into(),
+                self.memory.to_string().into(),
+                free_arg.to_string().into(),
+            ]],
+        )?;
+        let receipt = Receipt::build(&lift_name, &out, &lift_inputs, params)?;
+        let fresh = receipt.outputs.first().map(|(_, sha, bytes)| (sha.clone(), *bytes));
+        self.journal.append(receipt)?;
+        self.stack.pop();
+        Ok(fresh)
+    }
+
+    fn leaf(
+        &mut self,
+        level: u32,
+        _tape: &Path,
+        inverse: &Path,
+        _child: &ChildParse,
+    ) -> Result<Self::Outcome, Fail> {
+        let state = self
+            .stack
+            .last()
+            .ok_or_else(|| Fail::Run("PFP internal: missing level state".into()))?;
+        if !state.kernel_fits {
             return Err(Fail::Run(format!(
-                "P{level} direct rank needs {required} array bytes; next census {n}->{m}, \
-                 lift needs {lift_bytes} scratch bytes ({free} free)"
+                "P{level} direct rank needs {} array bytes; next census {}->{}, \
+                 lift needs {} scratch bytes ({} free)",
+                state.required, state.pre.n, state.census.upper, state.lift_bytes, state.pre.free
             )));
         }
         // Keep the measured trial until leaf completion unless the original
         // scratch cap requires retirement before allocating the direct inverse.
-        if size + child_bytes > free { fs::remove_dir_all(&dir).map_err(|e| e.to_string())?; }
+        if state.pre.size + state.child_bytes > state.pre.free {
+            fs::remove_dir_all(&state.dir).map_err(|e| e.to_string())?;
+        }
+        let leaf_name = state.pre.leaf.clone();
+        let ins = state.pre.ins.clone();
+        let params = state.pre.params.clone();
+        let out = [inverse.to_owned()];
+        if self.journal.adopt(&leaf_name, &ins, &out, &params)? {
+            self.stack.pop();
+            return Ok(None);
+        }
+        let n = state.pre.n;
+        let alphabet = state.pre.alphabet;
+        let required = state.required;
+        let ranker = state.ranker.clone();
+        let tape = state.pre.tape.clone();
+        self.phases.note(&format!("PFP_LEAF level={level} symbols={n} alphabet={alphabet} array_bound={required}"));
+        self.phases.run(
+            &format!("rank P{level}"),
+            &[vec![
+                ranker.into_os_string(),
+                "inverse".into(),
+                path_arg(&tape),
+                path_arg(inverse),
+                self.workers.clone().into(),
+                self.memory.to_string().into(),
+            ]],
+        )?;
+        let receipt = Receipt::build(&leaf_name, &out, &ins, params)?;
+        let fresh = receipt.outputs.first().map(|(_, sha, bytes)| (sha.clone(), *bytes));
+        self.journal.append(receipt)?;
+        self.stack.pop();
+        Ok(fresh)
     }
-    if !kernel_fits {
-        return Err(Fail::Run(format!("P{level} direct rank needs {required} array bytes, grant {memory}")));
-    }
-    if journal.adopt(&leaf,&ins,&out,&params)? { return Ok(None); }
-    phases.note(&format!("PFP_LEAF level={level} symbols={n} alphabet={alphabet} array_bound={required}"));
-    phases.run(
-        &format!("rank P{level}"),
-        &[vec![
-            ranker.into_os_string(),
-            "inverse".into(),
-            path_arg(tape),
-            path_arg(inverse),
-            workers.into(),
-            memory.to_string().into(),
-        ]],
-    )?;
-    let receipt=Receipt::build(&leaf,&out,&ins,params)?;
-    let fresh=receipt.outputs.first().map(|(_,sha,bytes)|(sha.clone(),*bytes));
-    journal.append(receipt)?;
-    Ok(fresh)
 }
 
 /// `stream_rank plan` prints exactly one decimal line and nothing else.

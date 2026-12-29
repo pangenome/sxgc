@@ -20,6 +20,7 @@ use crate::bounded::{
     TAIL_RESIDENT_CREDIT_BYTES, TAIL_SCRATCH_CEILING_BYTES,
 };
 use crate::build_pfp::columns::{IDS_MAGIC, INV_MAGIC, TYPE_MAGIC, HEADER as COL_HEADER, width_for as col_width_for};
+use crate::symbol_pfp::{run_pfp_chain_level, ChildParse, PfpChainHost};
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use rayon::prelude::*;
 use sha2::{Digest, Sha256};
@@ -659,32 +660,6 @@ fn write_seed_inverse(path: &Path) -> Result<()> {
     fs::write(path, out).with_context(|| format!("write seed inverse {}", path.display()))
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Census {
-    n: u64,
-    m: u64,
-    k: u64,
-    owned: u64,
-    max_id: u64,
-}
-
-fn read_census(path: &Path) -> Result<Census> {
-    let b = fs::read(path).with_context(|| format!("read census {}", path.display()))?;
-    ensure!(
-        b.len() == 40,
-        "TOKEN_INDEX_GLOBAL_TABLE_INVALID: bad PFP census extent in {}",
-        path.display()
-    );
-    let word = |i: usize| u64::from_le_bytes(b[8 * i..8 * i + 8].try_into().unwrap());
-    Ok(Census {
-        n: word(0),
-        m: word(1),
-        k: word(2),
-        owned: word(3),
-        max_id: word(4),
-    })
-}
-
 fn run_tool(bin: &Path, args: &[String], what: &str) -> Result<()> {
     let out = Command::new(bin)
         .args(args)
@@ -757,6 +732,132 @@ pub fn run_pfp_chain(
     run_pfp_chain_with_profile(tape, scratch, workers, &CAP_PROFILE_DEFAULT)
 }
 
+/// Token front-end host for the shared recursive PFP chain: the L1
+/// `pfp_parse ids` is run by `run_pfp_chain_with_profile`; the chain leaf
+/// seeds the trivial `m = 1` inverse of the child parse and lifts it.
+struct TokenPfpChain<'a> {
+    parse_bin: &'a Path,
+    lift_bin: &'a Path,
+    root: &'a Path,
+    workers: u64,
+    workers_text: String,
+    /// Active lower tape sizes, innermost last; a child parse of size `upper`
+    /// becomes the next level's lower size.
+    sizes: Vec<u64>,
+    last_level: u32,
+}
+
+impl<'a> TokenPfpChain<'a> {
+    fn run_lift(
+        &self,
+        lower_level: u32,
+        upper_level: u32,
+        lower: &Path,
+        child_dir: &Path,
+        out_inv: &Path,
+    ) -> Result<()> {
+        // Project the lift scratch allowance from the child census (wire
+        // postings + the new packed inverse + header) and derive the workspace
+        // grant passed as `memory` from the C++ View/control base formula.  No
+        // fixed scratch/RSS refusal cap applies; the binary's own `fits()`
+        // checks and the runner's cgroup/RLIMIT controls remain.
+        let cc = crate::symbol_pfp::read_pfp_census(&child_dir.join("census"))
+            .map_err(anyhow::Error::from)?;
+        let lift_charge = charge_s2_lift_scratch(cc.lower, cc.owned);
+        let (_lift_base, lift_memory) = check_s2_lift_workspace(
+            cc.words,
+            cc.upper,
+            cc.max_id,
+            self.workers,
+            &format!("P{upper_level}->P{lower_level}"),
+        )?;
+        let lift_cap = lift_charge.max(LIFT_FREE_BYTES);
+        run_tool(
+            self.lift_bin,
+            &[
+                lower.to_string_lossy().into_owned(),
+                child_dir.to_string_lossy().into_owned(),
+                out_inv.to_string_lossy().into_owned(),
+                self.workers_text.clone(),
+                lift_memory.to_string(),
+                lift_cap.to_string(),
+            ],
+            &format!("pfp_lift P{upper_level}->P{lower_level}"),
+        )
+    }
+}
+
+impl<'a> PfpChainHost for TokenPfpChain<'a> {
+    type Error = anyhow::Error;
+    type Outcome = ();
+    type ChildState = ();
+
+    fn adopt_level(&mut self, _level: u32, _tape: &Path, _inverse: &Path) -> Result<Option<()>> {
+        Ok(None)
+    }
+
+    fn parse_child(&mut self, level: u32, tape: &Path, _inverse: &Path) -> Result<ChildParse> {
+        let lower_size = *self.sizes.last().ok_or_else(|| {
+            anyhow!("TOKEN_SPACE_EXPANSION_STAGE_FAILED: missing lower tape size")
+        })?;
+        ensure!(
+            level < MAX_PFP_LEVELS,
+            "TOKEN_SPACE_EXPANSION_STAGE_FAILED: PFP recursion did not reach a trivial leaf within {MAX_PFP_LEVELS} levels (m={lower_size})"
+        );
+        let next = self.root.join(format!("l{}", level + 1));
+        ensure_scratch_dir(&next)?;
+        let (next_workspace, next_scratch) = pfp_stage_budgets(lower_size);
+        run_tool(
+            self.parse_bin,
+            &[
+                "ids".into(),
+                tape.to_string_lossy().into_owned(),
+                next.to_string_lossy().into_owned(),
+                self.workers_text.clone(),
+                next_workspace.to_string(),
+                next_scratch.to_string(),
+            ],
+            &format!("pfp_parse P{}", level + 1),
+        )?;
+        let census = crate::symbol_pfp::read_pfp_census(&next.join("census"))
+            .map_err(anyhow::Error::from)?;
+        ensure!(
+            census.is_valid(),
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: invalid PFP census at level {}",
+            level + 1
+        );
+        self.sizes.push(census.upper);
+        self.last_level = self.last_level.max(level + 1);
+        Ok(ChildParse { census, dir: next })
+    }
+
+    fn descend(&mut self, _level: u32, _tape: &Path, child: &ChildParse) -> Result<bool> {
+        Ok(child.census.upper > 1)
+    }
+
+    fn adopt_child(&mut self, _level: u32, _tape: &Path, _child: &ChildParse) -> Result<Option<()>> {
+        Ok(None)
+    }
+
+    fn child_done(&mut self, _level: u32, _tape: &Path, _child: &ChildParse, _outcome: ()) -> Result<()> {
+        Ok(())
+    }
+
+    fn lift(&mut self, level: u32, tape: &Path, inverse: &Path, child: &ChildParse, _state: ()) -> Result<()> {
+        self.run_lift(level, level + 1, tape, &child.dir, inverse)?;
+        self.sizes.pop();
+        Ok(())
+    }
+
+    fn leaf(&mut self, level: u32, tape: &Path, inverse: &Path, child: &ChildParse) -> Result<()> {
+        // One occurrence at the trivial leaf: seeded inverse rank 1, END rank 0.
+        write_seed_inverse(&child.inverse())?;
+        self.run_lift(level, level + 1, tape, &child.dir, inverse)?;
+        self.sizes.pop();
+        Ok(())
+    }
+}
+
 pub fn run_pfp_chain_with_profile(
     tape: &SymbolTape,
     scratch: &Path,
@@ -807,77 +908,30 @@ pub fn run_pfp_chain_with_profile(
         "pfp_parse P1",
     )?;
 
-    let mut levels = vec![l1];
-    let mut level = 1u32;
-    loop {
-        let c = read_census(&levels.last().unwrap().join("census"))?;
-        ensure!(
-            c.n > 0 && c.m > 0 && c.k > 0 && c.k <= c.m && c.m <= c.n && c.owned <= c.n,
-            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: invalid PFP census at level {level}"
-        );
-        if c.m == 1 {
-            break;
-        }
-        ensure!(
-            level < MAX_PFP_LEVELS,
-            "TOKEN_SPACE_EXPANSION_STAGE_FAILED: PFP recursion did not reach a trivial leaf within {MAX_PFP_LEVELS} levels (m={})",
-            c.m
-        );
-        let next = root.join(format!("l{}", level + 1));
-        ensure_scratch_dir(&next)?;
-        let parse_path = levels.last().unwrap().join("parse.u64");
-        let (next_workspace, next_scratch) = pfp_stage_budgets(c.m);
-        run_tool(
-            &parse_bin,
-            &[
-                "ids".into(),
-                parse_path.to_string_lossy().into_owned(),
-                next.to_string_lossy().into_owned(),
-                w.clone(),
-                next_workspace.to_string(),
-                next_scratch.to_string(),
-            ],
-            &format!("pfp_parse P{}", level + 1),
-        )?;
-        levels.push(next);
-        level += 1;
-    }
-    // One occurrence at the trivial leaf: seeded inverse rank 1, END rank 0.
-    write_seed_inverse(&levels.last().unwrap().join("inverse"))?;
-    for i in (0..levels.len().saturating_sub(1)).rev() {
-        let lower = levels[i].join("parse.u64");
-        let child = &levels[i + 1];
-        let out_inv = levels[i].join("inverse");
-        // Project the lift scratch allowance from the child census (wire
-        // postings + the new packed inverse + header) and derive the workspace
-        // grant passed as `memory` from the C++ View/control base formula.  No
-        // fixed scratch/RSS refusal cap applies; the binary's own `fits()`
-        // checks and the runner's cgroup/RLIMIT controls remain.
-        let cc = read_census(&child.join("census"))?;
-        let lift_charge = charge_s2_lift_scratch(cc.n, cc.owned);
-        let (_lift_base, lift_memory) = check_s2_lift_workspace(
-            cc.k,
-            cc.m,
-            cc.max_id,
-            workers as u64,
-            &format!("P{}->P{}", i + 2, i + 1),
-        )?;
-        let lift_cap = lift_charge.max(LIFT_FREE_BYTES);
-        run_tool(
-            &lift_bin,
-            &[
-                lower.to_string_lossy().into_owned(),
-                child.to_string_lossy().into_owned(),
-                out_inv.to_string_lossy().into_owned(),
-                w.clone(),
-                lift_memory.to_string(),
-                lift_cap.to_string(),
-            ],
-            &format!("pfp_lift P{}->P{}", i + 2, i + 1),
-        )?;
-    }
-    let l1_dir = levels.into_iter().next().unwrap();
-    Ok((l1_dir, u64::from(level)))
+    let l1_census = crate::symbol_pfp::read_pfp_census(&l1.join("census"))
+        .map_err(anyhow::Error::from)?;
+    ensure!(
+        l1_census.is_valid(),
+        "TOKEN_INDEX_GLOBAL_TABLE_INVALID: invalid PFP census at level 1"
+    );
+    let levels = if l1_census.upper == 1 {
+        // One occurrence at the trivial leaf: seeded inverse rank 1, END rank 0.
+        write_seed_inverse(&l1.join("inverse"))?;
+        1u32
+    } else {
+        let mut host = TokenPfpChain {
+            parse_bin: &parse_bin,
+            lift_bin: &lift_bin,
+            root: &root,
+            workers: workers as u64,
+            workers_text: w,
+            sizes: vec![l1_census.upper],
+            last_level: 1,
+        };
+        run_pfp_chain_level(&mut host, 1, &l1.join("parse.u64"), &l1.join("inverse"))?;
+        host.last_level
+    };
+    Ok((l1, u64::from(levels)))
 }
 
 // -------------------------------------------------------- owned-offset expansion
@@ -10743,10 +10797,10 @@ mod tests {
         assert!(levels >= 2, "expected a recursive child census, got {levels}");
         let root = l1.parent().unwrap();
         let child = root.join("l2");
-        let cc = read_census(&child.join("census")).unwrap();
+        let cc = crate::symbol_pfp::read_pfp_census(&child.join("census")).unwrap();
         let workers = 4u64;
-        let (base, memory) = check_s2_lift_workspace(cc.k, cc.m, cc.max_id, workers, "test").unwrap();
-        let cap = charge_s2_lift_scratch(cc.n, cc.owned).max(LIFT_FREE_BYTES);
+        let (base, memory) = check_s2_lift_workspace(cc.words, cc.upper, cc.max_id, workers, "test").unwrap();
+        let cap = charge_s2_lift_scratch(cc.lower, cc.owned).max(LIFT_FREE_BYTES);
         let out = dir.path().join("probe.inverse");
         let tools = tool_root().unwrap();
         let output = Command::new(tools.join("pfp_lift"))
@@ -10807,6 +10861,143 @@ mod tests {
                     fs::read(a.join(name)).unwrap(),
                     fs::read(b.join(name)).unwrap(),
                     "level {level} {name} must match serial parse/lift"
+                );
+            }
+        }
+    }
+
+    /// The pre-refactor token chain, kept verbatim as a differential oracle on
+    /// a small fixture: iterative `pfp_parse ids` to an `m = 1` census, seeded
+    /// leaf inverse, then upward `pfp_lift`.
+    fn legacy_token_pfp_cascade(tape: &SymbolTape, scratch: &Path, workers: usize) -> Result<u64> {
+        let alphabet = tape.alphabet;
+        let n = tape.symbol_count;
+        ensure!(
+            n > 1,
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: tape too short for suffix order"
+        );
+        let (p1_workspace, p1_scratch) = pfp_stage_budgets(n);
+        let root = scratch.join("symbol-expansion");
+        ensure_scratch_dir(&root)?;
+        let qids = root.join("Q.ids");
+        write_q_ids_column(&qids, tape, u64::from(alphabet.sigma))?;
+        let tools = tool_root()?;
+        let parse_bin = tools.join("pfp_parse");
+        let lift_bin = tools.join("pfp_lift");
+        let w = workers.to_string();
+        let l1 = root.join("l1");
+        ensure_scratch_dir(&l1)?;
+        run_tool(
+            &parse_bin,
+            &[
+                "ids".into(),
+                qids.to_string_lossy().into_owned(),
+                l1.to_string_lossy().into_owned(),
+                w.clone(),
+                p1_workspace.to_string(),
+                p1_scratch.to_string(),
+            ],
+            "pfp_parse P1",
+        )?;
+        let mut levels = vec![l1];
+        let mut level = 1u32;
+        loop {
+            let c = crate::symbol_pfp::read_pfp_census(&levels.last().unwrap().join("census"))
+                .map_err(anyhow::Error::from)?;
+            ensure!(
+                c.is_valid(),
+                "TOKEN_INDEX_GLOBAL_TABLE_INVALID: invalid PFP census at level {level}"
+            );
+            if c.upper == 1 {
+                break;
+            }
+            ensure!(
+                level < MAX_PFP_LEVELS,
+                "TOKEN_SPACE_EXPANSION_STAGE_FAILED: PFP recursion did not reach a trivial leaf within {MAX_PFP_LEVELS} levels (m={})",
+                c.upper
+            );
+            let next = root.join(format!("l{}", level + 1));
+            ensure_scratch_dir(&next)?;
+            let parse_path = levels.last().unwrap().join("parse.u64");
+            let (next_workspace, next_scratch) = pfp_stage_budgets(c.upper);
+            run_tool(
+                &parse_bin,
+                &[
+                    "ids".into(),
+                    parse_path.to_string_lossy().into_owned(),
+                    next.to_string_lossy().into_owned(),
+                    w.clone(),
+                    next_workspace.to_string(),
+                    next_scratch.to_string(),
+                ],
+                &format!("pfp_parse P{}", level + 1),
+            )?;
+            levels.push(next);
+            level += 1;
+        }
+        write_seed_inverse(&levels.last().unwrap().join("inverse"))?;
+        for i in (0..levels.len().saturating_sub(1)).rev() {
+            let lower = levels[i].join("parse.u64");
+            let child = &levels[i + 1];
+            let out_inv = levels[i].join("inverse");
+            let cc = crate::symbol_pfp::read_pfp_census(&child.join("census"))
+                .map_err(anyhow::Error::from)?;
+            let lift_charge = charge_s2_lift_scratch(cc.lower, cc.owned);
+            let (_lift_base, lift_memory) = check_s2_lift_workspace(
+                cc.words,
+                cc.upper,
+                cc.max_id,
+                workers as u64,
+                &format!("P{}->P{}", i + 2, i + 1),
+            )?;
+            let lift_cap = lift_charge.max(LIFT_FREE_BYTES);
+            run_tool(
+                &lift_bin,
+                &[
+                    lower.to_string_lossy().into_owned(),
+                    child.to_string_lossy().into_owned(),
+                    out_inv.to_string_lossy().into_owned(),
+                    w.clone(),
+                    lift_memory.to_string(),
+                    lift_cap.to_string(),
+                ],
+                &format!("pfp_lift P{}->P{}", i + 2, i + 1),
+            )?;
+        }
+        Ok(u64::from(level))
+    }
+
+    #[test]
+    fn token_pfp_chain_matches_legacy_cascade_on_small_fixture() {
+        let alpha = TOKEN_ALPHABET;
+        let mut s: Vec<u32> = Vec::new();
+        let mut x = 0x1234_5678u32;
+        for _doc in 0..8 {
+            for _ in 0..512 {
+                x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                s.push(1 + (x % 2000));
+            }
+            s.push(alpha.sep_id);
+        }
+        s.push(alpha.term_id);
+        let tape = SymbolTape::from_symbols(alpha, s, Some(&[512; 8])).unwrap();
+        let new_dir = tempfile::tempdir().unwrap();
+        let old_dir = tempfile::tempdir().unwrap();
+        let (l1_new, levels_new) = run_pfp_chain(&tape, new_dir.path(), 2).unwrap();
+        let levels_old = legacy_token_pfp_cascade(&tape, old_dir.path(), 2).unwrap();
+        assert_eq!(levels_new, levels_old);
+        assert!(levels_new >= 2, "expected a recursive chain, got {levels_new}");
+        let new_root = new_dir.path().join("symbol-expansion");
+        let old_root = old_dir.path().join("symbol-expansion");
+        assert_eq!(l1_new, new_root.join("l1"));
+        for level in 1..=levels_new {
+            for name in ["parse.u64", "typemeta", "census", "inverse"] {
+                let a = new_root.join(format!("l{level}")).join(name);
+                let b = old_root.join(format!("l{level}")).join(name);
+                assert_eq!(
+                    fs::read(&a).unwrap(),
+                    fs::read(&b).unwrap(),
+                    "level {level} {name} must match the pre-refactor cascade"
                 );
             }
         }
