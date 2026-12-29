@@ -1,0 +1,17 @@
+{
+  "base_main_commit": "61eaaaa78c74fd404485ec766c89d5498afb1b24",
+  "operator_direction": "We need greater efficiency. And should this be an opportunity for us to merge the two implementations? ... I feel a little unnerved about the current state of things.",
+  "schema": "sxgc-w10-scouts-v1",
+  "scouts": {
+    "unification-architecture": {
+      "key_finding": "Range-native SXI2 path is hardwired 256-col/9-byte-prefix/\u03c7/m20/m1 artifact; canonical byte order uses virtual END/no inserted SEP, not current SymbolTape SEP/TERM policy. Generic core already exists for token; full byte generalization needs BoundaryPolicy::ByteVirtualEnd + generic ordered-record/LCP emitter + SXI2 adapter (Phase A/B, ~2-2.5 quarters estimate). Recommended generic core: SymbolTape/PFP/S3-LAYERFLAT with thin SXI2/XSTK2 adapters; operator decision needed on byte boundary/order scope.",
+      "run": "469c64e8-6de9-4dda-96bc-70347ed81d11"
+    },
+    "w9-efficiency-audit": {
+      "key_finding": "W9 slowdown is S3-LAYERFLAT: 39,912s vs W131 S3 5,233s (7.6x); LF removal saved5,108s. W9 avg9.6 cores/16 (host can deliver94 cores in W118); total CPU438.6k vs W118~579k. Tier1 safe wins: batch writes/punches, replace comparison sorts with linear grouping, raise worker dial, slim route prev_sym (scratch 429->356GB at100GB, critical for1TB). Structural: parallel single-parent/root, parallel spool merge, fused passes/execution-only chunk ranges.",
+      "run": "30c473d9-743d-46e2-9a4c-705dc5ae5f28"
+    }
+  },
+  "timestamp_utc": "2026-12-29T12:43:46Z",
+  "workflow": "665b7cc3-9e6c-4140-8db0-5e082465c16f"
+}
