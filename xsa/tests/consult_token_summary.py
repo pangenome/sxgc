@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Token consult exact summary parity: batch v6 vs v5/full and XTQC1 summary ops.
-Usage: consult_token_summary.py [XSA] [XSTK2]
+Usage: consult_token_summary.py [XSA] [A3_XSTK3]
+
+Runs against a fresh A3 XSTK3 container: virtual SEP 100278 stays in exact
+summaries, TERM 100279 is retired/never emitted, and the A3 content/document
+table gives exact semantic parity with the old XSTK2 answers.
 """
 import json,os,struct,subprocess,sys
 XSA=sys.argv[1] if len(sys.argv)>1 else '/home/erikg/sxgc/xsa/target/release/xsa'
-IDX=sys.argv[2] if len(sys.argv)>2 else '/mnt/nvme2n1/erikg/xstk2-100gb-gate/a3work_finish/build_k0/a3.xstk2'
+IDX=sys.argv[2] if len(sys.argv)>2 else '/mnt/nvme2n1/erikg/w11-main-validate/a3/a3.xstk3'
 DIR=os.environ.get('CONSULT_TOKEN_SUMMARY_DIR','/mnt/nvme2n1/erikg/w131-consult-test/summary')
 os.makedirs(DIR,exist_ok=True)
 SEP=100278; TERM=100279

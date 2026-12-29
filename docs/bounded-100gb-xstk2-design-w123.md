@@ -1,5 +1,16 @@
 # W123 — bounded 100GB global XSTK2 design and preflight (NO 100GB build)
 
+> **SUPERSEDED (XSTK3 product switch):** `docs/xstk3-token-virtual-end-format.md`
+> is the current normative token-space format spec. XSTK3 v3 replaces stored
+> SEP/TERM tape symbols with a virtual END + `DocumentTable`, has no
+> `token_starts` member, synthesizes virtual SEP `100278` at query time, and
+> retires TERM `100279`; old `XSTK2` files/pins are refused/historical only.
+> This document is retained read-only as historical XSTK2 evidence; old XSTK2
+> logical/container pins are retired and not acceptance targets. Historical
+> receipts are byte-unchanged. Current product gate:
+> `gates/token_space_xstk3_product.py`.
+
+
 **Status:** design + bounded read-only preflight only. **The 100GB token build is
 NOT authorized and NOT launched.** Acceptance is **not** claimed, and no
 "ready to run" claim is made; a **separate operator go-ahead is required**

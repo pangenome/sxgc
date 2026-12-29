@@ -1,5 +1,10 @@
 # Remaining-work plan after W47
 
+> **Note (XSTK3 product switch):** this is an append-only historical work
+> log. Current token format/spec is `docs/xstk3-token-virtual-end-format.md`;
+> old XSTK2 pins and W104/W103/W119+ token gates are historical evidence only.
+
+
 > **Live one-day punch list:** see [`one-day-roadmap.md`](one-day-roadmap.md) for the
 > current scoreboard, active lane, and queued order. This file is the append-only
 > detailed history/receipts log.

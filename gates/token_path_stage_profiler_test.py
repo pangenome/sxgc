@@ -13,22 +13,23 @@ import token_path_stage_profiler as tpp  # noqa: E402
 
 SYNTH_STDERR = "\n".join([
     "TOKEN_BUILD_OPEN source=builtin_tokenizer_local_direct docs=2 tokens=900 tokenize_ms=5000.0",
-    "TOKEN_BUILD_PLAN format=xstk2_v2 docs=2 tokens=900 symbol_count=1000",
+    "TOKEN_BUILD_PLAN format=xstk3_v3 docs=2 tokens=900 symbol_count=901 virtual_end_count=1 boundary_policy=token_virtual_end_document_table_v1 internal_end_code=0 internal_symbol_bias=1 internal_sigma=100279 word_bits=17",
     "PFP_ID_PARSE symbols=1000 scan_s=0.1 root_s=0.2 radix_s=0.3 gather_s=0.4 name_s=0.0 workers=8 root_workers=8",
     "PFP_GATHER tied_occurrences=5 tail_bytes=100 page_faults_maj=2",
     "PFP_LIFT_TIME view=0.0 count=0.0 plan=0.0 route=0.1 sort=0.1 expand=0.8 finish=0.0 total=1.0 waves=2 expand_lanes_max=1 slots=10 extent=10 ranges=2 workers=8",
     "PFP_LIFT_LANES wave=1 requested=8 lanes=8 slots=10 ranges=2 wave_units=10 nonempty_lanes=8 lane_wall_max=0.1 lane_wall_mean=0.1 sort_wall=0.1 expand_wall=0.8 expand_lanes=1 expand_team=1",
     "TOKEN_BUILD_STATS out=x out_bytes=1000 out_sha256=aa logical_index_sha256=bb wall_s=10.0 "
-    "peak_rss_kb=100 docs=2 tokens=900 symbol_count=1000 separator_count=2 execution_range_count=0 "
+    "peak_rss_kb=100 docs=2 tokens=900 symbol_count=901 virtual_end_count=1 stored_separators=0 stored_terminators=0 execution_range_count=0 "
     "exec_range_ranks=0 pfp_levels=3 expansion_total_ms=4000 expansion_ms=1000 verification_ms=0 "
     "pack_ms=100 index_validation_ms=200 tokenize_ms=5000 tier1_open_ms=0.0",
 ])
 
 SYNTH_QUERY = "\n".join([
-    "TOKEN_VIEW_OPEN source=token_index logical_index_sha256=bb docs=2 tokens=900 symbols=1000 "
+    "TOKEN_VIEW_OPEN source=token_index token_index=/tmp/a3.xstk3 format=xstk3 header_version=3 logical_index_sha256=bb docs=2 tokens=900 symbols=901 "
+    "virtual_end_count=1 stored_separator_count=0 stored_terminator_count=0 internal_end_code=0 internal_symbol_bias=1 internal_sigma=100279 word_bits=17 "
     "index_open_validation_ms=35000.0 startup_ms=45000.0 direct_binding=true span_source=direct_tokenizer",
-    "TOKEN_VIEW_INDEX_QUERY pattern_id=0 op=query rows_located=10 support=10 query_us_cold=5000000 "
-    "token_lf_steps=10 max_token_lf_steps=5 span_source=direct_tokenizer",
+    "TOKEN_VIEW_INDEX_QUERY pattern_id=0 op=query global_index_queries=1 global_interval_rows=10 rows_located=10 support=10 query_us_cold=5000000 "
+    "token_lf_steps=10 max_token_lf_steps=5 document_table_touches=10 span_source=direct_tokenizer",
     "TOKEN_VIEW_STATS source=token_index patterns=2 repeat=1 query_total_ms=60000.0 "
     "index_open_validation_ms=35000.0 max_rss_kb=8000000 direct_docs_tokenized=20 "
     "direct_tokens_read=1000000 span_source=direct_tokenizer",
@@ -38,7 +39,8 @@ SYNTH_QUERY = "\n".join([
 class StageProfilerTest(unittest.TestCase):
     def test_parse_and_derive_build_stage_attribution(self):
         parsed = tpp.parse_build_stderr(SYNTH_STDERR)
-        self.assertEqual(parsed["stats"]["symbol_count"], "1000")
+        self.assertEqual(parsed["stats"]["symbol_count"], "901")
+        self.assertEqual(parsed["plan"]["format"], "xstk3_v3")
         attr = tpp.derive_build_stage_attribution(parsed)
         self.assertAlmostEqual(attr["S1_tokenize_s"], 5.0)
         self.assertAlmostEqual(attr["S2_pfp_tool_clock_s_lower_bound"], 2.0)
@@ -51,7 +53,7 @@ class StageProfilerTest(unittest.TestCase):
         self.assertAlmostEqual(attr["S5_pack_s"], 0.1)
         self.assertAlmostEqual(attr["S6_validate_s"], 0.2)
         self.assertAlmostEqual(attr["S1_other_residual_s"], 0.7)
-        self.assertAlmostEqual(attr["ns_per_symbol"]["S1_tokenize"], 5_000_000.0)
+        self.assertAlmostEqual(attr["ns_per_symbol"]["S1_tokenize"], 5_000_000_000.0 / 901.0)
         self.assertAlmostEqual(attr["S4_wavelet_lf_derived_share"], 0.1)
 
     def test_classify_build_phase_sequence(self):
@@ -116,6 +118,7 @@ class StageProfilerTest(unittest.TestCase):
         parsed = tpp.parse_query_stderr(SYNTH_QUERY)
         self.assertEqual(parsed["open"]["span_source"], "direct_tokenizer")
         self.assertEqual(parsed["stats"]["patterns"], "2")
+        self.assertEqual(parsed["per_pattern"][0]["document_table_touches"], 10)
         derived = tpp.derive_query_profile(parsed)
         self.assertAlmostEqual(derived["query_total_s"], 60.0)
         self.assertAlmostEqual(derived["index_open_validation_s"], 35.0)

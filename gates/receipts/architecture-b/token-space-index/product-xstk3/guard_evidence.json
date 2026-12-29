@@ -1,0 +1,48 @@
+{
+ "baseline": {
+  "base_main": "5dc0a45d",
+  "by_class": {
+   "i": 134,
+   "ii": 148,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "class_iii_key_digest": "f53c4a4e797525c9c6335e791c53d518ba93763c38874cf900119bc84f582250",
+  "forbidden_count": 370,
+  "hits_total": 652,
+  "scanned_files": 195,
+  "unregistered_count": 0,
+  "w101_guard_report_sha256": "5622f85f7befc61610080afd112461743846486e9ca05f2ca20ae67b179b5b31"
+ },
+ "baseline_report_source": "gates/receipts/architecture-b/token-space-index/format-guard-w101/guard_report.json",
+ "class_iii_exact_baseline_match": true,
+ "class_iii_key_digest": "f53c4a4e797525c9c6335e791c53d518ba93763c38874cf900119bc84f582250",
+ "current_guard": {
+  "by_class": {
+   "i": 134,
+   "ii": 148,
+   "iii": 370,
+   "unregistered": 0
+  },
+  "forbidden_count": 370,
+  "hits_total": 652,
+  "scanned_files": 195,
+  "unregistered_count": 0
+ },
+ "new_or_unmatched_class_iii": 0,
+ "schema": "sxgc-xstk3-product-guard-evidence-v1",
+ "whole_product_blocker_note": "pre-existing non-XSTK3 byte-path/legacy/env/CRC class-iii hits remain an exact W101-baseline match; this gate adds no new/unmatched class-iii",
+ "xstk3_product_modules": {
+  "class_iii": 0,
+  "class_iii_detail": [],
+  "files": [
+   "xsa/src/xstk3.rs",
+   "xsa/src/token_view.rs",
+   "xsa/src/consult_token.rs",
+   "xsa/src/token_build.rs",
+   "xsa/src/symbol_expansion.rs"
+  ],
+  "hits_total": 89,
+  "unregistered": 0
+ }
+}

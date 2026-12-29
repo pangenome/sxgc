@@ -99,6 +99,13 @@ read-only oracles for semantic answers and historical evidence only: there is
 no read/migration/fallback path from XSTK3 to XSTK2. Deprecation pointers for
 new work should reference this document and leave old receipts byte-identical.
 
+**Active product gate (follow-up):** `gates/token_space_xstk3_product.py`
+replaces `gates/token_space_xstk2_w104.py` as the current XSTK3 A3 product
+gate (logical pin `48ae06cb…`, header/layout/logical-digest/no-token_starts,
+END=0 frequency 1, XSTK2 refusal by name, direct-oracle semantic parity,
+consult smoke, guard baseline evidence, honest candidate-row cost). W104/W103/
+W119+ gates/receipts remain historical and untouched.
+
 ---
 
 ## 1. Token alphabet, internal code mapping, and public contract

@@ -1,5 +1,14 @@
 # Token-space index charter (supersedes sharded token-index design)
 
+> **XSTK3 update (product switch):** the current normative token-space
+> format is XSTK3 v3 in `docs/xstk3-token-virtual-end-format.md`
+> (`XSTK3\0\0\0`): content-only tape + virtual END + `DocumentTable`, no
+> stored SEP/TERM symbols, no `token_starts` member, virtual SEP `100278`
+> query branch, retired TERM `100279`. `XSTK2` is historical/refused by name;
+> its old pins are not acceptance targets. The one-path law below is
+> unchanged; the boundary policy is now virtual END + DocumentTable.
+
+
 **Status:** operator-directed architectural correction, 2026-12-20. This
 document is the guiding work charter for the token-space index. Existing token
 index design docs/receipts that describe `2^30` document-disjoint shards,
@@ -74,7 +83,7 @@ execution ranges = contiguous lexical intervals of that one order
         ↓
 one logical global token index + query
         ↓
-thin artifact/query adapters: SXI2 byte container / XSTK2 token index
+thin artifact/query adapters: SXI2 byte container / XSTK3 token index (XSTK2 historical)
 ```
 
 Hard invariants:
@@ -103,10 +112,11 @@ Hard invariants:
 ## 3. Format direction
 
 The token-space container must be explicitly versioned as a **global** index
-format (working name **XSTK2**, not an in-place reinterpretation of accepted
-`XSTK1`):
+format (current format **XSTK3**, per `docs/xstk3-token-virtual-end-format.md`;
+the earlier working name **XSTK2** is historical, and it is not an in-place
+reinterpretation of accepted `XSTK1`):
 
-- global document/token tables, one global terminator, SEP policy;
+- global content-token DocumentTable, no stored SEP/TERM (virtual END + virtual SEP query branch; TERM retired);
 - one global BWT/FM/wavelet (or PFP/range global suffix structure) with global
   rank/run bases;
 - optional execution-range directory carrying global base/carry only, no

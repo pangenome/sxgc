@@ -7,7 +7,9 @@ binding and the accepted OLMo 275M `tokenizer.json`/`tokenizer_config.json`
 (hash-verified). It freezes exact token IDs, exact byte spans derived from the
 ByteLevel vocabulary, document token boundaries, and the SEP/TERM virtual
 sequence digest for each content case, plus invalid UTF-8 and tokenizer/config
-binding refusal cases.
+binding refusal cases.  Note: the SEP/TERM sequence digest is the historical
+Tier-1 boundary bookkeeping digest, not the XSTK3 stored tape (XSTK3 stores no
+SEP/TERM symbols; see `docs/xstk3-token-virtual-end-format.md`).
 
 Usage:
   /home/erikg/emender/.venv/bin/python xsa/tests/w78b_tokenizer_fixtures.py

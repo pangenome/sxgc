@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """W131-P5 bounded token-path profiler receipt driver.
 
-Runs the bounded spot measurements (A3/100MB builds, 100MB/read-only-A10
-queries), reconstructs the exact baseline stage attribution from the accepted
-W122/W125/W126/W128 receipts, and writes `metrics.json` / `checks.json` plus
-logs and patterns under `gates/receipts/performance/w131-p5-profiler/`.
+Historical XSTK2-era receipt driver (frozen pins/W126 A10 container are
+historical read-only evidence; superseded for current verification by
+`gates/token_space_xstk3_product.py`).  Runs the bounded spot measurements
+(A3/100MB builds, 100MB/read-only-A10 queries), reconstructs the exact baseline
+stage attribution from the accepted W122/W125/W126/W128 receipts, and writes
+`metrics.json` / `checks.json` plus logs and patterns under
+`gates/receipts/performance/w131-p5-profiler/`.
 
 No product source edits; no 100GB build/container/raw tokenization; scratch only
 under `/mnt/nvme2n1/erikg/w131-p5-*` or nvme1; the live 100GB gate root is never
@@ -31,6 +34,13 @@ RECEIPTS = ROOT / "gates/receipts/architecture-b/token-space-index"
 W126 = RECEIPTS / "bounded-kernel-s3-s4-s5-w126"
 W125 = RECEIPTS / "bounded-kernel-completion-w125"
 W122 = RECEIPTS / "a10-global-xstk2-gate-w122"
+# Frozen historical XSTK2 pins/paths for this W131-P5 receipt replay only.
+LEGACY_XSTK2_LOGICAL_PINS = {
+    "a3": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
+    "100m": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
+    "a10": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+}
+LEGACY_A10_XSTK2_CONTAINER = Path("/mnt/nvme2n1/erikg/w126/a10/out/a10.xstk2")
 W128 = RECEIPTS / "bounded-verifier-w128"
 A10_ORACLE_JSONL = W122 / "oracle_direct_scan.jsonl"
 
@@ -334,12 +344,12 @@ def run_matrix(args, out_dir: Path) -> dict:
         copy_logs(rec, tag)
         return rec
 
-    do_build("build_a3_j8", tpp.A3_RAW, tpp.A3_MAP, 8, tpp.LOGICAL_PINS["a3"], 0.01)
-    do_build("build_a3_j1", tpp.A3_RAW, tpp.A3_MAP, 1, tpp.LOGICAL_PINS["a3"], 0.01)
+    do_build("build_a3_j8", tpp.A3_RAW, tpp.A3_MAP, 8, LEGACY_XSTK2_LOGICAL_PINS["a3"], 0.01)
+    do_build("build_a3_j1", tpp.A3_RAW, tpp.A3_MAP, 1, LEGACY_XSTK2_LOGICAL_PINS["a3"], 0.01)
     rec100 = do_build("build_100m_j16", tpp.M100_RAW, tpp.M100_MAP, 16,
-                      tpp.LOGICAL_PINS["100m"], 0.05)
+                      LEGACY_XSTK2_LOGICAL_PINS["100m"], 0.05)
     do_build("build_100m_j1", tpp.M100_RAW, tpp.M100_MAP, 1,
-             tpp.LOGICAL_PINS["100m"], 0.05)
+             LEGACY_XSTK2_LOGICAL_PINS["100m"], 0.05)
     container_100m = Path(rec100["out_path"])
     assert container_100m.exists(), "100MB output container missing"
 
@@ -356,13 +366,13 @@ def run_matrix(args, out_dir: Path) -> dict:
         return rec
 
     do_query("query_100m_next_token", container_100m, pattern_100m,
-             "next-token", 8, None, tpp.LOGICAL_PINS["100m"])
+             "next-token", 8, None, LEGACY_XSTK2_LOGICAL_PINS["100m"])
     do_query("query_100m_query", container_100m, pattern_100m,
-             "query", 8, 50, tpp.LOGICAL_PINS["100m"])
-    do_query("query_a10_next_token", tpp.A10_CONTAINER, pattern_a10,
-             "next-token", 8, None, tpp.LOGICAL_PINS["a10"])
-    do_query("query_a10_query", tpp.A10_CONTAINER, pattern_a10,
-             "query", 8, 100, tpp.LOGICAL_PINS["a10"])
+             "query", 8, 50, LEGACY_XSTK2_LOGICAL_PINS["100m"])
+    do_query("query_a10_next_token", LEGACY_A10_XSTK2_CONTAINER, pattern_a10,
+             "next-token", 8, None, LEGACY_XSTK2_LOGICAL_PINS["a10"])
+    do_query("query_a10_query", LEGACY_A10_XSTK2_CONTAINER, pattern_a10,
+             "query", 8, 100, LEGACY_XSTK2_LOGICAL_PINS["a10"])
     return {
         "records": records,
         "patterns": {
@@ -461,7 +471,7 @@ def main() -> int:
         "m100_map": file_identity(tpp.M100_MAP / "seps.bin"),
         "tokenizer_json": file_identity(tpp.TOKENIZER_JSON),
         "tokenizer_config": file_identity(tpp.TOKENIZER_CONFIG),
-        "a10_container": file_identity(tpp.A10_CONTAINER),
+        "a10_container": file_identity(LEGACY_A10_XSTK2_CONTAINER),
         "a10_raw": file_identity(tpp.A10_RAW),
         "a10_map": file_identity(tpp.A10_MAP / "seps.bin"),
         "a10_oracle_jsonl": file_identity(A10_ORACLE_JSONL),
@@ -496,16 +506,16 @@ def main() -> int:
         "all_runs_rc_zero": all(r["rc"] == 0 for r in records.values()),
         "all_run_checks_ok": all(r["checks_ok"] for r in records.values()),
         "a3_logical_pin_exact": (
-            records["build_a3_j8"]["logical_index_sha256"] == tpp.LOGICAL_PINS["a3"]
-            and records["build_a3_j1"]["logical_index_sha256"] == tpp.LOGICAL_PINS["a3"]
+            records["build_a3_j8"]["logical_index_sha256"] == LEGACY_XSTK2_LOGICAL_PINS["a3"]
+            and records["build_a3_j1"]["logical_index_sha256"] == LEGACY_XSTK2_LOGICAL_PINS["a3"]
         ),
         "m100_logical_pin_exact": (
-            records["build_100m_j16"]["logical_index_sha256"] == tpp.LOGICAL_PINS["100m"]
-            and records["build_100m_j1"]["logical_index_sha256"] == tpp.LOGICAL_PINS["100m"]
+            records["build_100m_j16"]["logical_index_sha256"] == LEGACY_XSTK2_LOGICAL_PINS["100m"]
+            and records["build_100m_j1"]["logical_index_sha256"] == LEGACY_XSTK2_LOGICAL_PINS["100m"]
         ),
         "a10_readonly_logical_pin_exact": (
-            records["query_a10_next_token"]["logical_index_sha256"] == tpp.LOGICAL_PINS["a10"]
-            and records["query_a10_query"]["logical_index_sha256"] == tpp.LOGICAL_PINS["a10"]
+            records["query_a10_next_token"]["logical_index_sha256"] == LEGACY_XSTK2_LOGICAL_PINS["a10"]
+            and records["query_a10_query"]["logical_index_sha256"] == LEGACY_XSTK2_LOGICAL_PINS["a10"]
         ),
         "a10_container_unchanged_by_queries": (
             records["query_a10_next_token"]["checks"]["container_unchanged"]

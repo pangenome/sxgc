@@ -1,5 +1,9 @@
 # Retired 1 TB cap profile (`xstk2-1tb-v1`)
 
+> **Historical naming note:** the `xstk2-*` profile/runner names are retained
+> historical identifiers; the current token format is XSTK3
+> (`docs/xstk3-token-virtual-end-format.md`).
+
 The versioned cap-profile selector (`xsa token-build --cap-profile NAME`) and
 the `xstk2-default-v1` / `xstk2-1tb-v1` numeric admission envelopes are
 **retired** by the operator-approved resource policy recorded in

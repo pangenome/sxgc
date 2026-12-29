@@ -885,23 +885,37 @@ mismatches; 46,425 positions/s unrestricted vs 47,161 restricted.
 
 ---
 
-# Token alphabet (XSTK2) — the same `xsa consult` command
+# Token alphabet (XSTK3 — current; old XSTK2 historical) — the same `xsa consult` command
+
+> **Format status:** the current token format is **XSTK3 v3**
+> (`XSTK3\0\0\0`; normative spec `docs/xstk3-token-virtual-end-format.md`).
+> XSTK3 stores no SEP/TERM symbols: the tape is content tokens plus one virtual
+> END, document boundaries live in the `docs` `DocumentTable` (no
+> `token_starts` member), virtual SEP `100278` is synthesized at query time at
+> document ends, and public TERM `100279` is **retired** (never stored, accepted,
+> or output). Old XSTK2 files are refused by name
+> (`TOKEN_INDEX_SUPERSEDED_XSTK2_REFUSED`) with no read/migration/fallback.
+> Row/reply layouts below are unchanged; XSTK3 exact answers validate candidate
+> interval rows against `DocumentTable` (NO-CROSS), so query cost is
+> candidate-interval-row proportional (see COUNT_PTR / LOCATE notes).
 
 `xsa consult --container FILE` self-dispatches on the container header: SXI2 is
-byte256 (the unchanged v3/v4 path above); global XSTK2 (`XSTK2\0\0\0`) is
-token100280 with SEP=100278 after every document and one global TERM=100279.
-There is no new subcommand and no alphabet/codec threshold: the index states its
-alphabet and policy.  Token answers come from the one global symbol FM engine
-(`Xstk2Index::query_interval`/`extend_interval`); a content-only token context
-cannot cross a document boundary because SEP lies between documents, TERM is
-never a branch, and SEP is included in the next-symbol histogram.  Tokenizer,
-raw corpus and docs map are **not** needed for token next-symbol histograms
-(they remain optional byte-span mapping sources, not used by token rows v5).
+byte256 (the unchanged v3/v4 path above); global XSTK3 (`XSTK3\0\0\0`) is
+token100280 with virtual END + `DocumentTable`, virtual SEP `100278` branch,
+and retired TERM `100279`.  There is no new subcommand and no alphabet/codec
+threshold: the index states its alphabet and policy.  Token answers come from
+the one global symbol FM engine (`Xstk3Index::query_interval`/`extend_interval`)
+with `DocumentTable` row validation; cross-document pseudo-occurrences in the
+content-only tape are excluded, TERM is never a branch, and virtual SEP is
+included in the next-symbol histogram when a valid occurrence ends at a
+document end.  Tokenizer, raw corpus and docs map are **not** needed for token
+next-symbol histograms (they remain optional byte-span mapping sources, not
+used by token rows v5).
 
 ## Token windows (batch mode, JSONL)
 
 ```
-xsa consult --container INDEX.xstk2 --windows WINDOWS.jsonl --output ROWS.bin
+xsa consult --container INDEX.xstk3 --windows WINDOWS.jsonl --output ROWS.bin
             [--left 1024] [-j N] [--chunk-rows N] [--rss-gb G]
             [--exclude-source] [--exclude-doc-source] [--doc-restrict]
             [--doc-restrict-cap N] [--boundary-cap N]
@@ -917,9 +931,9 @@ skipped; unknown fields ignored):
 
 | field | meaning |
 |---|---|
-| `doc` | required; opaque window document id carried in every row. When `doc < index.doc_count` it is also the index document id (`docid` tail) and resolves `base` to that document's `content_start`; otherwise the row tail `docid` is `u64::MAX` (ABSENT). |
+| `doc` | required; opaque window document id carried in every row. When `doc < index.doc_count` it is also the index document id (`docid` tail) and resolves `base` to the derived XSTK3 virtual start `virtual_start_global(doc) = start_d + doc` (batch compatibility with old content+SEP coordinates); otherwise the row tail `docid` is `u64::MAX` (ABSENT). |
 | `start` | optional local token coordinate of the first position (default 0); row `off = base + start + i`, tail `depth = start + i`. |
-| `base` | optional global symbol coordinate of the document content start. If `doc` is a valid index doc and `base` is given, it must equal `doc_row(doc).content_start` (mismatch refused `CONSULT_TOKEN_BASE_MISMATCH`); otherwise absent means 0. |
+| `base` | optional global token coordinate of the document start. If `doc` is a valid index doc and `base` is given, it must equal the derived `virtual_start_global(doc)` (mismatch refused `CONSULT_TOKEN_BASE_MISMATCH`); otherwise absent means 0. Stored XSTK3 positions are content ordinals; derived coordinates are not used for suffix order or validation. |
 | `left` | optional context budget in **content tokens**, 1..=1024 (default `--left`). |
 | `prefix` | optional preceding content token ids `0..=100277` (max 1,048,576; only the last `left` are retained as context). |
 | `tokens` | required position-token array, length 1..=1,048,576. Each element is a content id `0..=100277` or `SEP=100278` (document-end position sentinel); `TERM=100279` is refused. |
@@ -938,10 +952,12 @@ Optional exclusions mirror byte consult semantics independently:
   SEP) from the histogram if present; row flag bit 2.
 - `--doc-restrict` restricts the histogram to occurrences inside index document
   `doc`; row flag bit 3; refused unless `doc < doc_count`; exact enumeration with
-  `--doc-restrict-cap` (default 1024).
+  `--doc-restrict-cap` (default 1024), cap applied to candidate interval rows
+  before `DocumentTable` validation.
 - `--exclude-doc-source` removes every occurrence inside index document `doc`
   before the support test; row flag bit 5; exact enumeration with `--boundary-cap`
-  (default 8192). Both flags together yield an empty histogram.
+  (default 8192), cap applied to candidate interval rows before validation. Both
+  flags together yield an empty histogram.
 - `--cross-doc`, `--rows-v4`, `--resume`, `--bin/--binary`, `--corpus`, `--docs`
   and `--cache-gb` are refused by name for token mode in v1 (`--corpus/--docs`
   are byte-span mapping controls, not needed for token answers; `--rows-v4` is a
@@ -979,10 +995,10 @@ The token batch v1 output must be a new file and does not implement `--resume`.
 ## Token persistent online session + pointers (`--serve`, protocol `XTQC1`)
 
 ```
-xsa consult --container INDEX.xstk2 --serve
+xsa consult --container INDEX.xstk3 --serve
 ```
 
-Opens the XSTK2 index once, prints `CONSULT_TOKEN_READY ...` on stderr, and
+Opens the XSTK3 index once, prints `CONSULT_TOKEN_READY ...` on stderr, and
 speaks binary frames on stdin/stdout (diagnostics only on stderr):
 
 ```
@@ -995,15 +1011,22 @@ First request must be the 5-byte payload `XTQC1` (HELLO). HELLO reply payload
 ```
 "XTQC1" 5 | u32 alphabet=100280 | u32 vocab_size=100278 | u32 separator_id=100278
 | u32 terminator_id=100279 | u64 doc_count | u64 token_count | u64 symbol_count
-| u64 separator_count | u64 global_terminator_count | 32B logical_index_sha256
+| u64 separator_count=0 | u64 global_terminator_count=0 | 32B logical_index_sha256
 | u32 max_depth=1024 | u32 max_locate=65536 | 32B root_pointer
 ```
+
+XSTK3 has no stored SEP/TERM symbols, so both stored counts derive zero; the
+`terminator_id=100279` slot is the frozen retired-TERM public marker only (TERM
+is never an admissible symbol/branch).
 
 A **pointer** is 32 B, stateless, bound to this index:
 `"XTP1" 4 | u32 depth | u64 lo | u64 hi | u64 index_tag`
 where `index_tag` is the little-endian first 8 bytes of `logical_index_sha256`;
 root pointer is depth 0, `lo=0`, `hi=symbol_count`.  The pointer carries the
 exact global suffix interval; it is not a table id and uses no session memory.
+Pointer `depth` is semantically mandatory for every pointer operation
+(DocumentTable boundary validation and `end_is_doc_end` depend on it); a
+zero-depth pointer/context is always empty OFF_CORPUS, never global totals.
 Pointers from another index are refused `CONSULT_TOKEN_PROTOCOL_PTR_INDEX_MISMATCH`.
 
 Minimal generation-loop client (persistent process; send HELLO once, then
@@ -1035,10 +1058,11 @@ Request operations (first byte `op`):
 - `0x01 QUERY`: `op | u32 depth | depth x u32 content token` (depth 0..=1024;
   depth 0 returns empty OFF_CORPUS and root pointer); computes the exact
   next-symbol histogram for that context.
-- `0x02 EXTEND`: `op | 32B pointer | u32 token`; appends one content token to
-  the context in O(1) FM ranks (`C[t]+rank(t,lo..hi)`), returns the new pointer
-  and its next-symbol histogram. This is the generation-loop primitive: keep
-  the pointer, send the emitted token, get the next branch distribution.
+- `0x02 EXTEND`: `op | 32B pointer | u32 token`; maps content token `t` to
+  internal code `t+1`, increments depth, appends one content token to the
+  context in O(1) FM ranks (`C[t]+rank(t,lo..hi)`), returns the new pointer and
+  its validated next-symbol histogram. This is the generation-loop primitive:
+  keep the pointer, send the emitted token, get the next branch distribution.
 - `0x03 BRANCH`: `op | 32B pointer`; returns the histogram at the pointer
   (depth 0/empty interval -> empty OFF_CORPUS).
 - `0x04 LOCATE`: `op | 32B pointer | u32 limit` (limit <= 65536); returns up to
@@ -1066,19 +1090,24 @@ u8 0x84 | u8 0 | u16 0 | 32B pointer
         | u32 next_symbol | u32 flags }   # flags bit0 = end_is_doc_end
 ```
 
-Occurrences are emitted in increasing SA-row order; `next_symbol` is SEP iff
-bit0 is set and is never TERM.  Invalid frames, wrong pointer/tag, depth >
-1024, locate limit > 65536, SEP in a context, or TERM/out-of-alphabet tokens
-cause nonzero exit + named stderr diagnostic (no partial reply). EOF between
-frames closes normally.  This online mode is token XSTK2; byte SXI2 consult
-v3/v4 and its existing `xsa branches --serve` are unchanged.
+Occurrences are emitted in increasing SA-row order; `row` is an XSTK3 global
+rank (not comparable to old XSTK2 row numbers); semantic fields are unchanged
+and `next_symbol` is virtual SEP `100278` iff bit0 is set and is never TERM.
+Invalid frames, wrong pointer/tag, depth > 1024, locate limit > 65536, SEP in a
+context, or TERM/out-of-alphabet tokens cause nonzero exit + named stderr
+diagnostic (no partial reply). EOF between frames closes normally.  This online
+mode is token XSTK3; byte SXI2 consult v3/v4 and its existing
+`xsa branches --serve` are unchanged.
 
 
 ## Token exact summary rows and operations (v6 / XTQC1 `0x05`–`0x08`)
 
 Full-histogram v5 rows and XTQC1 full replies remain unchanged for audit/parity.
-For small online LM adapters, `xsa consult` also returns **exact fixed-size
-summaries** computed over the FULL histogram (all present symbols, including
+XSTK3 computes every summary/count/scoped answer from the exact validated
+histogram (virtual SEP `100278` is a normal branch; TERM `100279` never appears;
+candidate-interval cost/caps apply).  For small online LM adapters,
+`xsa consult` also returns **exact fixed-size summaries** computed over the
+FULL histogram (all present symbols, including
 SEP; TERM never appears; same accounting as full mode).  The server still
 computes the exact histogram internally; it does not serialize/parse every
 branch pair.  No sampling, no shortlist.
@@ -1196,17 +1225,19 @@ do not change `0x81`/`0x84` full-histogram replies.
 ### Online exact count and scoped summary operations
 
 - `0x09 COUNT_PTR`: `op | 32B ptr | u32 symbol` (37 B) -> reply `0x89`.
-  Returns the exact next-symbol count for one symbol at the pointer interval in
-  O(wavelet levels) rank calls (no full histogram materialization).  `symbol`
-  is a content token `0..=100277` or `SEP=100278`; `TERM=100279` and ids >
-  SEP are refused `CONSULT_TOKEN_COUNT_SYMBOL_REFUSED`.  A zero-depth pointer or
-  empty interval returns `(count=0, raw_support=0)` (consult empty-context
-  semantics, never the global corpus counts).  Reply `0x89` is 68 B:
+  Returns the exact next-symbol count for one symbol at the pointer interval
+  after XSTK3 `DocumentTable` boundary validation (candidate interval rows are
+  validated; cost is candidate-row proportional, not an O(levels) rank_symbol
+  one-shot).  `symbol` is a content token `0..=100277` or virtual `SEP=100278`;
+  retired `TERM=100279` and ids > SEP are refused
+  `CONSULT_TOKEN_COUNT_SYMBOL_REFUSED`.  A zero-depth pointer or empty interval
+  returns `(count=0, raw_support=0)` (consult empty-context semantics, never the
+  global corpus counts).  Reply `0x89` is 68 B:
   `0x89 | u8 version=1 | u16 0 | 32B ptr | u32 symbol | u32 0 |
    u64 count | u64 raw_support | u64 query_ns`.  `count == 0` means the symbol
-  is absent after the context; `raw_support` is the exact support at the
-  pointer (`hi-lo`, or 0 for empty context).  This supports exact observed
-  next-token surprise/NLL without parsing a branch list.
+  is absent after the context; `raw_support` is the exact validated support at
+  the pointer (0 for empty context).  This supports exact observed next-token
+  surprise/NLL without parsing a branch list.
 
 - `0x0A SUMMARY_PTR_SCOPED`: `op | 32B ptr | u64 doc_id | u32 own_symbol |
   u8 flags | u8 top_k | u16 reserved(0)` (49 B) -> reply `0x85`.
@@ -1216,9 +1247,10 @@ do not change `0x81`/`0x84` full-histogram replies.
   (remove every occurrence in index document `doc_id`); bits 3..7 refused
   `CONSULT_TOKEN_SCOPE_FLAGS_REFUSED`.  `doc_restrict`/`exclude_doc_source`
   require `doc_id < doc_count` (`CONSULT_TOKEN_DOC_SCOPE_REQUIRED`) and use
-  exact interval enumeration with the server's `--doc-restrict-cap` or
-  `--boundary-cap` (defaults 1024 / 8192); an interval past the applicable cap
-  is refused `CONSULT_TOKEN_DOC_SCOPE_REFUSED` (no silent approximation).
+  candidate-interval row validation bounded by the server's
+  `--doc-restrict-cap` or `--boundary-cap` (defaults 1024 / 8192; caps apply to
+  candidate rows before validation); a candidate interval past the applicable
+  cap is refused `CONSULT_TOKEN_DOC_SCOPE_REFUSED` (no silent approximation).
   Setting both doc flags yields an empty OFF_CORPUS histogram, as in batch.
   The reply is identical to `0x85` (`top_k` at most 64); all fields are computed
   after the requested exclusions over the exact histogram.  The existing

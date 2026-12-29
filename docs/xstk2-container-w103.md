@@ -1,5 +1,16 @@
 # W103 — XSTK2 v2 global token-space container lab prototype (writer/reader/query)
 
+> **SUPERSEDED (XSTK3 product switch):** `docs/xstk3-token-virtual-end-format.md`
+> is the current normative token-space format spec. XSTK3 v3 replaces stored
+> SEP/TERM tape symbols with a virtual END + `DocumentTable`, has no
+> `token_starts` member, synthesizes virtual SEP `100278` at query time, and
+> retires TERM `100279`; old `XSTK2` files/pins are refused/historical only.
+> This document is retained read-only as historical XSTK2 evidence; old XSTK2
+> logical/container pins are retired and not acceptance targets. Historical
+> receipts are byte-unchanged. Current product gate:
+> `gates/token_space_xstk3_product.py`.
+
+
 - **Lane:** W103 (lab/prototype only; **acceptance is NOT claimed**).
 - **Baseline:** SXGC main `3d428429` (`receipt: bind Emender W100 bounded acceptance
   and W101 XSTK2 global contract confirmation`). Isolated worktree, one writer;

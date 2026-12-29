@@ -104,7 +104,7 @@ through `pfp_parse`, the forward stream/context stages and range-native
 receipts, which is deferred. Stage the `N`-byte raw prefix explicitly for
 `xsa build`; the sidecar-free no-copy path for a full raw file plus a covering
 map is `xsa token-build ... --corpus RAW --docs-map DIR --limit-bytes N`
-(XSTK2 only).
+(XSTK3 token-build only).
 
 `-T DIR` (or `--scratch DIR`) selects an ordinary scratch directory (default: the directory holding `-o`, so the scratch and the product are one filesystem; `-v` journals its statvfs as `PFP_SCRATCH free= used= projected=`). `-j N` selects sort workers; the context and container workers also run during emission. Without `-j`, an ordinary raw build gives the prep stages their own bounded adaptive team (`groups = clamp(n / 6.25 MB, 1, 512)` capped at 32 and CPU affinity) while legacy adapters keep the historical 4-worker default; an explicit `-j` fixes one width for every stage. `-m SIZE` sets the sort-array budget (binary `K`, `M`, `G`, `T` suffixes), **not** a process RSS limit. It includes the raw mapping and sort arenas but not the other workers, index directories, trie or kernel page cache. `-m` is optional: the default is what the box can give at each stage's start - three quarters of `MemAvailable`, and of a cgroup `memory.max` when one exists - and an explicit size is an upper bound the stages respect. Use `-v` for diagnostics and phase times. Normally success is silent. Errors go to stderr and return nonzero. An existing output is not overwritten.
 

@@ -4,13 +4,15 @@
 Usage: token_prefix_limit.py PATH/TO/xsa
 
 Proves that `xsa token-build --input-mode builtin-tokenizer --corpus FULL_RAW
---docs-map COVERING_MAP --limit-bytes N` produces the same logical token index
-core (docs, token_starts, C table, wavelet, SA samples, token stream/doc/count
-digests) as staging an N-byte raw prefix with an exact prefix map, for both a
-tiny synthetic XPM1 pair and the accepted A3 XSEP map. It also checks prefix
-`direct_binding` fields, token-view prefix query/span parity, mutation/truncation
-refusals and the named limit/coverage/tier1-extent refusals. No accepted asset
-is modified; raw copies live only under the temporary test directory.
+--docs-map COVERING_MAP --limit-bytes N` produces the same XSTK3 logical token
+index core (docs DocumentTable, C table, wavelet, SA samples, token stream/doc/
+count digests; virtual-END tape with no stored SEP/TERM symbols and no
+token_starts member) as staging an N-byte raw prefix with an exact prefix map,
+for both a tiny synthetic XPM1 pair and the accepted A3 XSEP map. It also checks
+prefix `direct_binding` fields, token-view prefix query/span parity,
+mutation/truncation refusals and the named limit/coverage/tier1-extent
+refusals. No accepted asset is modified; raw copies live only under the
+temporary test directory.
 """
 from __future__ import annotations
 
@@ -85,21 +87,60 @@ def read_xsep_starts(path: Path) -> tuple[list[int], int]:
     return starts, corpus
 
 
-def parse_xstk2(path: Path) -> dict:
+def parse_xstk3(path: Path) -> dict:
     data = path.read_bytes()
-    assert data[:8] == b"XSTK2\x00\x00\x00", data[:8]
-    dir_off = struct.unpack_from("<Q", data, 32)[0]
-    mc = struct.unpack_from("<I", data, 40)[0]
+    assert len(data) >= 560 and data[:8] == b"XSTK3\x00\x00\x00", data[:8]
+    u32 = lambda o: struct.unpack_from("<I", data, o)[0]
+    u64 = lambda o: struct.unpack_from("<Q", data, o)[0]
+    assert u32(8) == 3 and u32(12) == 0
+    assert u32(16) == 560 and u32(20) == 72
+    dir_off = u64(32)
+    mc = u32(40)
+    assert u64(24) == len(data) and mc >= 5
+    dir_bytes = mc * 72
+    assert dir_off + dir_bytes + 72 == len(data)
+    foot = data[-72:]
+    assert foot[:8] == b"XSTK3\x00\x00\x00"
+    assert struct.unpack_from("<QQII", foot, 8) == (dir_off, dir_bytes, mc, 0)
     members = {}
     for i in range(mc):
         o = dir_off + i * 72
         mid, _codec, _flags, _res = struct.unpack_from("<IIII", data, o)
         off, nbytes, _count = struct.unpack_from("<QQQ", data, o + 16)
+        sha = data[o + 40:o + 72]
+        assert mid != 3, "XSTK3 has no token_starts member"
+        assert sha == hashlib.sha256(data[off:off + nbytes]).digest(), mid
         members[mid] = data[off:off + nbytes]
+    assert members[2][:8] == b"XSTD3\x00\x00\x00", members[2][:8]
+    assert members[32][:8] == b"XGTC3\x00\x00\x00", members[32][:8]
+    assert members[33][:8] == b"XGWV3\x00\x00\x00", members[33][:8]
+    assert members[34][:8] == b"XGSA3\x00\x00\x00", members[34][:8]
     header = {
-        "doc_count": struct.unpack_from("<Q", data, 100)[0],
-        "token_count": struct.unpack_from("<Q", data, 108)[0],
-        "symbol_count": struct.unpack_from("<Q", data, 116)[0],
+        "format_version": u32(8),
+        "public_token_space": u32(44),
+        "vocab_size": u32(48),
+        "content_min": u32(52),
+        "content_max": u32(56),
+        "public_sep_id": u32(60),
+        "internal_end_code": u32(64),
+        "internal_symbol_bias": u32(68),
+        "internal_sigma": u32(72),
+        "internal_content_max": u32(76),
+        "wavelet_levels": u32(80),
+        "rank_block_bits": u32(84),
+        "sa_stride": u32(88),
+        "policy_id": u32(92),
+        "orientation_id": u32(96),
+        "hash_id": u32(100),
+        "input_mode_id": u32(104),
+        "global_suffix_codec_id": u32(108),
+        "boundary_policy_id": u32(112),
+        "doc_count": u64(116),
+        "token_count": u64(124),
+        "symbol_count": u64(132),
+        "virtual_end_count": u64(140),
+        "execution_range_count": u64(148),
+        "word_bits": u32(556),
     }
     for i, name in enumerate([
         "tier1_manifest_sha256", "tokenizer_sha256", "container_sha256",
@@ -107,16 +148,30 @@ def parse_xstk2(path: Path) -> dict:
         "token_id_stream_sha256", "docs_sha256", "token_counts_sha256",
         "logical_index_sha256",
     ]):
-        header[name] = data[148 + 32 * i:148 + 32 * (i + 1)].hex()
-    return {"members": members, "manifest": json.loads(members[1]),
-            "header": header}
+        header[name] = data[156 + 32 * i:156 + 32 * (i + 1)].hex()
+    manifest = json.loads(members[1])
+    assert manifest["logical_index_sha256"] == header["logical_index_sha256"]
+    assert manifest["stored_separators"] == 0 and manifest["stored_terminators"] == 0
+    assert header["virtual_end_count"] == 1
+    assert header["symbol_count"] == header["token_count"] + 1
+    assert header["internal_end_code"] == 0 and header["internal_symbol_bias"] == 1
+    assert header["internal_sigma"] == 100279 and header["internal_content_max"] == 100278
+    assert header["orientation_id"] == 3 and header["boundary_policy_id"] == 1
+    c = members[32]
+    c_sigma, c_n = struct.unpack_from("<IQ", c, 12)
+    assert (c_sigma, c_n) == (100279, header["symbol_count"])
+    assert len(c) == 24 + 8 * (c_sigma + 1)
+    c_vals = struct.unpack_from("<%dQ" % (c_sigma + 1), c, 24)
+    assert c_vals[0] == 0 and c_vals[1] - c_vals[0] == 1
+    assert c_vals[c_sigma] == header["symbol_count"]
+    return {"members": members, "manifest": manifest, "header": header}
 
 
 def assert_core_equal(cover: dict, exact: dict) -> None:
-    for mid in (2, 3, 32, 33, 34):
+    for mid in (2, 32, 33, 34):
         assert cover["members"][mid] == exact["members"][mid], f"member {mid} differs"
-    for key in ("doc_count", "token_count", "symbol_count", "raw_sha256",
-                "token_id_stream_sha256", "docs_sha256",
+    for key in ("doc_count", "token_count", "symbol_count", "virtual_end_count",
+                "raw_sha256", "token_id_stream_sha256", "docs_sha256",
                 "token_counts_sha256", "tokenizer_sha256"):
         assert cover["header"][key] == exact["header"][key], key
     span = cover["members"][5]
@@ -187,16 +242,16 @@ def synthetic_xpm1_case(td: Path) -> None:
     r = run(["token-build", "--input-mode", "builtin-tokenizer",
              "--tokenizer", TOKENIZER, "--tokenizer-config", TOKENIZER_CONFIG,
              "--corpus", indir / "raw", "--docs-map", fullmap,
-             "--limit-bytes", n, "-o", out / "cover.xstk2",
+             "--limit-bytes", n, "-o", out / "cover.xstk3",
              "-T", out / "sc_cover", "-j", "1"])
     assert r.returncode == 0, r.stderr[-3000:]
     r = run(["token-build", "--input-mode", "builtin-tokenizer",
              "--tokenizer", TOKENIZER, "--tokenizer-config", TOKENIZER_CONFIG,
              "--corpus", indir / "rawprefix", "--docs-map", xmap,
-             "-o", out / "exact.xstk2", "-T", out / "sc_exact", "-j", "1"])
+             "-o", out / "exact.xstk3", "-T", out / "sc_exact", "-j", "1"])
     assert r.returncode == 0, r.stderr[-3000:]
-    cover = parse_xstk2(out / "cover.xstk2")
-    exact = parse_xstk2(out / "exact.xstk2")
+    cover = parse_xstk3(out / "cover.xstk3")
+    exact = parse_xstk3(out / "exact.xstk3")
     assert_core_equal(cover, exact)
     assert cover["header"]["doc_count"] == 3
     assert cover["header"]["raw_sha256"] == sha_bytes(raw[:n])
@@ -235,10 +290,10 @@ def synthetic_xpm1_case(td: Path) -> None:
         r = run(["token-build", "--input-mode", "builtin-tokenizer",
                  "--tokenizer", TOKENIZER, "--tokenizer-config", TOKENIZER_CONFIG,
                  "--corpus", indir / "raw", "--docs-map", mdir,
-                 "--limit-bytes", bad, "-o", out / f"bad_{bad}.xstk2",
+                 "--limit-bytes", bad, "-o", out / f"bad_{bad}.xstk3",
                  "-T", out / f"sc_bad_{bad}", "-j", "1"])
         assert r.returncode != 0 and code in r.stderr, (bad, r.stderr[-2000:])
-        assert not (out / f"bad_{bad}.xstk2").exists()
+        assert not (out / f"bad_{bad}.xstk3").exists()
 
 
 def a3_prefix_case(td: Path, a3m: dict) -> None:
@@ -258,7 +313,7 @@ def a3_prefix_case(td: Path, a3m: dict) -> None:
     r = run(["token-build", "--input-mode", "builtin-tokenizer",
              "--tokenizer", TOKENIZER, "--tokenizer-config", TOKENIZER_CONFIG,
              "--corpus", full, "--docs-map", a3_map_dir,
-             "--limit-bytes", n, "-o", out / "cover.xstk2",
+             "--limit-bytes", n, "-o", out / "cover.xstk3",
              "-T", out / "sc_cover", "-j", "1"])
     assert r.returncode == 0, r.stderr[-3000:]
     xmap = indir / "xmap"
@@ -268,10 +323,10 @@ def a3_prefix_case(td: Path, a3m: dict) -> None:
     r = run(["token-build", "--input-mode", "builtin-tokenizer",
              "--tokenizer", TOKENIZER, "--tokenizer-config", TOKENIZER_CONFIG,
              "--corpus", indir / "rawprefix", "--docs-map", xmap,
-             "-o", out / "exact.xstk2", "-T", out / "sc_exact", "-j", "1"])
+             "-o", out / "exact.xstk3", "-T", out / "sc_exact", "-j", "1"])
     assert r.returncode == 0, r.stderr[-3000:]
-    cover = parse_xstk2(out / "cover.xstk2")
-    exact = parse_xstk2(out / "exact.xstk2")
+    cover = parse_xstk3(out / "cover.xstk3")
+    exact = parse_xstk3(out / "exact.xstk3")
     assert_core_equal(cover, exact)
     dbc = cover["manifest"]["direct_binding"]
     assert dbc["raw_corpus"]["bytes"] == n
@@ -285,12 +340,12 @@ def a3_prefix_case(td: Path, a3m: dict) -> None:
 
     patterns = out / "patterns.ids"
     patterns.write_text("1\n3\n2 2672 1413\n")
-    cov_q = query_records(out / "cover.xstk2", patterns, "query")
-    exact_q = query_records(out / "exact.xstk2", patterns, "query")
+    cov_q = query_records(out / "cover.xstk3", patterns, "query")
+    exact_q = query_records(out / "exact.xstk3", patterns, "query")
     assert strip_timing(cov_q) == strip_timing(exact_q)
     assert any(rec["raw_support"] > 0 for rec in cov_q)
-    cov_n = query_records(out / "cover.xstk2", patterns, "next-token")
-    exact_n = query_records(out / "exact.xstk2", patterns, "next-token")
+    cov_n = query_records(out / "cover.xstk3", patterns, "next-token")
+    exact_n = query_records(out / "exact.xstk3", patterns, "next-token")
     assert strip_timing(cov_n) == strip_timing(exact_n)
 
     # Prefix-index query validation: beyond-N mutation is outside the bound
@@ -298,15 +353,15 @@ def a3_prefix_case(td: Path, a3m: dict) -> None:
     beyond = bytearray(full.read_bytes())
     beyond[n + 17] ^= 1
     full.write_bytes(beyond)
-    assert strip_timing(query_records(out / "cover.xstk2", patterns, "query")) == strip_timing(cov_q)
+    assert strip_timing(query_records(out / "cover.xstk3", patterns, "query")) == strip_timing(cov_q)
     inside = bytearray(full.read_bytes())
     inside[10] ^= 1
     full.write_bytes(inside)
-    r = run(["token-view", "--token-index", out / "cover.xstk2",
+    r = run(["token-view", "--token-index", out / "cover.xstk3",
              "--patterns", patterns, "--op", "query"])
     assert r.returncode != 0 and "TOKEN_INDEX_IDENTITY_MISMATCH" in r.stderr, r.stderr[-2000:]
     full.write_bytes(raw_all[:n - 10])
-    r = run(["token-view", "--token-index", out / "cover.xstk2",
+    r = run(["token-view", "--token-index", out / "cover.xstk3",
              "--patterns", patterns, "--op", "query"])
     assert r.returncode != 0 and "TOKEN_INDEX_IDENTITY_MISMATCH" in r.stderr, r.stderr[-2000:]
 
@@ -315,9 +370,9 @@ def a3_prefix_case(td: Path, a3m: dict) -> None:
              "--tokenizer", TOKENIZER, "--tokenizer-config", TOKENIZER_CONFIG,
              "--corpus", a3_raw, "--docs-map", a3_map_dir,
              "--limit-bytes", 1000, "--validate-against-tier1", A3_MANIFEST,
-             "-o", out / "tier1.xstk2", "-T", out / "sc_tier1", "-j", "1"])
+             "-o", out / "tier1.xstk3", "-T", out / "sc_tier1", "-j", "1"])
     assert r.returncode != 0 and "TOKEN_INDEX_LIMIT_BYTES_REFUSED" in r.stderr, r.stderr[-2000:]
-    assert not (out / "tier1.xstk2").exists()
+    assert not (out / "tier1.xstk3").exists()
 
 
 def main() -> int:

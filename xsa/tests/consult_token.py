@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Token consult batch + online XTQC1 parity test on the A3 XSTK2 fixture.
-Usage: consult_token.py [XSA] [A3_XSTK2]
+"""Token consult batch + online XTQC1 parity test on a fresh A3 XSTK3 fixture.
+Usage: consult_token.py [XSA] [A3_XSTK3]
+
+XSTK3 stores no SEP/TERM symbols: virtual SEP 100278 is synthesized from the
+DocumentTable and TERM 100279 is retired (the XTQC1 HELLO terminator slot is a
+frozen marker only; stored separator/terminator counts derive zero). Semantic
+parity is against the same A3 content/document table.
 """
 import json,os,struct,subprocess,sys
 XSA=sys.argv[1] if len(sys.argv)>1 else '/home/erikg/sxgc/xsa/target/release/xsa'
-IDX=sys.argv[2] if len(sys.argv)>2 else '/mnt/nvme2n1/erikg/xstk2-100gb-gate/a3work_finish/build_k0/a3.xstk2'
+IDX=sys.argv[2] if len(sys.argv)>2 else '/mnt/nvme2n1/erikg/w11-main-validate/a3/a3.xstk3'
 DIR=os.environ.get('CONSULT_TOKEN_TEST_DIR','/mnt/nvme2n1/erikg/w131-consult-test')
 os.makedirs(DIR,exist_ok=True)
 SEP=100278; TERM=100279
@@ -57,7 +62,7 @@ def send(b): p.stdin.write(struct.pack('<I',len(b))+b); p.stdin.flush()
 def recv():
     h=p.stdout.read(4); assert len(h)==4; n=struct.unpack('<I',h)[0]; b=p.stdout.read(n); assert len(b)==n; return b
 send(b'XTQC1'); hello=recv(); assert hello[:5]==b'XTQC1'
-alphabet,vocab,sep,term,docs,tokens,symbols,nsep,nterm=struct.unpack_from('<IIIIQQQQQ',hello,5); assert (alphabet,vocab,sep,term)==(100280,100278,100278,100279)
+alphabet,vocab,sep,term,docs,tokens,symbols,nsep,nterm=struct.unpack_from('<IIIIQQQQQ',hello,5); assert (alphabet,vocab,sep,term)==(100280,100278,100278,100279); assert (nsep,nterm)==(0,0)
 maxd,maxl=struct.unpack_from('<II',hello,61+32); root=hello[61+40:61+72]
 def q(ctx):
     send(bytes([1])+struct.pack('<I',len(ctx))+b''.join(struct.pack('<I',x) for x in ctx)); r=recv(); assert r[0]==0x81

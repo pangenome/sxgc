@@ -1,15 +1,20 @@
-# `xsa consult` token XSTK2 interface contract — W132 implementation
+# `xsa consult` token XSTK3 interface contract
 
 **One command, no new subcommand:** `xsa consult --container FILE` self-dispatches on the
-container header. SXI2 is the unchanged byte256 v3/v4 path; global XSTK2 (`XSTK2\0\0\0`)
-is token100280, with SEP=100278 after every document and one global TERM=100279; the
-alphabet/SEP/TERM policy comes from the index (no alphabet threshold/codec chooser).
-Byte SXI2 consult v3/v4 byte outputs and the byte `branches --serve` path are untouched.
+container header. SXI2 is the unchanged byte256 v3/v4 path; global XSTK3
+(`XSTK3\0\0\0`) is token100280 with a virtual END tape + `DocumentTable`
+(no stored SEP/TERM symbols; TERM `100279` is retired, virtual SEP `100278`
+is synthesized at query time from document ends). The alphabet/boundary policy
+comes from the index (no alphabet threshold/codec chooser). Byte SXI2 consult
+v3/v4 byte outputs and the byte `branches --serve` path are untouched.
+Normative format: `docs/xstk3-token-virtual-end-format.md`; old XSTK2 is
+refused by name (`TOKEN_INDEX_SUPERSEDED_XSTK2_REFUSED`).
 
-**Pinned binary:** `/home/erikg/sxgc/xsa/target/release/xsa`
-SHA-256 `1c4d2772d9bc276909f2cc9608a4e3612188f0ccda1bfee17332886e2dc7dd63`.
-**Canonical full contract:** `CONSULT.md` §"Token alphabet (XSTK2)" and §"Token exact summary
-rows and operations" (SHA-256 `852566065c0871eb8d1cb15f88e50d360841e3b3b72a970ddb45cbd58d546391`). This file is the compact implementation note.
+**Validated binary (XSTK3 product switch):** `/home/erikg/sxgc/xsa/target/release/xsa`
+SHA-256 `e150e8521fe98d8bf08cb32f43a3ce1ebe8058d6954e4a19151db9030cacd93e`
+(`gates/token_space_xstk3_product.py` records the exact binary sha on each run).
+**Canonical full contract:** `CONSULT.md` §"Token alphabet (XSTK3 — current; old XSTK2 historical)"
+and §"Token exact summary rows and operations". This file is the compact implementation note.
 
 ## 1. Batch token windows (JSONL, `--windows FILE --output FILE`)
 
@@ -21,9 +26,12 @@ rows and operations" (SHA-256 `852566065c0871eb8d1cb15f88e50d360841e3b3b72a970dd
   a SEP position predicts the document-end branch then resets context. Empty context ->
   empty histogram (never global corpus totals). No cross-document occurrences; SEP is in
   the histogram, TERM never is; `width=sum(counts)`, `eof=sep_count=count(SEP)`.
-- If `doc < index.doc_count`, `docid=doc` and `base` defaults to that document's
-  `content_start` (an explicit mismatch is refused); otherwise `docid=u64::MAX` and
-  `base` defaults to 0. `off=base+start+i`; tail `depth=start+i`.
+- If `doc < index.doc_count`, `docid=doc` and `base` defaults to the derived
+  XSTK3 virtual start `virtual_start_global(doc) = start_d + doc` (the old
+  XSTK2 content+SEP coordinate, preserved for batch compatibility; an explicit
+  mismatch is refused); otherwise `docid=u64::MAX` and `base` defaults to 0.
+  `off=base+start+i`; tail `depth=start+i`. Stored tape ordinals are content
+  ordinals; virtual SEP branches never occupy stored positions.
 - Optional exact exclusions: `--exclude-source` (bit2), `--doc-restrict` (bit3; cap
   `--doc-restrict-cap` default 1024), `--exclude-doc-source` (bit5; cap `--boundary-cap`
   default 8192). Both doc flags -> empty; require valid index doc id. `--cross-doc`,
@@ -52,7 +60,7 @@ rows and operations" (SHA-256 `852566065c0871eb8d1cb15f88e50d360841e3b3b72a970dd
 
 ## 2. Persistent online session (`--serve`, protocol `XTQC1`)
 
-`xsa consult --container INDEX.xstk2 --serve` opens the index once, writes
+`xsa consult --container INDEX.xstk3 --serve` opens the index once, writes
 `CONSULT_TOKEN_READY ... online=1 protocol=XTQC1` on stderr, and exchanges frames
 `u32 LE payload_len | payload` on stdin/stdout (payload <= 16 MiB; one flushed reply per
 request; diagnostics stderr only). EOF between frames closes normally.
@@ -66,7 +74,9 @@ HELLO request payload = literal `XTQC1`. HELLO reply (133 B):
 Pointer = 32 B `XTP1 | u32 depth | u64 lo | u64 hi | u64 index_tag`; `index_tag` = LE first
 8 bytes of logical_index_sha256; root is depth0, lo0, hi=symbol_count. Stateless (no server
 pointer table); pointers from another index are refused
-`CONSULT_TOKEN_PROTOCOL_PTR_INDEX_MISMATCH`. A zero-depth pointer/context is empty
+`CONSULT_TOKEN_PROTOCOL_PTR_INDEX_MISMATCH`. Pointer `depth` is semantically
+mandatory for every pointer operation (DocumentTable boundary validation and
+`end_is_doc_end` depend on it). A zero-depth pointer/context is empty
 (OFF_CORPUS), never global corpus totals.
 
 ### Existing full-histogram operations (unchanged)
@@ -75,9 +85,12 @@ pointer table); pointers from another index are refused
   symbol-asc including SEP never TERM).
 - `0x02 EXTEND`: `op | 32B ptr | u32 content token`; appends one token in O(1) FM ranks;
   reply `0x81` with new pointer + histogram.
-- `0x03 BRANCH`: `op | 32B ptr`; reply `0x81`.
+- `0x03 BRANCH`: `op | 32B ptr`; reply `0x81` (exact validated histogram).
 - `0x04 LOCATE`: `op | 32B ptr | u32 limit<=65536`; reply `0x84` (76 B + 40 B/occurrence:
   row, doc_id, token_global_index, token_index_local, next_symbol, flags bit0=end_is_doc_end).
+  `row` is an XSTK3 global rank (not comparable to old XSTK2 row numbers);
+  semantic occurrence fields are unchanged (`next_symbol` is virtual SEP iff
+  `end_is_doc_end`; TERM never emitted).
 
 ### Exact summary operations (`0x05`–`0x08`)
 Summary core (104 B, little-endian):
@@ -115,23 +128,26 @@ partial reply. Existing `0x81`/`0x84` replies are unchanged.
 ### Exact count and scoped summary (`0x09`, `0x0A`)
 - `0x09 COUNT_PTR`: `op | 32B ptr | u32 symbol` (37 B) -> reply `0x89` (68 B):
   `0x89 | u8 version=1 | u16 0 | 32B ptr | u32 symbol | u32 0 | u64 count |
-   u64 raw_support | u64 query_ns`. Exact next-symbol count at the pointer in one wavelet
-  rank-symbol query (two rank_symbol calls, O(levels), no histogram materialization).
-  `symbol` content or SEP; TERM/out-of-vocab refused `CONSULT_TOKEN_COUNT_SYMBOL_REFUSED`.
-  Empty/zero-depth pointer returns `(0,0)`. This is the O(1) observed-next-token surprise
-  primitive.
+   u64 raw_support | u64 query_ns`. Exact next-symbol count at the pointer after
+  XSTK3 DocumentTable boundary validation (candidate interval rows are
+  validated; empty/zero-depth pointer returns `(0,0)`). `symbol` content or
+  virtual SEP `100278`; retired TERM `100279`/out-of-vocab refused
+  `CONSULT_TOKEN_COUNT_SYMBOL_REFUSED`. Cost is candidate-interval-row
+  proportional, not an O(levels) rank_symbol one-shot; no sampling.
 - `0x0A SUMMARY_PTR_SCOPED`: `op | 32B ptr | u64 doc_id | u32 own_symbol | u8 flags |
   u8 top_k | u16 reserved(0)` (49 B) -> reply `0x85`. `flags`: bit0 exclude_source (remove
   one occurrence of own_symbol content/SEP), bit1 doc_restrict (histogram restricted to
   index doc doc_id), bit2 exclude_doc_source (remove all occurrences in doc_id); other bits
   refused `CONSULT_TOKEN_SCOPE_FLAGS_REFUSED`. Doc flags require `doc_id<doc_count`
-  (`CONSULT_TOKEN_DOC_SCOPE_REQUIRED`), use exact interval enumeration bounded by server
-  `--doc-restrict-cap`/`--boundary-cap` (defaults 1024/8192), refusing past cap
+  (`CONSULT_TOKEN_DOC_SCOPE_REQUIRED`), use exact candidate-interval row validation
+  bounded by server `--doc-restrict-cap`/`--boundary-cap` (defaults 1024/8192,
+  applied to candidate rows before validation), refusing past cap
   `CONSULT_TOKEN_DOC_SCOPE_REFUSED`; both doc flags -> empty OFF_CORPUS. Reply is `0x85`.
 
 ## 3. Refusals / limits / non-claims
 Depth/context cap 1024, frame cap 16 MiB, locate limit 65536, top_k 64; content tokens only
-in contexts; SEP allowed as observed/own symbol in COUNT/scoped-own; TERM never a branch.
+in contexts; virtual SEP `100278` is allowed as observed/own symbol in COUNT/scoped-own and
+appears in histograms/summaries/batch EOF; retired TERM `100279` is never accepted or emitted.
 No tokenizer/raw/docs-map is required for token next-symbol queries (they remain optional
 byte-span mapping sources; byte-span READ/excerpt is not in this token consult v1; Emender
 owns token-map excerpt handling). No Tier1/Tier2/raw/map/index asset was mutated; no

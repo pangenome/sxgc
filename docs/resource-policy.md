@@ -1,5 +1,10 @@
 # Operator-approved resource policy (no fixed caps; physical fit + cgroup control)
 
+> **Historical naming note (XSTK3 product switch):** `xstk2_*` runner/profile
+> identifiers below are retained historical names; the current token format
+> is XSTK3 (`docs/xstk3-token-virtual-end-format.md`).
+
+
 **Status:** operator-directed policy per
 `gates/receipts/architecture-b/token-space-index/operator_resource_policy_direction_1tb.json`
 (recorded 2026-12-27). **No 1 TB build, verify, query, or asset mutation was

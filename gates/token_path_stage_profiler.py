@@ -9,7 +9,9 @@ extents), page faults, rchar/wchar and read_bytes/write_bytes.
 
 It makes no product-source changes, does not touch the live 100GB gate root or
 its scratch, and only allows scratch/output under `/mnt/nvme2n1/erikg/w131-p5-*`
-or `/mnt/nvme1n1/erikg/w131-p5-*` (never `/tmp`).
+or `/mnt/nvme1n1/erikg/w131-p5-*` (never `/tmp`).  The current token format is
+XSTK3 (virtual-END tape + DocumentTable, no stored SEP/TERM); the old XSTK2
+pins/paths remain historical only.
 
 Reuse: the process-tree accounting and `/usr/bin/time -v` parsing patterns come
 from `gates/w119_build_run.py` (W119/W125 accepted build monitor).
@@ -38,13 +40,11 @@ M100_RAW = Path("/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/in
 M100_MAP = Path("/mnt/nvme2n1/erikg/TAPEREADER/sandbox/real-v10-map100-S4bZm0/inputs/map")
 A10_RAW = Path("/mnt/nvme2n1/erikg/pf-10gb.txt")
 A10_MAP = Path("/mnt/nvme2n1/erikg/emend/real/qa/pilemap10")
-# Pre-existing, accepted, read-only W126 A10 container (no build in this lane).
-A10_CONTAINER = Path("/mnt/nvme2n1/erikg/w126/a10/out/a10.xstk2")
-
+# XSTK3 regenerated A3/100MB logical pins (old XSTK2 pins are retired as
+# format pins; an A10/10GB XSTK3 pin requires a separately authorized build).
 LOGICAL_PINS = {
-    "a3": "69fb6de615392056ea94d5f33b48fe7191ac21cc1d54043bb308314af02717ca",
-    "100m": "39bf09c44e7afc48490d20867e21dc6fa5eebaf6068aa83f4e418f0641a9dc5f",
-    "a10": "9b8e8748d4764f9f4da2812edb9fdc04a6d502fa7aa5082044068f732caef41f",
+    "a3": "48ae06cbe8a5886e28e50bc0876d741012e691c593c0ed499cfc977890e3399b",
+    "100m": "06529f021f3ae45954a2172c463c51d1a8119a9b52fa0c66ae3d9170021c82e6",
 }
 
 GATE_ROOT_PREFIX = "/mnt/nvme2n1/erikg/xstk2-100gb-gate"
@@ -320,7 +320,8 @@ def parse_query_stderr(text: str) -> dict:
                     "pattern_id", "global_index_queries", "global_interval_rows",
                     "distinct_symbols", "wavelet_rank_steps", "sa_samples_used",
                     "token_lf_steps", "max_token_lf_steps", "rows_located",
-                    "support", "sidecar_rank_calls", "sidecar_token_reads",
+                    "document_table_touches", "support", "sidecar_rank_calls",
+                    "sidecar_token_reads",
                     "query_us_cold", "query_us_warm",
                 ),
                 float_keys=(),
