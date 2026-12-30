@@ -1,0 +1,242 @@
+{
+ "comparisons": {
+  "100g": {
+   "old_w131_wall_s": 15743.366,
+   "old_w9_cgroup_peak": 450293854208,
+   "old_w9_cpu_s": 438587,
+   "old_w9_scratch_alloc_peak": 443865329664,
+   "old_w9_wall_s": 45679.416,
+   "xstk3_cgroup_peak": 416443060224,
+   "xstk3_cpu_s": 344665.68,
+   "xstk3_scratch_alloc_peak": 395950800896,
+   "xstk3_wall_s": 37975.042
+  },
+  "10g": {
+   "old_cpu_s": 30844.45,
+   "old_w8_wall_s": 3498.575,
+   "xstk3_cpu_s": 23570.34,
+   "xstk3_wall_s": 3310.184
+  },
+  "1g": {
+   "note": "host load 110-276 during xstk3 run; not clean timing",
+   "old_w8_wall_s": 377.276,
+   "xstk3_wall_s": 483.096
+  }
+ },
+ "scales": {
+  "100g": {
+   "avg_cores": 9.08,
+   "cgroup_events": [
+    "low 0",
+    "high 0",
+    "max 0",
+    "oom 0",
+    "oom_kill 0",
+    "oom_group_kill 0"
+   ],
+   "cgroup_peak_bytes": 416443060224,
+   "checks": {
+    "boundary_policy_1": true,
+    "content_identity_matches_old_xstk2": true,
+    "docs_exact_old": true,
+    "file_bytes_match": true,
+    "format_version_3": true,
+    "header_560": true,
+    "internal_end_code_0": true,
+    "internal_sigma_100279": true,
+    "internal_symbol_bias_1": true,
+    "magic_xstk3": true,
+    "orientation_id_3": true,
+    "symbols_is_tokens_plus_1": true,
+    "tokens_exact_old": true,
+    "virtual_end_count_1": true,
+    "word_bits_17": true
+   },
+   "cpu_pct": 907.0,
+   "loadavg_end": [
+    45.34,
+    47.21,
+    49.3
+   ],
+   "loadavg_start": [
+    45.42,
+    84.76,
+    121.36
+   ],
+   "logical_index_sha256": "8d2860f4ab67321ee1f8d2e75888102a5539e323eca02dbc790d48c5edc4918c",
+   "max_rss_kb": 130457348,
+   "monitor_scratch_peak_bytes": 1555353267402,
+   "ok": true,
+   "out_bytes": 61879750720,
+   "out_path": "/mnt/nvme2n1/erikg/xstk3-rebuild/100g/out/100g.xstk3",
+   "out_sha256": "a3a7bd7924f36507e44ff1c1068e666979edf9f237445493d9f86173c3cf970c",
+   "query_rc": 0,
+   "scratch_alloc_peak_bytes": 395950800896,
+   "scratch_logical_peak_bytes": 1553382779872,
+   "stats": {
+    "docs": "16119767",
+    "expansion_ms": "31142668.06",
+    "expansion_total_ms": "32690310.81",
+    "index_validation_ms": "106144.70",
+    "pack_ms": "144738.06",
+    "pfp_levels": "7",
+    "s4_decode_ms": "365910.00",
+    "s4_wavelet_ms": "403101.07",
+    "stored_separators": "0",
+    "stored_terminators": "0",
+    "symbol_count": "24495312920",
+    "tokenize_ms": "4184557.16",
+    "tokens": "24495312919",
+    "virtual_end_count": "1"
+   },
+   "status": "completed",
+   "sys_s": 55967.74,
+   "tree_rss_peak_kb": 136013092,
+   "user_s": 288697.94,
+   "wall_s": 37975.042
+  },
+  "10g": {
+   "avg_cores": 7.12,
+   "cgroup_events": [
+    "low 0",
+    "high 0",
+    "max 0",
+    "oom 0",
+    "oom_kill 0",
+    "oom_group_kill 0"
+   ],
+   "cgroup_peak_bytes": 877699452928,
+   "checks": {
+    "boundary_policy_1": true,
+    "content_identity_matches_old_xstk2": true,
+    "docs_exact_old": true,
+    "file_bytes_match": true,
+    "format_version_3": true,
+    "header_560": true,
+    "internal_end_code_0": true,
+    "internal_sigma_100279": true,
+    "internal_symbol_bias_1": true,
+    "magic_xstk3": true,
+    "orientation_id_3": true,
+    "symbols_is_tokens_plus_1": true,
+    "tokens_exact_old": true,
+    "virtual_end_count_1": true,
+    "word_bits_17": true
+   },
+   "cpu_pct": 712.0,
+   "loadavg_end": [
+    47.84,
+    94.62,
+    126.96
+   ],
+   "loadavg_start": [
+    110.09,
+    182.7,
+    139.78
+   ],
+   "logical_index_sha256": "2238fa53ad6296dc20c76985a9a5116ced7c92dc89c1d28c5dc1a2f65a43bd21",
+   "max_rss_kb": 12986356,
+   "monitor_scratch_peak_bytes": 72271381511,
+   "ok": true,
+   "out_bytes": 6200800816,
+   "out_path": "/mnt/nvme2n1/erikg/xstk3-rebuild/10g/out/10g.xstk3",
+   "out_sha256": "d8cfc5ba147c2e9e6a640bad357e49c3f0e1b7d8247885282623fe4ab525f4d8",
+   "query_rc": 0,
+   "scratch_alloc_peak_bytes": 39969370112,
+   "scratch_logical_peak_bytes": 69799825392,
+   "stats": {
+    "docs": "1606585",
+    "expansion_ms": "2622747.67",
+    "expansion_total_ms": "2743346.37",
+    "index_validation_ms": "11138.21",
+    "pack_ms": "16742.87",
+    "pfp_levels": "7",
+    "s4_decode_ms": "36998.82",
+    "s4_wavelet_ms": "41935.46",
+    "stored_separators": "0",
+    "stored_terminators": "0",
+    "symbol_count": "2454373234",
+    "tokenize_ms": "398215.74",
+    "tokens": "2454373233",
+    "virtual_end_count": "1"
+   },
+   "status": "completed",
+   "sys_s": 2680.56,
+   "tree_rss_peak_kb": 15301248,
+   "user_s": 20889.78,
+   "wall_s": 3310.184
+  },
+  "1g": {
+   "avg_cores": 6.76,
+   "cgroup_events": [
+    "low 0",
+    "high 0",
+    "max 0",
+    "oom 0",
+    "oom_kill 0",
+    "oom_group_kill 0"
+   ],
+   "cgroup_peak_bytes": 877699452928,
+   "checks": {
+    "boundary_policy_1": true,
+    "content_identity_matches_old_xstk2": true,
+    "docs_exact_old": true,
+    "file_bytes_match": true,
+    "format_version_3": true,
+    "header_560": true,
+    "internal_end_code_0": true,
+    "internal_sigma_100279": true,
+    "internal_symbol_bias_1": true,
+    "magic_xstk3": true,
+    "orientation_id_3": true,
+    "symbols_is_tokens_plus_1": true,
+    "tokens_exact_old": true,
+    "virtual_end_count_1": true,
+    "word_bits_17": true
+   },
+   "cpu_pct": 676.0,
+   "loadavg_end": [
+    142.33,
+    197.6,
+    142.45
+   ],
+   "loadavg_start": [
+    275.7,
+    139.73,
+    79.11
+   ],
+   "logical_index_sha256": "19674e31ef9744c80ebcffaea3e043d522f1a519e0123f6b6e0c075d08c3f0a2",
+   "max_rss_kb": 3943804,
+   "monitor_scratch_peak_bytes": 4679380697,
+   "ok": true,
+   "out_bytes": 616934176,
+   "out_path": "/mnt/nvme2n1/erikg/xstk3-rebuild/1g/out/1g.xstk3",
+   "out_sha256": "42cfe9a47592ada427064a42f0367253f5fc2070d07bbca3f6b9633e9a21862e",
+   "query_rc": 0,
+   "scratch_alloc_peak_bytes": 3961290752,
+   "scratch_logical_peak_bytes": 4419334097,
+   "stats": {
+    "docs": "165626",
+    "expansion_ms": "362819.00",
+    "expansion_total_ms": "386792.63",
+    "index_validation_ms": "1455.73",
+    "pack_ms": "2058.29",
+    "pfp_levels": "6",
+    "s4_decode_ms": "6637.83",
+    "s4_wavelet_ms": "8151.05",
+    "stored_separators": "0",
+    "stored_terminators": "0",
+    "symbol_count": "243864413",
+    "tokenize_ms": "75643.42",
+    "tokens": "243864412",
+    "virtual_end_count": "1"
+   },
+   "status": "completed",
+   "sys_s": 368.75,
+   "tree_rss_peak_kb": 3859344,
+   "user_s": 2898.96,
+   "wall_s": 483.096
+  }
+ },
+ "schema": "sxgc-xstk3-rebuilds-receipt-v1"
+}
