@@ -176,11 +176,15 @@ These values are algorithm/projection declarations, not admission caps:
   ~165.10 GiB (177,277,891,911 B) at the 1 TB reference geometry (reported in
   TOKEN_SPACE_EXPANSION_RESIDENT), including the per-worker loaded partition
   record plus linear grouping-order workspace (32 B/record), per-worker final
-  spool-merge reader buffers of the parallel partition blocks, and the
-  parallel route-sweep per-worker Q cursor rings and overlap shard-reader/root
-  chunk buffers.  The sequential route-sweep and leaf-local Q cursors share the
-  charged bounded Q reader cache so route blocks and leaf passes do not issue
-  duplicate block preads.
+  spool-merge reader buffers of the parallel partition blocks, the parallel
+  route-sweep per-worker Q cursor rings and overlap shard-reader/root chunk
+  buffers, and the parallel single-parent p-block scatter bucket buffers
+  (charged as the larger of the route chunk-buffer workspace and
+  `workers × max-layer-buckets × 64 KiB` per scatter payload).  The sequential
+  route-sweep and leaf-local Q cursors share the charged bounded Q reader cache
+  so route blocks and leaf passes do not issue duplicate block preads.  The
+  1 TB reference charge is unchanged at 177,277,891,911 B because the
+  route/shard term dominates at `workers=16`.
 - Ambiguous-tail scratch projection term: `24 GB` conservative projection term
   inside `charge_s2_parse_scratch` (not a runtime refusal).
 - `POSITION_LEAF_MAX = 2,097,152` leaf-window bound and the 32-bit leaf-run
