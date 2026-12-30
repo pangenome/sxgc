@@ -3878,6 +3878,12 @@ const S3_FLAT_FILE_MAGIC: [u8; 8] = *b"XSFLAT01";
 /// block per layer, so its reader buffers are charged per worker against the
 /// resident projection.
 const S3_FLAT_SPOOL_MERGE_BUF: usize = 8 * 1024;
+/// Sequential descriptor scan buffer for the parallel merge pre-pass (one per
+/// scan worker, not per spool) and the per-worker symbol/sample decode grains.
+const S3_FLAT_SPOOL_MERGE_SCAN_BUF: usize = 64 * 1024;
+const S3_FLAT_MERGE_READ_SYMS: usize = 8 * 1024;
+const S3_FLAT_MERGE_OUT_SYMS: usize = 32 * 1024;
+const S3_FLAT_MERGE_SAMP_BUF_BYTES: usize = 64 * 1024;
 const S3_FLAT_MAX_LAYERS: u64 = 640;
 const S3_FLAT_SPOOL_MERGE_READER_BYTES: u64 = (S3_FLAT_SPOOL_MERGE_BUF as u64) + 128;
 const S3_FLAT_SPOOL_MERGE_PER_WORKER_BYTES: u64 =
@@ -9527,18 +9533,41 @@ impl<'a> FlatEngineState<'a> {
 
 }
 
+/// Byte-source seam shared by the sequential reference merge reader and the
+/// parallel block merge's shared-file reader so descriptor varint parsing is
+/// one implementation with identical refusals.
+trait SpoolStreamReader {
+    fn spool_byte_opt(&mut self) -> Result<Option<u8>>;
+    fn spool_finish_varint(&mut self, first: u8) -> Result<u64>;
+    fn spool_varint(&mut self) -> Result<u64> {
+        let first = self.spool_byte_opt()?.ok_or_else(|| {
+            anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: truncated flat spool stream")
+        })?;
+        self.spool_finish_varint(first)
+    }
+}
+
+impl SpoolStreamReader for BufFileReader {
+    fn spool_byte_opt(&mut self) -> Result<Option<u8>> {
+        self.read_byte_opt()
+    }
+    fn spool_finish_varint(&mut self, first: u8) -> Result<u64> {
+        self.finish_varint(first)
+    }
+}
+
 /// Read one leaf-spool descriptor `(gap varint, len varint)`; `None` is clean
 /// EOF before the first byte.
-fn read_spool_desc_entry(
-    rd: &mut BufFileReader,
+fn read_spool_desc_entry<R: SpoolStreamReader>(
+    rd: &mut R,
     prev_end: &mut u64,
 ) -> Result<Option<(u64, u64)>> {
-    let first = match rd.read_byte_opt()? {
+    let first = match rd.spool_byte_opt()? {
         Some(b) => b,
         None => return Ok(None),
     };
-    let gap = rd.finish_varint(first)?;
-    let len = rd.read_varint()?;
+    let gap = rd.spool_finish_varint(first)?;
+    let len = rd.spool_varint()?;
     ensure!(
         len > 0,
         "TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty leaf spool run"
@@ -9553,7 +9582,122 @@ fn read_spool_desc_entry(
     Ok(Some((base, len)))
 }
 
-struct FlatSpoolMergeState {
+/// Positional buffered reader over a shared `Arc<File>` (`pread`), so every
+/// parallel rank block can read its slice of a spool via one process-wide file
+/// descriptor without per-block descriptors or shared seek state.
+struct SharedBufReader {
+    f: Arc<File>,
+    next_off: u64,
+    buf: Vec<u8>,
+    bpos: usize,
+    blen: usize,
+    eof: bool,
+}
+
+impl SharedBufReader {
+    fn new(f: Arc<File>, start: u64, cap: usize) -> Self {
+        Self {
+            f,
+            next_off: start,
+            buf: vec![0u8; cap.max(1)],
+            bpos: 0,
+            blen: 0,
+            eof: false,
+        }
+    }
+    fn refill(&mut self) -> Result<bool> {
+        if self.eof {
+            return Ok(false);
+        }
+        let n = self.f.read_at(&mut self.buf, self.next_off)?;
+        if n == 0 {
+            self.eof = true;
+            self.bpos = 0;
+            self.blen = 0;
+            return Ok(false);
+        }
+        self.next_off = self
+            .next_off
+            .checked_add(n as u64)
+            .ok_or_else(|| anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool extent overflow"))?;
+        self.bpos = 0;
+        self.blen = n;
+        Ok(true)
+    }
+    #[inline]
+    fn read_byte_opt(&mut self) -> Result<Option<u8>> {
+        if self.bpos >= self.blen && !self.refill()? {
+            return Ok(None);
+        }
+        let b = self.buf[self.bpos];
+        self.bpos += 1;
+        Ok(Some(b))
+    }
+    fn finish_varint(&mut self, first: u8) -> Result<u64> {
+        let mut v = u64::from(first & 0x7f);
+        let mut shift = 7u32;
+        if first & 0x80 != 0 {
+            loop {
+                let b = self.read_byte_opt()?.ok_or_else(|| {
+                    anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: truncated flat spool stream")
+                })?;
+                v |= u64::from(b & 0x7f) << shift;
+                if b & 0x80 == 0 {
+                    break;
+                }
+                shift += 7;
+                ensure!(
+                    shift < 64,
+                    "TOKEN_SPACE_EXPANSION_ORDER_INVALID: varint overflow in flat spool"
+                );
+            }
+        }
+        Ok(v)
+    }
+    fn read_exact_into(&mut self, out: &mut [u8]) -> Result<()> {
+        let mut i = 0usize;
+        while i < out.len() {
+            if self.bpos >= self.blen && !self.refill()? {
+                bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: truncated flat spool stream");
+            }
+            let take = (self.blen - self.bpos).min(out.len() - i);
+            out[i..i + take].copy_from_slice(&self.buf[self.bpos..self.bpos + take]);
+            self.bpos += take;
+            i += take;
+        }
+        Ok(())
+    }
+    fn advance(&mut self, n: u64) -> Result<()> {
+        if n == 0 {
+            return Ok(());
+        }
+        let buffered = (self.blen - self.bpos) as u64;
+        if n <= buffered {
+            self.bpos += n as usize;
+            return Ok(());
+        }
+        let rem = n - buffered;
+        self.bpos = 0;
+        self.blen = 0;
+        self.eof = false;
+        self.next_off = self
+            .next_off
+            .checked_add(rem)
+            .ok_or_else(|| anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool extent overflow"))?;
+        Ok(())
+    }
+}
+
+impl SpoolStreamReader for SharedBufReader {
+    fn spool_byte_opt(&mut self) -> Result<Option<u8>> {
+        self.read_byte_opt()
+    }
+    fn spool_finish_varint(&mut self, first: u8) -> Result<u64> {
+        self.finish_varint(first)
+    }
+}
+
+struct FlatSpoolSerialMergeState {
     desc: BufFileReader,
     sym: BufFileReader,
     samp: BufFileReader,
@@ -9562,8 +9706,395 @@ struct FlatSpoolMergeState {
     cur: Option<(u64, u64)>,
 }
 
+struct FlatSpoolBlockMergeState {
+    desc: SharedBufReader,
+    sym: SharedBufReader,
+    samp: SharedBufReader,
+    sym_w: usize,
+    prev_end: u64,
+    cur: Option<(u64, u64)>,
+}
+
+/// Exact number of SA samples in a run interval `[base, end)`.
+#[inline]
+fn flat_spool_sample_count(base: u64, end: u64) -> u64 {
+    end.div_ceil(SA_STRIDE) - base.div_ceil(SA_STRIDE)
+}
+
+/// Per-block start of one spool's descriptor/symbol/sample streams for the
+/// parallel rank-block merge.  `desc_off` points at the first run whose
+/// interval intersects the block; `prev_end`, `sym_off` and `samp_off` are the
+/// exact decoder payload offsets before that run.
+#[derive(Clone, Copy)]
+struct FlatSpoolMergeStart {
+    spool: usize,
+    desc_off: u64,
+    prev_end: u64,
+    sym_off: u64,
+    samp_off: u64,
+}
+
+struct FlatSpoolMergeScanChunk {
+    block_starts: Vec<Vec<FlatSpoolMergeStart>>,
+    overflow_end: Option<u64>,
+    oob: Option<(u64, u64)>,
+}
+
+/// One sequential descriptor scan per spool produces the exact start offset
+/// for every rank block it intersects; the whole spool is still descriptor-
+/// validated (base/len monotonic, overflow checks) exactly once.
+fn flat_scan_spool_starts(
+    spool_idx: usize,
+    info: &FlatSpoolInfo,
+    n: u64,
+    ranges: &[(u64, u64)],
+    out: &mut [Vec<FlatSpoolMergeStart>],
+) -> Result<(Option<u64>, Option<(u64, u64)>)> {
+    let mut rd = BufFileReader::open(&info.desc_path, S3_FLAT_SPOOL_MERGE_SCAN_BUF)?;
+    let mut prev_end = 0u64;
+    let mut sym_total = 0u64;
+    let mut samp_total = 0u64;
+    let mut started = vec![false; ranges.len()];
+    let mut overflow_end: Option<u64> = None;
+    let mut oob: Option<(u64, u64)> = None;
+    loop {
+        let desc_off = rd.pos_abs;
+        let prev_end_before = prev_end;
+        let Some((base, len)) = read_spool_desc_entry(&mut rd, &mut prev_end)? else {
+            break;
+        };
+        let end = base.checked_add(len).ok_or_else(|| {
+            anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool extent overflow")
+        })?;
+        if end > n {
+            if base < n {
+                overflow_end = Some(overflow_end.map_or(end, |v: u64| v.max(end)));
+            } else if oob.map_or(true, |(b, _): (u64, u64)| base < b) {
+                oob = Some((base, len));
+            }
+        }
+        if base < n {
+            let mut b = ranges.partition_point(|&(_, bhi)| bhi <= base);
+            while b < ranges.len() && ranges[b].0 < end {
+                if !started[b] {
+                    started[b] = true;
+                    let sym_off = sym_total.checked_mul(info.sym_w as u64).ok_or_else(|| {
+                        anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool extent overflow")
+                    })?;
+                    let samp_off = samp_total.checked_mul(8).ok_or_else(|| {
+                        anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool extent overflow")
+                    })?;
+                    out[b].push(FlatSpoolMergeStart {
+                        spool: spool_idx,
+                        desc_off,
+                        prev_end: prev_end_before,
+                        sym_off,
+                        samp_off,
+                    });
+                }
+                b += 1;
+            }
+        }
+        sym_total = sym_total.checked_add(len).ok_or_else(|| {
+            anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool extent overflow")
+        })?;
+        samp_total = samp_total
+            .checked_add(flat_spool_sample_count(base, end))
+            .ok_or_else(|| {
+                anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool extent overflow")
+            })?;
+    }
+    Ok((overflow_end, oob))
+}
+
+fn flat_merge_flush_bwt(
+    f: &File,
+    width: usize,
+    start_rank: u64,
+    syms: &[u32],
+    packed: &mut Vec<u8>,
+) -> Result<()> {
+    if syms.is_empty() {
+        return Ok(());
+    }
+    packed.clear();
+    packed.reserve(syms.len().saturating_mul(width));
+    for &s in syms {
+        let v = u64::from(s);
+        for j in 0..width {
+            packed.push(((v >> (8 * j)) & 0xff) as u8);
+        }
+    }
+    let byte_off = PACKED_HEADER_BYTES
+        .checked_add(start_rank.checked_mul(width as u64).ok_or_else(|| {
+            anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: emitted rank overflow")
+        })?)
+        .ok_or_else(|| anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: emitted rank overflow"))?;
+    f.write_all_at(packed, byte_off)?;
+    Ok(())
+}
+
+fn flat_merge_flush_samples(
+    f: &File,
+    samples_start: u64,
+    start_index: u64,
+    buf: &mut Vec<u8>,
+) -> Result<()> {
+    if buf.is_empty() {
+        return Ok(());
+    }
+    let byte_off = samples_start
+        .checked_add(start_index.checked_mul(8).ok_or_else(|| {
+            anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: emitted rank overflow")
+        })?)
+        .ok_or_else(|| anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: emitted rank overflow"))?;
+    f.write_all_at(buf, byte_off)?;
+    buf.clear();
+    Ok(())
+}
+
+/// Exact sequential digest over the written rank-ordered packed BWT extent,
+/// fed as the same little-endian `u32` symbol stream as the serial merge.
+fn flat_hash_bwt_file(
+    bwt_path: &Path,
+    width: usize,
+    n: u64,
+    bwt_hasher: &mut Sha256,
+    bwt_hash_buf: &mut Vec<u8>,
+) -> Result<()> {
+    ensure!(
+        (1..=8).contains(&width),
+        "TOKEN_INDEX_GLOBAL_TABLE_INVALID: packed symbol width {width}"
+    );
+    bwt_hash_buf.clear();
+    let f = File::open(bwt_path).with_context(|| format!("open {}", bwt_path.display()))?;
+    let chunk_syms = ((1usize << 20) / width).max(1);
+    let mut raw = vec![0u8; chunk_syms * width];
+    let mut at = 0u64;
+    while at < n {
+        let take = (n - at).min(chunk_syms as u64) as usize;
+        let bytes = take * width;
+        let byte_off = PACKED_HEADER_BYTES
+            .checked_add(at.checked_mul(width as u64).ok_or_else(|| {
+                anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: emitted rank overflow")
+            })?)
+            .ok_or_else(|| anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: emitted rank overflow"))?;
+        read_at_full(&f, byte_off, &mut raw[..bytes])?;
+        for i in 0..take {
+            let sym = read_packed_at(&raw[..bytes], i * width, width) as u32;
+            bwt_hash_buf.extend_from_slice(&sym.to_le_bytes());
+        }
+        if bwt_hash_buf.len() >= (1 << 20) {
+            bwt_hasher.update(&bwt_hash_buf[..]);
+            bwt_hash_buf.clear();
+        }
+        at += take as u64;
+    }
+    if !bwt_hash_buf.is_empty() {
+        bwt_hasher.update(&bwt_hash_buf[..]);
+        bwt_hash_buf.clear();
+    }
+    Ok(())
+}
+
+/// One rank block worker: merges the spool runs intersecting `[lo, hi)` in
+/// exact ascending rank order, writing packed BWT bytes and SA samples at
+/// global offsets and returning this block's symbol counts.
 #[allow(clippy::too_many_arguments)]
-fn flat_emit_spools(
+fn flat_emit_spool_block(
+    n: u64,
+    sigma: u32,
+    spools: &[FlatSpoolInfo],
+    desc_files: &[Arc<File>],
+    sym_files: &[Arc<File>],
+    samp_files: &[Arc<File>],
+    starts: &[FlatSpoolMergeStart],
+    lo: u64,
+    hi: u64,
+    bwt_path: &Path,
+    bwt_width: usize,
+    samples_file: &File,
+    samples_start: u64,
+) -> Result<Vec<u64>> {
+    let bwt_f = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(bwt_path)
+        .with_context(|| format!("open {}", bwt_path.display()))?;
+    let mut states: Vec<FlatSpoolBlockMergeState> = Vec::with_capacity(starts.len());
+    let mut heap: std::collections::BinaryHeap<std::cmp::Reverse<(u64, usize)>> =
+        std::collections::BinaryHeap::new();
+    for (idx, s) in starts.iter().enumerate() {
+        let info = &spools[s.spool];
+        let mut desc = SharedBufReader::new(
+            desc_files[s.spool].clone(),
+            s.desc_off,
+            S3_FLAT_SPOOL_MERGE_BUF,
+        );
+        let mut prev_end = s.prev_end;
+        let Some((base, len)) = read_spool_desc_entry(&mut desc, &mut prev_end)? else {
+            bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty leaf spool heap entry");
+        };
+        let sym = SharedBufReader::new(
+            sym_files[s.spool].clone(),
+            s.sym_off,
+            S3_FLAT_SPOOL_MERGE_BUF,
+        );
+        let samp = SharedBufReader::new(
+            samp_files[s.spool].clone(),
+            s.samp_off,
+            S3_FLAT_SPOOL_MERGE_BUF,
+        );
+        states.push(FlatSpoolBlockMergeState {
+            desc,
+            sym,
+            samp,
+            sym_w: info.sym_w,
+            prev_end,
+            cur: Some((base, len)),
+        });
+        heap.push(std::cmp::Reverse((base, idx)));
+    }
+    let mut counts = vec![0u64; sigma as usize];
+    let mut expected = lo;
+    let mut next_sample_index = lo.div_ceil(SA_STRIDE);
+    let expected_sample_end = hi.div_ceil(SA_STRIDE);
+    let mut out_syms: Vec<u32> = Vec::with_capacity(S3_FLAT_MERGE_OUT_SYMS);
+    let mut out_start_rank = 0u64;
+    let mut packed: Vec<u8> = Vec::with_capacity(S3_FLAT_MERGE_OUT_SYMS * bwt_width);
+    let mut samp_out: Vec<u8> = Vec::with_capacity(S3_FLAT_MERGE_SAMP_BUF_BYTES);
+    let mut samp_start_index = 0u64;
+    let mut sym_raw: Vec<u8> = vec![0u8; S3_FLAT_MERGE_READ_SYMS * 8];
+    let mut samp_raw: Vec<u8> = vec![0u8; (S3_FLAT_MERGE_READ_SYMS / SA_STRIDE as usize + 4) * 8];
+    while let Some(std::cmp::Reverse((base, idx))) = heap.pop() {
+        let st = &mut states[idx];
+        let (run_base, run_len) = st.cur.take().ok_or_else(|| {
+            anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty leaf spool heap entry")
+        })?;
+        ensure!(
+            run_base == base,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool heap base mismatch"
+        );
+        let run_end = run_base.checked_add(run_len).ok_or_else(|| {
+            anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool extent overflow")
+        })?;
+        let seg_start = run_base.max(lo);
+        let seg_end = run_end.min(hi);
+        ensure!(
+            seg_start < seg_end && seg_start == expected,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool rank hole/overlap at rank {seg_start} (expected {expected})"
+        );
+        if seg_start > run_base {
+            let skip_syms = (seg_start - run_base)
+                .checked_mul(st.sym_w as u64)
+                .ok_or_else(|| {
+                    anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool extent overflow")
+                })?;
+            st.sym.advance(skip_syms)?;
+            let skip_samps = flat_spool_sample_count(run_base, seg_start);
+            st.samp.advance(skip_samps.checked_mul(8).ok_or_else(|| {
+                anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool extent overflow")
+            })?)?;
+        }
+        let mut rank = seg_start;
+        while rank < seg_end {
+            let take = (seg_end - rank).min(S3_FLAT_MERGE_READ_SYMS as u64) as usize;
+            let nbytes = take * st.sym_w;
+            st.sym.read_exact_into(&mut sym_raw[..nbytes])?;
+            let chunk_end = rank + take as u64;
+            let ns = chunk_end.div_ceil(SA_STRIDE) - rank.div_ceil(SA_STRIDE);
+            if ns > 0 {
+                st.samp.read_exact_into(&mut samp_raw[..ns as usize * 8])?;
+            }
+            let mut sp = 0usize;
+            for i in 0..take {
+                let sym = read_packed_at(&sym_raw[..nbytes], i * st.sym_w, st.sym_w) as u32;
+                ensure!(
+                    (sym as usize) < sigma as usize,
+                    "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol outside alphabet"
+                );
+                let r = rank + i as u64;
+                if r % SA_STRIDE == 0 {
+                    let sa_r = read_packed_at(&samp_raw[..ns as usize * 8], sp * 8, 8);
+                    sp += 1;
+                    ensure!(
+                        sa_r < n,
+                        "TOKEN_INDEX_SA_SAMPLE_OUT_OF_RANGE: SA_R out of range"
+                    );
+                    let si = r / SA_STRIDE;
+                    ensure!(
+                        si == next_sample_index,
+                        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool sample rank hole/overlap at {si}"
+                    );
+                    next_sample_index += 1;
+                    if samp_out.is_empty() {
+                        samp_start_index = si;
+                    }
+                    samp_out.extend_from_slice(&sa_r.to_le_bytes());
+                }
+                counts[sym as usize] += 1;
+                if out_syms.is_empty() {
+                    out_start_rank = r;
+                }
+                out_syms.push(sym);
+            }
+            ensure!(
+                sp == ns as usize,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool sample stream mismatch"
+            );
+            if out_syms.len() >= S3_FLAT_MERGE_OUT_SYMS {
+                flat_merge_flush_bwt(&bwt_f, bwt_width, out_start_rank, &out_syms, &mut packed)?;
+                out_syms.clear();
+            }
+            if samp_out.len() >= S3_FLAT_MERGE_SAMP_BUF_BYTES {
+                flat_merge_flush_samples(
+                    samples_file,
+                    samples_start,
+                    samp_start_index,
+                    &mut samp_out,
+                )?;
+            }
+            rank = chunk_end;
+        }
+        expected = seg_end;
+        if run_end < hi {
+            let next = read_spool_desc_entry(&mut st.desc, &mut st.prev_end)?;
+            if let Some((nb, nlen)) = next {
+                if nb < hi {
+                    st.cur = Some((nb, nlen));
+                    heap.push(std::cmp::Reverse((nb, idx)));
+                } else {
+                    st.cur = None;
+                }
+            } else {
+                st.cur = None;
+            }
+        } else {
+            st.cur = None;
+        }
+    }
+    ensure!(
+        expected == hi,
+        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool rank hole/overlap at rank {hi} (expected {expected})"
+    );
+    ensure!(
+        next_sample_index == expected_sample_end,
+        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool sample rank hole/overlap at {next_sample_index} (expected {expected_sample_end})"
+    );
+    if !out_syms.is_empty() {
+        flat_merge_flush_bwt(&bwt_f, bwt_width, out_start_rank, &out_syms, &mut packed)?;
+        out_syms.clear();
+    }
+    flat_merge_flush_samples(samples_file, samples_start, samp_start_index, &mut samp_out)?;
+    Ok(counts)
+}
+
+/// Sequential reference final spool merge (exact rank order, one reader per
+/// spool fragment).  Retained for exact parallel-vs-serial tests; the product
+/// path uses the rank-block parallel merge below.
+#[cfg_attr(not(test), allow(dead_code))]
+#[allow(clippy::too_many_arguments)]
+fn flat_emit_spools_serial(
     ctx: &S3Ctx,
     spools: &[FlatSpoolInfo],
     bwt_writer: &mut PackedTapeWriter,
@@ -9574,7 +10105,7 @@ fn flat_emit_spools(
 ) -> Result<()> {
     let n = ctx.n;
     let sigma = ctx.sigma;
-    let mut states: Vec<FlatSpoolMergeState> = Vec::with_capacity(spools.len());
+    let mut states: Vec<FlatSpoolSerialMergeState> = Vec::with_capacity(spools.len());
     let mut heap: std::collections::BinaryHeap<std::cmp::Reverse<(u64, usize)>> =
         std::collections::BinaryHeap::new();
     for info in spools {
@@ -9587,7 +10118,7 @@ fn flat_emit_spools(
         if let Some((base, _)) = cur {
             heap.push(std::cmp::Reverse((base, idx)));
         }
-        states.push(FlatSpoolMergeState {
+        states.push(FlatSpoolSerialMergeState {
             desc,
             sym,
             samp,
@@ -9665,6 +10196,235 @@ fn flat_emit_spools(
         let _ = fs::remove_file(&info.sym_path);
         let _ = fs::remove_file(&info.samp_path);
     }
+    Ok(())
+}
+
+/// Rank-block parallel final spool merge.  Rank blocks are aligned to
+/// `SA_STRIDE` so each block owns whole SA sample slots; a sequential-descriptor
+/// pre-pass (one scan per spool, parallel across spools) records exact start
+/// offsets, then each block merges its intersecting runs at exact global BWT
+/// and sample offsets, returns per-block counts for exact reduction, and the
+/// final BWT digest is computed in a sequential chunked pass over the written
+/// rank-ordered bytes.  Rank-hole/overlap/sample-range/symbol-alphabet checks
+/// are identical to the serial reference; `bwt_hash_buf` is left empty because
+/// this function feeds every symbol to `bwt_hasher` before returning.
+#[allow(clippy::too_many_arguments)]
+fn flat_emit_spools(
+    ctx: &S3Ctx,
+    spools: &[FlatSpoolInfo],
+    bwt_writer: &mut PackedTapeWriter,
+    samples_writer: &mut BlockWriter,
+    counts: &mut [u64],
+    bwt_hasher: &mut Sha256,
+    bwt_hash_buf: &mut Vec<u8>,
+) -> Result<()> {
+    let t_all = Instant::now();
+    let n = ctx.n;
+    let sigma = ctx.sigma;
+    let workers = ctx.workers.max(1);
+    let sample_count = n.div_ceil(SA_STRIDE);
+    let blocks = workers.min(sample_count.max(1) as usize);
+    let mut ranges: Vec<(u64, u64)> = Vec::with_capacity(blocks);
+    for b in 0..blocks {
+        let s0 = (sample_count as u128 * b as u128 / blocks as u128) as u64;
+        let s1 = (sample_count as u128 * (b as u128 + 1) / blocks as u128) as u64;
+        let lo = s0.checked_mul(SA_STRIDE).ok_or_else(|| {
+            anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool extent overflow")
+        })?;
+        let hi = if b + 1 == blocks {
+            n
+        } else {
+            s1.checked_mul(SA_STRIDE).ok_or_else(|| {
+                anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool extent overflow")
+            })?
+        };
+        ranges.push((lo, hi));
+    }
+    let mut desc_files: Vec<Arc<File>> = Vec::with_capacity(spools.len());
+    let mut sym_files: Vec<Arc<File>> = Vec::with_capacity(spools.len());
+    let mut samp_files: Vec<Arc<File>> = Vec::with_capacity(spools.len());
+    for info in spools {
+        desc_files.push(Arc::new(
+            File::open(&info.desc_path)
+                .with_context(|| format!("open {}", info.desc_path.display()))?,
+        ));
+        sym_files.push(Arc::new(
+            File::open(&info.sym_path)
+                .with_context(|| format!("open {}", info.sym_path.display()))?,
+        ));
+        samp_files.push(Arc::new(
+            File::open(&info.samp_path)
+                .with_context(|| format!("open {}", info.samp_path.display()))?,
+        ));
+    }
+    let t_scan = Instant::now();
+    let mut block_starts: Vec<Vec<FlatSpoolMergeStart>> =
+        (0..blocks).map(|_| Vec::new()).collect();
+    let mut overflow_end: Option<u64> = None;
+    let mut oob: Option<(u64, u64)> = None;
+    if !spools.is_empty() {
+        let scan_lanes = workers.min(spools.len());
+        let chunk_len = spools.len().div_ceil(scan_lanes).max(1);
+        let jobs: Vec<(usize, usize)> = (0..spools.len())
+            .step_by(chunk_len)
+            .map(|s| (s, (s + chunk_len).min(spools.len())))
+            .collect();
+        let chunk_results: Vec<FlatSpoolMergeScanChunk> =
+            std::thread::scope(|sc| -> Result<Vec<FlatSpoolMergeScanChunk>> {
+                let mut handles = Vec::with_capacity(jobs.len());
+                for &(s, e) in &jobs {
+                    let ranges_ref = &ranges;
+                    let spools_ref = spools;
+                    handles.push(sc.spawn(move || -> Result<FlatSpoolMergeScanChunk> {
+                        let mut block_starts: Vec<Vec<FlatSpoolMergeStart>> = (0..ranges_ref.len())
+                            .map(|_| Vec::new())
+                            .collect();
+                        let mut overflow_end: Option<u64> = None;
+                        let mut oob: Option<(u64, u64)> = None;
+                        for si in s..e {
+                            let (oe, ob) = flat_scan_spool_starts(
+                                si,
+                                &spools_ref[si],
+                                n,
+                                ranges_ref,
+                                &mut block_starts,
+                            )?;
+                            if let Some(oe) = oe {
+                                overflow_end =
+                                    Some(overflow_end.map_or(oe, |v: u64| v.max(oe)));
+                            }
+                            if let Some(ob) = ob {
+                                if oob.map_or(true, |(b, _): (u64, u64)| ob.0 < b) {
+                                    oob = Some(ob);
+                                }
+                            }
+                        }
+                        Ok(FlatSpoolMergeScanChunk {
+                            block_starts,
+                            overflow_end,
+                            oob,
+                        })
+                    }));
+                }
+                let mut out = Vec::with_capacity(handles.len());
+                for h in handles {
+                    out.push(h.join().map_err(|_| {
+                        anyhow!(
+                            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: flat spool merge scan worker panicked"
+                        )
+                    })??);
+                }
+                Ok(out)
+            })?;
+        for ch in chunk_results {
+            for (b, mut v) in ch.block_starts.into_iter().enumerate() {
+                block_starts[b].append(&mut v);
+            }
+            if let Some(oe) = ch.overflow_end {
+                overflow_end = Some(overflow_end.map_or(oe, |v: u64| v.max(oe)));
+            }
+            if let Some(ob) = ch.oob {
+                if oob.map_or(true, |(b, _): (u64, u64)| ob.0 < b) {
+                    oob = Some(ob);
+                }
+            }
+        }
+    }
+    let scan_ms = t_scan.elapsed().as_secs_f64() * 1e3;
+    let spool_states: u64 = block_starts.iter().map(|v| v.len() as u64).sum();
+    bwt_writer.preallocate(n)?;
+    samples_writer.flush()?;
+    let samples_start = samples_writer.pos;
+    let bwt_path = bwt_writer.path.clone();
+    let bwt_width = bwt_writer.width as usize;
+    let t_merge = Instant::now();
+    let block_results: Vec<Vec<u64>> = {
+        let samples_file = &samples_writer.f;
+        std::thread::scope(|sc| -> Result<Vec<Vec<u64>>> {
+            let mut handles = Vec::with_capacity(blocks);
+            for (b, &(lo, hi)) in ranges.iter().enumerate() {
+                let starts = &block_starts[b];
+                let spools_ref = spools;
+                let desc_ref = &desc_files;
+                let sym_ref = &sym_files;
+                let samp_ref = &samp_files;
+                let bwt_path_ref = &bwt_path;
+                handles.push(sc.spawn(move || {
+                    flat_emit_spool_block(
+                        n,
+                        sigma,
+                        spools_ref,
+                        desc_ref,
+                        sym_ref,
+                        samp_ref,
+                        starts,
+                        lo,
+                        hi,
+                        bwt_path_ref,
+                        bwt_width,
+                        samples_file,
+                        samples_start,
+                    )
+                }));
+            }
+            let mut out = Vec::with_capacity(handles.len());
+            for h in handles {
+                out.push(h.join().map_err(|_| {
+                    anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: flat spool merge worker panicked")
+                })??);
+            }
+            Ok(out)
+        })?
+    };
+    let merge_ms = t_merge.elapsed().as_secs_f64() * 1e3;
+    if let Some(end) = overflow_end {
+        bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: emitted rank count {end} != {n}");
+    }
+    if let Some((base, len)) = oob {
+        if base == n {
+            let end = n.checked_add(len).ok_or_else(|| {
+                anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool extent overflow")
+            })?;
+            bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: emitted rank count {end} != {n}");
+        }
+        bail!(
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf spool rank hole/overlap at rank {base} (expected {n})"
+        );
+    }
+    for local in block_results {
+        ensure!(
+            local.len() == counts.len(),
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: flat spool merge count length mismatch"
+        );
+        for (c, d) in counts.iter_mut().zip(local) {
+            *c += d;
+        }
+    }
+    let t_digest = Instant::now();
+    flat_hash_bwt_file(&bwt_path, bwt_width, n, bwt_hasher, bwt_hash_buf)?;
+    let digest_ms = t_digest.elapsed().as_secs_f64() * 1e3;
+    samples_writer.pos = samples_start
+        .checked_add(sample_count.checked_mul(8).ok_or_else(|| {
+            anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: emitted rank overflow")
+        })?)
+        .ok_or_else(|| anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: emitted rank overflow"))?;
+    samples_writer.buf.clear();
+    for info in spools {
+        let _ = fs::remove_file(&info.desc_path);
+        let _ = fs::remove_file(&info.sym_path);
+        let _ = fs::remove_file(&info.samp_path);
+    }
+    eprintln!(
+        "TOKEN_SPACE_EXPANSION_MERGE blocks={} spools={} states={} symbols={} scan_ms={:.3} merge_ms={:.3} digest_ms={:.3} wall_ms={:.3}",
+        blocks,
+        spools.len(),
+        spool_states,
+        n,
+        scan_ms,
+        merge_ms,
+        digest_ms,
+        t_all.elapsed().as_secs_f64() * 1e3,
+    );
     Ok(())
 }
 
@@ -11051,7 +11811,7 @@ mod tests {
         let mut counts = vec![0u64; TOKEN_ALPHABET.sigma as usize];
         let mut hasher = Sha256::new();
         let mut hash_buf = Vec::new();
-        flat_emit_spools(
+        flat_emit_spools_serial(
             &mctx,
             &[ia, ib],
             &mut bwt_writer,
@@ -11431,9 +12191,10 @@ mod tests {
             let eng = FlatEngineState::new(&ctx, FlatOpts::default()).unwrap();
             let route_path = ctx.next_seg_path("fr");
             let mut counts = vec![0u64; 1];
-            let heads = eng
+            let sweep = eng
                 .route_sweep(&kind, &layer, &route_path, 0, 1, &mut counts)
                 .unwrap();
+            let heads = sweep.heads;
             assert_eq!(counts[0], n);
             let file = Arc::new(open_chunk_file(&route_path).unwrap());
             let carry = RoutePrevCarry::for_kind(&kind);
@@ -12048,6 +12809,241 @@ mod tests {
         .unwrap_err()
         .to_string();
         assert!(e.contains("rank hole/overlap"), "{e}");
+    }
+
+    fn flat_merge_test_sym(r: u64, sigma: u32) -> u32 {
+        ((r.wrapping_mul(17).wrapping_add(3)) % u64::from(sigma)) as u32
+    }
+
+    fn flat_merge_test_sa(r: u64, n: u64) -> u64 {
+        (r.wrapping_mul(7).wrapping_add(11)) % n
+    }
+
+    fn append_merge_test_run(
+        spool: &mut FlatLayerSpool,
+        base: u64,
+        len: u64,
+        n: u64,
+        sigma: u32,
+    ) {
+        let syms: Vec<u32> = (0..len)
+            .map(|i| flat_merge_test_sym(base + i, sigma))
+            .collect();
+        let samples: Vec<u64> = (base..base + len)
+            .filter(|r| r % SA_STRIDE == 0)
+            .map(|r| flat_merge_test_sa(r, n))
+            .collect();
+        spool.append_run(base, len, &syms, &samples).unwrap();
+    }
+
+    fn build_merge_test_spools(
+        dir: &Path,
+        n: u64,
+        runs: &[Vec<(u64, u64)>],
+    ) -> (S3Ctx, Vec<FlatSpoolInfo>) {
+        let ctx = synthetic_s3_ctx_with(dir, vec![], n, vec![0, n], vec![0], 4);
+        let sym_w = flat_sym_width(ctx.sigma);
+        let mut spools = Vec::new();
+        for sp_runs in runs {
+            let mut spool = FlatLayerSpool::new(&ctx, sym_w).unwrap();
+            for &(base, len) in sp_runs {
+                append_merge_test_run(&mut spool, base, len, n, ctx.sigma);
+            }
+            if let Some(info) = spool.finish().unwrap() {
+                spools.push(info);
+            }
+        }
+        (ctx, spools)
+    }
+
+    fn run_merge_test_arm(
+        dir: &Path,
+        n: u64,
+        runs: &[Vec<(u64, u64)>],
+        workers: usize,
+        parallel: bool,
+    ) -> (Vec<u8>, Vec<u8>, Vec<u64>, [u8; 32], bool) {
+        let (mut ctx, spools) = build_merge_test_spools(dir, n, runs);
+        ctx.workers = workers;
+        let bwt_path = dir.join("bwt_merge_test.pak");
+        let samp_path = dir.join("samp_merge_test.bin");
+        fs::write(&samp_path, vec![0u8; 32]).unwrap();
+        let samp_f = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&samp_path)
+            .unwrap();
+        let mut samples_writer = BlockWriter::new(samp_f, 32, 1024);
+        let mut bwt_writer = PackedTape::create(
+            &bwt_path,
+            u64::from(TOKEN_ALPHABET.sigma),
+            3,
+            n,
+        )
+        .unwrap();
+        let mut counts = vec![0u64; TOKEN_ALPHABET.sigma as usize];
+        let mut hasher = Sha256::new();
+        let mut hash_buf = Vec::new();
+        if parallel {
+            flat_emit_spools(
+                &ctx,
+                &spools,
+                &mut bwt_writer,
+                &mut samples_writer,
+                &mut counts,
+                &mut hasher,
+                &mut hash_buf,
+            )
+            .unwrap();
+        } else {
+            flat_emit_spools_serial(
+                &ctx,
+                &spools,
+                &mut bwt_writer,
+                &mut samples_writer,
+                &mut counts,
+                &mut hasher,
+                &mut hash_buf,
+            )
+            .unwrap();
+            if !hash_buf.is_empty() {
+                hasher.update(&hash_buf[..]);
+            }
+        }
+        samples_writer.flush().unwrap();
+        let bwt = bwt_writer.finish().unwrap();
+        let bwt_bytes = fs::read(&bwt.path).unwrap();
+        let samp_bytes = fs::read(&samp_path).unwrap();
+        let hash_buf_empty = hash_buf.is_empty();
+        let digest: [u8; 32] = hasher.finalize().into();
+        (bwt_bytes, samp_bytes, counts, digest, hash_buf_empty)
+    }
+
+    fn merge_test_refusal(
+        dir: &Path,
+        n: u64,
+        runs: &[Vec<(u64, u64)>],
+        workers: usize,
+        parallel: bool,
+    ) -> String {
+        let (mut ctx, spools) = build_merge_test_spools(dir, n, runs);
+        ctx.workers = workers;
+        let bwt_path = dir.join("bwt_merge_refusal.pak");
+        let samp_path = dir.join("samp_merge_refusal.bin");
+        fs::write(&samp_path, vec![0u8; 32]).unwrap();
+        let samp_f = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&samp_path)
+            .unwrap();
+        let mut samples_writer = BlockWriter::new(samp_f, 32, 1024);
+        let mut bwt_writer = PackedTape::create(
+            &bwt_path,
+            u64::from(TOKEN_ALPHABET.sigma),
+            3,
+            n,
+        )
+        .unwrap();
+        let mut counts = vec![0u64; TOKEN_ALPHABET.sigma as usize];
+        let mut hasher = Sha256::new();
+        let mut hash_buf = Vec::new();
+        let res = if parallel {
+            flat_emit_spools(
+                &ctx,
+                &spools,
+                &mut bwt_writer,
+                &mut samples_writer,
+                &mut counts,
+                &mut hasher,
+                &mut hash_buf,
+            )
+        } else {
+            flat_emit_spools_serial(
+                &ctx,
+                &spools,
+                &mut bwt_writer,
+                &mut samples_writer,
+                &mut counts,
+                &mut hasher,
+                &mut hash_buf,
+            )
+        };
+        match res {
+            Err(e) => e.to_string(),
+            Ok(()) => panic!("expected merge refusal"),
+        }
+    }
+
+    #[test]
+    fn flat_parallel_spool_merge_matches_serial_exact_across_blocks() {
+        // Runs interleave across three spools and cross all SA_STRIDE-aligned
+        // rank-block boundaries, exercising clipped run prefixes/suffixes and
+        // multi-block spans at exact global BWT/sample offsets.
+        let n = 260u64;
+        let runs = vec![
+            vec![(0, 70), (130, 80), (230, 30)],
+            vec![(70, 55), (210, 20)],
+            vec![(125, 5)],
+        ];
+        let sigma = TOKEN_ALPHABET.sigma;
+        let dir = tempfile::tempdir().unwrap();
+        let (sb, ss, sc, sd, _) = run_merge_test_arm(dir.path(), n, &runs, 1, false);
+        let mut exp_payload = Vec::new();
+        let mut exp_counts = vec![0u64; sigma as usize];
+        let mut exp_hash_bytes = Vec::new();
+        for r in 0..n {
+            let sym = flat_merge_test_sym(r, sigma);
+            exp_payload.extend_from_slice(&sym.to_le_bytes()[..3]);
+            exp_counts[sym as usize] += 1;
+            exp_hash_bytes.extend_from_slice(&sym.to_le_bytes());
+        }
+        let exp_digest: [u8; 32] = Sha256::digest(&exp_hash_bytes).into();
+        assert_eq!(&sb[PACKED_HEADER_BYTES as usize..], &exp_payload[..]);
+        let exp_samples: Vec<u8> = (0..n)
+            .step_by(SA_STRIDE as usize)
+            .flat_map(|r| flat_merge_test_sa(r, n).to_le_bytes())
+            .collect();
+        assert_eq!(&ss[32..], &exp_samples[..]);
+        assert_eq!(sc, exp_counts);
+        assert_eq!(sd, exp_digest);
+        for workers in [1usize, 2, 3, 5, 16] {
+            let d = tempfile::tempdir().unwrap();
+            let (pb, ps, pc, pd, hash_empty) =
+                run_merge_test_arm(d.path(), n, &runs, workers, true);
+            assert_eq!(pb, sb, "bwt bytes differ workers={workers}");
+            assert_eq!(ps, ss, "samples differ workers={workers}");
+            assert_eq!(pc, exp_counts, "counts differ workers={workers}");
+            assert_eq!(pd, exp_digest, "digest differs workers={workers}");
+            assert!(hash_empty, "parallel merge must leave hash_buf empty");
+        }
+    }
+
+    #[test]
+    fn flat_parallel_spool_merge_rank_hole_and_overflow_refusals() {
+        // Multi-block rank hole: blocks 1 ([64,128)) has no run.
+        let hole = vec![vec![(0, 64), (128, 72)]];
+        for parallel in [false, true] {
+            let d = tempfile::tempdir().unwrap();
+            let e = merge_test_refusal(d.path(), 200, &hole, 4, parallel);
+            assert!(e.contains("rank hole/overlap"), "hole parallel={parallel}: {e}");
+        }
+        // Multi-block cross-spool overlap spanning a block boundary.
+        let overlap = vec![vec![(0, 130)], vec![(120, 80)]];
+        for parallel in [false, true] {
+            let d = tempfile::tempdir().unwrap();
+            let e = merge_test_refusal(d.path(), 200, &overlap, 4, parallel);
+            assert!(e.contains("rank hole/overlap"), "overlap parallel={parallel}: {e}");
+        }
+        // A run extending past n must refuse with the exact serial rank count.
+        let overflow = vec![vec![(0, 135)]];
+        for parallel in [false, true] {
+            let d = tempfile::tempdir().unwrap();
+            let e = merge_test_refusal(d.path(), 130, &overflow, 3, parallel);
+            assert!(
+                e.contains("emitted rank count 135 != 130"),
+                "overflow parallel={parallel}: {e}"
+            );
+        }
     }
 
     #[test]

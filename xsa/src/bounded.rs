@@ -876,6 +876,27 @@ impl PackedTapeWriter {
         Ok(())
     }
 
+    /// Pre-size a fresh writer for exact-offset symbol writes (parallel
+    /// rank-block emit): writes the final header and extends the extent so
+    /// workers can write packed symbol bytes at `PACKED_HEADER_BYTES +
+    /// rank * width` without a shared cursor.
+    pub fn preallocate(&mut self, n: u64) -> Result<()> {
+        ensure!(
+            self.count == 0 && self.buf.is_empty(),
+            "TOKEN_INDEX_GLOBAL_TABLE_INVALID: packed tape writer is not empty"
+        );
+        let bytes = n
+            .checked_mul(u64::from(self.width))
+            .and_then(|b| PACKED_HEADER_BYTES.checked_add(b))
+            .ok_or_else(|| {
+                anyhow!("TOKEN_INDEX_GLOBAL_TABLE_INVALID: packed tape extent overflow")
+            })?;
+        self.file.set_len(bytes)?;
+        self.write_header(n)?;
+        self.count = n;
+        Ok(())
+    }
+
     #[inline]
     pub fn push(&mut self, sym: u32) -> Result<()> {
         let v = u64::from(sym);
