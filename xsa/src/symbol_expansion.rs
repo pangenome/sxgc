@@ -3891,9 +3891,10 @@ const S3_FLAT_SPOOL_MERGE_PER_WORKER_BYTES: u64 =
 /// `min(n, S3_FLAT_PART_MAX_REC)`, one sequential depth-64 residual comparator
 /// leaf workspace bounded by `leaf_max`, the per-worker spool-merge reader
 /// buffers of the final emit merge, the per-worker nested SortWs tables used
-/// by residual leaf refinement, and one bounded Q cursor ring per parallel
-/// route-sweep worker.  No `wcap` cache/extent exists (window lengths resolve
-/// from the resident occurrence prefix with a monotone cursor).
+/// by residual leaf refinement, and one bounded Q cursor ring per worker,
+/// shared (phases do not overlap) by the parallel route sweep and the
+/// leaf-local Normal-leaf Q pass.  No `wcap` cache/extent exists (window
+/// lengths resolve from the resident occurrence prefix with a monotone cursor).
 fn s3_resident_bytes(
     n: u64,
     m: u64,
@@ -4835,8 +4836,11 @@ fn child_kind_of(kind: &RunKind, bucket: usize, succ_bytes: u8) -> Result<RunKin
 // merge heaps.  Normal groups keep splitting until they are singletons or hit
 // `PREFIX_CUTOFF=64` (the only residual comparator leaves that gather Q
 // windows); Eof/Emit carry the sweep-captured `sym_prev` and order by
-// `(succ, p)`.  Leaves are written to per-layer rank-ordered spools and the
-// final k-way merge emits BWT/SA-samples/counts/digest in exact rank order.
+// `(succ, p)`, never reading Q at leaf emission.  Normal route destinations
+// omit `sym_prev` (slim route width ~10 B -> ~7 B) and resolve `Q[p-1]` from
+// the monotone leaf-local bounded Q cursor at leaf emission.  Leaves are
+// written to per-layer rank-ordered spools and the final k-way merge emits
+// BWT/SA-samples/counts/digest in exact rank order.
 
 #[derive(Clone, Copy, Debug)]
 struct FlatOpts {
@@ -5277,14 +5281,49 @@ impl FlatChunkWriter {
 struct FlatRouteRec {
     p: u64,
     /// Dense parent gid while grouping; active groups overwrite this with the
-    /// assigned dense child gid before the p-ordered payload write.
+    /// assigned dense child gid before the p-ordered payload write, and leaf
+    /// groups store the leaf rank base (`cbase`) for deferred leaf emission.
     gid: u64,
+    /// Carried BWT symbol for succ-resolved (Eof/Emit) route records;
+    /// `FLAT_PREV_UNSET` marks a Normal record whose symbol is resolved from
+    /// the leaf-local bounded Q cursor at leaf emission.
     prev_sym: u32,
     bucket: u16,
     child_slot: u16,
 }
 
 const FLAT_ROUTE_LEAF: u16 = u16::MAX;
+const FLAT_PREV_UNSET: u32 = u32::MAX;
+
+/// Which route records carry `prev_sym` in the route/bucket stream.  Only
+/// succ-resolved Eof/Emit destinations carry it (they never read Q); Normal
+/// destinations omit the 3-byte symbol (route width ~10 B -> ~7 B) and resolve
+/// `Q[p-1]` from the leaf-local bounded Q cursor at leaf emission.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RoutePrevCarry {
+    Never,
+    EofBucket,
+    Always,
+}
+
+impl RoutePrevCarry {
+    fn for_kind(kind: &RunKind) -> Self {
+        match kind {
+            RunKind::Normal { stage: 0, .. } => RoutePrevCarry::EofBucket,
+            RunKind::Normal { .. } => RoutePrevCarry::Never,
+            RunKind::Eof { .. } => RoutePrevCarry::Always,
+            RunKind::Emit => RoutePrevCarry::Never,
+        }
+    }
+    #[inline]
+    fn carries(self, bucket: u16) -> bool {
+        match self {
+            RoutePrevCarry::Never => false,
+            RoutePrevCarry::EofBucket => bucket == 0,
+            RoutePrevCarry::Always => true,
+        }
+    }
+}
 
 #[allow(clippy::too_many_arguments)]
 fn encode_route_rec(
@@ -5315,6 +5354,7 @@ fn decode_route_slice(
     gid_w: usize,
     sym_w: usize,
     prev_p: u64,
+    carry: RoutePrevCarry,
 ) -> Result<(FlatRouteRec, usize)> {
     ensure!(
         slice.len() >= 2,
@@ -5326,15 +5366,20 @@ fn decode_route_slice(
     at += used;
     let gf = get_packed_slice(slice, at, gid_w)?;
     at += gid_w;
-    let ps = get_packed_slice(slice, at, sym_w)?;
-    at += sym_w;
+    let prev_sym = if carry.carries(bucket) {
+        let ps = get_packed_slice(slice, at, sym_w)?;
+        at += sym_w;
+        ps as u32
+    } else {
+        FLAT_PREV_UNSET
+    };
     let p = prev_p.checked_add(delta).ok_or_else(|| {
         anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: flat route position overflow")
     })?;
     let rec = FlatRouteRec {
         p,
         gid: gid_base | gf,
-        prev_sym: ps as u32,
+        prev_sym,
         bucket,
         child_slot: FLAT_ROUTE_LEAF,
     };
@@ -5356,6 +5401,7 @@ struct FlatRouteReader {
     gid_base: u64,
     gid_w: usize,
     sym_w: usize,
+    carry: RoutePrevCarry,
     punch: bool,
 }
 
@@ -5367,6 +5413,7 @@ impl FlatRouteReader {
         gid_base: u64,
         gid_w: usize,
         sym_w: usize,
+        carry: RoutePrevCarry,
         punch: bool,
     ) -> Self {
         Self {
@@ -5381,6 +5428,7 @@ impl FlatRouteReader {
             gid_base,
             gid_w,
             sym_w,
+            carry,
             punch,
         }
     }
@@ -5412,6 +5460,7 @@ impl FlatRouteReader {
             self.gid_w,
             self.sym_w,
             self.prev_p,
+            self.carry,
         )?;
         ensure!(
             used <= self.len - self.pos,
@@ -5442,7 +5491,8 @@ fn encode_bucket_rec(out: &mut [u8; 32], delta: u64, prev_sym: u32, sym_w: usize
 }
 
 /// Sequential reader over one bucket p-ordered stream of a single huge parent
-/// group: records are `(delta-p varint, sym_prev)`.
+/// group: records are `(delta-p varint[, sym_prev])`; the symbol is present
+/// only for the route-carry policy (succ-resolved Eof/Emit buckets).
 struct FlatBucketReader {
     file: Arc<File>,
     cur_off: u64,
@@ -6037,6 +6087,7 @@ fn flat_route_block(
     let glo = (k0 as u64) << shift;
     let ghi = ((k1 as u64) << shift).min(groups);
     let block_parts = k1 - k0;
+    let carry_mode = RoutePrevCarry::for_kind(kind);
     let mut writer = FlatChunkWriter::open_shared(
         route_path,
         block_parts,
@@ -6114,11 +6165,17 @@ fn flat_route_block(
             ctx.occ.advance(&mut occ_cur, p)
         };
         let bucket = flat_route_bucket(ctx, kind, succ_bytes, nbuckets, occ, p, &mut qcur)?;
-        let prev_sym = qcur.prev_of(p, ctx.n)?;
-        ensure!(
-            (prev_sym as usize) < ctx.sigma as usize,
-            "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol outside alphabet"
-        );
+        let carries = carry_mode.carries(bucket as u16);
+        let (prev_sym, prev_w) = if carries {
+            let ps = qcur.prev_of(p, ctx.n)?;
+            ensure!(
+                (ps as usize) < ctx.sigma as usize,
+                "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol outside alphabet"
+            );
+            (ps, sym_w)
+        } else {
+            (0, 0)
+        };
         let part = (gid >> shift) as usize;
         ensure!(
             part < parts,
@@ -6141,7 +6198,7 @@ fn flat_route_block(
             low,
             w_low,
             prev_sym,
-            sym_w,
+            prev_w,
         )?;
         writer.push(ls, &buf[..n])?;
         seen += 1;
@@ -7013,7 +7070,7 @@ fn flat_walk_loaded_groups<F>(
     recs: &mut [FlatRouteRec],
     succ_bytes: u8,
     mut on_group: F,
-) -> Result<()>
+) -> Result<Vec<u32>>
 where
     F: FnMut(&RunKind, u64, u64, bool, &mut [FlatRouteRec], &[u32]) -> Result<()>,
 {
@@ -7080,7 +7137,7 @@ where
         current_gid,
         hi
     );
-    Ok(())
+    Ok(order)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -7101,6 +7158,7 @@ fn flat_count_loaded(
         src.count as usize <= opts.part_max_rec,
         "TOKEN_SPACE_EXPANSION_ORDER_INVALID: flat count pass loaded grain overflow"
     );
+    let carry = RoutePrevCarry::for_kind(parent_kind);
     let mut rd = FlatRouteReader::new(
         src.file.clone(),
         src.head,
@@ -7108,6 +7166,7 @@ fn flat_count_loaded(
         src.gid_base,
         src.gid_w,
         sym_w,
+        carry,
         false,
     );
     let mut recs = Vec::with_capacity(src.count as usize);
@@ -7125,7 +7184,7 @@ fn flat_count_loaded(
         recs.len() as u64 == src.count,
         "TOKEN_SPACE_EXPANSION_ORDER_INVALID: shortened dense parent stream"
     );
-    flat_walk_loaded_groups(
+    let _order = flat_walk_loaded_groups(
         ctx,
         parent_kind,
         desc,
@@ -7172,6 +7231,7 @@ fn flat_count_single(
     );
     let nbuckets = layer_nbuckets(parent_kind, ctx.sigma)?;
     let mut counts = vec![0u64; nbuckets];
+    let carry = RoutePrevCarry::for_kind(parent_kind);
     let mut rd = FlatRouteReader::new(
         src.file.clone(),
         src.head,
@@ -7179,6 +7239,7 @@ fn flat_count_single(
         src.gid_base,
         src.gid_w,
         sym_w,
+        carry,
         false,
     );
     let mut seen = 0u64;
@@ -7282,6 +7343,7 @@ fn flat_count_range(
             "TOKEN_SPACE_EXPANSION_ORDER_INVALID: bad dense-id split"
         );
         let sub_path = Arc::new(ctx.next_seg_path("fs"));
+        let carry = RoutePrevCarry::for_kind(parent_kind);
         let mut w = FlatChunkWriter::new(&sub_path, 2, S3_FLAT_CHUNK_PAYLOAD)?;
         let mut rd = FlatRouteReader::new(
             src.file.clone(),
@@ -7290,6 +7352,7 @@ fn flat_count_range(
             src.gid_base,
             src.gid_w,
             sym_w,
+            carry,
             true,
         );
         let mut prev = [0u64; 2];
@@ -7307,6 +7370,7 @@ fn flat_count_range(
             prev[s] = rec.p;
             cnt[s] += 1;
             let mut buf = [0u8; 32];
+            let prev_w = if carry.carries(rec.bucket) { sym_w } else { 0 };
             let n = encode_route_rec(
                 &mut buf,
                 rec.bucket,
@@ -7314,7 +7378,7 @@ fn flat_count_range(
                 rec.gid,
                 full_gid_w,
                 rec.prev_sym,
-                sym_w,
+                prev_w,
             )?;
             w.push(s, &buf[..n])?;
         }
@@ -7438,6 +7502,7 @@ fn flat_process_loaded_task(
         Some(p) => Arc::new(open_chunk_file(p)?),
         None => route_file.clone(),
     };
+    let carry = RoutePrevCarry::for_kind(parent_kind);
     let mut rd = FlatRouteReader::new(
         file,
         task.head,
@@ -7445,6 +7510,7 @@ fn flat_process_loaded_task(
         task.gid_base,
         task.gid_w,
         sym_w,
+        carry,
         true,
     );
     let mut recs = Vec::with_capacity(task.count as usize);
@@ -7462,7 +7528,7 @@ fn flat_process_loaded_task(
         recs.len() as u64 == task.count,
         "TOKEN_SPACE_EXPANSION_ORDER_INVALID: shortened dense parent stream"
     );
-    flat_walk_loaded_groups(
+    let order = flat_walk_loaded_groups(
         ctx,
         parent_kind,
         desc,
@@ -7472,16 +7538,18 @@ fn flat_process_loaded_task(
         succ_bytes,
         |ck, cbase, cnt, is_leaf, recs, group_order| {
             if is_leaf {
-                flat_emit_leaf_from_order(
-                    ctx,
-                    perm,
-                    leaf_total,
-                    ck,
-                    cbase,
-                    recs,
-                    group_order,
-                    spool,
-                )?;
+                // Defer leaf emission until the leaf-local Q symbols are
+                // resolved; store the leaf rank base in `gid` so the grouped
+                // `order` array identifies each leaf group (bases are unique
+                // and ascending).
+                for &idx in group_order {
+                    let r = &mut recs[idx as usize];
+                    ensure!(
+                        r.child_slot == FLAT_ROUTE_LEAF,
+                        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: leaf record carries child slot"
+                    );
+                    r.gid = cbase;
+                }
             } else {
                 let ci = flat_child_index(children, ck)?;
                 ensure!(
@@ -7498,6 +7566,55 @@ fn flat_process_loaded_task(
             Ok(())
         },
     )?;
+    // Leaf-local bounded Q pass: `recs` is in strictly ascending p order, so
+    // the single cursor loads each touched Q block at most once per task.  Only
+    // Normal leaf records whose `prev_sym` was omitted from the route record
+    // read Q; succ-resolved Eof/Emit leaves keep their carried symbol.
+    let mut qcur: Option<QCursor> = None;
+    for r in recs.iter_mut() {
+        if r.child_slot == FLAT_ROUTE_LEAF && r.prev_sym == FLAT_PREV_UNSET {
+            let cur = qcur.get_or_insert_with(|| QCursor::new(&ctx.q));
+            let ps = cur.prev_of(r.p, ctx.n)?;
+            ensure!(
+                (ps as usize) < ctx.sigma as usize,
+                "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol outside alphabet"
+            );
+            r.prev_sym = ps;
+        }
+    }
+    // Emit the deferred leaf groups in grouped `order` (dense gid then bucket
+    // then p), which is the exact ascending leaf-rank-base order.
+    let mut k = 0usize;
+    while k < order.len() {
+        let idx = order[k] as usize;
+        if recs[idx].child_slot != FLAT_ROUTE_LEAF {
+            k += 1;
+            continue;
+        }
+        let base = recs[idx].gid;
+        let bucket = recs[idx].bucket;
+        let ck = child_kind_of(parent_kind, bucket as usize, succ_bytes)?;
+        let mut e = k + 1;
+        while e < order.len() {
+            let r2 = &recs[order[e] as usize];
+            if r2.child_slot == FLAT_ROUTE_LEAF && r2.gid == base {
+                e += 1;
+            } else {
+                break;
+            }
+        }
+        flat_emit_leaf_from_order(
+            ctx,
+            perm,
+            leaf_total,
+            &ck,
+            base,
+            &recs,
+            &order[k..e],
+            spool,
+        )?;
+        k = e;
+    }
     // `recs` stays in route-stream p order; active groups overwrote `gid`
     // with their assigned dense child gid, so no p-order restore is needed.
     let mut starts: Vec<Option<(u64, u64)>> = (0..children.len()).map(|_| None).collect();
@@ -7570,6 +7687,7 @@ fn flat_process_single_task(
     let nbuckets = layer_nbuckets(parent_kind, ctx.sigma)?;
     let bucket_path = ctx.next_seg_path("fb");
     let mut bw = FlatChunkWriter::new(&bucket_path, nbuckets, S3_FLAT_CHUNK_PAYLOAD)?;
+    let carry = RoutePrevCarry::for_kind(parent_kind);
     let mut counts = vec![0u64; nbuckets];
     let mut prev = vec![0u64; nbuckets];
     let mut rd = FlatRouteReader::new(
@@ -7579,6 +7697,7 @@ fn flat_process_single_task(
         task.gid_base,
         task.gid_w,
         sym_w,
+        carry,
         true,
     );
     let mut seen = 0u64;
@@ -7596,8 +7715,11 @@ fn flat_process_single_task(
         let delta = rec.p - prev[b];
         prev[b] = rec.p;
         counts[b] += 1;
+        let carries = carry.carries(rec.bucket);
+        let prev_w = if carries { sym_w } else { 0 };
+        let prev_sym = if carries { rec.prev_sym } else { 0 };
         let mut buf = [0u8; 32];
-        let n = encode_bucket_rec(&mut buf, delta, rec.prev_sym, sym_w)?;
+        let n = encode_bucket_rec(&mut buf, delta, prev_sym, prev_w)?;
         bw.push(b, &buf[..n])?;
         seen += 1;
     }
@@ -7628,12 +7750,25 @@ fn flat_process_single_task(
             "TOKEN_SPACE_EXPANSION_ORDER_INVALID: child interval exceeds parent"
         );
         if flat_is_leaf(&ck, cnt, ctx.leaf_max) {
-            let mut br = FlatBucketReader::new(bfile.clone(), heads[b], cnt, sym_w);
+            let carries = carry.carries(b as u16);
+            let prev_w = if carries { sym_w } else { 0 };
+            let mut br = FlatBucketReader::new(bfile.clone(), heads[b], cnt, prev_w);
             let mut pos = Vec::with_capacity(cnt as usize);
             let mut prevs = Vec::with_capacity(cnt as usize);
+            let mut qcur: Option<QCursor> = None;
             while let Some((p, ps)) = br.next()? {
                 pos.push(p);
-                prevs.push(ps);
+                if carries {
+                    prevs.push(ps);
+                } else {
+                    let cur = qcur.get_or_insert_with(|| QCursor::new(&ctx.q));
+                    let prev_sym = cur.prev_of(p, ctx.n)?;
+                    ensure!(
+                        (prev_sym as usize) < ctx.sigma as usize,
+                        "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol outside alphabet"
+                    );
+                    prevs.push(prev_sym);
+                }
             }
             ensure!(
                 pos.len() as u64 == cnt && br.left == 0,
@@ -7676,7 +7811,8 @@ fn flat_process_single_task(
         let mut heap: std::collections::BinaryHeap<std::cmp::Reverse<(u64, usize)>> =
             std::collections::BinaryHeap::new();
         for &(b, ci, cgid) in &active_buckets {
-            let mut br = FlatBucketReader::new(bfile.clone(), heads[b], counts[b], sym_w);
+            let prev_w = if carry.carries(b as u16) { sym_w } else { 0 };
+            let mut br = FlatBucketReader::new(bfile.clone(), heads[b], counts[b], prev_w);
             let idx = readers.len();
             if let Some((p, _)) = br.next()? {
                 heap.push(std::cmp::Reverse((p, idx)));
@@ -8182,6 +8318,7 @@ impl<'a> FlatEngineState<'a> {
         } else {
             Vec::new()
         };
+        let carry_mode = RoutePrevCarry::for_kind(kind);
         let mut implicit_n: Option<u64> = None;
         for shard in &layer.shards {
             if let FlatShard::Implicit { n } = shard {
@@ -8255,11 +8392,17 @@ impl<'a> FlatEngineState<'a> {
                                     p,
                                     &mut qcur,
                                 )?;
-                                let prev_sym = qcur.prev_of(p, ctx.n)?;
-                                ensure!(
-                                    (prev_sym as usize) < ctx.sigma as usize,
-                                    "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol outside alphabet"
-                                );
+                                let carries = carry_mode.carries(bucket as u16);
+                                let (prev_sym, prev_w) = if carries {
+                                    let ps = qcur.prev_of(p, ctx.n)?;
+                                    ensure!(
+                                        (ps as usize) < ctx.sigma as usize,
+                                        "TOKEN_INDEX_C_TABLE_MISMATCH: BWT symbol outside alphabet"
+                                    );
+                                    (ps, sym_w)
+                                } else {
+                                    (0, 0)
+                                };
                                 let delta = p - prev_p;
                                 prev_p = p;
                                 let mut buf = [0u8; 32];
@@ -8270,7 +8413,7 @@ impl<'a> FlatEngineState<'a> {
                                     0,
                                     w_low,
                                     prev_sym,
-                                    sym_w,
+                                    prev_w,
                                 )?;
                                 writer.push(0, &buf[..nb])?;
                                 seen += 1;
@@ -10268,6 +10411,7 @@ mod tests {
             0,
             2,
             3,
+            RoutePrevCarry::Never,
             false,
         );
         let e = rd.next().unwrap_err().to_string();
@@ -10283,6 +10427,7 @@ mod tests {
             0,
             2,
             3,
+            RoutePrevCarry::Never,
             false,
         );
         let e = rd.next().unwrap_err().to_string();
@@ -10313,12 +10458,136 @@ mod tests {
         let heads = w.finish().unwrap();
         let f = Arc::new(open_chunk_file(&path).unwrap());
         for s in 0..2 {
-            let mut rd = FlatRouteReader::new(f.clone(), heads[s], expect[s].len() as u64, 0, 2, 3, true);
+            let mut rd = FlatRouteReader::new(
+                f.clone(),
+                heads[s],
+                expect[s].len() as u64,
+                0,
+                2,
+                3,
+                RoutePrevCarry::Always,
+                true,
+            );
             let mut got = Vec::new();
             while let Some(r) = rd.next().unwrap() {
                 got.push((r.p, r.gid, r.bucket, r.prev_sym));
             }
             assert_eq!(got, expect[s], "stream {s} p-stability");
+        }
+    }
+
+    #[test]
+    fn flat_route_record_prev_carry_policy_matches_slim_width() {
+        let sym_w = 3usize;
+        let mut buf = [0u8; 32];
+        // Normal stage 1 never carries prev_sym (route width ~10 B -> ~7 B).
+        let kind = RunKind::Normal { depth: 2, stage: 1 };
+        let carry = RoutePrevCarry::for_kind(&kind);
+        assert_eq!(carry, RoutePrevCarry::Never);
+        let n = encode_route_rec(&mut buf, 9, 5, 3, 2, 777, 0).unwrap();
+        let (rec, used) = decode_route_slice(&buf[..n], 0, 2, sym_w, 10, carry).unwrap();
+        assert_eq!(used, n);
+        assert_eq!(rec.p, 15);
+        assert_eq!(rec.gid, 3);
+        assert_eq!(rec.bucket, 9);
+        assert_eq!(rec.prev_sym, FLAT_PREV_UNSET);
+        // Normal stage 0 carries only Eof bucket 0; other buckets are slim.
+        let kind0 = RunKind::Normal { depth: 2, stage: 0 };
+        let c0 = RoutePrevCarry::for_kind(&kind0);
+        assert_eq!(c0, RoutePrevCarry::EofBucket);
+        let mut buf_with = [0u8; 32];
+        let n_with = encode_route_rec(&mut buf_with, 0, 5, 3, 2, 777, sym_w).unwrap();
+        let mut buf_slim = [0u8; 32];
+        let n_slim = encode_route_rec(&mut buf_slim, 9, 5, 3, 2, 0, 0).unwrap();
+        assert_eq!(n_with, n_slim + sym_w);
+        let (rw, uw) =
+            decode_route_slice(&buf_with[..n_with], 0, 2, sym_w, 10, c0).unwrap();
+        assert_eq!((rw.prev_sym, uw), (777, n_with));
+        let (rn, un) =
+            decode_route_slice(&buf_slim[..n_slim], 0, 2, sym_w, 10, c0).unwrap();
+        assert_eq!((rn.prev_sym, un), (FLAT_PREV_UNSET, n_slim));
+        // Eof layers carry prev_sym on every bucket (succ-resolved, no-Q).
+        let kind_eof = RunKind::Eof { stage: 1, depth: 2 };
+        let ce = RoutePrevCarry::for_kind(&kind_eof);
+        assert_eq!(ce, RoutePrevCarry::Always);
+        let ne = encode_route_rec(&mut buf, 9, 5, 3, 2, 777, sym_w).unwrap();
+        let (re, ue) =
+            decode_route_slice(&buf[..ne], 0, 2, sym_w, 10, ce).unwrap();
+        assert_eq!((re.prev_sym, ue), (777, ne));
+    }
+
+    #[test]
+    fn flat_eof_route_sweep_carries_prev_and_normal_stage1_omits_it() {
+        let n = 32u64;
+        let q: Vec<u32> = (0..n)
+            .map(|i| ((i * 29 + 7) % 900) as u32 + 1)
+            .collect();
+        for (kind, expect_prev) in [
+            (RunKind::Normal { depth: 0, stage: 1 }, false),
+            (RunKind::Eof { stage: 0, depth: 2 }, true),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let ctx = synthetic_s3_ctx_with(dir.path(), q.clone(), n, vec![0, n], vec![0], 4);
+            let gid_w = flat_gid_width(n);
+            let sym_w = flat_sym_width(ctx.sigma);
+            let pay_path = ctx.next_seg_path("fp");
+            let mut pay: Vec<u8> = Vec::new();
+            let mut prev_p = 0u64;
+            for p in 0..n {
+                let delta = if p == 0 { 0 } else { p - prev_p };
+                let mut buf = [0u8; 24];
+                let mut len = encode_varint_into(&mut buf, delta);
+                len += put_packed(&mut buf[len..], 0, gid_w);
+                pay.extend_from_slice(&buf[..len]);
+                prev_p = p;
+            }
+            fs::write(&pay_path, &pay).unwrap();
+            let layer = FlatActiveLayer {
+                kind: kind.clone(),
+                groups: 1,
+                records: n,
+                pay_exts: vec![pay_path],
+                desc_exts: Vec::new(),
+                shards: vec![FlatShard::File {
+                    ext: 0,
+                    off: 0,
+                    len: pay.len() as u64,
+                    count: n,
+                    gid_lo: 0,
+                    gid_hi: 1,
+                }],
+            };
+            let eng = FlatEngineState::new(&ctx, FlatOpts::default()).unwrap();
+            let route_path = ctx.next_seg_path("fr");
+            let mut counts = vec![0u64; 1];
+            let heads = eng
+                .route_sweep(&kind, &layer, &route_path, 0, 1, &mut counts)
+                .unwrap();
+            assert_eq!(counts[0], n);
+            let file = Arc::new(open_chunk_file(&route_path).unwrap());
+            let carry = RoutePrevCarry::for_kind(&kind);
+            let mut rd = FlatRouteReader::new(
+                file,
+                heads[0],
+                counts[0],
+                0,
+                0,
+                sym_w,
+                carry,
+                false,
+            );
+            let mut p_seen = 0u64;
+            while let Some(rec) = rd.next().unwrap() {
+                assert_eq!(rec.p, p_seen);
+                let expected_prev = q[((p_seen + n - 1) % n) as usize];
+                if expect_prev {
+                    assert_eq!(rec.prev_sym, expected_prev);
+                } else {
+                    assert_eq!(rec.prev_sym, FLAT_PREV_UNSET);
+                }
+                p_seen += 1;
+            }
+            assert_eq!(p_seen, n);
         }
     }
 
@@ -10394,6 +10663,8 @@ mod tests {
                 desc_exts: Vec::new(),
                 shards,
             };
+            let carry = RoutePrevCarry::for_kind(&kind);
+            assert_eq!(carry, RoutePrevCarry::Never);
             let mut expected: Vec<Vec<(u64, u64, u16, u32)>> = vec![Vec::new(); parts];
             let mut expected_raw: Vec<Vec<u8>> = vec![Vec::new(); parts];
             let mut part_prev = vec![0u64; parts];
@@ -10402,7 +10673,6 @@ mod tests {
                 let part = (gid >> shift) as usize;
                 let bucket = 1usize + (q[p as usize] & 0xff) as usize;
                 assert!(bucket < nbuckets);
-                let prev_sym = q[((p + n - 1) % n) as usize];
                 let low = if shift == 0 { 0 } else { gid & ((1u64 << shift) - 1) };
                 let delta = p - part_prev[part];
                 part_prev[part] = p;
@@ -10413,12 +10683,12 @@ mod tests {
                     delta,
                     low,
                     w_low,
-                    prev_sym,
-                    sym_w,
+                    0,
+                    0,
                 )
                 .unwrap();
                 expected_raw[part].extend_from_slice(&buf[..len]);
-                expected[part].push((p, gid, bucket as u16, prev_sym));
+                expected[part].push((p, gid, bucket as u16, FLAT_PREV_UNSET));
             }
             let eng = FlatEngineState::new(&ctx, FlatOpts::default()).unwrap();
             let route_path = ctx.next_seg_path("fr");
@@ -10459,6 +10729,7 @@ mod tests {
                     (k as u64) << shift,
                     w_low,
                     sym_w,
+                    carry,
                     false,
                 );
                 let mut got = Vec::new();

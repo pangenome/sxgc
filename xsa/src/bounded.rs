@@ -334,20 +334,22 @@ pub fn charge_stage_ledger(n: u64, d: u64, m: u64, k: u64, sigma: u64) -> StageL
     let s1 = add(add(s_tape, q_col), docs);
     let parse_scratch = charge_s2_parse_scratch(n, m, k, sigma);
     let s2 = add(add(q_col, parse_scratch), add(higher_levels, lift_postings));
-    // W5 S3-LAYERFLAT: the PFP L1 columns are retired before the flat phase,
-    // so the S3 scratch peak is the larger of the prelude (Q + L1 + samples +
-    // bitmap + docs) and the flat phase: Q column (4N) + bounded p-ordered
-    // route extent (conservative 10 B/active record) + accumulated rank-ordered
-    // leaf spool (3N BWT symbols + 0.25N samples/descriptor allowance) +
-    // samples + bitmap + docs. Hole-punching consumed route frames and
-    // active-shard prefixes keeps the live scratch bounded by this charge.
+    // W5/W13-A S3-LAYERFLAT: the PFP L1 columns are retired before the flat
+    // phase, so the S3 scratch peak is the larger of the prelude (Q + L1 +
+    // samples + bitmap + docs) and the flat phase: Q column (4N) + bounded
+    // p-ordered route extent (7 B/active record; only succ-resolved Eof/Emit
+    // destinations additionally carry the 3 B `prev_sym`, bounded by m records
+    // per layer) + accumulated rank-ordered leaf spool (3N BWT symbols + 0.25N
+    // samples/descriptor allowance) + samples + bitmap + docs. Hole-punching
+    // consumed route frames and active-shard prefixes keeps the live scratch
+    // bounded by this charge.
     // This is a projection/telemetry term for the physical disk-free check,
     // not a fixed refusal cap. Bounded Q caches, cursors, partition/shard
     // workspaces and the residual leaf comparator are resident and charged in
     // S3's `s3_resident_bytes` projection.
     let perm_bitmap = add(32, n.div_ceil(8));
     let prelude = add(add(add(add(q_col, l1_columns), samples), perm_bitmap), docs);
-    let flat_route = add(64, mul(n, 10));
+    let flat_route = add(64, add(mul(n, 7), mul(m, 3)));
     let flat_spool = add(64, mul(n, 13) / 4);
     let flat_phase = add(add(add(add(add(q_col, flat_route), flat_spool), samples), perm_bitmap), docs);
     let s3 = prelude.max(flat_phase);
@@ -1205,9 +1207,9 @@ mod tests {
         let out = projected_output_bytes(n);
         let ledger = charge_stage_ledger(n, d, m, k, 100_280);
         assert_eq!(out, 621_830_535_837);
-        assert_eq!(ledger.peak, 4_292_079_883_206);
+        assert_eq!(ledger.peak, 3_580_512_031_596);
         assert_eq!(ledger.peak_stage(), "S3");
-        assert_eq!(required_free_bytes(ledger.peak, out), 5_405_301_460_948);
+        assert_eq!(required_free_bytes(ledger.peak, out), 4_622_576_824_177);
         let p = resource_projection(n, d, m, k, 100_280, 16);
         assert_eq!(p.policy, RESOURCE_POLICY.name);
         assert_eq!(p.projected_output_bytes, out);
@@ -1219,17 +1221,17 @@ mod tests {
         let mut ok = p.clone();
         check_free_space_fit(&mut ok, 6_000_000_000_000, 6_000_000_000_000, true).unwrap();
         assert!(ok.s0_fit);
-        assert_eq!(ok.free_bytes_required, 5_405_301_460_948);
+        assert_eq!(ok.free_bytes_required, 4_622_576_824_177);
         // One byte below the physical margin refuses by name, with no profile
         // floor or fixed byte cap.
         let mut low = p.clone();
-        let e = check_free_space_fit(&mut low, 5_405_301_460_947, 5_405_301_460_947, true)
+        let e = check_free_space_fit(&mut low, 4_622_576_824_176, 4_622_576_824_176, true)
             .unwrap_err()
             .to_string();
         assert!(e.contains("TOKEN_INDEX_FREE_SPACE_REFUSED"), "{e}");
         assert!(!e.contains("cap_profile"), "{e}");
         // Separate scratch/output filesystems split the same 110% total.
-        assert_eq!(free_space_requirements(ledger.peak, out, false).2, 5_405_301_460_948);
+        assert_eq!(free_space_requirements(ledger.peak, out, false).2, 4_622_576_824_177);
         let (scratch_req, output_req, _) = free_space_requirements(ledger.peak, out, false);
         let mut sep = p.clone();
         check_free_space_fit(&mut sep, scratch_req, output_req, false).unwrap();
@@ -1269,11 +1271,13 @@ mod tests {
         let s4 = ledger.s4;
         assert!(s4 < 215_000_000_000, "s4={s4}");
         assert!(s4 >= 205_000_000_000, "s4={s4}");
-        // S3-LAYERFLAT flat phase (Q + 10N route + 3.25N leaf spool +
-        // samples + bitmap + docs) is ~430 GB and the stage peak.
+        // S3-LAYERFLAT flat phase (Q + 7N route + 3m carried prev_sym +
+        // 3.25N leaf spool + samples + bitmap + docs) is ~358.8 GB and the
+        // stage peak.
         let s3 = ledger.s3;
-        assert!(s3 < 432_000_000_000, "s3={s3}");
-        assert!(s3 >= 428_000_000_000, "s3={s3}");
+        assert_eq!(s3, 358_757_961_596);
+        assert!(s3 < 360_000_000_000, "s3={s3}");
+        assert!(s3 >= 358_000_000_000, "s3={s3}");
         assert_eq!(ledger.peak_stage(), "S3");
         let mut fit = p.clone();
         check_free_space_fit(&mut fit, 4_800_000_000_000, 4_800_000_000_000, true).unwrap();
@@ -1315,10 +1319,10 @@ mod tests {
         let perm_bitmap = 32 + n.div_ceil(8);
         let docs = 32 + d * 16;
         let prelude = q_col + l1_columns + samples + perm_bitmap + docs;
-        let flat_phase = q_col + (64 + n * 10) + (64 + (n * 13) / 4) + samples + perm_bitmap + docs;
+        let flat_phase = q_col + (64 + n * 7 + m * 3) + (64 + (n * 13) / 4) + samples + perm_bitmap + docs;
         let s3 = prelude.max(flat_phase);
         assert_eq!(ledger.s3, s3);
-        assert_eq!(ledger.peak, 4_292_079_883_206);
+        assert_eq!(ledger.peak, 3_580_512_031_596);
         assert_eq!(ledger.peak_stage(), "S3");
     }
 

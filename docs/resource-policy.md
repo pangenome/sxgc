@@ -61,16 +61,21 @@ from the exact or projected symbol/document counts:
 
 - Scratch projection: `charge_stage_ledger(n, d, m, k, sigma)` (conservative
   upper bound over S1..S5; current 1 TB reference peak is S3-LAYERFLAT =
-  `4,292,079,883,206 B`: Q column 4N + 10 B/active-record route extent +
+  `3,580,512,031,596 B`: Q column 4N + 7 B/active-record route extent +
+  3 B `prev_sym` only for succ-resolved Eof/Emit destinations (one route
+  record per occurrence has `win_len == depth`, so the carried extent is
+  bounded by `3m` per layer; `m = 7,925,043,000` at the 1 TB reference) +
   3.25N leaf spool + samples/bitmap/docs; PFP L1 is retired before the flat
-  phase. The flat-phase projection is ~4.29 TB and the declared 10% free-space
-  margin covers the measured 4.2–4.7 TB range; hole-punching keeps the live
-  scratch bounded by this charge. The parallel route sweep disables
-  hole-punching only for the shards read concurrently by multiple dense-id
-  route blocks (at most one straddling shard interval per block boundary);
-  their live extents remain inside the same route projection, and the measured
-  100 MB live scratch peak changed from 458,757,045 B to 459,805,632 B
-  (+0.23 %) with the flat scratch ledger unchanged).
+  phase. Normal destinations omit `prev_sym` (route width ~10 B -> ~7 B) and
+  resolve `Q[p-1]` from the monotone leaf-local bounded Q cursor at leaf
+  emission; Eof/Emit leaves keep the carried symbol and never read Q, so the
+  no-Q succ-resolved property is preserved. The flat-phase projection is
+  ~3.58 TB; hole-punching keeps the live scratch bounded by this charge. The
+  parallel route sweep disables hole-punching only for the shards read
+  concurrently by multiple dense-id route blocks (at most one straddling shard
+  interval per block boundary); their live extents remain inside the same
+  route projection. The 100 GB reference projection is `358,757,961,596 B`
+  (S3-LAYERFLAT flat phase).
 - Output projection: `ceil(n * 25,369 / 10,000)` (current 1 TB reference =
   `621,830,535,837 B`).
 - Safety margin: `ceil((scratch_peak + output) * 1.10)` (documented 10%
@@ -173,8 +178,9 @@ These values are algorithm/projection declarations, not admission caps:
   record plus linear grouping-order workspace (32 B/record), per-worker final
   spool-merge reader buffers of the parallel partition blocks, and the
   parallel route-sweep per-worker Q cursor rings and overlap shard-reader/root
-  chunk buffers.  The sequential route-sweep Q cursors share the charged
-  bounded Q reader cache so route blocks do not issue duplicate block preads.
+  chunk buffers.  The sequential route-sweep and leaf-local Q cursors share the
+  charged bounded Q reader cache so route blocks and leaf passes do not issue
+  duplicate block preads.
 - Ambiguous-tail scratch projection term: `24 GB` conservative projection term
   inside `charge_s2_parse_scratch` (not a runtime refusal).
 - `POSITION_LEAF_MAX = 2,097,152` leaf-window bound and the 32-bit leaf-run
@@ -213,8 +219,8 @@ Current 1 TB reference geometry (`N = 245,114,326,870`, `docs = 161,197,670`,
 | Quantity | Value |
 |---|---:|
 | Output projection | 621,830,535,837 B |
-| S3 scratch ledger peak | 4,292,079,883,206 B |
-| Required free (110% margin) | 5,405,301,460,948 B |
+| S3 scratch ledger peak | 3,580,512,031,596 B |
+| Required free (110% margin) | 4,622,576,824,177 B |
 | Wall projection (telemetry) | 347,573 s stale model; 100 MB linear scaling ~394,720 s (~109.6 h) — see wall warning |
 | S3 resident projection (telemetry) | 177,277,891,911 B (~165.10 GiB) |
 | Legacy declared stage-credit projection (telemetry; S3-LAYERFLAT resident above is authoritative) | 36,507,222,016 B |
