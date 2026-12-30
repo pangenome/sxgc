@@ -146,6 +146,20 @@ def parse_xstk2_identity(path: Path) -> dict:
     return out
 
 
+def setup_cgroup_oom_group() -> None:
+    """Best-effort memory.oom.group=1 for the active dedicated user scope."""
+    try:
+        for line in Path("/proc/self/cgroup").read_text().splitlines():
+            if line.startswith("0::"):
+                base = Path("/sys/fs/cgroup") / line.split("::", 1)[1].lstrip("/")
+                p = base / "memory.oom.group"
+                if p.exists() and p.read_text().strip() != "1":
+                    p.write_text("1\n")
+                break
+    except Exception:
+        pass
+
+
 def cgroup_stats() -> dict:
     out = {"cgroup": None}
     try:
@@ -203,6 +217,7 @@ def main() -> int:
             raise SystemExit(f"missing required path: {p}")
     if raw.stat().st_size != cfg["raw_bytes"]:
         raise SystemExit(f"raw size mismatch {raw.stat().st_size} != {cfg['raw_bytes']}")
+    setup_cgroup_oom_group()
     old = parse_xstk2_identity(cfg["old_container"])
     if cfg["old_container"].stat().st_size != cfg["old_container_bytes"]:
         raise SystemExit("old container size mismatch")
