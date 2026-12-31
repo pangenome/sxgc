@@ -46,6 +46,14 @@ pub const POSITION_CREDIT: u64 = 268_435_456;
 pub const POSITION_LEAF_MAX: u64 = 2_097_152;
 /// Parent process overhead charged above the largest stage projection (~2 GiB).
 pub const PARENT_OVERHEAD_BYTES: u64 = 2_147_483_648;
+/// Fixed resident bytes of the no-copy byte raw Q source: dense present-byte
+/// map (512 B) + fixed 16 x 4 KiB raw block cache + scalar/control state. The
+/// value is independent of raw length; the raw file remains the only text copy.
+pub const BYTE_Q_MAP_BYTES: u64 = 512;
+pub const BYTE_Q_CACHE_BLOCK_BYTES: usize = 4096;
+pub const BYTE_Q_CACHE_SLOTS: usize = 16;
+pub const BYTE_Q_SOURCE_RESIDENT_BYTES: u64 =
+    BYTE_Q_MAP_BYTES + (BYTE_Q_CACHE_BLOCK_BYTES as u64) * (BYTE_Q_CACHE_SLOTS as u64) + 256;
 
 /// Declared resident workspace projections per stage (telemetry and algorithm
 /// sizing; not admission refusal caps).
@@ -378,6 +386,50 @@ pub fn charge_stage_ledger(n: u64, d: u64, m: u64, k: u64, sigma: u64) -> StageL
 /// XSTK2 token alphabet cardinality (always 100,280 for the container's C
 /// table member).
 const ALPHABET_COUNT: u64 = 100_280;
+
+/// Byte virtual-END adapter stage ledger telemetry: same bounded S3/S4/S5
+/// geometry as [`charge_stage_ledger`] (W15-C one-stage 17-bit route and
+/// 17-bit continuous leaf spool, no permutation bitmap) with a 1 B/symbol
+/// BWT and a raw-backed Q source (the raw file is the only text copy, so no
+/// `Q.ids` column and no `S` tape are charged in scratch). Telemetry and
+/// physical-fit input only; the token `charge_stage_ledger` projections and
+/// exact assertions are unchanged.
+pub fn charge_byte_adapter_stage_ledger(n: u64, d: u64, m: u64, k: u64) -> StageLedger {
+    let q_col = 0u64;
+    let s_tape = 0u64;
+    let docs = add(32, mul(d, 16));
+    let parse_col = add(64, mul(m, u64::from(column_width(k.saturating_sub(1)))));
+    let typemeta = add(
+        64,
+        mul(k, u64::from(column_width(m)) + u64::from(column_width(n))),
+    );
+    let inverse = add(64, mul(m, u64::from(column_width(m))));
+    let l1_columns = add(add(parse_col, typemeta), inverse);
+    let higher_levels = add(l1_columns, l1_columns / 2);
+    let lift_postings = mul(m, 16);
+    let samples = mul(n.div_ceil(64), 8);
+    let nbytes = n.div_ceil(8);
+    let nblocks = n.div_ceil(512);
+    let wavelet_member = add(96, mul(8, add(nbytes, mul(nblocks, 8))));
+    let partial = projected_output_bytes(n);
+    let s1 = add(add(s_tape, q_col), docs);
+    let parse_scratch = charge_s2_parse_scratch(n, m, k, 256);
+    let s2 = add(add(q_col, parse_scratch), add(higher_levels, lift_postings));
+    let prelude = add(add(add(q_col, l1_columns), samples), docs);
+    let flat_route = add(64, mul(n, 9));
+    let flat_spool = add(64, mul(n, 19) / 8);
+    let flat_phase = add(add(add(add(q_col, flat_route), flat_spool), samples), docs);
+    let s3 = prelude.max(flat_phase);
+    let wavelet_phase = add(add(add(mul(2, s_tape), wavelet_member), samples), docs);
+    let s4 = wavelet_phase;
+    let c_member = add(24, mul(256, 8));
+    let s5 = add(
+        add(wavelet_member, c_member),
+        add(add(docs, add(docs, samples)), add(partial, 8192)),
+    );
+    let peak = *[s1, s2, s3, s4, s5].iter().max().unwrap_or(&0);
+    StageLedger { s1, s2, s3, s4, s5, peak }
+}
 
 /// Worst-case projected tree RSS from the declared stage workspaces (stages run
 /// sequentially; the largest declared stage workspace plus parent overhead).
@@ -1223,6 +1275,35 @@ mod tests {
         assert_eq!(RESOURCE_POLICY.name, "operator-resource-policy-v1");
         assert_eq!(CAP_PROFILE_DEFAULT, RESOURCE_POLICY);
         assert_eq!(projected_tree_rss_bytes(), S2_RSS_CREDIT + PARENT_OVERHEAD_BYTES);
+    }
+
+    #[test]
+    fn byte_adapter_ledger_is_fixed_raw_source_and_has_no_qids_copy() {
+        assert_eq!(
+            BYTE_Q_SOURCE_RESIDENT_BYTES,
+            BYTE_Q_MAP_BYTES + 4096 * 16 + 256
+        );
+        assert_eq!(BYTE_Q_SOURCE_RESIDENT_BYTES, 66_304);
+        let n = GB100_N;
+        let d = GB100_D;
+        let m = GB100_M;
+        let k = 256u64;
+        let led = charge_byte_adapter_stage_ledger(n, d, m, k);
+        let docs = 32 + 16 * d;
+        let samples = n.div_ceil(64) * 8;
+        let flat_route = 64 + n * 9;
+        let flat_spool = 64 + (n * 19) / 8;
+        let flat_phase = flat_route + flat_spool + samples + docs;
+        let l1_columns = (64 + m) + (64 + k * (4 + 5)) + (64 + m * 4);
+        let prelude = l1_columns + samples + docs;
+        assert_eq!(led.s3, prelude.max(flat_phase));
+        assert_eq!(led.s3, flat_phase);
+        // The token ledger keeps its exact Q.ids copy term and W15-C pin.
+        assert_eq!(
+            charge_stage_ledger(GB100_N, GB100_D, GB100_M, GB100_K, 100_280).s3,
+            380_935_624_022
+        );
+        assert!(charge_stage_ledger(GB100_N, GB100_D, GB100_M, GB100_K, 100_280).s3 > led.s3);
     }
 
     #[test]

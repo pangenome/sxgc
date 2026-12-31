@@ -572,14 +572,26 @@ impl DocumentTable {
                     );
                 }
             }
-            BoundaryPolicy::ByteVirtualEnd { unused_end_byte: _ } => {
+            BoundaryPolicy::ByteVirtualEnd { unused_end_byte } => {
                 ensure!(
                     tape.policy == self.policy,
                     "SYMBOL_BOUNDARY_INVALID: tape policy differs from document table"
                 );
                 ensure!(
+                    tape.alphabet == BYTE_VIRTUAL_END_ALPHABET,
+                    "SYMBOL_BOUNDARY_INVALID: byte tape alphabet mismatch"
+                );
+                ensure!(
                     tape.symbol_count == self.corpus_len + 1,
                     "SYMBOL_BOUNDARY_INVALID: byte tape must add one virtual END row"
+                );
+                ensure!(
+                    tape.token_count == self.corpus_len,
+                    "SYMBOL_BOUNDARY_INVALID: byte tape token count differs from document table"
+                );
+                ensure!(
+                    tape.doc_count == self.doc_count() as u64,
+                    "SYMBOL_BOUNDARY_INVALID: byte tape document count differs from document table"
                 );
                 ensure!(
                     tape.separator_count == 0,
@@ -593,14 +605,37 @@ impl DocumentTable {
                     tape.alphabet.term_id == 0,
                     "SYMBOL_BOUNDARY_INVALID: byte virtual END must be symbol zero"
                 );
-                ensure!(
-                    tape.symbols.last().copied() == Some(0),
-                    "SYMBOL_BOUNDARY_INVALID: byte virtual-END tape must end at END"
-                );
-                ensure!(
-                    tape.symbols.iter().filter(|&&s| s == 0).count() == 1,
-                    "SYMBOL_BOUNDARY_INVALID: byte virtual-END tape has more than one END"
-                );
+                if let Some(raw) = &tape.raw_q {
+                    ensure!(
+                        tape.symbols.is_empty(),
+                        "SYMBOL_BOUNDARY_INVALID: raw-backed byte tape must not hold an S vector"
+                    );
+                    ensure!(
+                        tape.q_column.is_none(),
+                        "SYMBOL_BOUNDARY_INVALID: raw-backed byte tape must not hold a Q column"
+                    );
+                    ensure!(
+                        raw.raw_len == self.corpus_len,
+                        "SYMBOL_BOUNDARY_INVALID: raw-backed byte tape length differs from document table"
+                    );
+                    ensure!(
+                        raw.map.unused_end_byte() == unused_end_byte,
+                        "SYMBOL_BOUNDARY_INVALID: raw-backed byte code map END byte mismatch"
+                    );
+                    ensure!(
+                        raw.map.content_codes() >= 1 && raw.map.content_codes() <= 255,
+                        "SYMBOL_BOUNDARY_INVALID: raw-backed byte code map content codes out of range"
+                    );
+                } else {
+                    ensure!(
+                        tape.symbols.last().copied() == Some(0),
+                        "SYMBOL_BOUNDARY_INVALID: byte virtual-END tape must end at END"
+                    );
+                    ensure!(
+                        tape.symbols.iter().filter(|&&s| s == 0).count() == 1,
+                        "SYMBOL_BOUNDARY_INVALID: byte virtual-END tape has more than one END"
+                    );
+                }
             }
         }
         Ok(())
@@ -708,9 +743,26 @@ impl ByteVirtualEndCodeMap {
         Ok(u16::from(self.raw(code)?))
     }
 
+    /// Dense code for a raw byte already proven present in the backing raw
+    /// file by [`Self::from_raw`]/[`Self::from_file`]. A missing byte maps to
+    /// `0`, which callers treat as `SYMBOL_BOUNDARY_INVALID`.
     #[inline]
-    fn code_unchecked(&self, raw: u8) -> u32 {
+    pub(crate) fn code_unchecked(&self, raw: u8) -> u32 {
         u32::from(self.raw_code[raw as usize])
+    }
+
+    /// Build the map from a raw file in one bounded sequential present-byte
+    /// scan; returns the map and raw byte length. No raw copy is retained.
+    pub fn from_file(path: &Path, unused_end_byte: u8) -> Result<(Self, u64)> {
+        let file = File::open(path)?;
+        let len = file.metadata()?.len();
+        ensure!(
+            len > 0,
+            "SYMBOL_BOUNDARY_INVALID: raw byte tape is empty"
+        );
+        let present = scan_present_bytes(&file, len)?;
+        let map = Self::from_present(present, unused_end_byte)?;
+        Ok((map, len))
     }
 }
 
@@ -804,6 +856,22 @@ pub fn xsep_byte_document_starts(xsep: &[u8], corpus_len: u64) -> Result<Vec<u64
         "SYMBOL_BOUNDARY_INVALID: xsep provides no document start for the raw text"
     );
     Ok(starts)
+}
+
+/// One bounded sequential present-byte scan over a raw file.
+fn scan_present_bytes(file: &File, len: u64) -> Result<[bool; 256]> {
+    let mut present = [false; 256];
+    let mut buf = vec![0u8; 1 << 20];
+    let mut off = 0u64;
+    while off < len {
+        let take = ((len - off) as usize).min(buf.len());
+        read_file_at_full(file, off, &mut buf[..take])?;
+        for &b in &buf[..take] {
+            present[b as usize] = true;
+        }
+        off += take as u64;
+    }
+    Ok(present)
 }
 
 /// Read the whole file into `buf` from `off` with bounded `pread` calls.
@@ -908,17 +976,7 @@ impl<'a> ByteVirtualEndRawQ<'a> {
             len > 0,
             "SYMBOL_BOUNDARY_INVALID: raw byte tape is empty"
         );
-        let mut present = [false; 256];
-        let mut buf = vec![0u8; 1 << 20];
-        let mut off = 0u64;
-        while off < len {
-            let take = ((len - off) as usize).min(buf.len());
-            read_file_at_full(&file, off, &mut buf[..take])?;
-            for &b in &buf[..take] {
-                present[b as usize] = true;
-            }
-            off += take as u64;
-        }
+        let present = scan_present_bytes(&file, len)?;
         let map = ByteVirtualEndCodeMap::from_present(present, unused_end_byte)?;
         Self::from_map_and_docs(
             RawQBacking::File { file },
@@ -1130,6 +1188,93 @@ impl<'a> ByteVirtualEndRawQ<'a> {
     }
 }
 
+/// Disk-backed raw Q backing for a byte virtual-END `SymbolTape`: the raw file
+/// is the only text copy, the dense present-byte map is 512 B, and the virtual
+/// END is implicit at `Q[n-1]`. No `Q.ids` column and no `S` vector are stored.
+#[derive(Clone, Debug)]
+pub struct ByteVirtualEndRawBacking {
+    pub raw_path: PathBuf,
+    pub raw_len: u64,
+    pub map: ByteVirtualEndCodeMap,
+}
+
+impl SymbolTape {
+    /// Build a disk-backed byte virtual-END tape over a read-only raw file and
+    /// its validated `DocumentTable`. The tape holds no S vector and no Q
+    /// column; the generic engine reads `Q[i] = map(raw[i])` and `Q[L] = 0`
+    /// through `QSource::Raw`.
+    pub fn byte_virtual_end_raw(
+        raw_path: &Path,
+        unused_end_byte: u8,
+        docs: &DocumentTable,
+    ) -> Result<Self> {
+        let (map, raw_len) = ByteVirtualEndCodeMap::from_file(raw_path, unused_end_byte)?;
+        Self::byte_virtual_end_raw_with_map(raw_path, raw_len, map, docs)
+    }
+
+    fn byte_virtual_end_raw_with_map(
+        raw_path: &Path,
+        raw_len: u64,
+        map: ByteVirtualEndCodeMap,
+        docs: &DocumentTable,
+    ) -> Result<Self> {
+        ensure!(
+            raw_len > 0 && raw_len < (1u64 << 43),
+            "SYMBOL_BOUNDARY_INVALID: raw byte length {raw_len} outside 1..2^43"
+        );
+        ensure!(
+            docs.policy
+                == BoundaryPolicy::ByteVirtualEnd {
+                    unused_end_byte: map.unused_end_byte()
+                },
+            "SYMBOL_BOUNDARY_INVALID: byte document table policy differs from raw backing"
+        );
+        ensure!(
+            docs.corpus_len == raw_len,
+            "SYMBOL_BOUNDARY_INVALID: byte document table covers {} bytes, raw file has {raw_len}",
+            docs.corpus_len
+        );
+        docs.validate()?;
+        let tape = SymbolTape {
+            alphabet: BYTE_VIRTUAL_END_ALPHABET,
+            policy: BoundaryPolicy::ByteVirtualEnd {
+                unused_end_byte: map.unused_end_byte(),
+            },
+            symbols: Vec::new(),
+            rows: Vec::new(),
+            q_column: None,
+            raw_q: Some(ByteVirtualEndRawBacking {
+                raw_path: raw_path.to_path_buf(),
+                raw_len,
+                map,
+            }),
+            spool: None,
+            doc_count: docs.doc_count() as u64,
+            token_count: raw_len,
+            symbol_count: raw_len + 1,
+            separator_count: 0,
+            global_terminator_count: 1,
+        };
+        docs.validate_tape(&tape)?;
+        Ok(tape)
+    }
+}
+
+/// Build a disk-backed byte virtual-END tape and `DocumentTable` directly from
+/// a raw file and an XSEP v1 map: one bounded present-byte scan derives the
+/// dense map; no Q.ids, S vector, or raw copy is created.
+pub fn byte_virtual_end_tape_from_file(
+    raw_path: &Path,
+    xsep: &[u8],
+    unused_end_byte: u8,
+) -> Result<(SymbolTape, DocumentTable)> {
+    let (map, raw_len) = ByteVirtualEndCodeMap::from_file(raw_path, unused_end_byte)?;
+    let starts = xsep_byte_document_starts(xsep, raw_len)?;
+    let docs = DocumentTable::from_byte_docs(raw_len, &starts, unused_end_byte)?;
+    let tape = SymbolTape::byte_virtual_end_raw_with_map(raw_path, raw_len, map, &docs)?;
+    Ok((tape, docs))
+}
+
 /// Build the lab byte-virtual-END `SymbolTape` from raw bytes and a document
 /// start table. No `SEP` symbol is inserted into the ordered tape and the
 /// virtual END is present once at position `L` of `Q = raw ++ [END]` (stored in
@@ -1156,6 +1301,7 @@ pub fn byte_virtual_end_tape(
         symbols,
         rows: Vec::new(),
         q_column: None,
+        raw_q: None,
         spool: None,
         doc_count: docs.doc_count() as u64,
         token_count: raw.len() as u64,
@@ -1234,12 +1380,14 @@ mod tests {
     use super::*;
     use std::fs;
     use crate::bounded::{packed_symbol_width, DocsSpoolWriter, PackedTape};
+    use crate::build_pfp::columns::IDS_MAGIC;
     use crate::symbol_expansion::{
         build_generic_global_index, build_global_index, build_global_index_reference,
         expand_owned_offsets, run_pfp_chain, write_q_ids_from_packed_with_term, SymbolTape,
         WaveletGlobal, TOKEN_ALPHABET, TOKEN_VIRTUAL_END_ALPHABET,
     };
     use sha2::{Digest, Sha256};
+    use std::process::Command;
 
     /// Independent direct suffix-order oracle (prefix-doubling cyclic sort over
     /// `Q`, whose unique minimum END is at the end, so cyclic-shift order equals
@@ -1381,6 +1529,82 @@ mod tests {
             .collect()
     }
 
+    /// Invert a cyclic BWT with one unique minimum END at Q[n-1] back to the
+    /// full suffix permutation: row 0 is the END suffix p=n-1 and LF steps
+    /// visit p = n-2, n-3, ..., 0. Independent of S3 order internals.
+    fn lf_order_from_bwt(bwt: &[u32], n: u64, sigma: u32) -> Vec<u64> {
+        assert_eq!(bwt.len() as u64, n);
+        let mut counts = vec![0u64; sigma as usize];
+        for &s in bwt {
+            assert!((s as usize) < counts.len());
+            counts[s as usize] += 1;
+        }
+        let mut c = vec![0u64; sigma as usize + 1];
+        for s in 0..sigma as usize {
+            c[s + 1] = c[s] + counts[s];
+        }
+        let mut occ = vec![0u64; sigma as usize];
+        let mut lf = vec![0u64; n as usize];
+        for (r, &s) in bwt.iter().enumerate() {
+            lf[r] = c[s as usize] + occ[s as usize];
+            occ[s as usize] += 1;
+        }
+        assert_eq!(c[0], 0);
+        assert_eq!(counts[0], 1, "unique END symbol must occur once");
+        let mut sa = vec![0u64; n as usize];
+        let mut row = 0usize;
+        sa[0] = n - 1;
+        for step in 1..n as usize {
+            row = lf[row] as usize;
+            sa[row] = (n - 1 - step as u64) as u64;
+        }
+        assert_eq!(lf[row], 0, "LF of q position 0 must close at the END row");
+        sa
+    }
+
+    fn naive_adjacent_lcp(q: &[u32], sa: &[u64]) -> Vec<u64> {
+        let n = q.len();
+        let mut lcp = vec![0u64; n];
+        for r in 1..n {
+            let a = sa[r - 1] as usize;
+            let b = sa[r] as usize;
+            let mut h = 0usize;
+            while a + h < n && b + h < n && q[a + h] == q[b + h] {
+                h += 1;
+            }
+            lcp[r] = h as u64;
+        }
+        lcp
+    }
+
+    fn kasai_lcp(q: &[u32], sa: &[u64]) -> Vec<u64> {
+        let n = sa.len();
+        let mut rank = vec![0usize; n];
+        for (r, &p) in sa.iter().enumerate() {
+            assert!((p as usize) < n, "SA position {p} outside tape of {n}");
+            rank[p as usize] = r;
+        }
+        let mut lcp = vec![0u64; n];
+        let mut h = 0usize;
+        for p in 0..n {
+            let r = rank[p];
+            if r == 0 {
+                lcp[0] = 0;
+                h = 0;
+                continue;
+            }
+            let prev = sa[r - 1] as usize;
+            while p + h < n && prev + h < n && q[p + h] == q[prev + h] {
+                h += 1;
+            }
+            lcp[r] = h as u64;
+            if h > 0 {
+                h -= 1;
+            }
+        }
+        lcp
+    }
+
     fn assert_byte_virtual_end_generic_index(
         raw: &[u8],
         xsep: &[u8],
@@ -1449,6 +1673,28 @@ mod tests {
             .map(|i| wavelet.access(i, &mut steps))
             .collect();
         assert_eq!(got_bwt, exp_bwt, "wavelet BWT != raw oracle BWT on all N rows");
+        // S3-LAYERFLAT's produced BWT + unique END is inverted by LF back to
+        // the full suffix order; the adjacent LCP oracle derived from that
+        // order must equal the direct raw suffix oracle LCP on all N rows.
+        let s3_sa = lf_order_from_bwt(&got_bwt, len + 1, BYTE_VIRTUAL_END_ALPHABET.sigma);
+        assert_eq!(
+            s3_sa, oracle,
+            "S3-LAYERFLAT BWT/LF suffix order differs from direct raw oracle"
+        );
+        let q_dense = tape.load_q_symbols().unwrap();
+        let oracle_lcp = kasai_lcp(&q_dense, &oracle);
+        let s3_lcp = kasai_lcp(&q_dense, &s3_sa);
+        assert_eq!(s3_lcp, oracle_lcp, "S3-LAYERFLAT adjacent LCP differs from raw oracle");
+        assert_eq!(s3_lcp[0], 0);
+        assert_eq!(oracle_lcp[0], 0);
+        for r in 1..oracle_lcp.len() {
+            let bound = len - oracle[r - 1].max(oracle[r]);
+            assert!(
+                s3_lcp[r] <= bound,
+                "row43 LCP bound violated at row {r}: {} > {bound}",
+                s3_lcp[r]
+            );
+        }
         let decoded_pred: Vec<u16> = got_bwt
             .iter()
             .map(|&code| map.predecessor_raw(code).unwrap())
@@ -1622,7 +1868,13 @@ mod tests {
     fn byte_virtual_end_generic_order_matches_direct_suffix_oracle() {
         // Verify the oracle itself on a tiny suffix set first.
         let tiny = vec![2u32, 1, 2, 0];
-        assert_eq!(direct_suffix_order_reference(&tiny), naive_suffix_order(&tiny));
+        let tiny_order = direct_suffix_order_reference(&tiny);
+        assert_eq!(tiny_order, naive_suffix_order(&tiny));
+        assert_eq!(
+            kasai_lcp(&tiny, &tiny_order),
+            naive_adjacent_lcp(&tiny, &tiny_order),
+            "adjacent LCP oracle must match naive comparison"
+        );
 
         let raw = byte_fixture(1_000_003);
         assert!(raw.iter().all(|&b| b != 0xff));
@@ -1966,6 +2218,226 @@ mod tests {
         assert_eq!(first, second);
         assert_eq!(small_src.block_reads(), reads, "cached second pass must not reread");
         assert_eq!(small_src.bytes_read(), bytes);
+    }
+
+    fn tree_contains_file_named(root: &Path, name: &str) -> bool {
+        let Ok(rd) = fs::read_dir(root) else { return false };
+        for entry in rd.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                if tree_contains_file_named(&path, name) {
+                    return true;
+                }
+            } else if entry.file_name() == name {
+                return true;
+            }
+        }
+        false
+    }
+
+    #[test]
+    fn byte_virtual_end_raw_disk_tape_and_qsource_pipeline_use_no_qids_copy() {
+        // Larger than the fixed 16 x 4 KiB raw block cache, so the pipeline
+        // exercises cache eviction and block-spanning QSource::Raw reads.
+        let raw = sparse_byte_fixture(140_000);
+        let unused = 0x80;
+        let len = raw.len() as u64;
+        let xsep = xsep_bytes(&[0, 511, 4096, 4097, 12000, 20000, len + 100], 3, len + 4096);
+        let (mem_tape, mem_docs) = byte_virtual_end_tape_from_xsep(&raw, &xsep, unused).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let raw_path = dir.path().join("raw.bin");
+        fs::write(&raw_path, &raw).unwrap();
+        let raw_sha = Sha256::digest(&raw);
+        let (disk_tape, disk_docs) = byte_virtual_end_tape_from_file(&raw_path, &xsep, unused).unwrap();
+        assert_eq!(disk_docs, mem_docs);
+        assert!(disk_tape.raw_q.is_some());
+        assert!(disk_tape.symbols.is_empty());
+        assert!(disk_tape.q_column.is_none());
+        disk_docs.validate_tape(&disk_tape).unwrap();
+        assert_eq!(
+            disk_tape.load_q_symbols().unwrap(),
+            mem_tape.load_q_symbols().unwrap()
+        );
+        // The disk-backed SymbolTape constructor accepts the same DocumentTable.
+        let ctor_tape = SymbolTape::byte_virtual_end_raw(&raw_path, unused, &disk_docs).unwrap();
+        assert_eq!(
+            ctor_tape.load_q_symbols().unwrap(),
+            mem_tape.load_q_symbols().unwrap()
+        );
+        let bad_docs = DocumentTable::from_byte_docs(len, &[0, 3], 0x81).unwrap();
+        let e = SymbolTape::byte_virtual_end_raw(&raw_path, unused, &bad_docs)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("SYMBOL_BOUNDARY_INVALID"), "{e}");
+
+        // Raw-backed PFP chain: no Q.ids file is created and the raw file stays
+        // the immutable input.
+        let scratch = tempfile::tempdir().unwrap();
+        let (l1, levels) = run_pfp_chain(&disk_tape, scratch.path(), 2).unwrap();
+        assert!(
+            !tree_contains_file_named(scratch.path(), "Q.ids"),
+            "raw-backed pfp_parse path must not create a Q.ids copy"
+        );
+        let (order, stats) = expand_owned_offsets(&disk_tape, &l1, levels, 2).unwrap();
+        assert_eq!(stats.owned_offsets, len + 1);
+        assert_eq!(order, raw_byte_virtual_end_order_oracle(&raw));
+        assert_eq!(fs::read(&raw_path).unwrap(), raw);
+        assert_eq!(Sha256::digest(fs::read(&raw_path).unwrap()), raw_sha);
+
+        // Full generic S3/S4 index over QSource::Raw equals the in-memory lab
+        // tape (which writes its Q.ids temporary) bit-for-bit.
+        let scratch_mem = tempfile::tempdir().unwrap();
+        let (mem_idx, _) = build_generic_global_index(&mem_tape, scratch_mem.path(), 2, 0).unwrap();
+        let scratch_disk = tempfile::tempdir().unwrap();
+        let (disk_idx, _) = build_generic_global_index(&disk_tape, scratch_disk.path(), 2, 0).unwrap();
+        assert_eq!(disk_idx.bwt_sha256, mem_idx.bwt_sha256);
+        assert_eq!(disk_idx.c_table, mem_idx.c_table);
+        assert_eq!(
+            fs::read(&disk_idx.wavelet.path).unwrap(),
+            fs::read(&mem_idx.wavelet.path).unwrap()
+        );
+        assert_eq!(
+            fs::read(&disk_idx.samples.path).unwrap(),
+            fs::read(&mem_idx.samples.path).unwrap()
+        );
+        assert_eq!(fs::read(&raw_path).unwrap(), raw, "generic index must not delete or alter raw");
+        assert!(!tree_contains_file_named(scratch_disk.path(), "Q.ids"));
+    }
+
+    #[test]
+    fn byte_virtual_end_s3_layerflat_all_n_order_lcp_bwt_matches_direct_oracle() {
+        let raw = byte_fixture(1_000_003);
+        assert!(raw.iter().all(|&b| b != 0xff));
+        let len = raw.len() as u64;
+        let mut starts = vec![0u64];
+        for d in 1..37u64 {
+            starts.push(d * len / 37);
+        }
+        let xsep = xsep_bytes(&starts, 4, len);
+        let (tape, docs) = byte_virtual_end_tape_from_xsep(&raw, &xsep, 0xff).unwrap();
+        let map = ByteVirtualEndCodeMap::from_raw(&raw, 0xff).unwrap();
+        let scratch = tempfile::tempdir().unwrap();
+        let (full, stats) = build_generic_global_index(&tape, scratch.path(), 4, 0).unwrap();
+        assert_eq!(stats.owned_offsets, len + 1);
+        let oracle = raw_byte_virtual_end_order_oracle(&raw);
+        assert_eq!(oracle[0], len, "virtual END suffix row must sort first");
+        let exp_bwt = expected_byte_bwt_codes(&raw, &oracle, &map);
+        let exp_digest: [u8; 32] = Sha256::digest(
+            exp_bwt.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<u8>>(),
+        )
+        .into();
+        assert_eq!(full.bwt_sha256, exp_digest, "S3-LAYERFLAT BWT digest != raw oracle");
+        let wavelet_bytes = fs::read(&full.wavelet.path).unwrap();
+        let wavelet = WaveletGlobal::from_member(&wavelet_bytes, BYTE_VIRTUAL_END_ALPHABET).unwrap();
+        let mut steps = 0u64;
+        let got_bwt: Vec<u32> = (0..len + 1).map(|i| wavelet.access(i, &mut steps)).collect();
+        assert_eq!(got_bwt, exp_bwt, "S3-LAYERFLAT BWT symbols differ on all N rows");
+        let s3_sa = lf_order_from_bwt(&got_bwt, len + 1, BYTE_VIRTUAL_END_ALPHABET.sigma);
+        assert_eq!(
+            s3_sa, oracle,
+            "S3-LAYERFLAT all-N suffix order differs from direct raw oracle"
+        );
+        let q = tape.load_q_symbols().unwrap();
+        let oracle_lcp = kasai_lcp(&q, &oracle);
+        let s3_lcp = kasai_lcp(&q, &s3_sa);
+        assert_eq!(s3_lcp, oracle_lcp, "S3-LAYERFLAT all-N adjacent LCP differs from oracle");
+        assert_eq!(s3_lcp[0], 0);
+        for r in 1..s3_lcp.len() {
+            let bound = len - oracle[r - 1].max(oracle[r]);
+            assert!(s3_lcp[r] <= bound, "row43 LCP bound at row {r}: {} > {bound}", s3_lcp[r]);
+        }
+        docs.validate_tape(&tape).unwrap();
+    }
+
+    #[test]
+    fn byte_virtual_end_pfp_parse_raw_q_columns_match_ids_on_equivalent_q() {
+        let raw = sparse_byte_fixture(32_768);
+        let unused = 0x80;
+        let map = ByteVirtualEndCodeMap::from_raw(&raw, unused).unwrap();
+        let n = raw.len() as u64 + 1;
+        assert_eq!(n, 32_769);
+        let dir = tempfile::tempdir().unwrap();
+        let raw_path = dir.path().join("raw.bin");
+        fs::write(&raw_path, &raw).unwrap();
+        let parse_bin = crate::bundle::resolve().unwrap().join("pfp_parse");
+        let workspace = crate::bounded::S2_RSS_CREDIT;
+        let cap = 1u64 << 34;
+        let raw_dir = dir.path().join("raw-q");
+        fs::create_dir(&raw_dir).unwrap();
+        let run = |args: &[String]| -> std::process::Output {
+            Command::new(&parse_bin).args(args).output().unwrap()
+        };
+        let out = run(&[
+            "ids-raw".into(),
+            raw_path.to_string_lossy().into_owned(),
+            raw_dir.to_string_lossy().into_owned(),
+            "1".into(),
+            workspace.to_string(),
+            cap.to_string(),
+            unused.to_string(),
+        ]);
+        assert!(
+            out.status.success(),
+            "ids-raw failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(!tree_contains_file_named(&raw_dir, "Q.ids"));
+        // An END byte present in the raw text is refused by name.
+        let bad_dir = dir.path().join("bad-raw-q");
+        fs::create_dir(&bad_dir).unwrap();
+        let bad = run(&[
+            "ids-raw".into(),
+            raw_path.to_string_lossy().into_owned(),
+            bad_dir.to_string_lossy().into_owned(),
+            "1".into(),
+            workspace.to_string(),
+            cap.to_string(),
+            "0".into(),
+        ]);
+        assert!(!bad.status.success());
+        assert!(
+            String::from_utf8_lossy(&bad.stderr).contains("unused END byte occurs in raw text"),
+            "{}",
+            String::from_utf8_lossy(&bad.stderr)
+        );
+
+        // Equivalent XSCIDS01 column over Q = T_codes ++ [END] (width 1, k=256).
+        let q_path = dir.path().join("Q.ids");
+        let mut q_bytes = vec![0u8; 64];
+        q_bytes[0..8].copy_from_slice(IDS_MAGIC);
+        q_bytes[8..16].copy_from_slice(&n.to_le_bytes());
+        q_bytes[16..24].copy_from_slice(&256u64.to_le_bytes());
+        q_bytes[24..32].copy_from_slice(&1u64.to_le_bytes());
+        for &b in &raw {
+            q_bytes.push(map.code(b).unwrap() as u8);
+        }
+        q_bytes.push(0);
+        fs::write(&q_path, &q_bytes).unwrap();
+        let ids_dir = dir.path().join("ids");
+        fs::create_dir(&ids_dir).unwrap();
+        let out = run(&[
+            "ids".into(),
+            q_path.to_string_lossy().into_owned(),
+            ids_dir.to_string_lossy().into_owned(),
+            "1".into(),
+            workspace.to_string(),
+            cap.to_string(),
+        ]);
+        assert!(
+            out.status.success(),
+            "ids failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        for name in ["parse.u64", "typemeta", "census"] {
+            let a = fs::read(raw_dir.join(name)).unwrap();
+            let b = fs::read(ids_dir.join(name)).unwrap();
+            assert_eq!(a, b, "pfp_parse raw-Q {name} differs from ids on equivalent Q");
+            assert_eq!(
+                Sha256::digest(&a),
+                Sha256::digest(&b),
+                "pfp_parse raw-Q {name} SHA differs from ids on equivalent Q"
+            );
+        }
     }
 
     fn token_virtual_fixture() -> (Vec<u32>, Vec<u32>) {

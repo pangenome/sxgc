@@ -232,6 +232,95 @@ Occ prefix_occurrence_packed(const uint8_t* pdata,unsigned iw,U n,U pos,U end,U 
     return {pos,end-pos,ordinal,a,b};
 }
 
+// Raw-Q input mode for the byte virtual-END adapter: the read-only raw file
+// is the only text copy. Raw byte b maps through the dense present-byte table
+// (ascending raw order -> 1..h) and the single virtual END sits at n-1.
+inline U raw_q_symbol(const uint8_t* raw,const std::array<uint8_t,256>& code,U n,U i) {
+    check(i<n,"raw Q index outside tape");
+    return i+1==n?0:U(code[raw[i]]);
+}
+
+// Streaming trigger scan over the raw byte file under the same chunk geometry,
+// histogram/max_id accounting, root first-digit counts and trigger predicate as
+// scan_cuts_packed on the equivalent dense Q column.
+U scan_cuts_raw(const uint8_t* raw,const std::array<uint8_t,256>& code,U raw_len,U workers,
+                const File& ends,std::array<U,256>& hist,U& max_id,std::vector<DigitCounts>& roots) {
+    constexpr U chunk=BLOCK/sizeof(U);
+    const U n=raw_len+1;
+    U slots=std::min(workers,ceildiv(n,chunk)),m=0;
+    std::vector<CutBlock> lane(slots);
+    U stripe=ceildiv(ceildiv(n,chunk),workers)*chunk;
+    auto sym=[&](U i)->U { return raw_q_symbol(raw,code,n,i); };
+    ++roots[0][first_digit(sym(0))]; // implicit occurrence at zero
+    std::vector<std::vector<U>> look(slots);
+    for(U t=0;t<slots;++t) look[t].resize(chunk+xsa_pfp::width);
+    for(U wave=0;wave<n;wave+=slots*chunk) {
+        U active=std::min(slots,ceildiv(n-wave,chunk));
+        #pragma omp parallel for schedule(static) num_threads(active) if(active>1)
+        for(U t=0;t<active;++t) {
+            auto& l=lane[t]; U lo=wave+t*chunk,hi=std::min(n,lo+chunk);l.count=0;
+            U span=std::min<U>(n-lo,chunk+xsa_pfp::width);
+            U* b=look[t].data();
+            for(U j=0;j<span;++j) b[j]=sym(lo+j);
+            for(U base=lo;base<hi;base+=64) {
+                U mask=0;
+                for(U j=0;j<std::min<U>(64,hi-base);++j) {
+                    U pos=base+j;
+                    l.max_id=std::max(l.max_id,b[pos-lo]);
+                    if(pos && n-pos>=W && xsa_pfp::trigger(b+pos-lo)) mask|=U(1)<<j;
+                }
+                l.bits[(base-lo)/64]=mask;l.count+=std::popcount(mask);
+            }
+        }
+        for(U t=0;t<active;++t) {lane[t].out=m; m+=lane[t].count;}
+        #pragma omp parallel for schedule(static) num_threads(active) if(active>1)
+        for(U t=0;t<active;++t) {
+            auto& l=lane[t];l.roots.fill(0);U lo=wave+t*chunk,hi=std::min(n,lo+chunk);
+            const U* b=look[t].data();
+            Writer<U,KEY_BLOCK> out{ends,{}};out.pos=8*l.out;
+            for(U base=lo;base<hi;base+=64) {
+                U mask=l.bits[(base-lo)/64];
+                while(mask) {U pos=base+std::countr_zero(mask);out.put(pos);++l.roots[first_digit(b[pos-lo])];mask&=mask-1;}
+            }
+            out.flush();
+        }
+        for(U t=0;t<active;++t) {
+            auto& r=roots[(wave+t*chunk)/stripe];
+            for(unsigned d=0;d<256;++d)r[d]+=lane[t].roots[d];
+        }
+    }
+    for(const auto& l:lane) {for(U c=0;c<hist.size();++c) hist[c]+=l.hist[c];max_id=std::max(max_id,l.max_id);}
+    ends.write(8*m,&n,8);return m+1;
+}
+
+Occ prefix_occurrence_raw(const uint8_t* raw,const std::array<uint8_t,256>& code,U n,U pos,U end,U ordinal) {
+    U length=end-pos+(end==n?0:W),a=raw_q_symbol(raw,code,n,pos),b=0;
+    if(length>1) b=raw_q_symbol(raw,code,n,pos+1);
+    return {pos,end-pos,ordinal,a,b};
+}
+
+void gather_tail_symbols_raw(const uint8_t* raw,const std::array<uint8_t,256>& code,U n,U at,U count,uint8_t* dst) {
+    for(U q=0;q<count;++q) {
+        U v=raw_q_symbol(raw,code,n,at+q);
+        std::memcpy(dst+q*sizeof(U),&v,sizeof(U));
+    }
+}
+
+std::array<uint8_t,256> raw_q_code_map(const uint8_t* raw,U raw_len,U end_byte) {
+    check(end_byte<256,"raw Q unused END byte outside 0..255");
+    std::array<bool,256> present{};
+    for(U i=0;i<raw_len;++i) present[raw[i]]=true;
+    check(!present[end_byte],"raw Q unused END byte occurs in raw text");
+    std::array<uint8_t,256> code{};
+    U next=1,count=0;
+    for(U b=0;b<256;++b) if(present[b]) {
+        check(next<256,"all 256 raw byte values present: v10 needs an absent END code");
+        code[b]=uint8_t(next++);++count;
+    }
+    check(count>0 && count<256,"raw Q present-byte alphabet invalid");
+    return code;
+}
+
 // Rewrite resolved ordinal->ID slots in place into the packed width(k) tape.
 // Slot j's packed bytes end before byte 8*(j+1), so a chunk's writes can only
 // cover words of earlier chunks. One barrier per wave of workers chunks lets
@@ -453,7 +542,7 @@ void reserve(const File& f,const char* name,U bytes) {
     }
 }
 
-template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U workers,U memory,U cap,bool split=false) {
+template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U workers,U memory,U cap,bool split=false,int raw_end_byte=-1) {
     constexpr bool ids_level=std::is_same_v<Symbol,U>;
     File raw(path);
     check(fs::is_directory(dir) && fs::is_empty(dir),"expected fresh empty scratch directory");
@@ -465,19 +554,30 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     U fixed=(32<<10)+workers*(sizeof(CutBlock)+KEY_BLOCK*8+2*sizeof(Page)+
         3*16*2*sizeof(DigitCounts)+2*sizeof(DigitCounts)+1024+workers*sizeof(U));
     check(memory>fixed+workers*sizeof(Occ),"insufficient PFP naming workspace");
-    Map mapped;Map packed_map;unsigned packed_iw=0;U packed_alphabet=0;
+    Map mapped;Map packed_map;Map raw_map;unsigned packed_iw=0;U packed_alphabet=0;
+    bool raw_q=false;U raw_len=0;std::array<uint8_t,256> raw_code{};
     if constexpr(ids_level) {
-        U file_size=raw.size();
-        uint8_t ih[xsacol::HEADER];
-        check(xsacol::pread_all(raw.fd,0,ih,xsacol::HEADER),"read lower parse header");
-        U im,ik;unsigned iw;
-        check(xsacol::parse_ids_header(ih,im,ik,iw),
-              "pfp_parse ids input format: expected XSCIDS01 packed header (legacy u64 tape refused)");
-        check(file_size==xsacol::HEADER+im*U(iw) && im && im<(U(1)<<43),"packed lower tape extent");
-        n=im;bytes=n*sizeof(U);packed_iw=iw;packed_alphabet=ik;
-        // Streaming decode: keep the packed column mapped instead of
-        // materialising the whole-N u64 array (8n).
-        packed_map.open(raw,file_size);
+        if(raw_end_byte>=0) {
+            raw_q=true;
+            check(raw_end_byte<=255,"raw Q unused END byte outside 0..255");
+            U L=raw.size();
+            check(L>0 && L<(U(1)<<43)-1,"raw Q input must be nonempty and fit row43");
+            raw_len=L;n=L+1;bytes=L;packed_iw=1;packed_alphabet=256;
+            raw_map.open(raw,L);
+            raw_code=raw_q_code_map(raw_map.bytes(),raw_len,U(raw_end_byte));
+        } else {
+            U file_size=raw.size();
+            uint8_t ih[xsacol::HEADER];
+            check(xsacol::pread_all(raw.fd,0,ih,xsacol::HEADER),"read lower parse header");
+            U im,ik;unsigned iw;
+            check(xsacol::parse_ids_header(ih,im,ik,iw),
+                  "pfp_parse ids input format: expected XSCIDS01 packed header (legacy u64 tape refused)");
+            check(file_size==xsacol::HEADER+im*U(iw) && im && im<(U(1)<<43),"packed lower tape extent");
+            n=im;bytes=n*sizeof(U);packed_iw=iw;packed_alphabet=ik;
+            // Streaming decode: keep the packed column mapped instead of
+            // materialising the whole-N u64 array (8n).
+            packed_map.open(raw,file_size);
+        }
     } else {
         bytes=raw.size();n=bytes/sizeof(Symbol);
         check(bytes%sizeof(Symbol)==0,"partial input symbol");
@@ -494,9 +594,13 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
     std::vector<DigitCounts> roots(workers);
     U m=0;
     if constexpr(ids_level) {
-        if(::madvise(packed_map.ptr,packed_map.size,MADV_NORMAL))
-            std::fprintf(stderr,"pfp: PFP_ADVISE MADV_NORMAL: %s (continuing)\n",std::strerror(errno));
-        m=scan_cuts_packed(packed_map.bytes(),packed_iw,packed_alphabet,n,workers,ends,hist,max_id,roots);
+        if(raw_q) {
+            m=scan_cuts_raw(raw_map.bytes(),raw_code,raw_len,workers,ends,hist,max_id,roots);
+        } else {
+            if(::madvise(packed_map.ptr,packed_map.size,MADV_NORMAL))
+                std::fprintf(stderr,"pfp: PFP_ADVISE MADV_NORMAL: %s (continuing)\n",std::strerror(errno));
+            m=scan_cuts_packed(packed_map.bytes(),packed_iw,packed_alphabet,n,workers,ends,hist,max_id,roots);
+        }
     } else {
         m=scan_cuts(text,n,workers,ends,hist,max_id,roots);
     }
@@ -560,8 +664,10 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         visit_ends(ends,ord[lane],ord[lane+1],[&](U start,U count,U pos,const U* stop){
             for(U j=0;j<count;++j) {
                 Occ x;
-                if constexpr(ids_level) x=prefix_occurrence_packed(packed_map.bytes(),packed_iw,n,pos,stop[j],start+j);
-                else x=prefix_occurrence(text,n,pos,stop[j],start+j);
+                if constexpr(ids_level) {
+                    if(raw_q) x=prefix_occurrence_raw(raw_map.bytes(),raw_code,n,pos,stop[j],start+j);
+                    else x=prefix_occurrence_packed(packed_map.bytes(),packed_iw,n,pos,stop[j],start+j);
+                } else x=prefix_occurrence(text,n,pos,stop[j],start+j);
                 pos=stop[j];
                 records[cursor[x.k1>>56]++]=x;
             }
@@ -620,6 +726,13 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         bool on_disk=max_run>resident_cap;
         spill_bytes=on_disk?max_run:0;
         tail_budget=resident_cap;
+        auto gather_ids_tail=[&](const Occ& x,U skip_syms,U sym_count,uint8_t* dst) {
+            if(raw_q) gather_tail_symbols_raw(raw_map.bytes(),raw_code,n,x.pos+skip_syms,sym_count,dst);
+            else {
+                const uint8_t* src=packed_map.bytes()+xsacol::HEADER+(x.pos+skip_syms)*U(packed_iw);
+                gather_tail_symbols(src,packed_iw,dst,sym_count);
+            }
+        };
         if(on_disk) {
             tail_file=File(dir/"ambiguous.tails",true);scratch.take(max_run);reserve(tail_file,"ambiguous.tails",max_run);
             tail_map.open(tail_file,max_run,true);tails.data=tail_map.bytes();
@@ -637,8 +750,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
                             x.k2=off;
                             U skip_syms=tails.skip_bytes(x.k1)/sizeof(U);
                             U sym_count=amount/sizeof(U);
-                            const uint8_t* src=packed_map.bytes()+xsacol::HEADER+(x.pos+skip_syms)*U(packed_iw);
-                            gather_tail_symbols(src,packed_iw,arena_dst+off,sym_count);
+                            gather_ids_tail(x,skip_syms,sym_count,arena_dst+off);
                             ++gathered_occ;gathered_bytes+=amount;off+=amount;
                         }
                         check(off<=max_run,"ambiguous tail group extent overflow");
@@ -690,8 +802,7 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
                                 x.k2=off;
                                 U skip_syms=lt.skip_bytes(x.k1)/sizeof(U);
                                 U sym_count=amount/sizeof(U);
-                                const uint8_t* src=packed_map.bytes()+xsacol::HEADER+(x.pos+skip_syms)*U(packed_iw);
-                                gather_tail_symbols(src,packed_iw,arena_dst+off,sym_count);
+                                gather_ids_tail(x,skip_syms,sym_count,arena_dst+off);
                                 ++gathered_occ;gathered_bytes+=amount;off+=amount;
                             }
                             check(off<=lane_cap[l],"ambiguous tail group extent overflow");
@@ -706,7 +817,8 @@ template<class Symbol> void parse(const fs::path& path,const fs::path& dir,U wor
         }
         tails.data=nullptr;resident.reset();
         if(on_disk) {tail_map.close();scratch.retire(dir/"ambiguous.tails",tail_file);}
-        packed_map.close();raw.drop_cache(0,0,"packed lower");
+        packed_map.close();raw_map.close();
+        raw.drop_cache(0,0,raw_q?"raw input":"packed lower");
     } else {
     // The NEW, zero-filled output tape doubles as the pending-position list:
     // ordinal -> 1 + sorted slot only for records needing actual tail bytes.
@@ -848,7 +960,13 @@ int main(int argc,char** argv) try {
         materialize_vocab(argv[2],argv[3],memory,true,workers); return 0;
     }
     bool ids=argc==7 && std::string_view(argv[1])=="ids";
+    bool ids_raw=argc==8 && std::string_view(argv[1])=="ids-raw";
     bool split=argc==7 && std::string_view(argv[1])=="--naming=hash-split";
+    if (ids_raw) {
+        U end_byte=number(argv[7]); check(end_byte<=255,"raw Q unused END byte outside 0..255");
+        parse<U>(argv[2],argv[3],number(argv[4]),number(argv[5]),number(argv[6]),false,int(end_byte));
+        return 0;
+    }
     check(argc==6 || ids || split,"usage: pfp_parse [ids|--naming=hash-split] INPUT EMPTY_DIR WORKERS SORT_BYTES SCRATCH_BYTES");
     if (ids) { ++argv; parse<U>(argv[1],argv[2],number(argv[3]),number(argv[4]),number(argv[5])); }
     else { if(split)++argv; parse<uint8_t>(argv[1],argv[2],number(argv[3]),number(argv[4]),number(argv[5]),split); }
