@@ -1,0 +1,122 @@
+{
+ "base_commit": "f7175baf",
+ "checks": {
+  "a3_gate": "PASS",
+  "guard": "i=134 ii=148 iii=370 unregistered=0 exact baseline/no new class-iii",
+  "runner_selftest": "ok"
+ },
+ "improvements": {
+  "W13A": "Normal route prev_sym removed (temporary leaf Q pass caused scattered Q syscall regression; replaced by W13D).",
+  "W13B": "single-parent/root distribution parallel p-blocks exact; 100MB 36.28->35.31s, 1GB expansion 210.56->208.18s (paired, noisy host).",
+  "W13C": "rank-block parallel final spool merge; merge function 3.0x faster 100MB, 4.0x faster 1GB; exact offsets/counts/SHA.",
+  "W13D": "compact bit-packed route records (8B/active record incl 17-bit prev_sym) + single-parent leaf-only prev carry; fixes scattered Q reads; 10GB wall -11.0%, sys 2729 vs 10985; scratch alloc -8.0% vs pre-W13; 1GB wall 223.67s, sys 294.49s."
+ },
+ "ledger": {
+  "100gb_s3_flat_route_ledger_bytes": 380935624055,
+  "1tb_required_free_bytes": 4866049941834,
+  "1tb_s3_ledger_bytes": 3801851229466
+ },
+ "measurements": {
+  "100m_w13d_fixed": {
+   "scratch_peak": 378857670,
+   "sys_s": 90.91,
+   "user_s": 161.46,
+   "wall_s": 33.68
+  },
+  "10g_pre_w13": {
+   "avg_cores": 7.12,
+   "cpu_s": 23570.34,
+   "loadavg_end": [
+    47.84,
+    94.62,
+    126.96
+   ],
+   "loadavg_start": [
+    110.09,
+    182.7,
+    139.78
+   ],
+   "scratch_alloc_peak": 39969370112,
+   "sys_s": 2680.56,
+   "user_s": 20889.78,
+   "wall_s": 3310.184
+  },
+  "10g_w13abc_regressed": {
+   "avg_cores": 9.41,
+   "cpu_s": 33114.08,
+   "scratch_alloc_peak": 35775672320,
+   "sys_s": 10985.47,
+   "user_s": 22128.61,
+   "wall_s": 3520.219
+  },
+  "10g_w13d_fixed": {
+   "avg_cores": 7.83,
+   "cpu_s": 23065.05,
+   "loadavg_end": [
+    190.79,
+    189.09,
+    143.05
+   ],
+   "loadavg_start": [
+    58.19,
+    62.21,
+    83.37
+   ],
+   "scratch_alloc_peak": 36791341056,
+   "scratch_logical_peak": 58673904267,
+   "sys_s": 2728.89,
+   "user_s": 20336.16,
+   "wall_s": 2946.384
+  },
+  "1g_w13abc_regressed": {
+   "scratch_peak": 3642949530,
+   "sys_s": 967.49,
+   "user_s": 1615.05,
+   "wall_s": 282.5
+  },
+  "1g_w13d_fixed": {
+   "scratch_peak": 3891731980,
+   "sys_s": 294.49,
+   "user_s": 1531.83,
+   "wall_s": 223.67
+  }
+ },
+ "merged_commits": {
+  "W13A_route_prev_sym": "f934b5b0",
+  "W13B_parallel_root_single_parent": "dd57d48c",
+  "W13C_parallel_spool_merge": "e5d9d711",
+  "W13D_compact_prev_sym_fix": "779642c1"
+ },
+ "notes": [
+  "Host loadavg was highly variable (58-190 during 10GB W13D run, up to ~9000 earlier); sys time and exact pins are reliable regression evidence.",
+  "No 100GB/1TB/Pile run was performed after W13."
+ ],
+ "pins": {
+  "100m": {
+   "logical": "06529f021f3ae45954a2172c463c51d1a8119a9b52fa0c66ae3d9170021c82e6",
+   "out_bytes": 62090824
+  },
+  "10g": {
+   "logical": "2238fa53ad6296dc20c76985a9a5116ced7c92dc89c1d28c5dc1a2f65a43bd21",
+   "out_bytes": 6200800816
+  },
+  "1g": {
+   "logical": "19674e31ef9744c80ebcffaea3e043d522f1a519e0123f6b6e0c075d08c3f0a2",
+   "out_bytes": 616934176
+  },
+  "A3_logical": "48ae06cbe8a5886e28e50bc0876d741012e691c593c0ed499cfc977890e3399b",
+  "byte_100m_bytes": 91598584,
+  "byte_100m_sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c"
+ },
+ "release_binary_sha256": "cbb0180daee5d70f8561902d6e4db567c150f84e7debb037fc88d75ad06b0c43",
+ "schema": "sxgc-xstk3-s3-optimization-w13-receipt-v1",
+ "tests": {
+  "cargo_test": "243 passed / 5 pre-existing failures / 2 ignored"
+ },
+ "worker_commits": {
+  "W13A": "948e2bfc",
+  "W13B": "e6852ae2",
+  "W13C": "0e6b9f06",
+  "W13D": "ec1790ed"
+ }
+}
