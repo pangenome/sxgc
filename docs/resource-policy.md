@@ -61,20 +61,28 @@ from the exact or projected symbol/document counts:
 
 - Scratch projection: `charge_stage_ledger(n, d, m, k, sigma)` (conservative
   upper bound over S1..S5; current 1 TB reference peak is S3-LAYERFLAT =
-  `3,801,851,229,466 B`: Q column 4N + 8 B/active-record route extent
-  (leading delta varint plus bit-packed bucket, dense-gid and 17-bit
-  `prev_sym` fixed fields) + 3.25N leaf spool + samples/bitmap/docs; PFP L1 is
-  retired before the flat phase.  Every Normal and Eof/Emit route record
-  carries the sweep-captured `prev_sym = Q[p-1]` in the compact record, so
-  leaf emission never reads Q in dense-gid (scattered-position) order; the
-  sequential route sweep reads Q once per layer in ascending position order,
-  keeping Q block loads bounded by the charged reader cache.  The flat-phase
-  projection is ~3.80 TB; hole-punching keeps the live scratch bounded by this
-  charge. The parallel route sweep disables hole-punching only for the shards
-  read concurrently by multiple dense-id route blocks (at most one straddling
+  `3,801,851,229,434 B`: Q column 4N + 9 B/active-record route extent
+  (leading delta varint plus bit-packed 17-bit one-stage bucket, dense-gid and
+  17-bit `prev_sym` fixed fields) + 19/8N leaf spool (17/8N continuously
+  bit-packed BWT symbols + 1/4N samples/descriptor allowance) + samples/docs;
+  PFP L1 is retired before the flat phase and there is no global permutation
+  bitmap.  The retired 8N route + 3.25N spool + n/8 bitmap ledger is replaced
+  by 9N route + 19/8N spool and no bitmap, a net -32 B header change at 1 TB
+  (route +1N offset by spool -0.875N and bitmap -0.125N).  Every Normal
+  (one 17-bit symbol layer per token depth, `1 + sigma` buckets) and Eof/Emit
+  route record carries the sweep-captured `prev_sym = Q[p-1]` in the compact
+  record, so leaf emission never reads Q in dense-gid (scattered-position)
+  order; the sequential route sweep reads Q once per layer in ascending
+  position order, keeping Q block loads bounded by the charged reader cache.
+  Exact permutation is proved structurally by strict route-position order,
+  layer leaf/active record accounting, strict leaf order and final rank-spool
+  `[0,n)` coverage rather than a bitmap.  The flat-phase projection is ~3.80
+  TB; hole-punching keeps the live scratch bounded by this charge. The
+  parallel route sweep disables hole-punching only for the shards read
+  concurrently by multiple dense-id route blocks (at most one straddling
   shard interval per block boundary); their live extents remain inside the
   same route projection. The 100 GB reference projection is
-  `380,935,624,055 B` (S3-LAYERFLAT flat phase).
+  `380,935,624,022 B` (S3-LAYERFLAT flat phase).
 - Output projection: `ceil(n * 25,369 / 10,000)` (current 1 TB reference =
   `621,830,535,837 B`).
 - Safety margin: `ceil((scratch_peak + output) * 1.10)` (documented 10%
@@ -172,19 +180,20 @@ These values are algorithm/projection declarations, not admission caps:
   streaming workspace budget.
 - S3/S4 resident projections: declared `32 GiB`/`16 GiB` telemetry values used
   for worker-dial accounting and logs; the actual S3-LAYERFLAT charge is
-  ~165.10 GiB (177,277,891,911 B) at the 1 TB reference geometry (reported in
+  ~136.57 GiB (146,645,019,031 B) at the 1 TB reference geometry (reported in
   TOKEN_SPACE_EXPANSION_RESIDENT), including the per-worker loaded partition
   record plus linear grouping-order workspace (32 B/record), per-worker final
   spool-merge reader buffers of the parallel partition blocks, the parallel
   route-sweep per-worker Q cursor rings and overlap shard-reader/root chunk
-  buffers, and the parallel single-parent p-block scatter bucket buffers
-  (charged as the larger of the route chunk-buffer workspace and
-  `workers × max-layer-buckets × 64 KiB` per scatter payload).  The sequential
-  route-sweep Q cursors share the charged bounded Q reader cache so route
-  blocks do not issue duplicate block preads; leaf emission uses the carried
-  compact `prev_sym` and does not read Q.  The 1 TB reference charge is
-  unchanged at 177,277,891,911 B because the route/shard term dominates at
-  `workers=16`.
+  buffers, the one-stage per-worker 100k-bucket grouping offset workspace
+  (4 B/bucket), and the direct single-parent mapping/writer workspace charged
+  as `max(route chunk-buffer workspace, workers × ((1+sigma) × 32 B +
+  min(workers,32) × 2 × 64 KiB lane buffers))` — no per-bucket 64 KiB scatter
+  buffers or 100k-way bucket heap exist.  The retired `n/8` permutation bitmap
+  is not charged (1 TB resident charge is 30.6 GB lower than W14-A).  The
+  sequential route-sweep Q cursors share the charged bounded Q reader cache so
+  route blocks do not issue duplicate block preads; leaf emission uses the
+  carried compact `prev_sym` and does not read Q.
 - Ambiguous-tail scratch projection term: `24 GB` conservative projection term
   inside `charge_s2_parse_scratch` (not a runtime refusal).
 - `POSITION_LEAF_MAX = 2,097,152` leaf-window bound and the 32-bit leaf-run
@@ -223,10 +232,10 @@ Current 1 TB reference geometry (`N = 245,114,326,870`, `docs = 161,197,670`,
 | Quantity | Value |
 |---|---:|
 | Output projection | 621,830,535,837 B |
-| S3 scratch ledger peak | 3,801,851,229,466 B |
-| Required free (110% margin) | 4,866,049,941,834 B |
+| S3 scratch ledger peak | 3,801,851,229,434 B |
+| Required free (110% margin) | 4,866,049,941,799 B |
 | Wall projection (telemetry) | 347,573 s stale model; 100 MB linear scaling ~394,720 s (~109.6 h) — see wall warning |
-| S3 resident projection (telemetry) | 177,277,891,911 B (~165.10 GiB) |
+| S3 resident projection (telemetry) | 146,645,019,031 B (~136.57 GiB) |
 | Legacy declared stage-credit projection (telemetry; S3-LAYERFLAT resident above is authoritative) | 36,507,222,016 B |
 
 Default A3 and 100 MB builds keep exact output bytes and logical digests:

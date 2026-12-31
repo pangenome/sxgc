@@ -334,24 +334,25 @@ pub fn charge_stage_ledger(n: u64, d: u64, m: u64, k: u64, sigma: u64) -> StageL
     let s1 = add(add(s_tape, q_col), docs);
     let parse_scratch = charge_s2_parse_scratch(n, m, k, sigma);
     let s2 = add(add(q_col, parse_scratch), add(higher_levels, lift_postings));
-    // W5/W13-D S3-LAYERFLAT: the PFP L1 columns are retired before the flat
-    // phase, so the S3 scratch peak is the larger of the prelude (Q + L1 +
-    // samples + bitmap + docs) and the flat phase: Q column (4N) + bounded
-    // p-ordered route extent (8 B/active record; bit-packed bucket + gid +
-    // 17-bit `prev_sym` fixed fields plus the delta varint) + accumulated
-    // rank-ordered leaf spool (3N BWT symbols + 0.25N samples/descriptor
-    // allowance) + samples + bitmap + docs. Hole-punching consumed route
-    // frames and active-shard prefixes keeps the live scratch bounded by this
-    // charge.
+    // W15-C S3-LAYERFLAT one-stage 17-bit Normal radix: the PFP L1 columns are
+    // retired before the flat phase, so the S3 scratch peak is the larger of
+    // the prelude (Q + L1 + samples + docs; no permutation bitmap) and the
+    // flat phase: Q column (4N) + bounded p-ordered route extent (9 B/active
+    // record for the 17-bit bucket + gid + 17-bit `prev_sym` fixed fields plus
+    // the delta varint) + accumulated rank-ordered leaf spool (17/8 N packed
+    // BWT symbols + 1/4 N samples/descriptor allowance = 19/8 N) + samples +
+    // docs. The retired n/8 permutation bitmap and the one-stage route +1N are
+    // offset by the spool -7/8 N and bitmap -1/8 N pairing, keeping the 1 TB
+    // ledger ~3.802 TB. Hole-punching consumed route frames and active-shard
+    // prefixes keeps the live scratch bounded by this charge.
     // This is a projection/telemetry term for the physical disk-free check,
     // not a fixed refusal cap. Bounded Q caches, cursors, partition/shard
     // workspaces and the residual leaf comparator are resident and charged in
     // S3's `s3_resident_bytes` projection.
-    let perm_bitmap = add(32, n.div_ceil(8));
-    let prelude = add(add(add(add(q_col, l1_columns), samples), perm_bitmap), docs);
-    let flat_route = add(64, mul(n, 8));
-    let flat_spool = add(64, mul(n, 13) / 4);
-    let flat_phase = add(add(add(add(add(q_col, flat_route), flat_spool), samples), perm_bitmap), docs);
+    let prelude = add(add(add(q_col, l1_columns), samples), docs);
+    let flat_route = add(64, mul(n, 9));
+    let flat_spool = add(64, mul(n, 19) / 8);
+    let flat_phase = add(add(add(add(q_col, flat_route), flat_spool), samples), docs);
     let s3 = prelude.max(flat_phase);
     // W126 streaming S4: the streamed wavelet member lives beside the
     // ping-pong BWT files (2 x 3 B/symbol) and samples; the decoded BWT is
@@ -1233,9 +1234,9 @@ mod tests {
         let out = projected_output_bytes(n);
         let ledger = charge_stage_ledger(n, d, m, k, 100_280);
         assert_eq!(out, 621_830_535_837);
-        assert_eq!(ledger.peak, 3_801_851_229_466);
+        assert_eq!(ledger.peak, 3_801_851_229_434);
         assert_eq!(ledger.peak_stage(), "S3");
-        assert_eq!(required_free_bytes(ledger.peak, out), 4_866_049_941_834);
+        assert_eq!(required_free_bytes(ledger.peak, out), 4_866_049_941_799);
         let p = resource_projection(n, d, m, k, 100_280, 16);
         assert_eq!(p.policy, RESOURCE_POLICY.name);
         assert_eq!(p.projected_output_bytes, out);
@@ -1247,17 +1248,17 @@ mod tests {
         let mut ok = p.clone();
         check_free_space_fit(&mut ok, 6_000_000_000_000, 6_000_000_000_000, true).unwrap();
         assert!(ok.s0_fit);
-        assert_eq!(ok.free_bytes_required, 4_866_049_941_834);
+        assert_eq!(ok.free_bytes_required, 4_866_049_941_799);
         // One byte below the physical margin refuses by name, with no profile
         // floor or fixed byte cap.
         let mut low = p.clone();
-        let e = check_free_space_fit(&mut low, 4_866_049_941_833, 4_866_049_941_833, true)
+        let e = check_free_space_fit(&mut low, 4_866_049_941_798, 4_866_049_941_798, true)
             .unwrap_err()
             .to_string();
         assert!(e.contains("TOKEN_INDEX_FREE_SPACE_REFUSED"), "{e}");
         assert!(!e.contains("cap_profile"), "{e}");
         // Separate scratch/output filesystems split the same 110% total.
-        assert_eq!(free_space_requirements(ledger.peak, out, false).2, 4_866_049_941_834);
+        assert_eq!(free_space_requirements(ledger.peak, out, false).2, 4_866_049_941_799);
         let (scratch_req, output_req, _) = free_space_requirements(ledger.peak, out, false);
         let mut sep = p.clone();
         check_free_space_fit(&mut sep, scratch_req, output_req, false).unwrap();
@@ -1297,10 +1298,11 @@ mod tests {
         let s4 = ledger.s4;
         assert!(s4 < 215_000_000_000, "s4={s4}");
         assert!(s4 >= 205_000_000_000, "s4={s4}");
-        // S3-LAYERFLAT flat phase (Q + 8N compact route + 3.25N leaf spool +
-        // samples + bitmap + docs) is ~380.9 GB and the stage peak.
+        // S3-LAYERFLAT flat phase (Q + 9N one-stage route + 19/8N packed
+        // spool + samples + docs; no permutation bitmap) is ~380.9 GB and the
+        // stage peak.
         let s3 = ledger.s3;
-        assert_eq!(s3, 380_935_624_055);
+        assert_eq!(s3, 380_935_624_022);
         assert!(s3 < 382_000_000_000, "s3={s3}");
         assert!(s3 >= 380_000_000_000, "s3={s3}");
         assert_eq!(ledger.peak_stage(), "S3");
@@ -1341,13 +1343,12 @@ mod tests {
         let inverse = 64 + m * 5;
         let l1_columns = parse_col + typemeta + inverse;
         let samples = n.div_ceil(64) * 8;
-        let perm_bitmap = 32 + n.div_ceil(8);
         let docs = 32 + d * 16;
-        let prelude = q_col + l1_columns + samples + perm_bitmap + docs;
-        let flat_phase = q_col + (64 + n * 8) + (64 + (n * 13) / 4) + samples + perm_bitmap + docs;
+        let prelude = q_col + l1_columns + samples + docs;
+        let flat_phase = q_col + (64 + n * 9) + (64 + (n * 19) / 8) + samples + docs;
         let s3 = prelude.max(flat_phase);
         assert_eq!(ledger.s3, s3);
-        assert_eq!(ledger.peak, 3_801_851_229_466);
+        assert_eq!(ledger.peak, 3_801_851_229_434);
         assert_eq!(ledger.peak_stage(), "S3");
     }
 
