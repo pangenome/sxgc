@@ -1,0 +1,109 @@
+{
+ "base_commit": "78345c57",
+ "integrated_commits": {
+  "W14A_S3_occupancy": "13d88343",
+  "W14C_byte_adapter_lab": "f99bf105",
+  "W14_design_memos": "da1c1f6a",
+  "W15C_one_stage_radix": "8667d261",
+  "W16A_perf_integration": "e09eb3d8",
+  "W17_unification_integration": "c857964d"
+ },
+ "ledger": {
+  "100gb_s3_ledger_bytes": 380935624022,
+  "1tb_required_free_bytes": 4866049941799,
+  "1tb_s3_ledger_bytes": 3801851229434,
+  "1tb_s3_resident_bytes": 160204024215
+ },
+ "notes": [
+  "Host loadavg variable 44-190 during performance runs; total CPU/expansion and exact pins are direct evidence.",
+  "No 100GB/1TB/Pile run in this wave; no historical receipt edits.",
+  "W14B commit 92fb4ac0 not merged: W15A inspection/measurement found its four candidates redundant or neutral/worse vs W14A."
+ ],
+ "performance_10g": {
+  "W13D": {
+   "cpu_s": 23065,
+   "s3_expansion_s": 2346.15,
+   "scratch_alloc_peak": 36791341056,
+   "wall_s": 2946.384
+  },
+  "W14A": {
+   "avg_cores": 9.8,
+   "cpu_s": 20048,
+   "s3_expansion_s": 1534.6,
+   "scratch_alloc_peak": 36791341056,
+   "wall_s": 2044.6
+  },
+  "W14A_10g_measurement_note": "10GB wall 2,044.6s at load 47-61; S3 1,534.6s; CPU 20,048s",
+  "W15C": {
+   "100m_wall_s": 19.4,
+   "1g_wall_s": 110.4,
+   "merge_s": 30.2,
+   "s3_expansion_s": 943.3,
+   "wall_s": 1473.8
+  },
+  "W16A": {
+   "100m_wall_s": 15.362,
+   "1g_wall_s": 96.401,
+   "avg_cores": 9.72,
+   "cpu_s": 12481.46,
+   "loadavg": "49-61",
+   "s3_expansion_s": 782.009,
+   "wall_s": 1283.441
+  },
+  "W17": {
+   "100m_wall_s": 19.442,
+   "1g_wall_s": 121.002,
+   "cpu_s": 12235.2,
+   "loadavg": "46-52",
+   "max_rss_kb": 13046380,
+   "sys_s": 1102.26,
+   "user_s": 11132.94,
+   "wall_s": 1274.36
+  }
+ },
+ "pins": {
+  "100m": {
+   "logical": "06529f021f3ae45954a2172c463c51d1a8119a9b52fa0c66ae3d9170021c82e6",
+   "out_bytes": 62090824
+  },
+  "10g": {
+   "logical": "2238fa53ad6296dc20c76985a9a5116ced7c92dc89c1d28c5dc1a2f65a43bd21",
+   "out_bytes": 6200800816
+  },
+  "1g": {
+   "logical": "19674e31ef9744c80ebcffaea3e043d522f1a519e0123f6b6e0c075d08c3f0a2",
+   "out_bytes": 616934176
+  },
+  "A3_logical": "48ae06cbe8a5886e28e50bc0876d741012e691c593c0ed499cfc977890e3399b",
+  "byte_100m": {
+   "out_bytes": 91598584,
+   "sha256": "ee8d83b1d41a9cca4609f02c36e4af02cfefac0f7d1449610270011be8570a9c"
+  }
+ },
+ "schema": "sxgc-xstk3-s3-efficiency-w14-w17-receipt-v1",
+ "tests": {
+  "byte_scripts": "pfp_byte_chain/build_pfp/build_pfp_resume/token_prefix_limit PASS",
+  "cargo_test_W17": "264 passed / same 5 pre-existing failures / 2 ignored",
+  "guard": "i=134 ii=148 iii=370 unregistered=0 exact baseline"
+ },
+ "unification": {
+  "W14C": "byte virtual-END generic index lab proof + no-copy raw-Q prototype + design memo",
+  "W15D": "GOR v1 OrderedRecordSink/RecordProjection optional pos/lcp/prefix columns + exact structural LCP; minimal XSTK3 projection byte-identical",
+  "W15E": "QSource::Raw no-copy byte raw/Q + disk ByteVirtualEnd SymbolTape/DocumentTable + pfp_parse ids-raw parity + byte S3 all-N oracle",
+  "W16B_W17": "merged GOR/rawQ onto W16A one-stage/17-bit spool/fused A/B/safe IO without byte product switch",
+  "blocker": "Byte-on-generic ordered spool projected ~0.8-1.3 TB at 100GB and 10-17 TB at Pile vs ~3.5 TB Pile disk target; needs compact projection before byte product switch"
+ },
+ "worker_commits": {
+  "W14A": "f336e21e",
+  "W14B_unmerged": "92fb4ac0",
+  "W14C": "6447485d",
+  "W15A": "58e1f9f1",
+  "W15B": "e9346d88",
+  "W15C": "b68cddb0",
+  "W15D": "67194728",
+  "W15E": "3ec4c25e",
+  "W16A": "5021672d",
+  "W16B": "b1e21c3f",
+  "W17": "ac3c07f7"
+ }
+}
