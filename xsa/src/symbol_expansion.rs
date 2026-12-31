@@ -1818,7 +1818,7 @@ impl WaveletGlobal {
         alphabet: Alphabet,
     ) -> Result<Self> {
         ensure!(
-            b.len() >= 168,
+            b.len() >= 32,
             "TOKEN_INDEX_WAVELET_INVALID: wavelet member too short"
         );
         ensure!(
@@ -1842,6 +1842,15 @@ impl WaveletGlobal {
             n > 0,
             "TOKEN_INDEX_WAVELET_INVALID: wavelet symbol_count zero"
         );
+        let header = 32usize
+            .checked_add(8usize.checked_mul(lv as usize).ok_or_else(|| {
+                anyhow!("TOKEN_INDEX_WAVELET_INVALID: wavelet header extent overflow")
+            })?)
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_WAVELET_INVALID: wavelet header extent overflow"))?;
+        ensure!(
+            b.len() >= header,
+            "TOKEN_INDEX_WAVELET_INVALID: wavelet member too short"
+        );
         let mut zeros = Vec::with_capacity(lv as usize);
         for i in 0..lv as usize {
             zeros.push(u64::from_le_bytes(
@@ -1850,7 +1859,7 @@ impl WaveletGlobal {
         }
         let nbytes = (n + 7) / 8;
         let nblocks = (n + RANK_BLOCK - 1) / RANK_BLOCK;
-        let expected = 168u64
+        let expected = (header as u64)
             .checked_add(u64::from(lv) * (nbytes + nblocks * 8))
             .ok_or_else(|| anyhow!("TOKEN_INDEX_WAVELET_INVALID: wavelet extent overflow"))?;
         ensure!(
@@ -1859,7 +1868,7 @@ impl WaveletGlobal {
         );
         let mut packed = Vec::with_capacity(lv as usize);
         let mut rb = Vec::with_capacity(lv as usize);
-        let mut off = 168usize;
+        let mut off = header;
         for _ in 0..lv as usize {
             let mut pk = b[off..off + nbytes as usize].to_vec();
             let padded = (((nbytes + 7) / 8) * 8) as usize;
@@ -1900,10 +1909,10 @@ impl WaveletGlobal {
     /// whole-container buffer and no second wavelet copy).
     pub fn from_file_region(f: &File, off: u64, len: u64, alphabet: Alphabet) -> Result<Self> {
         ensure!(
-            len >= 168,
+            len >= 32,
             "TOKEN_INDEX_WAVELET_INVALID: wavelet member too short"
         );
-        let mut hdr = [0u8; 168];
+        let mut hdr = [0u8; 32];
         read_at_full(f, off, &mut hdr)?;
         ensure!(
             &hdr[0..8] == b"XGWV3\0\0\0",
@@ -1926,15 +1935,24 @@ impl WaveletGlobal {
             n > 0,
             "TOKEN_INDEX_WAVELET_INVALID: wavelet symbol_count zero"
         );
+        let header = 32u64
+            .checked_add(8u64.checked_mul(u64::from(lv)).ok_or_else(|| {
+                anyhow!("TOKEN_INDEX_WAVELET_INVALID: wavelet header extent overflow")
+            })?)
+            .ok_or_else(|| anyhow!("TOKEN_INDEX_WAVELET_INVALID: wavelet header extent overflow"))?;
+        ensure!(
+            len >= header,
+            "TOKEN_INDEX_WAVELET_INVALID: wavelet member too short"
+        );
         let mut zeros = Vec::with_capacity(lv as usize);
         for i in 0..lv as usize {
-            zeros.push(u64::from_le_bytes(
-                hdr[32 + 8 * i..40 + 8 * i].try_into().unwrap(),
-            ));
+            let mut z = [0u8; 8];
+            read_at_full(f, off + 32 + 8 * i as u64, &mut z)?;
+            zeros.push(u64::from_le_bytes(z));
         }
         let nbytes = (n + 7) / 8;
         let nblocks = (n + RANK_BLOCK - 1) / RANK_BLOCK;
-        let expected = 168u64
+        let expected = header
             .checked_add(u64::from(lv) * (nbytes + nblocks * 8))
             .ok_or_else(|| anyhow!("TOKEN_INDEX_WAVELET_INVALID: wavelet extent overflow"))?;
         ensure!(
@@ -1944,7 +1962,7 @@ impl WaveletGlobal {
         let padded = (((nbytes + 7) / 8) * 8) as usize;
         let mut packed = Vec::with_capacity(lv as usize);
         let mut rb = Vec::with_capacity(lv as usize);
-        let mut at = off + 168;
+        let mut at = off + header;
         let mut raw = vec![0u8; 1 << 20];
         for _ in 0..lv as usize {
             let mut pk = vec![0u8; padded];
@@ -1989,8 +2007,9 @@ impl WaveletGlobal {
     }
 
     pub fn to_member(&self) -> Vec<u8> {
+        let header = 32 + 8 * self.levels as usize;
         let mut out = Vec::with_capacity(
-            168 + self.levels as usize * (self.nbytes as usize + self.nblocks as usize * 8),
+            header + self.levels as usize * (self.nbytes as usize + self.nblocks as usize * 8),
         );
         out.extend_from_slice(b"XGWV3\0\0\0");
         out.extend_from_slice(&3u32.to_le_bytes());

@@ -38,7 +38,9 @@ use crate::symbol_expansion::{
     Alphabet, DocRow, SymbolTape, TOKEN_VIRTUAL_END_ALPHABET,
 };
 use anyhow::{bail, ensure, Result};
-use std::path::PathBuf;
+use std::fs::File;
+use std::os::unix::fs::FileExt;
+use std::path::{Path, PathBuf};
 
 /// The declared boundary policy of a symbol tape.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -416,6 +418,21 @@ impl DocumentTable {
         self.ends.binary_search(&pos).is_ok()
     }
 
+    /// NO-CROSS: true iff `[pos, pos + depth)` lies wholly inside one document.
+    /// The virtual END position is outside every document and a depth-0 span is
+    /// not an occurrence. Document boundaries clamp context; they never change
+    /// suffix order.
+    pub fn contains_interval(&self, pos: u64, depth: u64) -> bool {
+        depth > 0 && self.locate(pos).is_some_and(|(_, remaining)| depth <= remaining)
+    }
+
+    /// Context depth clamped at the containing document's end (`NO-CROSS`):
+    /// `min(depth, end_d - pos)`. `None` at a SEP, TERM, virtual END or any
+    /// position outside every document.
+    pub fn clamp_document_context(&self, pos: u64, depth: u64) -> Option<u64> {
+        self.locate(pos).map(|(_, remaining)| remaining.min(depth))
+    }
+
     /// Classify the virtual next-token branch of a token virtual-END occurrence
     /// `[pattern_start, pattern_end)`. The occurrence must lie inside one
     /// document (NO-CROSS); a document end is reported as the virtual SEP branch
@@ -590,9 +607,532 @@ impl DocumentTable {
     }
 }
 
+/// Dense order-preserving byte-to-code map for a byte virtual-END tape:
+/// symbol `0` is the single virtual END; present raw byte values map in
+/// ascending raw-byte order to codes `1..=h`; absent raw byte values have no
+/// content code. This is the SXI2 `CodeMap` order embedding for every symbol
+/// that can appear in the ordered tape (`CorpusCodes` additionally assigns
+/// absent bytes unused codes above `h`, which never occur in BWT/C/wavelet/SA).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ByteVirtualEndCodeMap {
+    raw_code: [u8; 256],
+    code_raw: [u8; 256],
+    content_codes: u8,
+    unused_end_byte: u8,
+}
+
+impl ByteVirtualEndCodeMap {
+    /// Build the map from a raw byte slice (one histogram pass, no copy kept).
+    pub fn from_raw(raw: &[u8], unused_end_byte: u8) -> Result<Self> {
+        ensure!(
+            !raw.is_empty(),
+            "SYMBOL_BOUNDARY_INVALID: raw byte tape is empty"
+        );
+        let mut present = [false; 256];
+        for &b in raw {
+            present[b as usize] = true;
+        }
+        Self::from_present(present, unused_end_byte)
+    }
+
+    /// Build the map from an already-computed present-byte histogram.
+    pub fn from_present(present: [bool; 256], unused_end_byte: u8) -> Result<Self> {
+        ensure!(
+            present.iter().any(|&p| p),
+            "SYMBOL_BOUNDARY_INVALID: raw byte tape is empty"
+        );
+        ensure!(
+            !present[unused_end_byte as usize],
+            "SYMBOL_BOUNDARY_INVALID: unused END byte {unused_end_byte} occurs in raw tape"
+        );
+        ensure!(
+            present.iter().filter(|&&p| p).count() <= 255,
+            "SYMBOL_BOUNDARY_INVALID: all 256 raw byte values present, SXI2 v10 needs an absent END code"
+        );
+        let mut raw_code = [0u8; 256];
+        let mut code_raw = [0u8; 256];
+        let mut next = 1u32;
+        for (b, &seen) in present.iter().enumerate() {
+            if seen {
+                ensure!(
+                    next < 256,
+                    "SYMBOL_BOUNDARY_INVALID: too many content byte values"
+                );
+                raw_code[b] = next as u8;
+                code_raw[next as usize] = b as u8;
+                next += 1;
+            }
+        }
+        Ok(Self {
+            raw_code,
+            code_raw,
+            content_codes: (next - 1) as u8,
+            unused_end_byte,
+        })
+    }
+
+    /// Number of dense content codes `h` (`1..=h`); `0` is always the END.
+    pub fn content_codes(&self) -> u32 {
+        u32::from(self.content_codes)
+    }
+
+    pub fn unused_end_byte(&self) -> u8 {
+        self.unused_end_byte
+    }
+
+    /// Dense code of a present raw byte.
+    pub fn code(&self, raw: u8) -> Result<u32> {
+        let code = self.raw_code[raw as usize];
+        ensure!(
+            code != 0,
+            "SYMBOL_BOUNDARY_INVALID: raw byte {raw} is not present in the tape"
+        );
+        Ok(u32::from(code))
+    }
+
+    /// Raw byte of a dense content code `1..=h`.
+    pub fn raw(&self, code: u32) -> Result<u8> {
+        ensure!(
+            code >= 1 && code <= u32::from(self.content_codes),
+            "SYMBOL_BOUNDARY_INVALID: code {code} is not a content byte"
+        );
+        Ok(self.code_raw[code as usize])
+    }
+
+    /// SXI2 row-43 predecessor byte for a BWT code: END code `0` maps to the
+    /// structural END sentinel `256`; content codes map to their raw byte.
+    pub fn predecessor_raw(&self, code: u32) -> Result<u16> {
+        if code == 0 {
+            return Ok(256);
+        }
+        Ok(u16::from(self.raw(code)?))
+    }
+
+    #[inline]
+    fn code_unchecked(&self, raw: u8) -> u32 {
+        u32::from(self.raw_code[raw as usize])
+    }
+}
+
+fn xsep_u32(bytes: &[u8], off: usize) -> u32 {
+    u32::from_le_bytes(bytes[off..off + 4].try_into().unwrap())
+}
+
+fn xsep_u64(bytes: &[u8], off: usize) -> u64 {
+    u64::from_le_bytes(bytes[off..off + 8].try_into().unwrap())
+}
+
+/// Decode the document starts of an XSEP v1 `seps.bin` image that begin inside
+/// a `corpus_len` byte raw text. A covering map (`corpus_bytes >= corpus_len`)
+/// is accepted and truncated at the raw prefix exactly like the product
+/// document map: starts are absolute offsets from byte 0, and the first start
+/// at or past `corpus_len` ends this text's document set. The whole map is
+/// validated fail-closed (`XSEP` magic/version/stride/layout/base=0, monotone
+/// nonduplicate starts, anchors).
+pub fn xsep_byte_document_starts(xsep: &[u8], corpus_len: u64) -> Result<Vec<u64>> {
+    ensure!(
+        corpus_len > 0,
+        "SYMBOL_BOUNDARY_INVALID: raw byte tape is empty"
+    );
+    ensure!(
+        xsep.len() >= 48 && &xsep[..4] == b"XSEP",
+        "SYMBOL_BOUNDARY_INVALID: xsep map is not an XSEP file"
+    );
+    ensure!(
+        xsep_u32(xsep, 4) == 1,
+        "SYMBOL_BOUNDARY_INVALID: xsep version is not 1"
+    );
+    let stride = u64::from(xsep_u32(xsep, 12));
+    ensure!(
+        (1..=4096).contains(&stride),
+        "SYMBOL_BOUNDARY_INVALID: xsep anchor stride {stride} is not 1..=4096"
+    );
+    let docs = xsep_u64(xsep, 16);
+    let corpus_bytes = xsep_u64(xsep, 24);
+    let anchors = xsep_u64(xsep, 32);
+    let base = xsep_u64(xsep, 40);
+    ensure!(
+        docs >= 1 && docs <= u64::from(u32::MAX),
+        "SYMBOL_BOUNDARY_INVALID: xsep doc_count {docs} is not 1..=u32::MAX"
+    );
+    ensure!(
+        corpus_bytes >= corpus_len,
+        "SYMBOL_BOUNDARY_INVALID: xsep covers corpus_bytes={corpus_bytes}, less than raw text {corpus_len}"
+    );
+    ensure!(
+        anchors == docs.div_ceil(stride)
+            && xsep.len() as u64 == 48 + 4 * docs + 8 * anchors,
+        "SYMBOL_BOUNDARY_INVALID: xsep counts or file length do not match the v1 layout"
+    );
+    ensure!(
+        base == 0,
+        "SYMBOL_BOUNDARY_INVALID: xsep base field {base} is not 0"
+    );
+    let deltas_off = 48usize;
+    let anchors_off = 48 + 4 * docs as usize;
+    let mut start = 0u64;
+    let mut starts = Vec::new();
+    for i in 0..docs {
+        let delta = u64::from(xsep_u32(xsep, deltas_off + 4 * i as usize));
+        if i > 0 && delta == 0 {
+            bail!("SYMBOL_BOUNDARY_INVALID: xsep document {i} has the same start as its predecessor");
+        }
+        if i == 0 && delta != 0 {
+            bail!("SYMBOL_BOUNDARY_INVALID: xsep first document does not start at byte zero");
+        }
+        start = start
+            .checked_add(delta)
+            .ok_or_else(|| anyhow::anyhow!("SYMBOL_BOUNDARY_INVALID: xsep start overflow at document {i}"))?;
+        ensure!(
+            start < corpus_bytes,
+            "SYMBOL_BOUNDARY_INVALID: xsep document {i} starts at {start}, at or past corpus_bytes={corpus_bytes}"
+        );
+        if i % stride == 0 {
+            let anchor = xsep_u64(xsep, anchors_off + 8 * (i / stride) as usize);
+            ensure!(
+                anchor == start,
+                "SYMBOL_BOUNDARY_INVALID: xsep anchor {} says {anchor}, delta stream says {start}",
+                i / stride
+            );
+        }
+        if start < corpus_len {
+            starts.push(start);
+        }
+    }
+    ensure!(
+        !starts.is_empty() && starts[0] == 0,
+        "SYMBOL_BOUNDARY_INVALID: xsep provides no document start for the raw text"
+    );
+    Ok(starts)
+}
+
+/// Read the whole file into `buf` from `off` with bounded `pread` calls.
+fn read_file_at_full(file: &File, mut off: u64, mut buf: &mut [u8]) -> Result<()> {
+    while !buf.is_empty() {
+        let n = file.read_at(buf, off)?;
+        ensure!(n > 0, "SYMBOL_BOUNDARY_INVALID: short raw read at offset {off}");
+        off += n as u64;
+        buf = &mut buf[n..];
+    }
+    Ok(())
+}
+
+/// No-copy prototype source for the generic index-order tape
+/// `Q = T_codes ++ [END]` of a `ByteVirtualEnd` tape.
+///
+/// `Q[i]` is the dense code of raw byte `i` for `0 <= i < raw_len` and the
+/// virtual END code `0` at `i == raw_len`. The raw bytes remain the only copy
+/// of the text: the source holds either a borrowed raw slice or an open raw
+/// file, the fixed 256-entry code map, and one fixed-size block cache; it
+/// never materializes `Q.ids`, an `S` symbol vector, or a second raw copy.
+/// Reads are in raw storage order (ascending raw offset == ascending `Q`
+/// index), and the file-backed form keeps only a fixed cache independent of
+/// `raw_len`.
+pub const BYTE_VIRTUAL_END_Q_BLOCK_BYTES: usize = 4096;
+pub const BYTE_VIRTUAL_END_Q_CACHE_SLOTS: usize = 16;
+
+enum RawQBacking<'a> {
+    Slice(&'a [u8]),
+    File { file: File },
+}
+
+pub struct ByteVirtualEndRawQ<'a> {
+    backing: RawQBacking<'a>,
+    raw_len: u64,
+    map: ByteVirtualEndCodeMap,
+    cache: Vec<Vec<u8>>,
+    cache_tag: Vec<u64>,
+    cache_len: Vec<usize>,
+    block_reads: u64,
+    bytes_read: u64,
+}
+
+impl<'a> ByteVirtualEndRawQ<'a> {
+    fn from_map_and_docs(
+        backing: RawQBacking<'a>,
+        raw_len: u64,
+        map: ByteVirtualEndCodeMap,
+        xsep: &[u8],
+        unused_end_byte: u8,
+    ) -> Result<(Self, DocumentTable)> {
+        let starts = xsep_byte_document_starts(xsep, raw_len)?;
+        let docs = DocumentTable::from_byte_docs(raw_len, &starts, unused_end_byte)?;
+        let (cache, cache_tag, cache_len) = match backing {
+            RawQBacking::File { .. } => (
+                (0..BYTE_VIRTUAL_END_Q_CACHE_SLOTS)
+                    .map(|_| vec![0u8; BYTE_VIRTUAL_END_Q_BLOCK_BYTES])
+                    .collect(),
+                vec![u64::MAX; BYTE_VIRTUAL_END_Q_CACHE_SLOTS],
+                vec![0usize; BYTE_VIRTUAL_END_Q_CACHE_SLOTS],
+            ),
+            RawQBacking::Slice(_) => (Vec::new(), Vec::new(), Vec::new()),
+        };
+        Ok((
+            Self {
+                backing,
+                raw_len,
+                map,
+                cache,
+                cache_tag,
+                cache_len,
+                block_reads: 0,
+                bytes_read: 0,
+            },
+            docs,
+        ))
+    }
+
+    /// Borrow a raw byte slice as the only text copy (lab/fixture form).
+    pub fn from_bytes(raw: &'a [u8], xsep: &[u8], unused_end_byte: u8) -> Result<(Self, DocumentTable)> {
+        ensure!(
+            !raw.is_empty(),
+            "SYMBOL_BOUNDARY_INVALID: raw byte tape is empty"
+        );
+        let map = ByteVirtualEndCodeMap::from_raw(raw, unused_end_byte)?;
+        Self::from_map_and_docs(
+            RawQBacking::Slice(raw),
+            raw.len() as u64,
+            map,
+            xsep,
+            unused_end_byte,
+        )
+    }
+
+    /// Open an immutable raw file in place (product form): one bounded
+    /// sequential present-byte scan builds the map, then only the fixed block
+    /// cache is read on demand; no raw copy or Q column is created.
+    pub fn from_file(path: &Path, xsep: &[u8], unused_end_byte: u8) -> Result<(Self, DocumentTable)> {
+        let file = File::open(path)?;
+        let len = file.metadata()?.len();
+        ensure!(
+            len > 0,
+            "SYMBOL_BOUNDARY_INVALID: raw byte tape is empty"
+        );
+        let mut present = [false; 256];
+        let mut buf = vec![0u8; 1 << 20];
+        let mut off = 0u64;
+        while off < len {
+            let take = ((len - off) as usize).min(buf.len());
+            read_file_at_full(&file, off, &mut buf[..take])?;
+            for &b in &buf[..take] {
+                present[b as usize] = true;
+            }
+            off += take as u64;
+        }
+        let map = ByteVirtualEndCodeMap::from_present(present, unused_end_byte)?;
+        Self::from_map_and_docs(
+            RawQBacking::File { file },
+            len,
+            map,
+            xsep,
+            unused_end_byte,
+        )
+    }
+
+    /// Total `Q` symbols: `raw_len` content codes plus the virtual END.
+    pub fn n(&self) -> u64 {
+        self.raw_len + 1
+    }
+
+    pub fn raw_len(&self) -> u64 {
+        self.raw_len
+    }
+
+    pub fn code_map(&self) -> &ByteVirtualEndCodeMap {
+        &self.map
+    }
+
+    /// Number of bounded raw blocks read from the backing file.
+    pub fn block_reads(&self) -> u64 {
+        self.block_reads
+    }
+
+    /// Bytes read from the backing file through the block cache.
+    pub fn bytes_read(&self) -> u64 {
+        self.bytes_read
+    }
+
+    /// Fixed resident bytes of the source representation (code map + cache).
+    pub fn resident_bytes(&self) -> u64 {
+        (std::mem::size_of::<Self>()
+            + self.cache.iter().map(Vec::capacity).sum::<usize>()
+            + self.cache_tag.capacity() * std::mem::size_of::<u64>()
+            + self.cache_len.capacity() * std::mem::size_of::<usize>()) as u64
+    }
+
+    fn load_block(&mut self, block: u64) -> Result<usize> {
+        let slot = (block as usize) % self.cache.len();
+        if self.cache_tag[slot] == block {
+            return Ok(self.cache_len[slot]);
+        }
+        let start = block * BYTE_VIRTUAL_END_Q_BLOCK_BYTES as u64;
+        let take = (self.raw_len - start).min(BYTE_VIRTUAL_END_Q_BLOCK_BYTES as u64) as usize;
+        let Self {
+            backing,
+            cache,
+            cache_tag,
+            cache_len,
+            block_reads,
+            bytes_read,
+            ..
+        } = self;
+        let RawQBacking::File { file } = backing else {
+            bail!("SYMBOL_BOUNDARY_INVALID: raw block cache requires a file backing");
+        };
+        read_file_at_full(file, start, &mut cache[slot][..take])?;
+        cache_tag[slot] = block;
+        cache_len[slot] = take;
+        *block_reads += 1;
+        *bytes_read += take as u64;
+        Ok(take)
+    }
+
+    fn raw_byte(&mut self, off: u64) -> Result<u8> {
+        ensure!(
+            off < self.raw_len,
+            "SYMBOL_BOUNDARY_INVALID: raw byte offset {off} outside raw tape of {} bytes",
+            self.raw_len
+        );
+        if matches!(self.backing, RawQBacking::Slice(_)) {
+            let raw = match &self.backing {
+                RawQBacking::Slice(raw) => *raw,
+                RawQBacking::File { .. } => unreachable!(),
+            };
+            return Ok(raw[off as usize]);
+        }
+        let block = off / BYTE_VIRTUAL_END_Q_BLOCK_BYTES as u64;
+        let valid = self.load_block(block)?;
+        let within = (off % BYTE_VIRTUAL_END_Q_BLOCK_BYTES as u64) as usize;
+        ensure!(
+            within < valid,
+            "SYMBOL_BOUNDARY_INVALID: raw block cache short read at {off}"
+        );
+        let slot = (block as usize) % self.cache.len();
+        Ok(self.cache[slot][within])
+    }
+
+    /// Address one `Q` symbol without materializing the tape.
+    pub fn get(&mut self, i: u64) -> Result<u32> {
+        ensure!(
+            i <= self.raw_len,
+            "SYMBOL_BOUNDARY_INVALID: Q index {i} outside byte virtual-END tape of {} symbols",
+            self.n()
+        );
+        if i == self.raw_len {
+            return Ok(0);
+        }
+        let raw = self.raw_byte(i)?;
+        Ok(self.map.code_unchecked(raw))
+    }
+
+    /// Fill a contiguous `Q` range; the file-backed form reads raw blocks in
+    /// storage order through the fixed cache.
+    pub fn fill(&mut self, start: u64, out: &mut [u32]) -> Result<()> {
+        let end = start
+            .checked_add(out.len() as u64)
+            .ok_or_else(|| anyhow::anyhow!("SYMBOL_BOUNDARY_INVALID: Q range overflow"))?;
+        ensure!(
+            end <= self.n(),
+            "SYMBOL_BOUNDARY_INVALID: Q range {start}..{end} outside byte virtual-END tape of {} symbols",
+            self.n()
+        );
+        let mut done = 0usize;
+        while done < out.len() {
+            let i = start + done as u64;
+            if i == self.raw_len {
+                out[done] = 0;
+                done += 1;
+                continue;
+            }
+            if matches!(self.backing, RawQBacking::Slice(_)) {
+                let raw = match &self.backing {
+                    RawQBacking::Slice(raw) => *raw,
+                    RawQBacking::File { .. } => unreachable!(),
+                };
+                let take = (out.len() - done).min((self.raw_len - i) as usize);
+                let lo = i as usize;
+                for j in 0..take {
+                    out[done + j] = self.map.code_unchecked(raw[lo + j]);
+                }
+                done += take;
+                continue;
+            }
+            let block = i / BYTE_VIRTUAL_END_Q_BLOCK_BYTES as u64;
+            let valid = self.load_block(block)?;
+            let within = (i % BYTE_VIRTUAL_END_Q_BLOCK_BYTES as u64) as usize;
+            let take = (out.len() - done).min(valid - within);
+            let slot = (block as usize) % self.cache.len();
+            for j in 0..take {
+                out[done + j] = self.map.code_unchecked(self.cache[slot][within + j]);
+            }
+            done += take;
+        }
+        Ok(())
+    }
+
+    /// Fill raw bytes from the same no-copy source (LCP sideband / m20 context
+    /// lookahead), bounded by the same fixed cache.
+    pub fn fill_raw(&mut self, start: u64, out: &mut [u8]) -> Result<()> {
+        let end = start
+            .checked_add(out.len() as u64)
+            .ok_or_else(|| anyhow::anyhow!("SYMBOL_BOUNDARY_INVALID: raw range overflow"))?;
+        ensure!(
+            end <= self.raw_len,
+            "SYMBOL_BOUNDARY_INVALID: raw range {start}..{end} outside raw tape of {} bytes",
+            self.raw_len
+        );
+        let mut done = 0usize;
+        while done < out.len() {
+            let i = start + done as u64;
+            if matches!(self.backing, RawQBacking::Slice(_)) {
+                let raw = match &self.backing {
+                    RawQBacking::Slice(raw) => *raw,
+                    RawQBacking::File { .. } => unreachable!(),
+                };
+                let take = out.len() - done;
+                out[done..].copy_from_slice(&raw[i as usize..i as usize + take]);
+                done += take;
+                continue;
+            }
+            let block = i / BYTE_VIRTUAL_END_Q_BLOCK_BYTES as u64;
+            let valid = self.load_block(block)?;
+            let within = (i % BYTE_VIRTUAL_END_Q_BLOCK_BYTES as u64) as usize;
+            let take = (out.len() - done).min(valid - within);
+            let slot = (block as usize) % self.cache.len();
+            out[done..done + take]
+                .copy_from_slice(&self.cache[slot][within..within + take]);
+            done += take;
+        }
+        Ok(())
+    }
+
+    /// Cyclic `Q` predecessor code for the row whose suffix position is
+    /// `suffix_pos` (rank-order BWT symbol before `Q[suffix_pos]`): END code `0`
+    /// for position 0, else `Q[suffix_pos - 1]` (so the virtual END suffix at
+    /// `raw_len` gets the last raw byte).
+    pub fn bwt_predecessor_code(&mut self, suffix_pos: u64) -> Result<u32> {
+        ensure!(
+            suffix_pos <= self.raw_len,
+            "SYMBOL_BOUNDARY_INVALID: suffix position {suffix_pos} outside byte virtual-END tape of {} symbols",
+            self.n()
+        );
+        if suffix_pos == 0 {
+            return Ok(0);
+        }
+        self.get(suffix_pos - 1)
+    }
+
+    /// SXI2 row-43 predecessor byte (`raw[p-1]` for `p > 0`, END sentinel `256`
+    /// for `p == 0`).
+    pub fn predecessor_raw_byte(&mut self, suffix_pos: u64) -> Result<u16> {
+        let code = self.bwt_predecessor_code(suffix_pos)?;
+        self.map.predecessor_raw(code)
+    }
+}
+
 /// Build the lab byte-virtual-END `SymbolTape` from raw bytes and a document
 /// start table. No `SEP` symbol is inserted into the ordered tape and the
-/// virtual END is present once at position `N` of `Q = raw ++ [END]` (stored in
+/// virtual END is present once at position `L` of `Q = raw ++ [END]` (stored in
 /// `S` reversed so the generic engine's `Q` is the canonical forward tape).
 /// Returns the tape and its `DocumentTable`; the byte product path is not wired
 /// to this constructor.
@@ -601,36 +1141,13 @@ pub fn byte_virtual_end_tape(
     doc_starts: &[u64],
     unused_end_byte: u8,
 ) -> Result<(SymbolTape, DocumentTable)> {
-    ensure!(
-        !raw.is_empty(),
-        "SYMBOL_BOUNDARY_INVALID: raw byte tape is empty"
-    );
-    let mut present = [false; 256];
-    for &b in raw {
-        present[b as usize] = true;
-    }
-    ensure!(
-        !present[unused_end_byte as usize],
-        "SYMBOL_BOUNDARY_INVALID: unused END byte {unused_end_byte} occurs in raw tape"
-    );
-    let mut raw_code = [0u32; 256];
-    let mut next_code = 1u32;
-    for (b, seen) in present.iter().enumerate() {
-        if *seen {
-            raw_code[b] = next_code;
-            next_code += 1;
-        }
-    }
-    ensure!(
-        next_code <= 256,
-        "SYMBOL_BOUNDARY_INVALID: too many content byte values"
-    );
+    let map = ByteVirtualEndCodeMap::from_raw(raw, unused_end_byte)?;
     let docs = DocumentTable::from_byte_docs(raw.len() as u64, doc_starts, unused_end_byte)?;
     // S = reverse(T_codes) ++ [END] so Q = rotate_left(reverse(S), 1) is the
     // canonical forward tape T_codes ++ [END].
     let mut symbols = Vec::with_capacity(raw.len() + 1);
     for &b in raw.iter().rev() {
-        symbols.push(raw_code[b as usize]);
+        symbols.push(map.code_unchecked(b));
     }
     symbols.push(0);
     let tape = SymbolTape {
@@ -648,6 +1165,18 @@ pub fn byte_virtual_end_tape(
     };
     docs.validate_tape(&tape)?;
     Ok((tape, docs))
+}
+
+/// Build the lab byte-virtual-END tape and `DocumentTable` directly from raw
+/// bytes, an XSEP v1 `seps.bin` image (covering maps are truncated at the raw
+/// prefix), and the byte value reserved as the parser's unused END code.
+pub fn byte_virtual_end_tape_from_xsep(
+    raw: &[u8],
+    xsep: &[u8],
+    unused_end_byte: u8,
+) -> Result<(SymbolTape, DocumentTable)> {
+    let starts = xsep_byte_document_starts(xsep, raw.len() as u64)?;
+    byte_virtual_end_tape(raw, &starts, unused_end_byte)
 }
 
 /// Build the additive token virtual-END `SymbolTape` from public token IDs
@@ -708,8 +1237,9 @@ mod tests {
     use crate::symbol_expansion::{
         build_generic_global_index, build_global_index, build_global_index_reference,
         expand_owned_offsets, run_pfp_chain, write_q_ids_from_packed_with_term, SymbolTape,
-        TOKEN_ALPHABET, TOKEN_VIRTUAL_END_ALPHABET,
+        WaveletGlobal, TOKEN_ALPHABET, TOKEN_VIRTUAL_END_ALPHABET,
     };
+    use sha2::{Digest, Sha256};
 
     /// Independent direct suffix-order oracle (prefix-doubling cyclic sort over
     /// `Q`, whose unique minimum END is at the end, so cyclic-shift order equals
@@ -792,6 +1322,231 @@ mod tests {
                 raw.push(b);
             }
         }
+        raw
+    }
+
+    /// Build a valid XSEP v1 `seps.bin` image for tests.
+    fn xsep_bytes(starts: &[u64], stride: u64, corpus_bytes: u64) -> Vec<u8> {
+        assert!(!starts.is_empty() && starts[0] == 0);
+        assert!(starts.windows(2).all(|w| w[1] > w[0]));
+        let docs = starts.len() as u64;
+        let anchors = docs.div_ceil(stride);
+        let mut out = Vec::with_capacity(48 + 4 * starts.len() + 8 * anchors as usize);
+        out.extend_from_slice(b"XSEP");
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&(stride as u32).to_le_bytes());
+        out.extend_from_slice(&docs.to_le_bytes());
+        out.extend_from_slice(&corpus_bytes.to_le_bytes());
+        out.extend_from_slice(&anchors.to_le_bytes());
+        out.extend_from_slice(&0u64.to_le_bytes());
+        for i in 0..starts.len() {
+            let delta = if i == 0 { 0 } else { starts[i] - starts[i - 1] };
+            out.extend_from_slice(&(delta as u32).to_le_bytes());
+        }
+        for i in (0..starts.len()).step_by(stride as usize) {
+            out.extend_from_slice(&starts[i].to_le_bytes());
+        }
+        out
+    }
+
+    /// Independent raw-byte suffix oracle: raw byte `b` maps to `b + 1` and the
+    /// virtual END to `0`, so this order oracle does not use the dense
+    /// present-byte code map under test (order embedding preserves and reflects
+    /// raw byte order). The unique minimum END at the end makes cyclic-shift
+    /// order equal finite suffix order over `raw ++ [END]`.
+    fn raw_byte_virtual_end_order_oracle(raw: &[u8]) -> Vec<u64> {
+        let mut q: Vec<u32> = raw.iter().map(|&b| u32::from(b) + 1).collect();
+        q.push(0);
+        direct_suffix_order_reference(&q)
+    }
+
+    /// Independent BWT expectation from the raw-byte order oracle and SXI2
+    /// `CodeMap` semantics: END code `0` at suffix position 0, else the code of
+    /// `raw[p-1]` (including the virtual END row at `p == raw.len()`).
+    fn expected_byte_bwt_codes(
+        raw: &[u8],
+        order: &[u64],
+        map: &ByteVirtualEndCodeMap,
+    ) -> Vec<u32> {
+        order
+            .iter()
+            .map(|&p| {
+                if p == 0 {
+                    0
+                } else {
+                    map.code(raw[p as usize - 1]).unwrap()
+                }
+            })
+            .collect()
+    }
+
+    fn assert_byte_virtual_end_generic_index(
+        raw: &[u8],
+        xsep: &[u8],
+        unused_end_byte: u8,
+        workers: usize,
+        check_split_range: bool,
+    ) {
+        let len = raw.len() as u64;
+        let (tape, docs) = byte_virtual_end_tape_from_xsep(raw, xsep, unused_end_byte).unwrap();
+        assert_eq!(tape.symbol_count, len + 1);
+        assert_eq!(tape.token_count, len);
+        assert_eq!(tape.doc_count, docs.doc_count() as u64);
+        assert_eq!(tape.separator_count, 0);
+        assert_eq!(tape.global_terminator_count, 1);
+        assert_eq!(docs.corpus_len, len);
+        docs.validate_tape(&tape).unwrap();
+
+        let map = ByteVirtualEndCodeMap::from_raw(raw, unused_end_byte).unwrap();
+        let q = tape.load_q_symbols().unwrap();
+        assert_eq!(q.len() as u64, len + 1);
+        assert_eq!(tape.symbols.len() as u64, len + 1);
+        for (i, &b) in raw.iter().enumerate() {
+            assert_eq!(q[i], map.code(b).unwrap());
+            assert_eq!(
+                tape.symbols[i],
+                q[len as usize - 1 - i],
+                "S must be reverse(T_codes) ++ [END]"
+            );
+        }
+        assert_eq!(tape.symbols[len as usize], 0);
+        assert_eq!(q[len as usize], 0);
+        assert_eq!(q.iter().filter(|&&s| s == 0).count(), 1);
+        assert!(
+            q[..len as usize]
+                .iter()
+                .all(|&s| s >= 1 && s <= map.content_codes()),
+            "no SEP/TERM or absent-byte code may occur in byte virtual-END Q"
+        );
+
+        let oracle = raw_byte_virtual_end_order_oracle(raw);
+        assert_eq!(oracle.len() as u64, len + 1);
+        assert_eq!(oracle[0], len, "virtual END suffix row must sort first");
+        let scratch_order = tempfile::tempdir().unwrap();
+        let (l1, levels) = run_pfp_chain(&tape, scratch_order.path(), workers).unwrap();
+        let (order, stats) = expand_owned_offsets(&tape, &l1, levels, workers).unwrap();
+        assert_eq!(order, oracle, "all-N generic suffix order differs from raw oracle");
+        assert_eq!(stats.owned_offsets, len + 1);
+
+        let scratch = tempfile::tempdir().unwrap();
+        let (full, full_stats) = build_generic_global_index(&tape, scratch.path(), workers, 0).unwrap();
+        assert_eq!(full_stats.owned_offsets, len + 1);
+        let exp_bwt = expected_byte_bwt_codes(raw, &oracle, &map);
+        let exp_bwt_digest: [u8; 32] = Sha256::digest(
+            exp_bwt
+                .iter()
+                .flat_map(|s| s.to_le_bytes())
+                .collect::<Vec<u8>>(),
+        )
+        .into();
+        assert_eq!(full.bwt_sha256, exp_bwt_digest, "S3 BWT digest != raw oracle");
+
+        let wavelet_bytes = fs::read(&full.wavelet.path).unwrap();
+        let wavelet = WaveletGlobal::from_member(&wavelet_bytes, BYTE_VIRTUAL_END_ALPHABET).unwrap();
+        let mut steps = 0u64;
+        let got_bwt: Vec<u32> = (0..len + 1)
+            .map(|i| wavelet.access(i, &mut steps))
+            .collect();
+        assert_eq!(got_bwt, exp_bwt, "wavelet BWT != raw oracle BWT on all N rows");
+        let decoded_pred: Vec<u16> = got_bwt
+            .iter()
+            .map(|&code| map.predecessor_raw(code).unwrap())
+            .collect();
+        let exp_pred: Vec<u16> = oracle
+            .iter()
+            .map(|&p| {
+                if p == 0 {
+                    256
+                } else {
+                    u16::from(raw[p as usize - 1])
+                }
+            })
+            .collect();
+        assert_eq!(decoded_pred, exp_pred, "predecessor raw bytes differ from oracle");
+
+        let sigma = BYTE_VIRTUAL_END_ALPHABET.sigma as usize;
+        assert_eq!(full.c_table.len(), sigma + 1);
+        assert_eq!(full.c_table[0], 0);
+        assert_eq!(full.c_table[1], 1, "END frequency must be exactly one");
+        let mut exp_counts = vec![0u64; sigma];
+        for &code in &exp_bwt {
+            exp_counts[code as usize] += 1;
+        }
+        for s in 0..sigma {
+            assert_eq!(
+                full.c_table[s + 1] - full.c_table[s],
+                exp_counts[s],
+                "C table frequency mismatch at symbol {s}"
+            );
+        }
+        assert_eq!(full.c_table[sigma], len + 1);
+
+        let samples_bytes = fs::read(&full.samples.path).unwrap();
+        assert_eq!(&samples_bytes[..8], b"XGSA3\0\0\0");
+        assert_eq!(u64::from_le_bytes(samples_bytes[16..24].try_into().unwrap()), len + 1);
+        let sample_count = ((len + 1 + 63) / 64) as usize;
+        assert_eq!(
+            u64::from_le_bytes(samples_bytes[24..32].try_into().unwrap()),
+            sample_count as u64
+        );
+        assert_eq!(samples_bytes.len(), 32 + sample_count * 8);
+        let got_samples: Vec<u64> = samples_bytes[32..]
+            .chunks_exact(8)
+            .map(|c| u64::from_le_bytes(c.try_into().unwrap()))
+            .collect();
+        let exp_samples: Vec<u64> = (0..sample_count)
+            .map(|k| (oracle[k * 64] + 1) % (len + 1))
+            .collect();
+        assert_eq!(got_samples, exp_samples, "SA samples differ from raw oracle");
+
+        let (reference, _, _) = WaveletGlobal::build(
+            &exp_bwt,
+            BYTE_VIRTUAL_END_ALPHABET,
+            &[(0, len + 1)],
+        )
+        .unwrap();
+        assert_eq!(wavelet_bytes, reference.to_member(), "wavelet member bytes");
+
+        if check_split_range {
+            let split_scratch = tempfile::tempdir().unwrap();
+            let (split, _) = build_generic_global_index(&tape, split_scratch.path(), workers, 4096).unwrap();
+            assert!(split.range_count > 0);
+            assert_eq!(split.c_table, full.c_table);
+            assert_eq!(split.bwt_sha256, full.bwt_sha256);
+            assert_eq!(fs::read(&split.wavelet.path).unwrap(), wavelet_bytes);
+            assert_eq!(fs::read(&split.samples.path).unwrap(), samples_bytes);
+        }
+    }
+
+    fn sparse_byte_fixture(len: usize) -> Vec<u8> {
+        const ALPHA: [u8; 10] = [0x00, 0x01, 0x1e, 0x41, 0x61, 0x62, 0x6e, 0x7f, 0xc3, 0xfe];
+        const MOTIF: [u8; 12] = [
+            0x62, 0x61, 0x6e, 0x61, 0x6e, 0x61, 0x1e, 0x00, 0xfe, 0x7f, 0x41, 0x41,
+        ];
+        let mut raw = Vec::with_capacity(len);
+        raw.extend_from_slice(&ALPHA);
+        let mut state = 0x9e37_79b9u32;
+        while raw.len() < len {
+            let at = raw.len();
+            if at % 251 < MOTIF.len() {
+                raw.push(MOTIF[at % 251]);
+            } else {
+                state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                raw.push(ALPHA[((state >> 16) as usize) % ALPHA.len()]);
+            }
+        }
+        raw
+    }
+
+    fn dense_byte_fixture(len: usize) -> Vec<u8> {
+        let mut raw: Vec<u8> = (0..=254u8).collect();
+        let mut state = 0x1234_5678u32;
+        while raw.len() < len {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            raw.push(((state >> 16) % 255) as u8);
+        }
+        raw.truncate(len);
         raw
     }
 
@@ -892,6 +1647,325 @@ mod tests {
         assert_eq!(stats.owned_offsets, len + 1);
         assert_eq!(order, oracle, "generic expansion order differs from direct byte suffix oracle");
         assert_eq!(order[0], len, "virtual END row must be first");
+    }
+
+    #[test]
+    fn byte_virtual_end_xsep_contract_and_missing_byte_edges_are_explicit() {
+        // Empty raw text is not a valid SXI2 byte virtual-END tape.
+        let e = byte_virtual_end_tape(&[], &[0], 0xff).unwrap_err().to_string();
+        assert!(e.contains("SYMBOL_BOUNDARY_INVALID"), "{e}");
+        let e = ByteVirtualEndCodeMap::from_raw(&[], 0xff).unwrap_err().to_string();
+        assert!(e.contains("SYMBOL_BOUNDARY_INVALID"), "{e}");
+        let e = xsep_byte_document_starts(&xsep_bytes(&[0], 1, 0), 0)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("SYMBOL_BOUNDARY_INVALID"), "{e}");
+
+        // Sparse raw bytes: absent byte values get no content code; present
+        // bytes map in ascending raw order to 1..=h; raw byte 0 is code 1, not END.
+        let raw = [0x00u8, 0x41, 0xfe, 0x00, 0x7f, 0x41, 0x01, 0xfe, 0x00];
+        let xsep = xsep_bytes(&[0, 3, 7], 2, raw.len() as u64);
+        for unused in [0x80u8, 0xff] {
+            let map = ByteVirtualEndCodeMap::from_raw(&raw, unused).unwrap();
+            assert_eq!(map.content_codes(), 5);
+            assert_eq!(map.code(0x00).unwrap(), 1);
+            assert_eq!(map.code(0x01).unwrap(), 2);
+            assert_eq!(map.code(0x41).unwrap(), 3);
+            assert_eq!(map.code(0x7f).unwrap(), 4);
+            assert_eq!(map.code(0xfe).unwrap(), 5);
+            assert_eq!(map.raw(1).unwrap(), 0x00);
+            assert_eq!(map.raw(5).unwrap(), 0xfe);
+            assert!(map.code(0x80).is_err());
+            assert_eq!(map.unused_end_byte(), unused);
+            assert_eq!(map.predecessor_raw(0).unwrap(), 256);
+            assert_eq!(map.predecessor_raw(1).unwrap(), 0);
+            let (tape, docs) = byte_virtual_end_tape_from_xsep(&raw, &xsep, unused).unwrap();
+            let q = tape.load_q_symbols().unwrap();
+            assert_eq!(q, vec![1, 3, 5, 1, 4, 3, 2, 5, 1, 0]);
+            assert_eq!(q.iter().filter(|&&s| s == 0).count(), 1);
+            assert_eq!(docs.starts, vec![0, 3, 7]);
+            assert_eq!(docs.ends, vec![3, 7, 9]);
+            docs.validate_tape(&tape).unwrap();
+        }
+        let (tape_a, _) = byte_virtual_end_tape(&raw, &[0, 3, 7], 0x80).unwrap();
+        let (tape_b, _) = byte_virtual_end_tape(&raw, &[0, 3, 7], 0xff).unwrap();
+        assert_eq!(
+            tape_a.load_q_symbols().unwrap(),
+            tape_b.load_q_symbols().unwrap(),
+            "the missing END byte choice must not change suffix order"
+        );
+
+        // Choosing a byte present in raw as END is refused, and all 256 values
+        // present means no absent END byte exists.
+        let e = byte_virtual_end_tape(&raw, &[0], 0x41).unwrap_err().to_string();
+        assert!(e.contains("unused END byte"), "{e}");
+        let all: Vec<u8> = (0..=255u8).collect();
+        for b in [0u8, 1, 0x80, 0xff] {
+            let e = byte_virtual_end_tape(&all, &[0], b).unwrap_err().to_string();
+            assert!(e.contains("unused END byte") || e.contains("all 256"), "{e}");
+        }
+
+        // XSEP validation and covering-map prefix semantics.
+        let text = b"0123456789";
+        let covering = xsep_bytes(&[0, 3, 7, 12], 2, 20);
+        assert_eq!(
+            xsep_byte_document_starts(&covering, text.len() as u64).unwrap(),
+            vec![0, 3, 7]
+        );
+        let (tape, docs) = byte_virtual_end_tape_from_xsep(text, &covering, 0xff).unwrap();
+        assert_eq!(docs.starts, vec![0, 3, 7]);
+        assert_eq!(docs.ends, vec![3, 7, 10]);
+        assert_eq!(tape.symbol_count, 11);
+        for bad in [
+            Vec::new(),
+            b"XSEP".to_vec(),
+            {
+                let mut x = covering.clone();
+                x[16] = 0; // zero documents
+                x
+            },
+            xsep_bytes(&[0, 5], 1, 8), // covers less than the raw text
+            {
+                let mut x = covering.clone();
+                x[48 + 4] = 0; // duplicate start for document 1
+                x
+            },
+            {
+                let mut x = covering.clone();
+                x[48 + 4 * 4] ^= 1; // anchor disagrees with the delta stream
+                x
+            },
+        ] {
+            let e = byte_virtual_end_tape_from_xsep(text, &bad, 0xff)
+                .unwrap_err()
+                .to_string();
+            assert!(e.contains("SYMBOL_BOUNDARY_INVALID"), "{e}");
+        }
+        for starts in [&[][..], &[1][..], &[0, 0, 5][..], &[0, 10][..]] {
+            let e = DocumentTable::from_byte_docs(10, starts, 0xff)
+                .unwrap_err()
+                .to_string();
+            assert!(e.contains("SYMBOL_BOUNDARY_INVALID"), "{starts:?}: {e}");
+        }
+    }
+
+    #[test]
+    fn byte_virtual_end_full_generic_index_matches_direct_oracle() {
+        let raw = sparse_byte_fixture(32_768);
+        let extra = raw.len() as u64 + 100;
+        let xsep = xsep_bytes(
+            &[0, 511, 4096, 4097, 12000, 20000, extra],
+            3,
+            raw.len() as u64 + 4096,
+        );
+        // Present bytes are a sparse subset; the unused END byte is absent.
+        assert_byte_virtual_end_generic_index(&raw, &xsep, 0x80, 2, true);
+    }
+
+    #[test]
+    fn byte_virtual_end_missing_byte_and_tiny_fixtures_match_direct_oracle() {
+        // Dense 255 present bytes: only 0xff is absent; raw byte 0 is a content
+        // code (1), not the virtual END (0).
+        let dense = dense_byte_fixture(4096);
+        let xd = xsep_bytes(&[0, 1000, 2500], 2, dense.len() as u64);
+        assert_byte_virtual_end_generic_index(&dense, &xd, 0xff, 2, false);
+        // Single raw byte value 0x00.
+        let one = vec![0x00u8];
+        let x1 = xsep_bytes(&[0], 1, 1);
+        assert_byte_virtual_end_generic_index(&one, &x1, 0xff, 1, false);
+        // All-identical raw bytes and several documents (maximal equal prefixes).
+        let same = vec![0x41u8; 317];
+        let xs = xsep_bytes(&[0, 100, 201], 2, 317);
+        assert_byte_virtual_end_generic_index(&same, &xs, 0xff, 2, false);
+        // Prefix-heavy sparse text with byte 0 present among missing byte values.
+        let pre = b"\x00\x00\x01\x00\x00\x00\x01\x41\x00\x00\x01\x00\x7f".to_vec();
+        let xp = xsep_bytes(&[0, 5, 10], 2, pre.len() as u64);
+        assert_byte_virtual_end_generic_index(&pre, &xp, 0x80, 1, false);
+    }
+
+    #[test]
+    fn byte_virtual_end_document_context_is_no_cross_and_order_independent() {
+        let mut raw = Vec::new();
+        for _ in 0..220 {
+            raw.extend_from_slice(b"abababa");
+            raw.push(0x1e);
+        }
+        let pattern = b"aba";
+        let starts_a = [0u64, 3, 10, 700, 1400];
+        let starts_b = [0u64, 1, 8, 600, 1500];
+        let xa = xsep_bytes(&starts_a, 2, raw.len() as u64);
+        let xb = xsep_bytes(&starts_b, 2, raw.len() as u64);
+        let (tape_a, docs_a) = byte_virtual_end_tape_from_xsep(&raw, &xa, 0xff).unwrap();
+        let (tape_b, docs_b) = byte_virtual_end_tape_from_xsep(&raw, &xb, 0xff).unwrap();
+
+        // Documents clamp context only; suffix order/index members are unchanged.
+        let oracle = raw_byte_virtual_end_order_oracle(&raw);
+        let d0 = tempfile::tempdir().unwrap();
+        let d1 = tempfile::tempdir().unwrap();
+        let (idx_a, _) = build_generic_global_index(&tape_a, d0.path(), 2, 0).unwrap();
+        let (idx_b, _) = build_generic_global_index(&tape_b, d1.path(), 2, 0).unwrap();
+        assert_eq!(idx_a.bwt_sha256, idx_b.bwt_sha256);
+        assert_eq!(idx_a.c_table, idx_b.c_table);
+        assert_eq!(
+            fs::read(&idx_a.wavelet.path).unwrap(),
+            fs::read(&idx_b.wavelet.path).unwrap()
+        );
+        assert_eq!(
+            fs::read(&idx_a.samples.path).unwrap(),
+            fs::read(&idx_b.samples.path).unwrap()
+        );
+        let scratch = tempfile::tempdir().unwrap();
+        let (l1, levels) = run_pfp_chain(&tape_a, scratch.path(), 2).unwrap();
+        let (order, _) = expand_owned_offsets(&tape_a, &l1, levels, 2).unwrap();
+        assert_eq!(order, oracle);
+
+        let len = raw.len() as u64;
+        let plen = pattern.len() as u64;
+        for docs in [&docs_a, &docs_b] {
+            assert!(!docs.contains_interval(0, 0));
+            assert!(docs.contains_interval(0, 1));
+            let mut valid = 0u64;
+            for p in 0..=len - plen {
+                let hit = &raw[p as usize..(p + plen) as usize] == pattern;
+                if hit {
+                    valid += u64::from(docs.contains_interval(p, plen));
+                }
+            }
+            let mut per_doc = 0u64;
+            for d in 0..docs.doc_count() {
+                let (s, e) = docs.doc_bounds(d as u64).unwrap();
+                let mut p = s;
+                while p + plen <= e {
+                    if &raw[p as usize..(p + plen) as usize] == pattern {
+                        per_doc += 1;
+                    }
+                    p += 1;
+                }
+                assert_eq!(docs.locate(s), Some((d as u64, e - s)));
+                assert_eq!(
+                    docs.clamp_document_context(s, 9),
+                    Some((e - s).min(9))
+                );
+                assert_eq!(
+                    docs.clamp_document_context(e - 1, 9),
+                    Some(1)
+                );
+                assert!(docs.is_document_end(e));
+                if (d as u64) + 1 < docs.doc_count() as u64 {
+                    let next_end = docs.doc_bounds(d as u64 + 1).unwrap().1;
+                    assert_eq!(docs.locate(e), Some((d as u64 + 1, next_end - e)));
+                } else {
+                    assert_eq!(docs.locate(e), None);
+                    assert_eq!(docs.clamp_document_context(e, 9), None);
+                }
+            }
+            let all = (0..=len - plen)
+                .filter(|&p| &raw[p as usize..(p + plen) as usize] == pattern)
+                .count() as u64;
+            assert_eq!(valid, per_doc, "NO-CROSS valid count must equal per-document scan");
+            assert!(valid < all, "fixture must contain cross-boundary pseudo-occurrences");
+            assert_eq!(docs.locate(len), None);
+            assert!(!docs.contains_interval(len, 1));
+            assert_eq!(docs.clamp_document_context(len, 9), None);
+            assert!(docs.is_document_end(len));
+        }
+    }
+
+    #[test]
+    fn byte_virtual_end_no_copy_raw_q_source_matches_tape_and_is_bounded() {
+        let raw = sparse_byte_fixture(90_000);
+        let unused = 0x80;
+        let xsep = xsep_bytes(
+            &[0, 1000, 30_000, 60_000, raw.len() as u64 + 64],
+            4,
+            raw.len() as u64 + 512,
+        );
+        let (tape, docs) = byte_virtual_end_tape_from_xsep(&raw, &xsep, unused).unwrap();
+        let q = tape.load_q_symbols().unwrap();
+        let map = ByteVirtualEndCodeMap::from_raw(&raw, unused).unwrap();
+        let (mut src, docs_b) = ByteVirtualEndRawQ::from_bytes(&raw, &xsep, unused).unwrap();
+        assert_eq!(docs_b, docs);
+        assert_eq!(src.n(), tape.symbol_count);
+        assert_eq!(src.raw_len(), raw.len() as u64);
+        assert_eq!(src.code_map(), &map);
+        for i in 0..q.len() as u64 {
+            assert_eq!(src.get(i).unwrap(), q[i as usize]);
+        }
+        assert!(src.get(q.len() as u64).is_err());
+        let mut fill = vec![u32::MAX; 64];
+        for start in [
+            0usize,
+            4080,
+            4095,
+            4096,
+            10_000,
+            raw.len() - 64,
+            raw.len() - 63,
+        ] {
+            src.fill(start as u64, &mut fill).unwrap();
+            assert_eq!(&fill[..], &q[start..start + fill.len()]);
+        }
+        let oracle = raw_byte_virtual_end_order_oracle(&raw);
+        let exp_bwt = expected_byte_bwt_codes(&raw, &oracle, &map);
+        for (r, &p) in oracle.iter().enumerate() {
+            assert_eq!(src.bwt_predecessor_code(p).unwrap(), exp_bwt[r]);
+            let pred = src.predecessor_raw_byte(p).unwrap();
+            let exp = if p == 0 {
+                256
+            } else {
+                u16::from(raw[p as usize - 1])
+            };
+            assert_eq!(pred, exp);
+        }
+        let mut raw_out = vec![0u8; 77];
+        for start in [0usize, 4095, raw.len() - 77] {
+            src.fill_raw(start as u64, &mut raw_out).unwrap();
+            assert_eq!(&raw_out[..], &raw[start..start + 77]);
+        }
+
+        // File-backed form: bounded block cache, no raw copy held.
+        let dir = tempfile::tempdir().unwrap();
+        let empty_path = dir.path().join("empty.bin");
+        fs::write(&empty_path, b"").unwrap();
+        let e = ByteVirtualEndRawQ::from_file(&empty_path, &xsep, unused)
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(e.contains("raw byte tape is empty"), "{e}");
+        let path = dir.path().join("raw.bin");
+        fs::write(&path, &raw).unwrap();
+        let (mut file_src, docs_f) = ByteVirtualEndRawQ::from_file(&path, &xsep, unused).unwrap();
+        assert_eq!(docs_f, docs);
+        assert_eq!(file_src.n(), tape.symbol_count);
+        let mut got = vec![0u32; q.len()];
+        file_src.fill(0, &mut got).unwrap();
+        assert_eq!(got, q);
+        let blocks =
+            (raw.len() + BYTE_VIRTUAL_END_Q_BLOCK_BYTES - 1) / BYTE_VIRTUAL_END_Q_BLOCK_BYTES;
+        assert_eq!(file_src.block_reads(), blocks as u64);
+        assert_eq!(file_src.bytes_read(), raw.len() as u64);
+        let resident = file_src.resident_bytes();
+        assert!(resident > 0 && resident < 128 * 1024, "resident={resident}");
+
+        // Resident footprint is independent of raw length, and a fit-in-cache
+        // second pass is served without touching the file again.
+        let small = sparse_byte_fixture(20_000);
+        let xs = xsep_bytes(&[0, 5000, 12_000], 2, small.len() as u64);
+        let path_small = dir.path().join("small.bin");
+        fs::write(&path_small, &small).unwrap();
+        let (mut small_src, _) = ByteVirtualEndRawQ::from_file(&path_small, &xs, unused).unwrap();
+        assert_eq!(small_src.resident_bytes(), resident);
+        let mut first = vec![0u32; small.len() + 1];
+        small_src.fill(0, &mut first).unwrap();
+        let reads = small_src.block_reads();
+        let bytes = small_src.bytes_read();
+        assert_eq!(reads, ((small.len() + 4095) / 4096) as u64);
+        assert_eq!(bytes, small.len() as u64);
+        let mut second = vec![0u32; small.len() + 1];
+        small_src.fill(0, &mut second).unwrap();
+        assert_eq!(first, second);
+        assert_eq!(small_src.block_reads(), reads, "cached second pass must not reread");
+        assert_eq!(small_src.bytes_read(), bytes);
     }
 
     fn token_virtual_fixture() -> (Vec<u32>, Vec<u32>) {
