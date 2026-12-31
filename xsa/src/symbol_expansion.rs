@@ -2269,7 +2269,7 @@ const STREAM_IO_BUF: usize = 1 << 20;
 /// otherwise evicts by direct-mapped block index.  Every slot is charged once
 /// in `s3_resident_bytes` (`S3_READER_CACHE_BYTES`) against the S3 credit.
 const S3_CACHE_BLOCK_BYTES: usize = 4096;
-const S3_CACHE_SHARDS: usize = 64;
+const S3_CACHE_SHARDS: usize = 256;
 const S3_Q_CACHE_SLOTS: usize = 32768;
 const S3_CACHE_SLOT_OVERHEAD: u64 = 8;
 const S3_READER_CACHE_BYTES: u64 =
@@ -2839,7 +2839,7 @@ fn emit_bwt_and_samples(
 /// stripe buffers are a few MiB (charged against the fixed 16 GiB S4 stage
 /// credit in `s4_resident_charge_bytes`) and `S4_WAVELET_BLOCK_SYMS` is a
 /// multiple of `RANK_BLOCK`.
-const S4_MAX_WORKERS: usize = 32;
+const S4_MAX_WORKERS: usize = 64;
 const S4_WAVELET_BLOCK_SYMS: u64 = 1 << 19;
 const S4_WORKER_BUFFER_BYTES: u64 = 16 << 20;
 
@@ -3861,6 +3861,12 @@ const S3_FLAT_SHARD_BUF: usize = 8 * 1024;
 /// bytes; each punching reader holds at most this much unpunctured scratch.
 const S3_FLAT_SHARD_PUNCH_BATCH: u64 = 4 << 20;
 const S3_FLAT_PART_MAX_REC: usize = 32_000_000;
+/// Bounded phase-block fanout for one S3 layer.  More blocks multiply route
+/// files, child descriptors/payload extents, leaf spool files and route-sweep
+/// shard overlap; higher worker dials use the per-task nested bucket/pblock
+/// lanes inside these blocks instead.  This is a worker-dial geometry bound,
+/// not an ordering or corpus-size branch.
+const S3_FLAT_MAX_BLOCKS: usize = 32;
 /// A single dense parent group larger than this grain is processed by the
 /// streaming bucket split (one bounded chunk stream per bucket) instead of an
 /// in-memory group walk; both paths are the same exact grouping.
@@ -5206,33 +5212,22 @@ fn open_chunk_file(path: &Path) -> Result<File> {
     Ok(f)
 }
 
-/// Read one flat chunk frame with a single `pread` of the bounded frame size.
-/// A regular-file `pread` stops at EOF for the final frame and otherwise fills
-/// `S3_FLAT_CHUNK_HDR + S3_FLAT_CHUNK_PAYLOAD`; any over-read bytes belong to
-/// following frames and are ignored by the caller's header `plen`.  Returns
-/// `(next_off, payload_len)` and leaves the payload at `buf[HDR..HDR+plen]`.
+/// Bounded first-read grain for a flat chunk frame.  Reading the whole
+/// 128 KiB payload buffer for every frame over-read tiny frames (and copied
+/// adjacent frames) by up to 32x on the route/bucket streams; the first read
+/// covers the header plus a small payload prefix, then the exact remaining
+/// `plen` bytes are read.  Returns `(next_off, payload_len)` and leaves the
+/// payload at `buf[HDR..HDR+plen]`.
+const S3_FLAT_CHUNK_FIRST_READ: usize = 8 * 1024;
+
 fn load_chunk_frame(file: &File, off: u64, buf: &mut Vec<u8>, label: &str) -> Result<(u64, usize)> {
-    let want = S3_FLAT_CHUNK_HDR + S3_FLAT_CHUNK_PAYLOAD;
-    if buf.len() < want {
-        buf.resize(want, 0);
+    let first = (S3_FLAT_CHUNK_HDR + S3_FLAT_CHUNK_PAYLOAD).min(S3_FLAT_CHUNK_FIRST_READ);
+    if buf.len() < first {
+        buf.resize(first, 0);
     }
     let mut got = 0usize;
-    loop {
-        let target = if got >= S3_FLAT_CHUNK_HDR {
-            let plen = u32::from_le_bytes(buf[8..12].try_into().unwrap()) as usize;
-            if plen == 0 || plen > S3_FLAT_CHUNK_PAYLOAD {
-                bail!(
-                    "TOKEN_SPACE_EXPANSION_ORDER_INVALID: bad flat {label} chunk length {plen}"
-                );
-            }
-            S3_FLAT_CHUNK_HDR + plen
-        } else {
-            want
-        };
-        if got >= target {
-            break;
-        }
-        let n = file.read_at(&mut buf[got..target], off + got as u64)?;
+    while got < first {
+        let n = file.read_at(&mut buf[got..first], off + got as u64)?;
         if n == 0 {
             break;
         }
@@ -5248,8 +5243,19 @@ fn load_chunk_frame(file: &File, off: u64, buf: &mut Vec<u8>, label: &str) -> Re
         plen > 0 && plen <= S3_FLAT_CHUNK_PAYLOAD,
         "TOKEN_SPACE_EXPANSION_ORDER_INVALID: bad flat {label} chunk length {plen}"
     );
+    let total = S3_FLAT_CHUNK_HDR + plen;
+    if buf.len() < total {
+        buf.resize(total, 0);
+    }
+    while got < total {
+        let n = file.read_at(&mut buf[got..total], off + got as u64)?;
+        if n == 0 {
+            break;
+        }
+        got += n;
+    }
     ensure!(
-        got >= S3_FLAT_CHUNK_HDR + plen,
+        got >= total,
         "TOKEN_SPACE_EXPANSION_ORDER_INVALID: truncated flat {label} chunk frame"
     );
     Ok((next, plen))
@@ -5406,6 +5412,9 @@ struct FlatRoutePBlock {
     tail: u64,
     count: u64,
     prev_p_base: u64,
+    /// Index into the layer's route-file list (`usize::MAX` means the task's
+    /// own split-file handle when the p-blocks come from a recursive split).
+    file: usize,
 }
 
 #[inline]
@@ -5432,6 +5441,7 @@ fn flat_single_pblock_ranges(count: u64, lanes: usize, single_parent_rec: u64) -
 /// self-contained contiguous frame subchain in the already-linked stream.
 struct FlatPBlockTrack {
     ranges: usize,
+    file: usize,
     range: usize,
     head: u64,
     frame_base: u64,
@@ -5444,6 +5454,7 @@ impl FlatPBlockTrack {
     fn disabled() -> Self {
         Self {
             ranges: 0,
+            file: 0,
             range: usize::MAX,
             head: 0,
             frame_base: 0,
@@ -5452,9 +5463,10 @@ impl FlatPBlockTrack {
             blocks: Vec::new(),
         }
     }
-    fn new(ranges: usize) -> Self {
+    fn new(ranges: usize, file: usize) -> Self {
         Self {
             ranges: ranges.max(1),
+            file,
             ..Self::disabled()
         }
     }
@@ -5508,6 +5520,7 @@ impl FlatPBlockTrack {
             tail: writer.tails[s],
             count: self.count,
             prev_p_base: self.prev_p_base,
+            file: self.file,
         });
         self.head = 0;
         self.count = 0;
@@ -5837,12 +5850,20 @@ enum FlatShard {
 /// resident array is needed.  Each worker block appends one payload extent and
 /// one descriptor extent per active child kind per layer, so the file count is
 /// bounded by the parallel worker count, not by group count.
+#[derive(Clone, Copy, Debug)]
+struct FlatDescExtRange {
+    gid_start: u64,
+    groups: u64,
+    prev_end: u64,
+}
+
 struct FlatActiveLayer {
     kind: RunKind,
     groups: u64,
     records: u64,
     pay_exts: Vec<PathBuf>,
     desc_exts: Vec<PathBuf>,
+    desc_ranges: Vec<FlatDescExtRange>,
     shards: Vec<FlatShard>,
 }
 
@@ -5854,6 +5875,7 @@ impl FlatActiveLayer {
             records: 0,
             pay_exts: Vec::new(),
             desc_exts: Vec::new(),
+            desc_ranges: Vec::new(),
             shards: Vec::new(),
         }
     }
@@ -5876,6 +5898,11 @@ impl FlatActiveLayer {
             records: n,
             pay_exts: Vec::new(),
             desc_exts: vec![desc_path],
+            desc_ranges: vec![FlatDescExtRange {
+                gid_start: 0,
+                groups: 1,
+                prev_end: 0,
+            }],
             shards: vec![FlatShard::Implicit { n }],
         })
     }
@@ -5897,7 +5924,9 @@ struct FlatChildShard {
 struct FlatChildExtResult {
     kind: RunKind,
     pay_path: PathBuf,
-    desc_path: PathBuf,
+    desc_path: Option<PathBuf>,
+    gid_start: u64,
+    desc_prev_start: u64,
     groups: u64,
     records: u64,
     shards: Vec<FlatChildShard>,
@@ -5915,7 +5944,9 @@ struct FlatChildWriter {
     desc: Option<std::io::BufWriter<File>>,
     pay_logical: u64,
     desc_prev_end: u64,
+    desc_prev_start: u64,
     next_gid: u64,
+    gid_start: u64,
     target_groups: u64,
     target_end: u64,
     groups: u64,
@@ -5953,7 +5984,9 @@ impl FlatChildWriter {
             desc: Some(open(&desc_path)?),
             pay_logical: 0,
             desc_prev_end,
+            desc_prev_start: desc_prev_end,
             next_gid,
+            gid_start: next_gid,
             target_groups,
             target_end,
             groups: 0,
@@ -6058,7 +6091,9 @@ impl FlatChildWriter {
         Ok(FlatChildExtResult {
             kind: self.kind,
             pay_path: self.pay_path,
-            desc_path: self.desc_path,
+            desc_path: Some(self.desc_path),
+            gid_start: self.gid_start,
+            desc_prev_start: self.desc_prev_start,
             groups: self.groups,
             records: self.records,
             shards: std::mem::take(&mut self.shards),
@@ -6321,7 +6356,7 @@ fn flat_route_block(
     succ_bytes: u8,
     nbuckets: usize,
     route_path: &Path,
-    alloc: Arc<AtomicU64>,
+    block_file: usize,
     pay_files: &[Arc<File>],
     spans: &[FlatRouteShardSpan],
     k0: usize,
@@ -6340,12 +6375,7 @@ fn flat_route_block(
     let ghi = ((k1 as u64) << shift).min(groups);
     let block_parts = k1 - k0;
     let layout = RouteRecLayout::new(kind, ctx.sigma, shift as usize)?;
-    let mut writer = FlatChunkWriter::open_shared(
-        route_path,
-        block_parts,
-        S3_FLAT_CHUNK_PAYLOAD,
-        alloc,
-    )?;
+    let mut writer = FlatChunkWriter::new(route_path, block_parts, S3_FLAT_CHUNK_PAYLOAD)?;
     let mut readers: Vec<FlatShardReader> = Vec::with_capacity(spans.len());
     let mut cur_gid: Vec<u64> = Vec::with_capacity(spans.len());
     let mut heap: std::collections::BinaryHeap<std::cmp::Reverse<(u64, usize)>> =
@@ -6381,7 +6411,7 @@ fn flat_route_block(
             let khi = (((k as u64) + 1) << shift).min(groups);
             let ranges = pblock_ranges_by_part.get(k).copied().unwrap_or(0);
             if khi == klo + 1 && ranges > 1 {
-                FlatPBlockTrack::new(ranges)
+                FlatPBlockTrack::new(ranges, block_file)
             } else {
                 FlatPBlockTrack::disabled()
             }
@@ -6639,6 +6669,7 @@ impl FlatDescReader {
 struct FlatDescPartIndex {
     offs: Vec<u64>,
     prev_ends: Vec<u64>,
+    counts: Vec<u64>,
 }
 
 fn flat_scan_desc_partitions(
@@ -6647,20 +6678,163 @@ fn flat_scan_desc_partitions(
     shift: u32,
     groups: u64,
 ) -> Result<FlatDescPartIndex> {
+    ensure!(
+        layer.desc_ranges.len() == layer.desc_exts.len(),
+        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense descriptor extent metadata width {} != {}",
+        layer.desc_ranges.len(),
+        layer.desc_exts.len()
+    );
+    let mut prefixes = Vec::with_capacity(layer.desc_exts.len() + 1);
+    let mut acc = 0u64;
+    prefixes.push(0);
+    for p in &layer.desc_exts {
+        let sz = fs::metadata(p)
+            .with_context(|| format!("stat {}", p.display()))?
+            .len();
+        acc = acc.checked_add(sz).ok_or_else(|| {
+            anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense descriptor extent overflow")
+        })?;
+        prefixes.push(acc);
+    }
+    let mut expected_gid = 0u64;
+    for (j, meta) in layer.desc_ranges.iter().enumerate() {
+        ensure!(
+            meta.gid_start == expected_gid,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense descriptor extent {j} gid start {} != {expected_gid}",
+            meta.gid_start
+        );
+        expected_gid = expected_gid.checked_add(meta.groups).ok_or_else(|| {
+            anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense descriptor group count overflow")
+        })?;
+    }
+    ensure!(
+        expected_gid == groups,
+        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense descriptor extents cover {expected_gid} groups != {groups}"
+    );
+    struct ExtScan {
+        counts: Vec<(usize, u64)>,
+        events: Vec<(usize, u64, u64)>,
+        prev_end: u64,
+    }
+    let scans: Vec<ExtScan> = std::thread::scope(|sc| -> Result<Vec<ExtScan>> {
+        let mut handles = Vec::with_capacity(layer.desc_exts.len());
+        for (j, path) in layer.desc_exts.iter().enumerate() {
+            let meta = layer.desc_ranges[j];
+            let prefix = prefixes[j];
+            handles.push(sc.spawn(move || -> Result<ExtScan> {
+                let mut rd = BufFileReader::open(path, 64 * 1024)?;
+                let mut events = Vec::new();
+                let mut counts: Vec<(usize, u64)> = Vec::new();
+                let mut prev_end = meta.prev_end;
+                let mut gid = meta.gid_start;
+                for _ in 0..meta.groups {
+                    let k = (gid >> shift) as usize;
+                    ensure!(
+                        k < parts,
+                        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense parent partition index {k} outside {parts}"
+                    );
+                    if gid == (k as u64) << shift {
+                        let abs_off = prefix.checked_add(rd.pos_abs).ok_or_else(|| {
+                            anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense descriptor offset overflow")
+                        })?;
+                        events.push((k, abs_off, prev_end));
+                    }
+                    let gap = rd.read_varint().map_err(|_| {
+                        anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: truncated dense parent descriptor")
+                    })?;
+                    let count = rd.read_varint().map_err(|_| {
+                        anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: truncated dense parent descriptor")
+                    })?;
+                    ensure!(
+                        count > 0,
+                        "TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty dense parent group"
+                    );
+                    let base = prev_end.checked_add(gap).ok_or_else(|| {
+                        anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense parent base overflow")
+                    })?;
+                    let end = base.checked_add(count).ok_or_else(|| {
+                        anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense parent interval overflow")
+                    })?;
+                    prev_end = end;
+                    if let Some(last) = counts.last_mut() {
+                        if last.0 == k {
+                            last.1 = last.1.checked_add(count).ok_or_else(|| {
+                                anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense partition record count overflow")
+                            })?;
+                        } else {
+                            counts.push((k, count));
+                        }
+                    } else {
+                        counts.push((k, count));
+                    }
+                    gid += 1;
+                }
+                Ok(ExtScan {
+                    counts,
+                    events,
+                    prev_end,
+                })
+            }));
+        }
+        let mut out = Vec::with_capacity(handles.len());
+        for h in handles {
+            out.push(h.join().map_err(|_| {
+                anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense descriptor scan worker panicked")
+            })??);
+        }
+        Ok(out)
+    })?;
     let mut offs = vec![0u64; parts];
     let mut prev_ends = vec![0u64; parts];
-    let mut rd = FlatDescReader::open(layer)?;
-    let mut next_k = 0usize;
-    for gid in 0..groups {
-        while next_k < parts && ((next_k as u64) << shift) == gid {
-            offs[next_k] = rd.offset();
-            prev_ends[next_k] = rd.prev_end;
-            next_k += 1;
+    let mut counts = vec![0u64; parts];
+    let mut seen = vec![false; parts];
+    let mut prev_cursor = 0u64;
+    let mut final_prev = 0u64;
+    for (j, scan) in scans.into_iter().enumerate() {
+        ensure!(
+            layer.desc_ranges[j].prev_end == prev_cursor,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense descriptor extent {j} prior end {} != {prev_cursor}",
+            layer.desc_ranges[j].prev_end
+        );
+        ensure!(
+            scan.prev_end >= layer.desc_ranges[j].prev_end,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense descriptor extent {j} end regression"
+        );
+        prev_cursor = scan.prev_end;
+        final_prev = scan.prev_end;
+        for (k, off, prev) in scan.events {
+            ensure!(
+                k < parts,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense parent partition index {k} outside {parts}"
+            );
+            ensure!(
+                !seen[k],
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: duplicate dense partition boundary {k}"
+            );
+            seen[k] = true;
+            offs[k] = off;
+            prev_ends[k] = prev;
         }
-        let _ = rd.next_for_gid(gid)?;
+        for (k, count) in scan.counts {
+            counts[k] = counts[k].checked_add(count).ok_or_else(|| {
+                anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense partition record count overflow")
+            })?;
+        }
     }
-    rd.finish()?;
-    Ok(FlatDescPartIndex { offs, prev_ends })
+    for k in 0..parts {
+        if counts[k] > 0 {
+            ensure!(
+                seen[k],
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: missing dense partition boundary {k}"
+            );
+        }
+    }
+    let _ = final_prev;
+    Ok(FlatDescPartIndex {
+        offs,
+        prev_ends,
+        counts,
+    })
 }
 
 /// Per-layer rank-ordered leaf spool: run descriptor stream `(gap varint, len
@@ -7026,6 +7200,9 @@ fn flat_partition_geometry(groups: u64, part_bits: u32) -> (u32, usize) {
 struct FlatRouteSweep {
     heads: Vec<u64>,
     pblocks: Vec<Vec<FlatRoutePBlock>>,
+    files: Vec<Arc<PathBuf>>,
+    part_file: Vec<usize>,
+    counts: Vec<u64>,
 }
 
 struct FlatPartInfo {
@@ -7033,6 +7210,7 @@ struct FlatPartInfo {
     hi: u64,
     head: u64,
     count: u64,
+    route_file: usize,
     pblocks: Vec<FlatRoutePBlock>,
 }
 
@@ -7061,6 +7239,7 @@ struct FlatTask {
     hi: u64,
     count: u64,
     route_path: Option<Arc<PathBuf>>,
+    file_idx: usize,
     head: u64,
     gid_base: u64,
     layout: RouteRecLayout,
@@ -7088,6 +7267,7 @@ struct FlatCountSrc {
     gid_base: u64,
     layout: RouteRecLayout,
     route_path: Option<Arc<PathBuf>>,
+    file_idx: usize,
     pblocks: Vec<FlatRoutePBlock>,
 }
 
@@ -7141,23 +7321,42 @@ fn flat_summary_active(
 }
 
 fn flat_split_part_blocks(parts: &[FlatPartInfo], lanes: usize) -> Vec<(usize, usize)> {
+    let weights: Vec<u64> = parts.iter().map(|p| p.count).collect();
+    flat_split_part_blocks_weighted(parts, &weights, lanes)
+}
+
+/// Greedy contiguous block partition over parts, balancing supplied work
+/// weights.  Phase B charges a huge single-parent part (one dense group driven
+/// through the bucket scatter/merge path) more per record than the loaded-task
+/// path, so the process-layer caller supplies the structural cost weight and
+/// the same block ranges drive route sweep and phase A/B (one route file per
+/// block).
+fn flat_split_part_blocks_weighted(
+    parts: &[FlatPartInfo],
+    weights: &[u64],
+    lanes: usize,
+) -> Vec<(usize, usize)> {
     let n = parts.len();
     if n == 0 {
         return Vec::new();
     }
+    debug_assert_eq!(weights.len(), n);
     let lanes = lanes.max(1).min(n);
-    let total: u64 = parts.iter().map(|p| p.count).sum();
+    let total: u64 = weights.iter().fold(0u64, |acc, &w| acc.saturating_add(w));
     let target = total.div_ceil(lanes as u64).max(1);
     let mut blocks = Vec::with_capacity(lanes);
     let mut start = 0usize;
     let mut acc = 0u64;
     for i in 0..n {
-        if i > start && acc + parts[i].count > target && blocks.len() + 1 < lanes {
+        if i > start
+            && acc.saturating_add(weights[i]) > target
+            && blocks.len() + 1 < lanes
+        {
             blocks.push((start, i));
             start = i;
             acc = 0;
         }
-        acc += parts[i].count;
+        acc = acc.saturating_add(weights[i]);
     }
     blocks.push((start, n));
     blocks
@@ -7184,6 +7383,59 @@ fn flat_split_route_blocks(weights: &[u64], lanes: usize) -> Vec<(usize, usize)>
     }
     blocks.push((start, n));
     blocks
+}
+
+/// Per-task nested work lanes for a huge single-parent task.  A task is
+/// eligible for parallel count/scatter/bucket-shard work in proportion to its
+/// share of one worker's slice of the active layer; small tasks stay on the
+/// owning phase-A/B worker (1 lane), while a task that alone exceeds the
+/// per-worker layer share spreads across at most `max_lanes` lanes so the
+/// owning block does not become a serial straggler.  This is a work-share
+/// geometry, not a corpus-size threshold.
+fn flat_task_lanes(count: u64, task_share: u64, max_lanes: usize) -> usize {
+    if count == 0 || task_share == 0 || max_lanes <= 1 {
+        return 1;
+    }
+    let want = count.div_ceil(task_share);
+    usize::try_from(want).unwrap_or(usize::MAX).clamp(1, max_lanes)
+}
+
+/// Split ordered single-parent active buckets into at most `max_chunks`
+/// contiguous shards whose record counts are greedily balanced (the same
+/// geometry as `flat_split_route_blocks`).  Each chunk is merged into its own
+/// p-ordered child shard with a narrow dense-gid range so the next layer's
+/// route blocks do not re-scan one wide shard from every worker.
+fn flat_single_active_chunks(
+    active: &[(usize, u16, u64)],
+    counts: &[u64],
+    max_chunks: usize,
+) -> Vec<(usize, usize)> {
+    let n = active.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    let chunks = max_chunks.max(1).min(n);
+    let total: u64 = active
+        .iter()
+        .fold(0u64, |acc, &(b, _, _)| acc.saturating_add(counts[b]));
+    let target = total.div_ceil(chunks as u64).max(1);
+    let mut out = Vec::with_capacity(chunks);
+    let mut start = 0usize;
+    let mut acc = 0u64;
+    for i in 0..n {
+        let w = counts[active[i].0];
+        if i > start
+            && acc.saturating_add(w) > target
+            && out.len() + 1 < chunks
+        {
+            out.push((start, i));
+            start = i;
+            acc = 0;
+        }
+        acc = acc.saturating_add(w);
+    }
+    out.push((start, n));
+    out
 }
 
 fn flat_child_kind_candidates(
@@ -7491,6 +7743,7 @@ fn flat_count_loaded(
         hi,
         count: src.count,
         route_path: src.route_path.clone(),
+        file_idx: src.file_idx,
         head: src.head,
         gid_base: src.gid_base,
         layout: src.layout,
@@ -7552,14 +7805,23 @@ fn flat_count_pblock(
     gid: u64,
     src: &FlatCountSrc,
     nbuckets: usize,
+    route_files: &[Arc<File>],
 ) -> Result<FlatPBlockCount> {
     let pb = pblocks[bi];
     ensure!(
         pb.head != 0 && pb.count > 0,
         "TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty flat route p-block"
     );
+    let file = if src.route_path.is_some() {
+        src.file.clone()
+    } else {
+        route_files
+            .get(pb.file)
+            .cloned()
+            .ok_or_else(|| anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: route p-block file index {} outside route files", pb.file))?
+    };
     let mut rd = FlatRouteReader::new_at(
-        src.file.clone(),
+        file,
         pb.head,
         pb.count,
         src.gid_base,
@@ -7596,7 +7858,7 @@ fn flat_count_pblock(
         "TOKEN_SPACE_EXPANSION_ORDER_INVALID: route p-block record count {seen} != planned {}",
         pb.count
     );
-    let next_head = if bi + 1 < pblocks.len() {
+    let next_head = if bi + 1 < pblocks.len() && pblocks[bi + 1].file == pb.file {
         pblocks[bi + 1].head
     } else {
         0
@@ -7624,6 +7886,7 @@ fn flat_count_route_pblocks(
     src: &FlatCountSrc,
     nbuckets: usize,
     lanes: usize,
+    route_files: &[Arc<File>],
 ) -> Result<Vec<FlatPBlockCount>> {
     let weights: Vec<u64> = pblocks.iter().map(|pb| pb.count).collect();
     let ranges = flat_split_route_blocks(&weights, lanes);
@@ -7633,7 +7896,9 @@ fn flat_count_route_pblocks(
             handles.push(sc.spawn(move || -> Result<Vec<FlatPBlockCount>> {
                 let mut out = Vec::with_capacity(b1 - b0);
                 for bi in b0..b1 {
-                    out.push(flat_count_pblock(pblocks, bi, gid, src, nbuckets)?);
+                    out.push(flat_count_pblock(
+                        pblocks, bi, gid, src, nbuckets, route_files,
+                    )?);
                 }
                 Ok(out)
             }));
@@ -7658,7 +7923,8 @@ fn flat_count_single(
     succ_bytes: u8,
     tasks: &mut Vec<FlatTask>,
     summary: &mut Vec<FlatKindSummary>,
-    pblock_lanes: usize,
+    task_share: u64,
+    route_files: &[Arc<File>],
 ) -> Result<()> {
     let (pbase, pcount) = desc.next_for_gid(gid)?;
     ensure!(
@@ -7667,7 +7933,8 @@ fn flat_count_single(
         src.count
     );
     let nbuckets = layer_nbuckets(parent_kind, ctx.sigma)?;
-    if pblock_lanes > 1 && src.pblocks.len() > 1 {
+    let lanes = flat_task_lanes(src.count, task_share, ctx.workers);
+    if lanes > 1 && src.pblocks.len() > 1 {
         ensure!(
             src.pblocks[0].head == src.head,
             "TOKEN_SPACE_EXPANSION_ORDER_INVALID: flat route p-block head mismatch"
@@ -7692,7 +7959,8 @@ fn flat_count_single(
             gid,
             src,
             nbuckets,
-            pblock_lanes,
+            lanes,
+            route_files,
         )?;
         ensure!(
             pcounts.len() == src.pblocks.len(),
@@ -7761,6 +8029,7 @@ fn flat_count_single(
             hi: gid + 1,
             count: src.count,
             route_path: src.route_path.clone(),
+            file_idx: src.file_idx,
             head: src.head,
             gid_base: src.gid_base,
             layout: src.layout,
@@ -7811,6 +8080,7 @@ fn flat_count_single(
         hi: gid + 1,
         count: src.count,
         route_path: src.route_path.clone(),
+        file_idx: src.file_idx,
         head: src.head,
         gid_base: src.gid_base,
         layout: src.layout,
@@ -7833,7 +8103,8 @@ fn flat_count_range(
     tasks: &mut Vec<FlatTask>,
     summary: &mut Vec<FlatKindSummary>,
     split_files: &mut Vec<Arc<PathBuf>>,
-    pblock_lanes: usize,
+    task_share: u64,
+    route_files: &[Arc<File>],
 ) -> Result<()> {
     ensure!(
         lo < hi,
@@ -7845,7 +8116,7 @@ fn flat_count_range(
     if hi - lo == 1 && src.count > opts.single_parent_rec {
         return flat_count_single(
             ctx, parent_kind, desc, lo, &src, succ_bytes, tasks, summary,
-            pblock_lanes,
+            task_share, route_files,
         );
     }
     if src.count as usize <= opts.part_max_rec {
@@ -7866,13 +8137,17 @@ fn flat_count_range(
         let split_layout =
             RouteRecLayout::new(parent_kind, ctx.sigma, full_gid_w.saturating_mul(8))?;
         let mut w = FlatChunkWriter::new(&sub_path, 2, S3_FLAT_CHUNK_PAYLOAD)?;
-        let p_ranges = if pblock_lanes > 1 && src.count > opts.single_parent_rec {
-            flat_single_pblock_ranges(src.count, pblock_lanes, opts.single_parent_rec)
+        let lanes = flat_task_lanes(src.count, task_share, ctx.workers);
+        let p_ranges = if lanes > 1 && src.count > opts.single_parent_rec {
+            flat_single_pblock_ranges(src.count, lanes, opts.single_parent_rec)
         } else {
             0
         };
         let mut tracks = if p_ranges > 1 {
-            vec![FlatPBlockTrack::new(p_ranges), FlatPBlockTrack::new(p_ranges)]
+            vec![
+                FlatPBlockTrack::new(p_ranges, usize::MAX),
+                FlatPBlockTrack::new(p_ranges, usize::MAX),
+            ]
         } else {
             vec![FlatPBlockTrack::disabled(), FlatPBlockTrack::disabled()]
         };
@@ -7936,11 +8211,12 @@ fn flat_count_range(
             gid_base: 0,
             layout: split_layout,
             route_path: Some(sub_path.clone()),
+            file_idx: 0,
             pblocks: left_pblocks,
         };
         flat_count_range(
             ctx, parent_kind, succ_bytes, desc, lo, mid, left, opts, full_gid_w,
-            tasks, summary, split_files, pblock_lanes,
+            tasks, summary, split_files, task_share, route_files,
         )?;
         let right = FlatCountSrc {
             file: sf,
@@ -7949,17 +8225,18 @@ fn flat_count_range(
             gid_base: 0,
             layout: split_layout,
             route_path: Some(sub_path),
+            file_idx: 0,
             pblocks: right_pblocks,
         };
         flat_count_range(
             ctx, parent_kind, succ_bytes, desc, mid, hi, right, opts, full_gid_w,
-            tasks, summary, split_files, pblock_lanes,
+            tasks, summary, split_files, task_share, route_files,
         )?;
         return Ok(());
     }
     flat_count_single(
         ctx, parent_kind, desc, lo, &src, succ_bytes, tasks, summary,
-        pblock_lanes,
+        task_share, route_files,
     )
 }
 
@@ -7968,7 +8245,7 @@ fn flat_phase_a_block(
     ctx: &S3Ctx,
     parent_kind: &RunKind,
     succ_bytes: u8,
-    route_file: &Arc<File>,
+    route_files: &[Arc<File>],
     layer: &FlatActiveLayer,
     start_off: u64,
     start_prev_end: u64,
@@ -7978,7 +8255,7 @@ fn flat_phase_a_block(
     opts: FlatOpts,
     gid_w: usize,
     route_gid_bits: usize,
-    pblock_lanes: usize,
+    task_share: u64,
 ) -> Result<FlatBlockPlan> {
     let mut desc = FlatDescReader::open_at(layer, start_off, start_prev_end, start_gid, end_gid)?;
     let mut tasks = Vec::new();
@@ -7987,12 +8264,16 @@ fn flat_phase_a_block(
     let layout = RouteRecLayout::new(parent_kind, ctx.sigma, route_gid_bits)?;
     for p in parts {
         let src = FlatCountSrc {
-            file: route_file.clone(),
+            file: route_files
+                .get(p.route_file)
+                .cloned()
+                .ok_or_else(|| anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense partition route file index {} outside route files", p.route_file))?,
             head: p.head,
             count: p.count,
             gid_base: p.lo,
             layout,
             route_path: None,
+            file_idx: p.route_file,
             pblocks: p.pblocks.clone(),
         };
         flat_count_range(
@@ -8008,7 +8289,8 @@ fn flat_phase_a_block(
             &mut tasks,
             &mut summary,
             &mut split_files,
-            pblock_lanes,
+            task_share,
+            route_files,
         )?;
     }
     desc.finish()?;
@@ -8179,6 +8461,8 @@ fn flat_process_single_buckets(
     perm: &[AtomicU64],
     leaf_total: &mut u64,
     spool: &mut FlatLayerSpool,
+    lanes: usize,
+    exts: &mut Vec<FlatChildExtResult>,
 ) -> Result<()> {
     let nbuckets = layer_nbuckets(parent_kind, ctx.sigma)?;
     let leaf_flags = flat_single_leaf_flags(ctx, parent_kind, succ_bytes, counts)?;
@@ -8190,7 +8474,6 @@ fn flat_process_single_buckets(
         anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: parent extent overflow")
     })?;
     let mut active_buckets: Vec<(usize, u16, u64)> = Vec::new();
-    let mut starts: Vec<Option<(u64, u64)>> = (0..children.len()).map(|_| None).collect();
     let mut sibling_off = 0u64;
     for b in 0..nbuckets {
         let cnt = counts[b];
@@ -8256,79 +8539,264 @@ fn flat_process_single_buckets(
         sibling_off == pcount,
         "TOKEN_SPACE_EXPANSION_ORDER_INVALID: bucket record count {sibling_off} != parent count {pcount}"
     );
-    if !active_buckets.is_empty() {
-        struct ActiveBucketReader {
-            rd: FlatBucketReader,
-        }
-        let mut readers: Vec<ActiveBucketReader> = Vec::with_capacity(active_buckets.len());
-        let mut meta: Vec<(u16, u64)> = Vec::with_capacity(active_buckets.len());
-        let mut heap: std::collections::BinaryHeap<std::cmp::Reverse<(u64, usize)>> =
-            std::collections::BinaryHeap::new();
-        for &(b, ci, cgid) in &active_buckets {
-            ensure!(
-                !leaf_flags[b],
-                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: active bucket leaf flag mismatch"
-            );
-            let mut br = FlatBucketReader::new(bfile.clone(), heads[b], counts[b], 0);
-            let idx = readers.len();
-            if let Some((p, _)) = br.next()? {
-                heap.push(std::cmp::Reverse((p, idx)));
-            } else {
-                bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty active bucket stream");
-            }
-            meta.push((ci, cgid));
-            readers.push(ActiveBucketReader { rd: br });
-        }
-        let mut prev_p = vec![0u64; children.len()];
-        let mut last_p: Option<u64> = None;
-        while let Some(std::cmp::Reverse((p, idx))) = heap.pop() {
-            if let Some(lp) = last_p {
-                ensure!(
-                    p > lp,
-                    "TOKEN_SPACE_EXPANSION_ORDER_INVALID: active bucket positions are not disjoint ascending"
-                );
-            }
-            last_p = Some(p);
-            let (ci_u16, cgid) = meta[idx];
-            let ci = ci_u16 as usize;
-            ensure!(
-                ci < children.len(),
-                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: child kind slot outside plan"
-            );
-            let st = match &mut starts[ci] {
-                Some(st) => st,
-                None => {
-                    let start = children[ci].pay_logical;
-                    starts[ci] = Some((start, 0));
-                    starts[ci].as_mut().unwrap()
+    if active_buckets.is_empty() {
+        return Ok(());
+    }
+    let chunk_ranges = flat_single_active_chunks(&active_buckets, counts, lanes);
+    if lanes > 1 && chunk_ranges.len() > 1 {
+        let child_kinds: Vec<RunKind> = children.iter().map(|c| c.kind.clone()).collect();
+        let results: Vec<Vec<FlatChildExtResult>> = std::thread::scope(
+            |sc| -> Result<Vec<Vec<FlatChildExtResult>>> {
+                let mut handles = Vec::with_capacity(chunk_ranges.len());
+                for &(s, e) in &chunk_ranges {
+                    let chunk = &active_buckets[s..e];
+                    let bfile_ref = bfile;
+                    let heads_ref = heads;
+                    let counts_ref = counts;
+                    let kinds_ref = &child_kinds;
+                    handles.push(sc.spawn(move || {
+                        flat_merge_single_chunk_files(
+                            ctx,
+                            gid_w,
+                            bfile_ref,
+                            heads_ref,
+                            counts_ref,
+                            kinds_ref,
+                            chunk,
+                        )
+                    }));
                 }
-            };
-            let delta = p - prev_p[ci];
-            prev_p[ci] = p;
-            st.1 += 1;
-            children[ci].write_record(delta, cgid, gid_w)?;
-            if let Some((np, _)) = readers[idx].rd.next()? {
-                heap.push(std::cmp::Reverse((np, idx)));
-            }
+                let mut out = Vec::with_capacity(handles.len());
+                for h in handles {
+                    out.push(h.join().map_err(|_| {
+                        anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: single-parent bucket shard worker panicked")
+                    })??);
+                }
+                Ok(out)
+            },
+        )?;
+        for mut r in results {
+            exts.append(&mut r);
         }
-        for r in &readers {
-            ensure!(
-                r.rd.left == 0,
-                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: active bucket record count mismatch"
-            );
-        }
-        for (ci, st) in starts.into_iter().enumerate() {
-            if let Some((start, count)) = st {
-                let len = children[ci].pay_logical - start;
-                ensure!(
-                    len > 0,
-                    "TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty active child shard"
-                );
-                children[ci].push_shard(start, len, count);
-            }
+    } else {
+        for &(s, e) in &chunk_ranges {
+            flat_merge_single_chunk_children(
+                ctx,
+                gid_w,
+                children,
+                bfile,
+                heads,
+                counts,
+                &active_buckets[s..e],
+            )?;
         }
     }
     Ok(())
+}
+
+/// Merge one contiguous chunk of a single-parent task's active bucket streams
+/// into the task's shared child writers, emitting one narrow-gid shard per
+/// child kind present in the chunk.
+fn flat_merge_single_chunk_children(
+    ctx: &S3Ctx,
+    gid_w: usize,
+    children: &mut [FlatChildWriter],
+    bfile: &Arc<File>,
+    heads: &[u64],
+    counts: &[u64],
+    chunk: &[(usize, u16, u64)],
+) -> Result<()> {
+    let mut readers: Vec<FlatBucketReader> = Vec::with_capacity(chunk.len());
+    let mut heap: std::collections::BinaryHeap<std::cmp::Reverse<(u64, usize)>> =
+        std::collections::BinaryHeap::new();
+    for (idx, &(b, _, _)) in chunk.iter().enumerate() {
+        let mut br = FlatBucketReader::new(bfile.clone(), heads[b], counts[b], 0);
+        if let Some((p, _)) = br.next()? {
+            heap.push(std::cmp::Reverse((p, idx)));
+        } else {
+            bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty active bucket stream");
+        }
+        readers.push(br);
+    }
+    let mut starts: Vec<Option<(u64, u64)>> = (0..children.len()).map(|_| None).collect();
+    let mut prev_p = vec![0u64; children.len()];
+    let mut last_p: Option<u64> = None;
+    while let Some(std::cmp::Reverse((p, idx))) = heap.pop() {
+        if let Some(lp) = last_p {
+            ensure!(
+                p > lp,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: active bucket positions are not disjoint ascending"
+            );
+        }
+        last_p = Some(p);
+        let (_, ci_u16, cgid) = chunk[idx];
+        let ci = ci_u16 as usize;
+        ensure!(
+            ci < children.len(),
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: child kind slot outside plan"
+        );
+        let st = match &mut starts[ci] {
+            Some(st) => st,
+            None => {
+                let start = children[ci].pay_logical;
+                starts[ci] = Some((start, 0));
+                starts[ci].as_mut().unwrap()
+            }
+        };
+        let delta = p
+            .checked_sub(prev_p[ci])
+            .ok_or_else(|| anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: active bucket position underflow"))?;
+        prev_p[ci] = p;
+        st.1 += 1;
+        children[ci].write_record(delta, cgid, gid_w)?;
+        if let Some((np, _)) = readers[idx].next()? {
+            heap.push(std::cmp::Reverse((np, idx)));
+        }
+    }
+    for r in &readers {
+        ensure!(
+            r.left == 0,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: active bucket record count mismatch"
+        );
+    }
+    for (ci, st) in starts.into_iter().enumerate() {
+        if let Some((start, count)) = st {
+            let len = children[ci].pay_logical - start;
+            ensure!(
+                len > 0,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty active child shard"
+            );
+            children[ci].push_shard(start, len, count);
+        }
+    }
+    let _ = ctx;
+    Ok(())
+}
+
+/// Parallel lane variant of `flat_merge_single_chunk_children`: each chunk
+/// writes one independent raw child-payload extent per child kind (and one
+/// narrow-gid shard inside it), avoiding shared writer contention while
+/// preserving the exact p-ordered shard semantics for the next route sweep.
+fn flat_merge_single_chunk_files(
+    ctx: &S3Ctx,
+    gid_w: usize,
+    bfile: &Arc<File>,
+    heads: &[u64],
+    counts: &[u64],
+    child_kinds: &[RunKind],
+    chunk: &[(usize, u16, u64)],
+) -> Result<Vec<FlatChildExtResult>> {
+    struct ChunkFileWriter {
+        ci: usize,
+        path: PathBuf,
+        writer: std::io::BufWriter<File>,
+        written: u64,
+        count: u64,
+        gid_lo: u64,
+        gid_hi: u64,
+    }
+    let mut readers: Vec<FlatBucketReader> = Vec::with_capacity(chunk.len());
+    let mut heap: std::collections::BinaryHeap<std::cmp::Reverse<(u64, usize)>> =
+        std::collections::BinaryHeap::new();
+    for (idx, &(b, _, _)) in chunk.iter().enumerate() {
+        let mut br = FlatBucketReader::new(bfile.clone(), heads[b], counts[b], 0);
+        if let Some((p, _)) = br.next()? {
+            heap.push(std::cmp::Reverse((p, idx)));
+        } else {
+            bail!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty active bucket stream");
+        }
+        readers.push(br);
+    }
+    let mut writers: Vec<ChunkFileWriter> = Vec::new();
+    let mut prev_p = vec![0u64; child_kinds.len()];
+    let mut last_p: Option<u64> = None;
+    while let Some(std::cmp::Reverse((p, idx))) = heap.pop() {
+        if let Some(lp) = last_p {
+            ensure!(
+                p > lp,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: active bucket positions are not disjoint ascending"
+            );
+        }
+        last_p = Some(p);
+        let (_, ci_u16, cgid) = chunk[idx];
+        let ci = ci_u16 as usize;
+        ensure!(
+            ci < child_kinds.len(),
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: child kind slot outside plan"
+        );
+        let wi = match writers.iter().position(|w| w.ci == ci) {
+            Some(wi) => wi,
+            None => {
+                let path = ctx.next_seg_path("fp");
+                let f = OpenOptions::new()
+                    .create(true)
+                    .truncate(true)
+                    .write(true)
+                    .open(&path)
+                    .with_context(|| format!("create {}", path.display()))?;
+                writers.push(ChunkFileWriter {
+                    ci,
+                    path,
+                    writer: std::io::BufWriter::with_capacity(1 << 20, f),
+                    written: 0,
+                    count: 0,
+                    gid_lo: u64::MAX,
+                    gid_hi: 0,
+                });
+                writers.len() - 1
+            }
+        };
+        let delta = p
+            .checked_sub(prev_p[ci])
+            .ok_or_else(|| anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: active bucket position underflow"))?;
+        prev_p[ci] = p;
+        let mut buf = [0u8; 24];
+        let mut n = encode_varint_into(&mut buf, delta);
+        n += put_packed(&mut buf[n..], cgid, gid_w);
+        let w = &mut writers[wi];
+        w.writer.write_all(&buf[..n])?;
+        w.written += n as u64;
+        w.count += 1;
+        w.gid_lo = w.gid_lo.min(cgid);
+        w.gid_hi = w.gid_hi.max(cgid + 1);
+        if let Some((np, _)) = readers[idx].next()? {
+            heap.push(std::cmp::Reverse((np, idx)));
+        }
+    }
+    for r in &readers {
+        ensure!(
+            r.left == 0,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: active bucket record count mismatch"
+        );
+    }
+    let mut out = Vec::with_capacity(writers.len());
+    for mut w in writers {
+        w.writer.flush()?;
+        ensure!(
+            w.written > 0 && w.count > 0 && w.gid_lo < w.gid_hi,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty active child shard"
+        );
+        out.push(FlatChildExtResult {
+            kind: child_kinds[w.ci].clone(),
+            pay_path: w.path,
+            desc_path: None,
+            gid_start: 0,
+            desc_prev_start: 0,
+            groups: 0,
+            // `alloc_group` already counted these groups' records on the
+            // owning child writer; this supplementary extent only carries the
+            // payload shard bytes.
+            records: 0,
+            shards: vec![FlatChildShard {
+                off: 0,
+                len: w.written,
+                count: w.count,
+                gid_lo: w.gid_lo,
+                gid_hi: w.gid_hi,
+            }],
+        });
+    }
+    Ok(out)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -8432,7 +8900,7 @@ fn flat_scatter_pblock(
         "TOKEN_SPACE_EXPANSION_ORDER_INVALID: route p-block record count {count} != planned {}",
         pb.count
     );
-    let next_head = if bi + 1 < pblocks.len() {
+    let next_head = if bi + 1 < pblocks.len() && pblocks[bi + 1].file == pb.file {
         pblocks[bi + 1].head
     } else {
         0
@@ -8457,7 +8925,9 @@ fn flat_scatter_pblock(
 
 #[allow(clippy::too_many_arguments)]
 fn flat_scatter_route_pblocks(
-    file: Arc<File>,
+    task_file: &Arc<File>,
+    route_files: &[Arc<File>],
+    task_fixed_file: bool,
     pblocks: &[FlatRoutePBlock],
     gid: u64,
     gid_base: u64,
@@ -8474,13 +8944,20 @@ fn flat_scatter_route_pblocks(
     std::thread::scope(|sc| -> Result<Vec<(Vec<u64>, Vec<u64>)>> {
         let mut handles = Vec::with_capacity(ranges.len());
         for &(b0, b1) in &ranges {
-            let file = file.clone();
             let alloc = alloc.clone();
             handles.push(sc.spawn(move || -> Result<Vec<(Vec<u64>, Vec<u64>)>> {
                 let mut out = Vec::with_capacity(b1 - b0);
                 for bi in b0..b1 {
+                    let file = if task_fixed_file {
+                        task_file.clone()
+                    } else {
+                        route_files
+                            .get(pblocks[bi].file)
+                            .cloned()
+                            .ok_or_else(|| anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: route p-block file index {} outside route files", pblocks[bi].file))?
+                    };
                     out.push(flat_scatter_pblock(
-                        file.clone(),
+                        file,
                         pblocks,
                         bi,
                         gid,
@@ -8513,6 +8990,7 @@ fn flat_process_single_task(
     desc: &mut FlatDescReader,
     task: &FlatTask,
     route_file: &Arc<File>,
+    route_files: &[Arc<File>],
     succ_bytes: u8,
     gid_w: usize,
     sym_w: usize,
@@ -8520,8 +8998,10 @@ fn flat_process_single_task(
     perm: &[AtomicU64],
     leaf_total: &mut u64,
     spool: &mut FlatLayerSpool,
-    pblock_lanes: usize,
+    task_share: u64,
+    exts: &mut Vec<FlatChildExtResult>,
 ) -> Result<()> {
+    let lanes = flat_task_lanes(task.count, task_share, ctx.workers);
     let gid = task.lo;
     ensure!(
         task.hi == gid + 1,
@@ -8533,6 +9013,7 @@ fn flat_process_single_task(
         "TOKEN_SPACE_EXPANSION_ORDER_INVALID: route record count {} != parent count {pcount} for group {gid}",
         task.count
     );
+    let task_fixed_file = task.route_path.is_some();
     let file = match &task.route_path {
         Some(p) => Arc::new(open_chunk_file(p)?),
         None => route_file.clone(),
@@ -8540,7 +9021,7 @@ fn flat_process_single_task(
     let nbuckets = layer_nbuckets(parent_kind, ctx.sigma)?;
     let bucket_path = ctx.next_seg_path("fb");
     if let Some(plan) = &task.single_plan {
-        if pblock_lanes > 1 && plan.pblocks.len() > 1 {
+        if lanes > 1 && plan.pblocks.len() > 1 {
             ensure!(
                 plan.nbuckets == nbuckets && plan.bucket_counts.len() == nbuckets,
                 "TOKEN_SPACE_EXPANSION_ORDER_INVALID: single-parent plan bucket width mismatch"
@@ -8570,7 +9051,9 @@ fn flat_process_single_task(
             }
             let alloc = Arc::new(AtomicU64::new(S3_FLAT_FILE_HDR));
             let results = flat_scatter_route_pblocks(
-                file,
+                &file,
+                route_files,
+                task_fixed_file,
                 &plan.pblocks,
                 gid,
                 task.gid_base,
@@ -8580,7 +9063,7 @@ fn flat_process_single_task(
                 &leaf_flags,
                 &bucket_path,
                 alloc,
-                pblock_lanes,
+                lanes,
             )?;
             ensure!(
                 results.len() == plan.pblocks.len(),
@@ -8636,6 +9119,8 @@ fn flat_process_single_task(
                 perm,
                 leaf_total,
                 spool,
+                lanes,
+                exts,
             )?;
             drop(bfile);
             let _ = fs::remove_file(&bucket_path);
@@ -8726,6 +9211,8 @@ fn flat_process_single_task(
         perm,
         leaf_total,
         spool,
+        lanes,
+        exts,
     )?;
     drop(bfile);
     let _ = fs::remove_file(&bucket_path);
@@ -8737,7 +9224,7 @@ fn flat_phase_b_block(
     ctx: &S3Ctx,
     parent_kind: &RunKind,
     succ_bytes: u8,
-    route_file: &Arc<File>,
+    route_files: &[Arc<File>],
     layer: &FlatActiveLayer,
     start_off: u64,
     start_prev_end: u64,
@@ -8749,7 +9236,7 @@ fn flat_phase_b_block(
     opts: FlatOpts,
     gid_w: usize,
     sym_w: usize,
-    pblock_lanes: usize,
+    task_share: u64,
 ) -> Result<FlatPhaseBResult> {
     let mut desc = FlatDescReader::open_at(layer, start_off, start_prev_end, start_gid, end_gid)?;
     let mut children = Vec::with_capacity(specs.len());
@@ -8766,14 +9253,23 @@ fn flat_phase_b_block(
     }
     let mut spool = FlatLayerSpool::new(ctx, sym_w)?;
     let mut leaf_total = 0u64;
+    let mut extra_exts: Vec<FlatChildExtResult> = Vec::new();
     for task in &plan.tasks {
+        let route_file = route_files.get(task.file_idx).cloned().ok_or_else(|| {
+            anyhow!(
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: task route file index {} outside {} route files",
+                task.file_idx,
+                route_files.len()
+            )
+        })?;
         if task.hi - task.lo == 1 && task.count > opts.single_parent_rec {
             flat_process_single_task(
                 ctx,
                 parent_kind,
                 &mut desc,
                 task,
-                route_file,
+                &route_file,
+                route_files,
                 succ_bytes,
                 gid_w,
                 sym_w,
@@ -8781,7 +9277,8 @@ fn flat_phase_b_block(
                 perm,
                 &mut leaf_total,
                 &mut spool,
-                pblock_lanes,
+                task_share,
+                &mut extra_exts,
             )?;
         } else if task.count as usize <= opts.part_max_rec {
             flat_process_loaded_task(
@@ -8789,7 +9286,7 @@ fn flat_phase_b_block(
                 parent_kind,
                 &mut desc,
                 task,
-                route_file,
+                &route_file,
                 succ_bytes,
                 gid_w,
                 &mut children,
@@ -8803,7 +9300,8 @@ fn flat_phase_b_block(
                 parent_kind,
                 &mut desc,
                 task,
-                route_file,
+                &route_file,
+                route_files,
                 succ_bytes,
                 gid_w,
                 sym_w,
@@ -8811,15 +9309,17 @@ fn flat_phase_b_block(
                 perm,
                 &mut leaf_total,
                 &mut spool,
-                pblock_lanes,
+                task_share,
+                &mut extra_exts,
             )?;
         }
     }
     desc.finish()?;
-    let mut exts = Vec::with_capacity(children.len());
+    let mut exts = Vec::with_capacity(children.len() + extra_exts.len());
     for cw in children {
         exts.push(cw.finish()?);
     }
+    exts.extend(extra_exts);
     let spool = spool.finish()?;
     Ok(FlatPhaseBResult {
         exts,
@@ -8883,20 +9383,78 @@ impl<'a> FlatEngineState<'a> {
         );
         let groups = layer.groups;
         let (shift, parts_alloc) = flat_partition_geometry(groups, self.opts.part_bits);
-        let route_path = self.ctx.next_seg_path("fr");
-        let mut part_counts = vec![0u64; parts_alloc];
-        let sweep = self.route_sweep(
+        // Exact per-partition record counts come from one sequential descriptor
+        // scan.  The same balanced partition block ranges drive both the route
+        // sweep and phase A/B, so each worker block owns (and punches) its own
+        // route file without cross-worker XFS inode-lock contention.
+        let desc_bounds = flat_scan_desc_partitions(&layer, parts_alloc, shift, groups)?;
+        let mut desc_total = 0u64;
+        let mut parts: Vec<FlatPartInfo> = Vec::new();
+        for k in 0..parts_alloc {
+            let lo = (k as u64) << shift;
+            if lo >= groups {
+                continue;
+            }
+            let hi = (lo + (1u64 << shift)).min(groups);
+            let count = desc_bounds.counts[k];
+            ensure!(
+                count > 0,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty dense parent partition {k}"
+            );
+            ensure!(
+                parts.len() == k,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: non-contiguous dense parent partition {k}"
+            );
+            desc_total = desc_total.checked_add(count).ok_or_else(|| {
+                anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense partition record count overflow")
+            })?;
+            parts.push(FlatPartInfo {
+                lo,
+                hi,
+                head: 0,
+                count,
+                route_file: 0,
+                pblocks: Vec::new(),
+            });
+        }
+        ensure!(
+            !parts.is_empty(),
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: active layer has no dense parent partition"
+        );
+        ensure!(
+            desc_total == layer.records,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: descriptor partition record count {desc_total} != active record count {}",
+            layer.records
+        );
+        let part_weights: Vec<u64> = parts
+            .iter()
+            .map(|p| {
+                // A single dense parent group uses the streaming bucket
+                // scatter/merge path rather than the loaded partition path;
+                // weight it at 3/2 records for block balance (scheduling only).
+                if p.hi - p.lo == 1 && p.count > self.opts.single_parent_rec {
+                    p.count.saturating_add(p.count / 2)
+                } else {
+                    p.count
+                }
+            })
+            .collect();
+        let block_lanes = self.ctx.workers.max(1).min(S3_FLAT_MAX_BLOCKS);
+        let block_ranges =
+            flat_split_part_blocks_weighted(&parts, &part_weights, block_lanes);
+        let mut sweep = self.route_sweep(
             kind,
             &layer,
-            &route_path,
             shift,
             parts_alloc,
-            &mut part_counts,
+            &desc_bounds.counts,
+            &block_ranges,
         )?;
-        let heads = sweep.heads;
-        let mut pblocks_by_part = sweep.pblocks;
         ensure!(
-            pblocks_by_part.len() == parts_alloc,
+            sweep.heads.len() == parts_alloc
+                && sweep.pblocks.len() == parts_alloc
+                && sweep.part_file.len() == parts_alloc
+                && sweep.counts.len() == parts_alloc,
             "TOKEN_SPACE_EXPANSION_ORDER_INVALID: route p-block table width mismatch"
         );
         // The active payload extents are fully consumed by the p-sweep and
@@ -8905,39 +9463,30 @@ impl<'a> FlatEngineState<'a> {
         for p in &layer.pay_exts {
             let _ = fs::remove_file(p);
         }
-        let route_file = Arc::new(open_chunk_file(&route_path)?);
+        let route_paths = std::mem::take(&mut sweep.files);
+        let route_files: Vec<Arc<File>> = route_paths
+            .iter()
+            .map(|p| open_chunk_file(p).map(Arc::new))
+            .collect::<Result<Vec<_>>>()?;
         let route_gid_bits = shift as usize;
-        let mut parts: Vec<FlatPartInfo> = Vec::new();
-        for k in 0..parts_alloc {
-            let lo = (k as u64) << shift;
-            if lo >= groups {
-                continue;
-            }
-            let hi = (lo + (1u64 << shift)).min(groups);
-            let head = heads[k];
+        for (k, part) in parts.iter_mut().enumerate() {
+            let head = sweep.heads[k];
             ensure!(
-                head != 0 && part_counts[k] > 0,
+                head != 0 && sweep.counts[k] == part.count,
                 "TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty dense parent partition {k}"
             );
+            part.head = head;
+            part.route_file = sweep.part_file[k];
             ensure!(
-                parts.len() == k,
-                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: non-contiguous dense parent partition {k}"
+                part.route_file < route_files.len(),
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense parent partition route file index outside route files"
             );
-            parts.push(FlatPartInfo {
-                lo,
-                hi,
-                head,
-                count: part_counts[k],
-                pblocks: std::mem::take(&mut pblocks_by_part[k]),
-            });
+            part.pblocks = std::mem::take(&mut sweep.pblocks[k]);
         }
-        ensure!(
-            !parts.is_empty(),
-            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: active layer has no dense parent partition"
-        );
-        let desc_bounds = flat_scan_desc_partitions(&layer, parts_alloc, shift, groups)?;
-        let block_ranges = flat_split_part_blocks(&parts, self.ctx.workers);
-        let pblock_lanes = (self.ctx.workers / block_ranges.len().max(1)).max(1);
+        let task_share = layer
+            .records
+            .div_ceil(self.ctx.workers.max(1) as u64)
+            .max(1);
         let plans: Vec<FlatBlockPlan> = std::thread::scope(|sc| -> Result<Vec<FlatBlockPlan>> {
             let mut handles = Vec::with_capacity(block_ranges.len());
             for &(k0, k1) in &block_ranges {
@@ -8946,7 +9495,7 @@ impl<'a> FlatEngineState<'a> {
                 let start_prev_end = desc_bounds.prev_ends[k0];
                 let start_gid = parts[k0].lo;
                 let end_gid = parts[k1 - 1].hi;
-                let route_ref = &route_file;
+                let route_ref = &route_files;
                 let layer_ref = &layer;
                 let ctx = self.ctx;
                 let parent_kind = kind;
@@ -8968,7 +9517,7 @@ impl<'a> FlatEngineState<'a> {
                         opts,
                         gid_w,
                         route_gid_bits,
-                        pblock_lanes,
+                        task_share,
                     )
                 }));
             }
@@ -9039,7 +9588,7 @@ impl<'a> FlatEngineState<'a> {
                     let start_prev_end = desc_bounds.prev_ends[k0];
                     let start_gid = parts[k0].lo;
                     let end_gid = parts[k1 - 1].hi;
-                    let route_ref = &route_file;
+                    let route_ref = &route_files;
                     let layer_ref = &layer;
                     let ctx = self.ctx;
                     let parent_kind = kind;
@@ -9047,7 +9596,6 @@ impl<'a> FlatEngineState<'a> {
                     let opts = self.opts;
                     let gid_w = self.gid_w;
                     let sym_w = self.sym_w;
-                    let pblock_lanes = pblock_lanes;
                     let perm_ref = &self.perm[..];
                     handles.push(sc.spawn(move || {
                         flat_phase_b_block(
@@ -9066,7 +9614,7 @@ impl<'a> FlatEngineState<'a> {
                             opts,
                             gid_w,
                             sym_w,
-                            pblock_lanes,
+                            task_share,
                         )
                     }));
                 }
@@ -9099,7 +9647,14 @@ impl<'a> FlatEngineState<'a> {
                 })?;
                 let ext_idx = st.pay_exts.len() as u32;
                 st.pay_exts.push(ext.pay_path);
-                st.desc_exts.push(ext.desc_path);
+                if let Some(desc_path) = ext.desc_path {
+                    st.desc_exts.push(desc_path);
+                    st.desc_ranges.push(FlatDescExtRange {
+                        gid_start: ext.gid_start,
+                        groups: ext.groups,
+                        prev_end: ext.desc_prev_start,
+                    });
+                }
                 for sh in ext.shards {
                     st.shards.push(FlatShard::File {
                         ext: ext_idx,
@@ -9137,7 +9692,9 @@ impl<'a> FlatEngineState<'a> {
         for p in &layer.desc_exts {
             let _ = fs::remove_file(p);
         }
-        let _ = fs::remove_file(&route_path);
+        for p in &route_paths {
+            let _ = fs::remove_file(p.as_path());
+        }
         for plan in &plans {
             for p in &plan.split_files {
                 let _ = fs::remove_file(p.as_path());
@@ -9151,30 +9708,22 @@ impl<'a> FlatEngineState<'a> {
         &self,
         kind: &RunKind,
         layer: &FlatActiveLayer,
-        route_path: &Path,
         shift: u32,
         parts: usize,
-        part_counts: &mut [u64],
+        expected_counts: &[u64],
+        block_ranges: &[(usize, usize)],
     ) -> Result<FlatRouteSweep> {
         let ctx = self.ctx;
         let groups = layer.groups;
         let nbuckets = layer_nbuckets(kind, ctx.sigma)?;
         let layout = RouteRecLayout::new(kind, ctx.sigma, shift as usize)?;
+        ensure!(
+            expected_counts.len() == parts,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: expected partition count width {} != {parts}",
+            expected_counts.len()
+        );
         let mut heads_global = vec![0u64; parts];
         let mut pblocks_global: Vec<Vec<FlatRoutePBlock>> = vec![Vec::new(); parts];
-        {
-            let file = OpenOptions::new()
-                .create(true)
-                .truncate(true)
-                .read(true)
-                .write(true)
-                .open(route_path)
-                .with_context(|| format!("create {}", route_path.display()))?;
-            let mut hdr = [0u8; S3_FLAT_FILE_HDR as usize];
-            hdr[0..8].copy_from_slice(&S3_FLAT_FILE_MAGIC);
-            file.write_all_at(&hdr, 0)?;
-        }
-        let alloc = Arc::new(AtomicU64::new(S3_FLAT_FILE_HDR));
         let has_file_shards = layer.shards.iter().any(|s| matches!(s, FlatShard::File { .. }));
         let pay_files: Vec<Arc<File>> = if has_file_shards {
             let mut fs = Vec::with_capacity(layer.pay_exts.len());
@@ -9210,7 +9759,15 @@ impl<'a> FlatEngineState<'a> {
                 parts >= 1 && shift == 0,
                 "TOKEN_SPACE_EXPANSION_ORDER_INVALID: implicit root partition geometry"
             );
-            let lanes = ctx.workers.max(1).min(n.max(1) as usize);
+            // A root below the single-parent grain follows the loaded-task
+            // path, which reads the root partition stream from one file; only
+            // the streaming single-parent path addresses per-lane p-block
+            // files independently.
+            let lanes = if n <= self.opts.single_parent_rec {
+                1
+            } else {
+                ctx.workers.max(1).min(n.max(1) as usize)
+            };
             let chunk = n.div_ceil(lanes as u64).max(1);
             let mut ranges: Vec<(u64, u64)> = Vec::new();
             let mut lo = 0u64;
@@ -9223,20 +9780,19 @@ impl<'a> FlatEngineState<'a> {
                 !ranges.is_empty(),
                 "TOKEN_SPACE_EXPANSION_ORDER_INVALID: implicit root shard count mismatch"
             );
-            let chunk_results: Vec<(u64, u64, u64)> =
-                std::thread::scope(|sc| -> Result<Vec<(u64, u64, u64)>> {
+            let chunk_results: Vec<(u64, u64, u64, PathBuf)> =
+                std::thread::scope(|sc| -> Result<Vec<(u64, u64, u64, PathBuf)>> {
                     let mut handles = Vec::with_capacity(ranges.len());
                     for &(lo, hi) in &ranges {
-                        let alloc_ref = alloc.clone();
-                        let route_ref = route_path;
                         let succ_bytes = self.succ_bytes;
-                        handles.push(sc.spawn(move || -> Result<(u64, u64, u64)> {
-                            let mut writer = FlatChunkWriter::open_shared(
-                                route_ref,
-                                1,
-                                S3_FLAT_CHUNK_PAYLOAD,
-                                alloc_ref,
-                            )?;
+                        handles.push(sc.spawn(move || -> Result<(u64, u64, u64, PathBuf)> {
+                            // Each implicit root lane writes its own route
+                            // file, so p-block scatter/count lanes read and
+                            // punch disjoint files rather than one shared
+                            // inode.
+                            let path = ctx.next_seg_path("fr");
+                            let mut writer =
+                                FlatChunkWriter::new(&path, 1, S3_FLAT_CHUNK_PAYLOAD)?;
                             let mut occ_cur = ctx.occ.cursor();
                             let mut qcur = QCursor::new(&ctx.q);
                             let mut occ_init = false;
@@ -9287,7 +9843,7 @@ impl<'a> FlatEngineState<'a> {
                                 seen > 0 && heads[0] != 0,
                                 "TOKEN_SPACE_EXPANSION_ORDER_INVALID: empty implicit root route chunk"
                             );
-                            Ok((seen, heads[0], tails[0]))
+                            Ok((seen, heads[0], tails[0], path))
                         }));
                     }
                     let mut out = Vec::with_capacity(handles.len());
@@ -9298,35 +9854,30 @@ impl<'a> FlatEngineState<'a> {
                     }
                     Ok(out)
                 })?;
-            let link_file = OpenOptions::new()
-                .read(true)
-                .write(true)
-                .open(route_path)
-                .with_context(|| format!("open {}", route_path.display()))?;
-            let mut chunk_heads: Vec<u64> = Vec::with_capacity(chunk_results.len());
-            let mut chunk_tails: Vec<u64> = Vec::with_capacity(chunk_results.len());
+            let mut files: Vec<Arc<PathBuf>> = Vec::with_capacity(chunk_results.len());
             let mut root_pblocks = Vec::with_capacity(chunk_results.len());
             let mut seen = 0u64;
-            for (&(lo, _hi), (s, h, t)) in ranges.iter().zip(chunk_results.into_iter()) {
+            for (idx, (&(lo, _hi), (s, h, t, path))) in
+                ranges.iter().zip(chunk_results.into_iter()).enumerate()
+            {
                 seen = seen.checked_add(s).ok_or_else(|| {
                     anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: route record count overflow")
                 })?;
-                chunk_heads.push(h);
-                chunk_tails.push(t);
+                files.push(Arc::new(path));
                 root_pblocks.push(FlatRoutePBlock {
                     head: h,
                     tail: t,
                     count: s,
                     prev_p_base: lo.saturating_sub(1),
+                    file: idx,
                 });
             }
-            for i in 0..chunk_heads.len().saturating_sub(1) {
-                let next = chunk_heads[i + 1].to_le_bytes();
-                link_file.write_all_at(&next, chunk_tails[i])?;
-            }
-            heads_global[0] = chunk_heads[0];
+            heads_global[0] = root_pblocks[0].head;
             pblocks_global[0] = root_pblocks;
-            part_counts[0] = seen;
+            ensure!(
+                seen == expected_counts[0],
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: implicit root partition count mismatch"
+            );
             ensure!(
                 seen == layer.records,
                 "TOKEN_SPACE_EXPANSION_ORDER_INVALID: route record count {seen} != active record count {}",
@@ -9336,24 +9887,23 @@ impl<'a> FlatEngineState<'a> {
                 seen == n,
                 "TOKEN_SPACE_EXPANSION_ORDER_INVALID: implicit root shard count mismatch"
             );
-            let total_parts: u64 = part_counts.iter().sum();
-            ensure!(
-                total_parts == seen,
-                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: partition record count mismatch"
-            );
+            let part_file = vec![0usize; parts];
+            let mut counts = vec![0u64; parts];
+            counts[0] = seen;
             return Ok(FlatRouteSweep {
                 heads: heads_global,
                 pblocks: pblocks_global,
+                files,
+                part_file,
+                counts,
             });
         }
 
-        // File-shard route sweep is partitioned into contiguous dense-id
-        // partition blocks.  Each block merges only the shards intersecting its
-        // dense-gid interval, preserving the serial ascending-p order and delta
-        // continuity per partition.  The serial global heap merge's strict
-        // ascending check becomes: per-shard ascent in `FlatShardReader`, per-
-        // block ascent in `flat_route_block`, and exact cross-partition
-        // duplicate refusal through the leaf permutation bitmap.
+        // File-shard route sweep is partitioned into the same contiguous
+        // dense-id partition blocks used by phase A/B (computed from exact
+        // descriptor counts).  Each block merges only the shards intersecting
+        // its dense-gid interval and writes its own route file, so phase A/B
+        // workers read and punch disjoint inodes.
         let mut spans: Vec<FlatRouteShardSpan> = Vec::with_capacity(layer.shards.len());
         for shard in &layer.shards {
             match shard {
@@ -9402,36 +9952,25 @@ impl<'a> FlatEngineState<'a> {
             valid_parts <= parts,
             "TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense partition count {valid_parts} outside {parts}"
         );
-        let mut part_weights = vec![0u64; valid_parts];
-        for sp in &spans {
-            let span_groups = sp.gid_hi - sp.gid_lo;
-            let mut g = sp.gid_lo;
-            while g < sp.gid_hi {
-                let k = (g >> shift) as usize;
-                ensure!(
-                    k < valid_parts,
-                    "TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense partition index {k} outside {valid_parts}"
-                );
-                let part_end = (((k as u64) + 1).saturating_mul(1u64 << shift))
-                    .min(groups)
-                    .min(sp.gid_hi);
-                ensure!(
-                    part_end > g,
-                    "TOKEN_SPACE_EXPANSION_ORDER_INVALID: bad dense partition boundary"
-                );
-                let ov = part_end - g;
-                let w = ((u128::from(sp.count) * u128::from(ov)) / u128::from(span_groups)) as u64;
-                part_weights[k] = part_weights[k].saturating_add(w);
-                g = part_end;
-            }
+        let mut cursor = 0usize;
+        for &(k0, k1) in block_ranges {
+            ensure!(
+                k0 == cursor && k1 > k0 && k1 <= valid_parts,
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: route block range {k0}..{k1} does not partition {valid_parts}"
+            );
+            cursor = k1;
         }
+        ensure!(
+            cursor == valid_parts,
+            "TOKEN_SPACE_EXPANSION_ORDER_INVALID: route block ranges do not cover {valid_parts} partitions"
+        );
         let mut pblock_ranges_by_part = vec![0usize; valid_parts];
-        for (k, &w) in part_weights.iter().enumerate() {
+        for (k, &count) in expected_counts[..valid_parts].iter().enumerate() {
             let klo = (k as u64) << shift;
             let khi = (((k as u64) + 1) << shift).min(groups);
-            if khi == klo + 1 && w > self.opts.single_parent_rec {
+            if khi == klo + 1 && count > self.opts.single_parent_rec {
                 let ranges = flat_single_pblock_ranges(
-                    w,
+                    count,
                     ctx.workers.max(1),
                     self.opts.single_parent_rec,
                 );
@@ -9440,10 +9979,9 @@ impl<'a> FlatEngineState<'a> {
                 }
             }
         }
-        let block_ranges = flat_split_route_blocks(&part_weights, ctx.workers.max(1));
         let mut span_overlaps = vec![0usize; spans.len()];
         for (si, sp) in spans.iter().enumerate() {
-            for &(b0, b1) in &block_ranges {
+            for &(b0, b1) in block_ranges {
                 let blo = (b0 as u64) << shift;
                 let bhi = ((b1 as u64) << shift).min(groups);
                 if sp.gid_lo < bhi && sp.gid_hi > blo {
@@ -9452,7 +9990,7 @@ impl<'a> FlatEngineState<'a> {
             }
         }
         let mut block_spans: Vec<Vec<FlatRouteShardSpan>> = Vec::with_capacity(block_ranges.len());
-        for &(k0, k1) in &block_ranges {
+        for &(k0, k1) in block_ranges {
             let blo = (k0 as u64) << shift;
             let bhi = ((k1 as u64) << shift).min(groups);
             let mut bs = Vec::new();
@@ -9465,14 +10003,16 @@ impl<'a> FlatEngineState<'a> {
             }
             block_spans.push(bs);
         }
+        let block_paths: Vec<PathBuf> = (0..block_ranges.len())
+            .map(|_| ctx.next_seg_path("fr"))
+            .collect();
         let results: Vec<FlatRouteBlockResult> =
             std::thread::scope(|sc| -> Result<Vec<FlatRouteBlockResult>> {
                 let mut handles = Vec::with_capacity(block_ranges.len());
                 let mut block_spans_iter = block_spans.into_iter();
-                for &(k0, k1) in &block_ranges {
+                for (bi, &(k0, k1)) in block_ranges.iter().enumerate() {
                     let bspans = block_spans_iter.next().unwrap();
-                    let alloc_ref = alloc.clone();
-                    let route_ref = route_path;
+                    let route_ref = &block_paths[bi];
                     let pay_ref = &pay_files;
                     let succ_bytes = self.succ_bytes;
                     let gid_w = self.gid_w;
@@ -9484,7 +10024,7 @@ impl<'a> FlatEngineState<'a> {
                             succ_bytes,
                             nbuckets,
                             route_ref,
-                            alloc_ref,
+                            bi,
                             pay_ref,
                             &bspans,
                             k0,
@@ -9505,6 +10045,9 @@ impl<'a> FlatEngineState<'a> {
                 }
                 Ok(out)
             })?;
+        let files: Vec<Arc<PathBuf>> = block_paths.into_iter().map(Arc::new).collect();
+        let mut part_file = vec![0usize; parts];
+        let mut part_counts = vec![0u64; parts];
         let mut seen_total = 0u64;
         for (bi, res) in results.into_iter().enumerate() {
             let &(k0, k1) = &block_ranges[bi];
@@ -9526,8 +10069,13 @@ impl<'a> FlatEngineState<'a> {
                     k < parts,
                     "TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense partition index {k} outside {parts}"
                 );
+                ensure!(
+                    count == expected_counts[k],
+                    "TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense partition record count mismatch at {k}"
+                );
                 heads_global[k] = head;
                 part_counts[k] = count;
+                part_file[k] = bi;
             }
             for (off, pbs) in res.pblocks.into_iter().enumerate() {
                 let k = k0 + off;
@@ -9538,6 +10086,12 @@ impl<'a> FlatEngineState<'a> {
             seen_total = seen_total.checked_add(res.seen).ok_or_else(|| {
                 anyhow!("TOKEN_SPACE_EXPANSION_ORDER_INVALID: route record count overflow")
             })?;
+        }
+        for k in 0..parts {
+            ensure!(
+                part_counts[k] == expected_counts[k],
+                "TOKEN_SPACE_EXPANSION_ORDER_INVALID: dense partition expected count mismatch at {k}"
+            );
         }
         ensure!(
             seen_total == layer.records,
@@ -9552,9 +10106,11 @@ impl<'a> FlatEngineState<'a> {
         Ok(FlatRouteSweep {
             heads: heads_global,
             pblocks: pblocks_global,
+            files,
+            part_file,
+            counts: part_counts,
         })
     }
-
 }
 
 /// Byte-source seam shared by the sequential reference merge reader and the
@@ -11771,7 +12327,8 @@ mod tests {
         assert_eq!(cw0.alloc_group(10, 2).unwrap(), 0);
         assert_eq!(cw0.alloc_group(12, 1).unwrap(), 1);
         let e0 = cw0.finish().unwrap();
-        let size0 = fs::metadata(&e0.desc_path).unwrap().len();
+        let e0_desc = e0.desc_path.clone().unwrap();
+        let size0 = fs::metadata(&e0_desc).unwrap().len();
         let mut cw1 = FlatChildWriter::open(
             kind.clone(),
             ctx.next_seg_path("fn"),
@@ -11785,12 +12342,25 @@ mod tests {
         assert_eq!(cw1.alloc_group(20, 3).unwrap(), 2);
         assert_eq!(cw1.alloc_group(23, 1).unwrap(), 3);
         let e1 = cw1.finish().unwrap();
+        let e1_desc = e1.desc_path.clone().unwrap();
         let layer = FlatActiveLayer {
             kind: kind.clone(),
             groups: 4,
             records: 7,
             pay_exts: vec![e0.pay_path, e1.pay_path],
-            desc_exts: vec![e0.desc_path, e1.desc_path],
+            desc_exts: vec![e0_desc, e1_desc],
+            desc_ranges: vec![
+                FlatDescExtRange {
+                    gid_start: 0,
+                    groups: 2,
+                    prev_end: 0,
+                },
+                FlatDescExtRange {
+                    gid_start: 2,
+                    groups: 2,
+                    prev_end: 13,
+                },
+            ],
             shards: Vec::new(),
         };
         let idx = flat_scan_desc_partitions(&layer, 2, 1, 4).unwrap();
@@ -12199,6 +12769,7 @@ mod tests {
                 records: n,
                 pay_exts: vec![pay_path],
                 desc_exts: Vec::new(),
+                desc_ranges: Vec::new(),
                 shards: vec![FlatShard::File {
                     ext: 0,
                     off: 0,
@@ -12209,19 +12780,18 @@ mod tests {
                 }],
             };
             let eng = FlatEngineState::new(&ctx, FlatOpts::default()).unwrap();
-            let route_path = ctx.next_seg_path("fr");
-            let mut counts = vec![0u64; 1];
+            let expected_counts = [n];
             let sweep = eng
-                .route_sweep(&kind, &layer, &route_path, 0, 1, &mut counts)
+                .route_sweep(&kind, &layer, 0, 1, &expected_counts, &[(0, 1)])
                 .unwrap();
             let heads = sweep.heads;
-            assert_eq!(counts[0], n);
-            let file = Arc::new(open_chunk_file(&route_path).unwrap());
+            assert_eq!(sweep.counts[0], n);
+            let file = Arc::new(open_chunk_file(&sweep.files[0]).unwrap());
             let layout = RouteRecLayout::new(&kind, ctx.sigma, 0).unwrap();
             let mut rd = FlatRouteReader::new(
                 file,
                 heads[0],
-                counts[0],
+                sweep.counts[0],
                 0,
                 layout,
                 false,
@@ -12305,6 +12875,7 @@ mod tests {
                 records: n,
                 pay_exts: vec![pay_path],
                 desc_exts: Vec::new(),
+                desc_ranges: Vec::new(),
                 shards,
             };
             let layout = RouteRecLayout::new(&kind, ctx.sigma, shift as usize).unwrap();
@@ -12334,26 +12905,37 @@ mod tests {
                 expected[part].push((p, gid, bucket as u16, prev_sym));
             }
             let eng = FlatEngineState::new(&ctx, FlatOpts::default()).unwrap();
-            let route_path = ctx.next_seg_path("fr");
-            let mut counts = vec![0u64; parts];
+            let expected_counts: Vec<u64> =
+                expected.iter().map(|v| v.len() as u64).collect();
+            let fake_parts: Vec<FlatPartInfo> = (0..parts)
+                .map(|k| FlatPartInfo {
+                    lo: (k as u64) << shift,
+                    hi: (((k + 1) as u64) << shift).min(8),
+                    head: 1,
+                    count: expected_counts[k],
+                    route_file: 0,
+                    pblocks: Vec::new(),
+                })
+                .collect();
+            let block_ranges = flat_split_part_blocks(&fake_parts, workers);
             let sweep = eng
                 .route_sweep(
                     &kind,
                     &layer,
-                    &route_path,
                     shift,
                     parts,
-                    &mut counts,
+                    &expected_counts,
+                    &block_ranges,
                 )
                 .unwrap();
-            let heads = sweep.heads;
+            let heads = sweep.heads.clone();
             assert!(
                 sweep.pblocks.iter().all(|pbs| pbs.is_empty()),
                 "multi-gid partitions do not produce p-blocks"
             );
-            let file = Arc::new(open_chunk_file(&route_path).unwrap());
             for k in 0..parts {
-                assert_eq!(counts[k], expected[k].len() as u64, "workers={workers} partition {k}");
+                assert_eq!(sweep.counts[k], expected[k].len() as u64, "workers={workers} partition {k}");
+                let file = Arc::new(open_chunk_file(&sweep.files[sweep.part_file[k]]).unwrap());
                 let mut raw = Vec::new();
                 let mut off = heads[k];
                 while off != 0 {
@@ -12373,7 +12955,7 @@ mod tests {
                 let mut rd = FlatRouteReader::new(
                     file.clone(),
                     heads[k],
-                    counts[k],
+                    sweep.counts[k],
                     (k as u64) << shift,
                     layout,
                     false,
@@ -12463,6 +13045,7 @@ mod tests {
             records: n,
             pay_exts: vec![pay_path],
             desc_exts: Vec::new(),
+            desc_ranges: Vec::new(),
             shards: vec![FlatShard::File {
                 ext: 0,
                 off: 0,
@@ -12473,23 +13056,23 @@ mod tests {
             }],
         };
         let eng = FlatEngineState::new(&ctx, opts).unwrap();
-        let route_path = ctx.next_seg_path("fr");
-        let mut counts = vec![0u64; 1];
+        let expected_counts = [n];
         let sweep = eng
-            .route_sweep(&kind, &layer, &route_path, 0, 1, &mut counts)
+            .route_sweep(&kind, &layer, 0, 1, &expected_counts, &[(0, 1)])
             .unwrap();
-        assert_eq!(counts[0], n);
+        assert_eq!(sweep.counts[0], n);
         let pbs = &sweep.pblocks[0];
         assert!(pbs.len() >= 2 && pbs.len() <= 4, "pblocks={}", pbs.len());
         assert_eq!(pbs[0].head, sweep.heads[0]);
-        let file = Arc::new(open_chunk_file(&route_path).unwrap());
+        let file = Arc::new(open_chunk_file(&sweep.files[0]).unwrap());
         let layout = RouteRecLayout::new(&kind, ctx.sigma, 0).unwrap();
         let mut total = 0u64;
         let mut expect_p = 0u64;
         for (i, pb) in pbs.iter().enumerate() {
             total += pb.count;
+            let pfile = Arc::new(open_chunk_file(&sweep.files[pb.file]).unwrap());
             let mut rd = FlatRouteReader::new_at(
-                file.clone(),
+                pfile,
                 pb.head,
                 pb.count,
                 0,
@@ -12506,7 +13089,11 @@ mod tests {
             }
             assert_eq!(got, pb.count);
             assert_eq!(rd.pos, rd.len);
-            let next = if i + 1 < pbs.len() { pbs[i + 1].head } else { 0 };
+            let next = if i + 1 < pbs.len() && pbs[i + 1].file == pb.file {
+                pbs[i + 1].head
+            } else {
+                0
+            };
             assert_eq!(rd.cur_off, next);
             assert!(pb.tail >= pb.head);
         }
@@ -12521,9 +13108,11 @@ mod tests {
             gid_base: 0,
             layout,
             route_path: None,
+            file_idx: 0,
             pblocks: bad.to_vec(),
         };
-        let e = flat_count_pblock(&bad, 0, 0, &src, 257)
+        let route_files = [file.clone()];
+        let e = flat_count_pblock(&bad, 0, 0, &src, 257, &route_files)
             .unwrap_err()
             .to_string();
         assert!(e.contains("TOKEN_SPACE_EXPANSION_ORDER_INVALID"), "{e}");
@@ -12636,12 +13225,18 @@ mod tests {
             2
         );
         let res = cw.finish().unwrap();
+        let desc_path = res.desc_path.clone().unwrap();
         let layer = FlatActiveLayer {
             kind: RunKind::Normal { depth: 0, stage: 0 },
             groups: 3,
             records: 0,
             pay_exts: vec![res.pay_path],
-            desc_exts: vec![res.desc_path],
+            desc_exts: vec![desc_path],
+            desc_ranges: vec![FlatDescExtRange {
+                gid_start: 0,
+                groups: 3,
+                prev_end: 0,
+            }],
             shards: Vec::new(),
         };
         let mut rd = FlatDescReader::open(&layer).unwrap();

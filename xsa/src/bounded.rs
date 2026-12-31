@@ -603,6 +603,11 @@ pub const S1_WINDOW_ROW_CREDIT_BYTES: u64 = 128;
 /// Admitted-document cap for the lookahead window (bounded candidate map).
 pub const S1_WINDOW_MAX_DOCS: u64 = 1_048_576;
 pub const S1_WINDOW_MIN_BYTES: u64 = 32 * 1024 * 1024;
+/// Bounded S1 tokenizer lane dial: beyond this many lanes the per-lane
+/// tokenizer clones/window buffers add allocator and kernel CPU without
+/// increasing ordered emit throughput (the same declared worker-dial geometry
+/// shape as `S4_MAX_WORKERS`).
+pub const S1_MAX_LANES: u64 = 32;
 
 /// Charged S1 parallel tokenization front-end plan (bounded lanes, bounded
 /// lookahead window, bounded result buffer, bounded in-flight document bytes).
@@ -653,7 +658,7 @@ pub fn plan_s1_parallel(
     requested_lanes: u64,
 ) -> Result<S1ParallelPlan> {
     let requested = requested_lanes.max(1);
-    let mut lanes = requested;
+    let mut lanes = requested.min(S1_MAX_LANES);
     loop {
         let window_bytes = s1_window_bytes(max_doc_bytes, total_bytes, lanes);
         let window_docs = s1_window_docs(window_bytes, lanes);
