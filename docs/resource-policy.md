@@ -81,8 +81,12 @@ from the exact or projected symbol/document counts:
   parallel route sweep disables hole-punching only for the shards read
   concurrently by multiple dense-id route blocks (at most one straddling
   shard interval per block boundary); their live extents remain inside the
-  same route projection. The 100 GB reference projection is
-  `380,935,624,022 B` (S3-LAYERFLAT flat phase).
+  same route projection.  Layer grouping, leaf emission and active
+  payload/descriptor writes run in one fused dense-id block pass: active child
+  payloads use block-local dense gids and descriptors carry an absolute block
+  first base, stitched after the layer into the exact global gid/rank/gap
+  stream, and route sweep adds the folded shard gid base when decoding.  The
+  100 GB reference projection is `380,935,624,022 B` (S3-LAYERFLAT flat phase).
 - Output projection: `ceil(n * 25,369 / 10,000)` (current 1 TB reference =
   `621,830,535,837 B`).
 - Safety margin: `ceil((scratch_peak + output) * 1.10)` (documented 10%
@@ -180,12 +184,16 @@ These values are algorithm/projection declarations, not admission caps:
   streaming workspace budget.
 - S3/S4 resident projections: declared `32 GiB`/`16 GiB` telemetry values used
   for worker-dial accounting and logs; the actual S3-LAYERFLAT charge is
-  ~136.57 GiB (146,645,019,031 B) at the 1 TB reference geometry (reported in
+  ~149.20 GiB (160,204,024,215 B) at the 1 TB reference geometry (reported in
   TOKEN_SPACE_EXPANSION_RESIDENT), including the per-worker loaded partition
-  record plus linear grouping-order workspace (32 B/record), per-worker final
+  record plus linear grouping-order workspace (32 B/record), one bounded
+  comparator leaf workspace per concurrent leaf-emitting worker (at most
+  `leaf_max` positions × 384 B, covering pre-gathered windows, occurrence and
+  precomputed successor keys and bounded sort transients), per-worker final
   spool-merge reader buffers of the parallel partition blocks, the parallel
-  route-sweep per-worker Q cursor rings and overlap shard-reader/root chunk
-  buffers, the one-stage per-worker 100k-bucket grouping offset workspace
+  route-sweep per-worker Q cursor rings and `4P + workers` shard-reader
+  buffers (`64 KiB` each), `P + workers` route chunk buffers (`256 KiB` payload
+  frames), the one-stage per-worker 100k-bucket grouping offset workspace
   (4 B/bucket), and the direct single-parent mapping/writer workspace charged
   as `max(route chunk-buffer workspace, workers × ((1+sigma) × 32 B +
   min(workers,32) × 2 × 64 KiB lane buffers))` — no per-bucket 64 KiB scatter
@@ -193,7 +201,9 @@ These values are algorithm/projection declarations, not admission caps:
   is not charged (1 TB resident charge is 30.6 GB lower than W14-A).  The
   sequential route-sweep Q cursors share the charged bounded Q reader cache so
   route blocks do not issue duplicate block preads; leaf emission uses the
-  carried compact `prev_sym` and does not read Q.
+  carried compact `prev_sym` and does not read Q.  At 100 GB the same
+  projection is ~41.71 GiB (44,786,368,734 B), above the declared 32 GiB
+  telemetry projection but far below the 512 GiB cgroup limit.
 - Ambiguous-tail scratch projection term: `24 GB` conservative projection term
   inside `charge_s2_parse_scratch` (not a runtime refusal).
 - `POSITION_LEAF_MAX = 2,097,152` leaf-window bound and the 32-bit leaf-run
@@ -235,7 +245,7 @@ Current 1 TB reference geometry (`N = 245,114,326,870`, `docs = 161,197,670`,
 | S3 scratch ledger peak | 3,801,851,229,434 B |
 | Required free (110% margin) | 4,866,049,941,799 B |
 | Wall projection (telemetry) | 347,573 s stale model; 100 MB linear scaling ~394,720 s (~109.6 h) — see wall warning |
-| S3 resident projection (telemetry) | 146,645,019,031 B (~136.57 GiB) |
+| S3 resident projection (telemetry) | 160,204,024,215 B (~149.20 GiB) |
 | Legacy declared stage-credit projection (telemetry; S3-LAYERFLAT resident above is authoritative) | 36,507,222,016 B |
 
 Default A3 and 100 MB builds keep exact output bytes and logical digests:
