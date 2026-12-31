@@ -191,14 +191,14 @@ def charge_stage_ledger(n: int, d: int, m: int, k: int, sigma: int) -> dict:
     )
     s1 = s_tape + q_col + docs
     s2 = q_col + parse_scratch + higher_levels + lift_postings
-    # W5/W13-A S3-LAYERFLAT: prelude (Q+L1) vs flat phase (Q + 7N route +
-    # 3m carried prev_sym for Eof/Emit destinations + 3.25N leaf spool +
-    # samples + bitmap + docs); L1 retired before flat.
+    # W5/W13-D S3-LAYERFLAT: prelude (Q+L1) vs flat phase (Q + 8N compact
+    # route with bit-packed 17-bit prev_sym + 3.25N leaf spool + samples +
+    # bitmap + docs); L1 retired before flat.
     perm_bitmap = 32 + ceil_div(n, 8)
     prelude = q_col + l1_columns + samples + perm_bitmap + docs
     flat_phase = (
         q_col
-        + (64 + 7 * n + 3 * m)
+        + (64 + 8 * n)
         + (64 + (13 * n) // 4)
         + samples
         + perm_bitmap
@@ -874,12 +874,12 @@ def run_self_test() -> dict:
         assert pre["resource_policy"]["free_space_safety_margin_pct"] == 10
         assert pre["attempt_cgroup"]["memory_max_bytes"] == 549_755_813_888
         assert proj["output_bytes"] == 621_830_535_837
-        assert proj["scratch_peak_bytes"] == 3_580_512_031_596
+        assert proj["scratch_peak_bytes"] == 3_801_851_229_466
         assert proj["wall_s"] == 347_573
         assert proj["declared_max_stage_credit_bytes"] == 34_359_738_368
         assert proj["projected_tree_rss_bytes"] == 36_507_222_016
-        assert proj["formula_required_free_bytes"] == 4_622_576_824_177
-        assert proj["required_free_bytes"] == 4_622_576_824_177
+        assert proj["formula_required_free_bytes"] == 4_866_049_941_834
+        assert proj["required_free_bytes"] == 4_866_049_941_834
         assert pre["fit"]["ok"] is True
         assert pre["free_space"]["ok"] is True
         probe = run_cgroup_probe()

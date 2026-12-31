@@ -61,21 +61,20 @@ from the exact or projected symbol/document counts:
 
 - Scratch projection: `charge_stage_ledger(n, d, m, k, sigma)` (conservative
   upper bound over S1..S5; current 1 TB reference peak is S3-LAYERFLAT =
-  `3,580,512,031,596 B`: Q column 4N + 7 B/active-record route extent +
-  3 B `prev_sym` only for succ-resolved Eof/Emit destinations (one route
-  record per occurrence has `win_len == depth`, so the carried extent is
-  bounded by `3m` per layer; `m = 7,925,043,000` at the 1 TB reference) +
-  3.25N leaf spool + samples/bitmap/docs; PFP L1 is retired before the flat
-  phase. Normal destinations omit `prev_sym` (route width ~10 B -> ~7 B) and
-  resolve `Q[p-1]` from the monotone leaf-local bounded Q cursor at leaf
-  emission; Eof/Emit leaves keep the carried symbol and never read Q, so the
-  no-Q succ-resolved property is preserved. The flat-phase projection is
-  ~3.58 TB; hole-punching keeps the live scratch bounded by this charge. The
-  parallel route sweep disables hole-punching only for the shards read
-  concurrently by multiple dense-id route blocks (at most one straddling shard
-  interval per block boundary); their live extents remain inside the same
-  route projection. The 100 GB reference projection is `358,757,961,596 B`
-  (S3-LAYERFLAT flat phase).
+  `3,801,851,229,466 B`: Q column 4N + 8 B/active-record route extent
+  (leading delta varint plus bit-packed bucket, dense-gid and 17-bit
+  `prev_sym` fixed fields) + 3.25N leaf spool + samples/bitmap/docs; PFP L1 is
+  retired before the flat phase.  Every Normal and Eof/Emit route record
+  carries the sweep-captured `prev_sym = Q[p-1]` in the compact record, so
+  leaf emission never reads Q in dense-gid (scattered-position) order; the
+  sequential route sweep reads Q once per layer in ascending position order,
+  keeping Q block loads bounded by the charged reader cache.  The flat-phase
+  projection is ~3.80 TB; hole-punching keeps the live scratch bounded by this
+  charge. The parallel route sweep disables hole-punching only for the shards
+  read concurrently by multiple dense-id route blocks (at most one straddling
+  shard interval per block boundary); their live extents remain inside the
+  same route projection. The 100 GB reference projection is
+  `380,935,624,055 B` (S3-LAYERFLAT flat phase).
 - Output projection: `ceil(n * 25,369 / 10,000)` (current 1 TB reference =
   `621,830,535,837 B`).
 - Safety margin: `ceil((scratch_peak + output) * 1.10)` (documented 10%
@@ -181,10 +180,11 @@ These values are algorithm/projection declarations, not admission caps:
   buffers, and the parallel single-parent p-block scatter bucket buffers
   (charged as the larger of the route chunk-buffer workspace and
   `workers × max-layer-buckets × 64 KiB` per scatter payload).  The sequential
-  route-sweep and leaf-local Q cursors share the charged bounded Q reader cache
-  so route blocks and leaf passes do not issue duplicate block preads.  The
-  1 TB reference charge is unchanged at 177,277,891,911 B because the
-  route/shard term dominates at `workers=16`.
+  route-sweep Q cursors share the charged bounded Q reader cache so route
+  blocks do not issue duplicate block preads; leaf emission uses the carried
+  compact `prev_sym` and does not read Q.  The 1 TB reference charge is
+  unchanged at 177,277,891,911 B because the route/shard term dominates at
+  `workers=16`.
 - Ambiguous-tail scratch projection term: `24 GB` conservative projection term
   inside `charge_s2_parse_scratch` (not a runtime refusal).
 - `POSITION_LEAF_MAX = 2,097,152` leaf-window bound and the 32-bit leaf-run
@@ -223,8 +223,8 @@ Current 1 TB reference geometry (`N = 245,114,326,870`, `docs = 161,197,670`,
 | Quantity | Value |
 |---|---:|
 | Output projection | 621,830,535,837 B |
-| S3 scratch ledger peak | 3,580,512,031,596 B |
-| Required free (110% margin) | 4,622,576,824,177 B |
+| S3 scratch ledger peak | 3,801,851,229,466 B |
+| Required free (110% margin) | 4,866,049,941,834 B |
 | Wall projection (telemetry) | 347,573 s stale model; 100 MB linear scaling ~394,720 s (~109.6 h) — see wall warning |
 | S3 resident projection (telemetry) | 177,277,891,911 B (~165.10 GiB) |
 | Legacy declared stage-credit projection (telemetry; S3-LAYERFLAT resident above is authoritative) | 36,507,222,016 B |
@@ -246,6 +246,34 @@ profile (removed before commit); the old 347,573 s wall model and the W6
 expansion now linear-projects to ~86.7 h (wall ~109.6 h) at 10,000× and the
 1→10→100 GB ladder calibration is still required before any 1 TB wall
 estimate or launch. There is no wall refusal cap.
+
+**W13-D route-carry fix and measured ladder:** W13-A's leaf-local bounded Q
+cursor resolved `Q[p-1]` after whole dense-gid partitions were loaded, so leaf
+records touched Q blocks in scattered position order. At 10 GB Q has ~1.8M
+4 KiB blocks against 32,768 cache slots, so nearly every Normal leaf record
+missed the direct-mapped cache and issued a separate 4 KiB `pread` (10 GB sys
+10,985 s vs 2,681 s pre-W13; 1 GB sys 967 s vs prior 264–369 s). W13-D carries
+`prev_sym = Q[p-1]` in every route record bit-packed with the bucket and
+  dense-gid fields (`ceil(log2 sigma)` bits; 17 bits for the token alphabet),
+  captured
+by the route sweep's monotone sequential QCursor; leaf emission no longer
+reads Q. Measured on the fixed binary (sha256 `9223c2852d01…`, exact XSTK3
+logical pins; 10 GB loadavg ranged ~58–188, so wall is load-confounded):
+
+- 100 MB token: wall 33.68 s, user 161.46 s, sys 90.91 s, scratch peak
+  `378,857,670 B` (ledger S3 `376,197,301 B`), output `62,090,824 B`,
+  logical `06529f02…`.
+- 1 GB token: wall 223.67 s, user 1,531.83 s, sys 294.49 s, scratch peak
+  `3,891,731,980 B` (ledger S3 `3,782,548,678 B`), output `616,934,176 B`,
+  logical `19674e31…`; combined W13-A/B/C was wall 282.50 s, user 1,615.05 s,
+  sys 967.49 s, scratch peak `3,642,949,530 B`.
+- 10 GB token: wall 2,946.38 s, user 20,336.16 s, sys 2,728.89 s, scratch
+  peak `64,592,458,005 B` (du alloc `36,791,341,056 B` / logical
+  `58,673,904,267 B`; ledger S3 `38,068,490,745 B`), output `6,200,800,816 B`,
+  logical `2238fa53…`; combined W13-A/B/C was wall 3,520.22 s, user
+  22,128.61 s, sys 10,985.47 s, scratch peak `56,578,313,207 B`.
+
+No 100 GB, 1 TB or Pile run was performed by W13-D.
 
 ## 9. Operator/verifier gates still required
 
