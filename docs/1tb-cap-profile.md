@@ -23,3 +23,10 @@ Historical receipts and scripts that reference `xstk2-1tb-v1` remain
 unchanged as read-only history; new main behavior is described only in
 `docs/resource-policy.md`. **No 1 TB build, verify, or query is authorized or
 was performed by this change.**
+
+**Placement (operator decision, 2027-01-02):** 1 TB build scratch/output,
+runner logs/results and verifier scratch may live under either
+`/mnt/nvme2n1/erikg` or `/mnt/nvme1n1/erikg` (nvme1n1 added to the runner
+and verifier preflight allowed roots); `/tmp` and all other roots remain
+refused, and scratch/output must stay disjoint. See
+`docs/resource-policy.md` and `docs/1tb-verifier-order-lite-preflight.md`.

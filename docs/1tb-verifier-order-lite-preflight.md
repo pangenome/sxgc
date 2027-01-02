@@ -265,7 +265,12 @@ nvme2 assumption 4.5–4.9 TB free, 0.622 TB container retained):
 - Full combined 4.998 TB exceeds the 4.5–4.9 TB post-build assumption (by 0.098 TB at
   4.9 TB; 0.498 TB at 4.5 TB) and needs an explicit per-device placement/accounting
   decision (container on nvme1, scratch on nvme2, or >= 5.0 TB free guaranteed).
-- `/tmp` is never used; scratch lives under `/mnt/nvme2n1/erikg/...` (alternate nvme1).
+- `/tmp` is never used; **operator placement decision (2027-01-02):** 1 TB build
+  scratch/output/logs/results and verifier scratch may live under both
+  `/mnt/nvme1n1/erikg` and `/mnt/nvme2n1/erikg`; the runner/verifier preflight
+  records per-device 110% free-space requirements and live statvfs for both
+  filesystems. Paths outside the two allowed roots (including other users'
+  directories) remain refused; scratch/output must stay disjoint.
 - Verifier scratch cap would need amendment from 400 GiB to >= 2.16 TB scratch-only /
   2.84 TB combined for order-lite (>= 4.32 TB / ~5.0 TB for full); no cap is relaxed here.
 
@@ -286,7 +291,11 @@ nvme2 assumption 4.5–4.9 TB free, 0.622 TB container retained):
    combined (order-lite), wall cap fixed only after calibration.
 3. **D3 free space/placement:** decide per-device accounting/placement; order-lite combined
    2.841 TB clears 4.5–4.9 TB; full W128 combined 4.998 TB is excluded without >= 5.0 TB
-   free or container/scratch on separate devices.
+   free or container/scratch on separate devices. **Placement roots decided
+   (2027-01-02):** both `/mnt/nvme1n1/erikg` and `/mnt/nvme2n1/erikg` are
+   operator-approved for 1 TB build scratch/output and verifier scratch; the
+   still-open part of D3 is the per-device accounting for full W128 combined
+   4.998 TB.
 4. **D4 FD limit:** if full-scope buckets are ever authorized at 1 TB, approve soft
    `RLIMIT_NOFILE >= 4096` (3653 bucket files; named `W128_VERIFIER_FD_LIMIT_REFUSED`).
    Order-lite needs no raise.

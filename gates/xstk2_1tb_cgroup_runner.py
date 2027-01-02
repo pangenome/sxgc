@@ -53,7 +53,16 @@ RUN_SCHEMA = "sxgc-xstk2-1tb-resource-run-v1"
 PROBE_SCHEMA = "sxgc-xstk2-1tb-cgroup-probe-v1"
 
 POLICY_NAME = "operator-resource-policy-v1"
-ALLOWED_ROOT = Path("/mnt/nvme2n1/erikg")
+# Operator-approved placement roots (docs/resource-policy.md): 1 TB build
+# output/scratch/logs/results and verifier scratch may live under the erikg
+# subtree of either NVMe device (nvme1n1 added by operator decision
+# 2027-01-02); /tmp and every other root stay refused.
+ALLOWED_ROOTS = (
+    Path("/mnt/nvme2n1/erikg"),
+    Path("/mnt/nvme1n1/erikg"),
+)
+ALLOWED_ROOT = ALLOWED_ROOTS[0]  # default root for --output/--scratch and self-test
+ALLOWED_ROOTS_TEXT = " or ".join(str(r) for r in ALLOWED_ROOTS)
 
 # Declared stage workspace projections mirrored from `xsa/src/bounded.rs`
 # (telemetry/physical-fit input only; no fixed refusal caps).
@@ -367,7 +376,7 @@ def resolve_path(p: Path) -> Path:
 
 def is_under_allowed_root(p: Path) -> bool:
     p = resolve_path(p)
-    return p != ALLOWED_ROOT and ALLOWED_ROOT in p.parents
+    return any(p != root and root in p.parents for root in ALLOWED_ROOTS)
 
 
 def validate_paths(out_path: Path, scratch_path: Path) -> dict:
@@ -383,7 +392,7 @@ def validate_paths(out_path: Path, scratch_path: Path) -> dict:
         if not is_under_allowed_root(p):
             raise Refusal(
                 REFUSAL_NAMES["path"],
-                f"{label} path {p} is outside the explicit nvme2 root {ALLOWED_ROOT}",
+                f"{label} path {p} is outside the allowed roots {ALLOWED_ROOTS_TEXT}",
             )
     if scratch == out or scratch in out.parents or out in scratch.parents:
         raise Refusal(REFUSAL_NAMES["path"], f"scratch {scratch} and output {out} must be disjoint")
@@ -413,7 +422,7 @@ def validate_paths(out_path: Path, scratch_path: Path) -> dict:
         "scratch": str(scratch),
         "scratch_exists": scratch_exists,
         "scratch_empty": scratch_empty,
-        "allowed_nvme2_root": str(ALLOWED_ROOT),
+        "allowed_roots": [str(r) for r in ALLOWED_ROOTS],
         "under_allowed_root": True,
         "tmp_forbidden": True,
     }
@@ -774,6 +783,7 @@ def preflight_record(out_path: Path, scratch_path: Path, n: int, d: int, m: int,
         "scratch": scratch_fs,
         "same_filesystem": same_filesystem,
         "free_bytes_min": free_min,
+        "allowed_root_filesystems": {str(r): statvfs_record(r) for r in ALLOWED_ROOTS},
         "scratch_required_free_bytes": fit["projections"]["scratch_required_free_bytes"],
         "output_required_free_bytes": fit["projections"]["output_required_free_bytes"],
         "required_free_bytes": fit["projections"]["required_free_bytes"],
@@ -833,7 +843,7 @@ def write_json(path: Path | None, obj: dict) -> None:
         return
     p = resolve_path(path)
     if not is_under_allowed_root(p):
-        raise Refusal(REFUSAL_NAMES["path"], f"--out-json {p} is outside the allowed nvme2 root {ALLOWED_ROOT}")
+        raise Refusal(REFUSAL_NAMES["path"], f"--out-json {p} is outside the allowed roots {ALLOWED_ROOTS_TEXT}")
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(p.suffix + ".tmp")
     tmp.write_text(text)
@@ -908,8 +918,23 @@ def run_self_test() -> dict:
             lambda: validate_paths(Path("/tmp/xstk2-1tb-evil.xstk2"), Path("/tmp/xstk2-1tb-evil-scratch")),
             REFUSAL_NAMES["path"],
         )
-        bad_root_out = Path("/mnt/nvme1n1/erikg/xstk2-1tb-w3-nope.xstk2")
+        # nvme1n1/erikg is now an operator-approved root; nvme3 (and every
+        # other root) stays refused.
+        bad_root_out = Path("/mnt/nvme3n1/erikg/xstk2-1tb-w3-nope.xstk2")
         check_refusal(lambda: validate_paths(bad_root_out, scratch), REFUSAL_NAMES["path"])
+        nvme1_out = Path("/mnt/nvme1n1/erikg/xstk2-1tb-w3-selftest-nvme1/out/index.xstk2")
+        nvme1_scratch = Path("/mnt/nvme1n1/erikg/xstk2-1tb-w3-selftest-nvme1/scratch-build")
+        nvme1_paths = validate_paths(nvme1_out, nvme1_scratch)
+        assert nvme1_paths["allowed_roots"] == [str(r) for r in ALLOWED_ROOTS]
+        assert nvme1_paths["under_allowed_root"] is True
+        nvme1_pre = preflight_record(
+            nvme1_out, nvme1_scratch, REFERENCE_N, REFERENCE_D, REFERENCE_M, REFERENCE_K,
+            DEFAULT_WORKERS, cgroup_probe=cg_cap,
+        )
+        assert nvme1_pre["fit"]["ok"] is True
+        assert nvme1_pre["paths"]["allowed_roots"] == [str(r) for r in ALLOWED_ROOTS]
+        assert nvme1_pre["free_space"]["allowed_root_filesystems"]["/mnt/nvme1n1/erikg"]["avail_bytes"] > 0
+        assert nvme1_pre["free_space"]["allowed_root_filesystems"]["/mnt/nvme2n1/erikg"]["avail_bytes"] > 0
         existing = out_dir / "existing.xstk2"
         existing.write_bytes(b"existing")
         check_refusal(lambda: validate_paths(existing, scratch), REFUSAL_NAMES["output_exists"])
@@ -1008,7 +1033,7 @@ def run_uncapped_build(cmd: list[str], *, out_path: Path, scratch_dir: Path,
     full = ["/usr/bin/time", "-v"] + [str(x) for x in cmd]
     t0 = time.time()
     load_start = wbr.loadavg()
-    df_start = subprocess.run(["df", "-B1", "/tmp", "/mnt/nvme2n1"], capture_output=True, text=True).stdout
+    df_start = subprocess.run(["df", "-B1", "/tmp", "/mnt/nvme2n1", "/mnt/nvme1n1"], capture_output=True, text=True).stdout
     peaks = {
         "tree_rss_kb": 0,
         "tree_pss_kb": 0,
@@ -1106,7 +1131,7 @@ def run_uncapped_build(cmd: list[str], *, out_path: Path, scratch_dir: Path,
     out_bytes = out_path.stat().st_size if out_path.exists() else 0
     out_sha = wbr.sha256_file(out_path) if out_path.exists() and out_path.is_file() else None
     scratch_final = wbr.tree_bytes(scratch_dir) if scratch_dir.exists() else 0
-    df_end = subprocess.run(["df", "-B1", "/tmp", "/mnt/nvme2n1"], capture_output=True, text=True).stdout
+    df_end = subprocess.run(["df", "-B1", "/tmp", "/mnt/nvme2n1", "/mnt/nvme1n1"], capture_output=True, text=True).stdout
     ledger = wbr.reported_scratch_ledger_peaks(stderr_text)
     return {
         "tag": tag,
@@ -1169,7 +1194,7 @@ def run_in_scope(args) -> int:
     scratch_path.mkdir(parents=True, exist_ok=True)
     logs_dir = resolve_path(Path(args.logs_dir)) if args.logs_dir else (resolve_path(out_path.parent) / "logs")
     if not is_under_allowed_root(logs_dir):
-        raise Refusal(REFUSAL_NAMES["path"], f"logs dir {logs_dir} is outside {ALLOWED_ROOT}")
+        raise Refusal(REFUSAL_NAMES["path"], f"logs dir {logs_dir} is outside the allowed roots {ALLOWED_ROOTS_TEXT}")
     logs_dir.mkdir(parents=True, exist_ok=True)
     cmd = build_product_command(args)
     limits = {
@@ -1243,7 +1268,7 @@ def run_outer(args) -> int:
     if args.result_json:
         rp = resolve_path(Path(args.result_json))
         if not is_under_allowed_root(rp):
-            raise Refusal(REFUSAL_NAMES["path"], f"--result-json {rp} is outside {ALLOWED_ROOT}")
+            raise Refusal(REFUSAL_NAMES["path"], f"--result-json {rp} is outside the allowed roots {ALLOWED_ROOTS_TEXT}")
         rp.parent.mkdir(parents=True, exist_ok=True)
     inner = [
         sys.executable, str(Path(__file__).resolve()), "--mode", "in-scope-run",

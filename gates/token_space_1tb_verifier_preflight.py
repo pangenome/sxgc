@@ -257,6 +257,34 @@ def main() -> int:
         "order_lite_combined_headroom_vs_4.9tb_bytes": post_build_assumption["free_high_bytes"] - gates_110["order_lite_container_plus_scratch"]["required_bytes"],
         "full_combined_over_4.9tb_by_bytes": gates_110["full_container_plus_scratch"]["required_bytes"] - post_build_assumption["free_high_bytes"],
     }
+    # Operator placement decision (2027-01-02): the 1 TB runner/verifier
+    # preflight tooling admits both /mnt/nvme2n1/erikg and /mnt/nvme1n1/erikg
+    # for build output/scratch/logs/results and verifier scratch; /tmp and
+    # every other root (including other users' directories) stay refused.
+    operator_placement_decision = {
+        "recorded": "2027-01-02",
+        "allowed_roots": ["/mnt/nvme2n1/erikg", "/mnt/nvme1n1/erikg"],
+        "applies_to": ["1 TB build output", "1 TB build scratch", "runner logs/results",
+                       "verifier scratch"],
+        "still_refused": ["/tmp", "paths outside the allowed roots",
+                          "other users' directories"],
+        "per_device_110_requirements": gates_110,
+    }
+    per_device_live_110_fit = {}
+    for dev in ("/mnt/nvme1n1", "/mnt/nvme2n1"):
+        rec = statvfs.get(dev, {})
+        if not rec.get("exists"):
+            continue
+        avail = int(rec["avail_bytes"])
+        per_device_live_110_fit[dev] = {
+            "avail_bytes_live": avail,
+            "order_lite_scratch_only_fits": gates_110["order_lite_scratch_only"]["required_bytes"] <= avail,
+            "order_lite_container_plus_scratch_fits": gates_110["order_lite_container_plus_scratch"]["required_bytes"] <= avail,
+            "full_scratch_only_fits": gates_110["full_scratch_only"]["required_bytes"] <= avail,
+            "full_container_plus_scratch_fits": gates_110["full_container_plus_scratch"]["required_bytes"] <= avail,
+            "order_lite_combined_headroom_bytes": avail - gates_110["order_lite_container_plus_scratch"]["required_bytes"],
+            "full_combined_headroom_bytes": avail - gates_110["full_container_plus_scratch"]["required_bytes"],
+        }
 
     # ---- source checks / refusals ----
     refusal_names = [
@@ -433,10 +461,15 @@ def main() -> int:
             "gates_110": gates_110,
             "post_build_assumption": post_build_assumption,
             "verdicts": free_space_verdicts,
+            "operator_placement_decision": operator_placement_decision,
+            "per_device_live_110_fit": per_device_live_110_fit,
             "placement_recommendation": (
-                "order-lite scratch on nvme2 (fresh empty dir) with container on nvme1 or nvme2; "
-                "full W128 combined 4.998 TB exceeds a 4.5-4.9 TB post-build nvme2 budget and "
-                "requires an explicit per-device placement/accounting decision. /tmp is never used."),
+                "Operator decision (2027-01-02): verifier scratch may live on either nvme1 or nvme2 "
+                "(fresh empty dir under /mnt/nvme1n1/erikg or /mnt/nvme2n1/erikg) with the container on "
+                "either device, subject to the per-device 110% free-space requirements recorded above; "
+                "full W128 combined 4.998 TB still requires an explicit per-device placement/accounting "
+                "decision (>= 5.0 TB free on one device or container/scratch split across nvme1/nvme2). "
+                "/tmp is never used and other users' directories are never touched."),
         },
         "calibration_authorization_request": {
             "requested": ("read-only order-lite run of the modified verifier on the existing 100 GB "
@@ -534,6 +567,10 @@ def main() -> int:
              "owner": "operator"},
             {"id": "D3-free-space-placement",
              "question": "Decide per-device free-space accounting/placement for order-lite (2.841 TB combined 1.10x clears 4.5-4.9 TB) and whether full W128 (4.998 TB combined) is excluded without a >=5.0 TB free guarantee or container/scratch on separate devices.",
+             "operator_decision_recorded": ("2027-01-02: placement roots decided - both /mnt/nvme1n1/erikg and "
+                                            "/mnt/nvme2n1/erikg are operator-approved for 1 TB build "
+                                            "scratch/output and verifier scratch; the still-open part of D3 is "
+                                            "the per-device accounting for full W128 combined 4.998 TB."),
              "owner": "operator"},
             {"id": "D4-fd-limit",
              "question": "If full-scope buckets are ever authorized at 1 TB, approve RLIMIT_NOFILE >= 4096 (3653 bucket FDs; the verifier refuses fail-closed otherwise). Order-lite needs no raise.",

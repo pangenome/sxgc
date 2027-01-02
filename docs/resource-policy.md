@@ -217,9 +217,12 @@ reading product source or environment gates:
 - `--mode plan` / `--mode dry-run` — JSON preflight
   `sxgc-xstk2-1tb-resource-preflight-v1`: exact geometry/projections, actual
   `statvfs` output/scratch records, same-filesystem detection, combined or
-  split `110%` free-space fit, path/placement checks (absolute paths under the
-  explicit nvme2 root `/mnt/nvme2n1/erikg`; `/tmp` refused; disjoint
-  scratch/output; no existing output or `.partial`; empty scratch), and
+  split `110%` free-space fit, path/placement checks (absolute paths under
+  the operator-approved roots `/mnt/nvme2n1/erikg` or `/mnt/nvme1n1/erikg` —
+  nvme1n1 added by operator decision 2027-01-02 for 1 TB scratch/output,
+  logs/results and verifier scratch; `/tmp` refused; disjoint scratch/output;
+  no existing output or `.partial`; empty scratch), statvfs telemetry for both
+  allowed-root filesystems with per-device `110%` requirements, and
   cgroup-v2 capability; never launches a build.
 - `--mode self-test` — `sxgc-xstk2-1tb-resource-selftest-v1`: preflight,
   explicit refusal checks (`XSTK2_1TB_PATH_REFUSED`,
@@ -300,7 +303,8 @@ No 100 GB, 1 TB or Pile run was performed by W13-D.
 2. Confirm the cgroup `memory.max`/`memory.high` and RLIMIT backstop values for
    the specific attempt; page cache counts toward the cgroup limit.
 3. Confirm the target filesystems clear the computed 110% free-space margin
-   and that scratch/output stay on explicit nvme2 paths (never `/tmp`).
+   and that scratch/output stay on explicit nvme2 or nvme1 paths under the
+   operator-approved roots (never `/tmp`).
 4. Review S2/S3 working-set/refault telemetry and the outstanding verifier
    decision D1-D6 separately; this policy does not authorize or widen them.
 5. Historical cap-profile receipts remain unchanged and are not rewritten.
